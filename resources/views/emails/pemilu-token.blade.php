@@ -13,7 +13,10 @@
             : $start->format('H.i').' WIB s/d '.$end->format('H.i').' WIB')
         : '';
     $logoUrl = asset('img/logo.png');
-    $voteUrl = route('frontpage.pemilu.vote');
+    $voteUrl = route('frontpage.pemilu.vote', [
+        'nim' => $voter->nim,
+        'token' => $voter->token,
+    ]);
     $pemiluUrl = route('frontpage.pemilu');
     $homeUrl = route('frontpage.homepage');
 @endphp

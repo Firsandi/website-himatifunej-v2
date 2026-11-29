@@ -201,7 +201,22 @@ class Fase4PemiluTest extends TestCase
         $mailable->assertSeeInHtml('Suaramu Menentukan Arah HIMATIF');
         $mailable->assertSeeInHtml('HIMATIF9');
         $mailable->assertSeeInHtml('242410102056');
+        $mailable->assertSeeInHtml('nim=242410102056');
+        $mailable->assertSeeInHtml('token=HIMATIF9');
         $mailable->assertSeeInHtml('HIMATIF, Muda Tidak Menyerah!');
         $mailable->assertSeeInText('TOKEN VOTING: HIMATIF9');
+
+        // Opening vote form from email link pre-fills NIM and token
+        $election->update([
+            'campaign_start_at' => now()->subDays(2),
+            'voting_start_at' => now()->subHour(),
+            'voting_end_at' => now()->addHour(),
+        ]);
+
+        $this->get('/pemilu/vote?nim=242410102056&token=himatif9')
+            ->assertOk()
+            ->assertSee('value="242410102056"', false)
+            ->assertSee('value="HIMATIF9"', false)
+            ->assertSee('sudah terisi otomatis dari email');
     }
 }

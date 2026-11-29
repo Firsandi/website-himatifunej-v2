@@ -32,17 +32,23 @@
         <form action="{{ route('frontpage.pemilu.submitVote') }}" method="POST" class="vote-form-container">
             @csrf
 
+            @if (($prefillNim ?? '') !== '' && ($prefillToken ?? '') !== '')
+                <div class="max-w-2xl mx-auto mb-6 rounded-2xl bg-emerald-500/20 border border-emerald-300/40 px-5 py-3.5 text-center text-sm font-semibold text-[#FEF9F1]">
+                    ✓ NIM &amp; Token Anda sudah terisi otomatis dari email. Silakan pilih paslon di bawah lalu klik <strong>Kirim Pilihan</strong>.
+                </div>
+            @endif
+
             <div class="form-inputs-section opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                 <div class="input-group">
                     <label for="nim" class="input-label">NIM</label>
                     <input type="text" id="nim" name="nim" class="form-input" placeholder="Masukkan NIM Anda"
-                        value="{{ old('nim') }}" required>
+                        value="{{ old('nim', $prefillNim ?? '') }}" required>
                 </div>
 
                 <div class="input-group">
                     <label for="token" class="input-label">Token</label>
                     <input type="text" id="token" name="token" class="form-input uppercase" placeholder="Masukkan Token Anda"
-                        required>
+                        value="{{ old('token', $prefillToken ?? '') }}" required>
                     <p class="text-xs text-[#FEF9F1]/80 text-center mt-2">
                         Token voting dikirim ke email kampus <strong>{nim}@mail.unej.ac.id</strong> (khusus mahasiswa TI Aktif). Cek folder Spam/Promosi atau hubungi panitia via Instagram @himatifunej jika belum menerima.
                     </p>
@@ -245,6 +251,11 @@
                         confirmed = true;
                         voteForm.submit();
                     });
+                }
+
+                // Bersihkan parameter ?nim=...&token=... dari address bar demi privasi token
+                if (window.location.search.includes('token=')) {
+                    window.history.replaceState({}, document.title, window.location.pathname);
                 }
             });
         </script>

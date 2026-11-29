@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Frontpage\SubmitVoteRequest;
 use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PemiluController extends Controller
@@ -25,13 +26,21 @@ class PemiluController extends Controller
         return view('frontpage.modules.pemilu-index', compact('election', 'candidates', 'tahun', 'tema', 'phase'));
     }
 
-    public function voteForm(): View
+    public function voteForm(Request $request): View
     {
         $election = $this->electionService->getActiveElection();
         $candidates = $election?->candidates()->get() ?? collect();
         $tahun = $election?->year ?? date('Y');
+        $prefillNim = trim((string) $request->query('nim', ''));
+        $prefillToken = strtoupper(trim((string) $request->query('token', '')));
 
-        return view('frontpage.modules.pemilu-vote', compact('election', 'candidates', 'tahun'));
+        return view('frontpage.modules.pemilu-vote', compact(
+            'election',
+            'candidates',
+            'tahun',
+            'prefillNim',
+            'prefillToken'
+        ));
     }
 
     public function info(): View

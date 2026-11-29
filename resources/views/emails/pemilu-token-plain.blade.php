@@ -23,8 +23,8 @@ Waktu Pemilihan:
 {{ $scheduleText }}
 
 Cara Memilih:
-1. Buka Bilik Suara: {{ route('frontpage.pemilu.vote') }}
-2. Masukkan NIM dan token kamu.
+1. Buka Bilik Suara (NIM & Token otomatis terisi): {{ route('frontpage.pemilu.vote', ['nim' => $voter->nim, 'token' => $voter->token]) }}
+2. Pastikan NIM dan token kamu sudah benar.
 3. Pilih paslon, lalu konfirmasi suaramu.
 
 Catatan Penting:
