@@ -2,7 +2,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
             <h2 class="text-lg font-bold text-[#002F49]">Daftar Periode Pemilu</h2>
-            <p class="text-sm text-slate-500">Kelola jadwal kampanye, voting, kandidat, dan pemilih tetap.</p>
+            <p class="text-sm text-slate-500">Kelola jadwal kampanye, voting, pengumuman pemenang, kandidat, dan DPT/token mahasiswa TI Aktif.</p>
         </div>
         <a href="{{ route('dashboard.admin.elections.create') }}"
             class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-[#910E19] hover:bg-[#740a13] text-white text-sm font-semibold transition">
@@ -45,16 +45,20 @@
                                     <span class="inline-flex px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Nonaktif</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-2">
+                            <td class="px-5 py-3.5 text-right whitespace-nowrap space-x-1.5">
                                 <a href="{{ route('dashboard.admin.elections.show', $election) }}"
                                     class="inline-flex px-3 py-1.5 rounded-lg bg-[#002F49] text-white text-xs font-semibold hover:bg-[#001d2e]">
                                     Kelola
+                                </a>
+                                <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}"
+                                    class="inline-flex px-3 py-1.5 rounded-lg bg-[#910E19] text-white text-xs font-semibold hover:bg-[#740a13]">
+                                    DPT &amp; Token
                                 </a>
                                 @if (! $election->is_active)
                                     <form method="POST" action="{{ route('dashboard.admin.elections.activate', $election) }}" class="inline">
                                         @csrf
                                         <button type="submit"
-                                            class="inline-flex px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700">
+                                            class="inline-flex px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 cursor-pointer">
                                             Aktifkan
                                         </button>
                                     </form>
@@ -63,6 +67,15 @@
                                     class="inline-flex px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 text-xs font-semibold hover:bg-slate-50">
                                     Edit
                                 </a>
+                                <form method="POST" action="{{ route('dashboard.admin.elections.destroy', $election) }}" class="inline"
+                                    onsubmit="return confirm('Hapus periode Pemilu {{ $election->year }} beserta seluruh kandidat, DPT, dan suara?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit"
+                                        class="inline-flex px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-semibold hover:bg-red-50 cursor-pointer">
+                                        Hapus
+                                    </button>
+                                </form>
                             </td>
                         </tr>
                     @empty

@@ -8,6 +8,7 @@ use App\Models\ElectionCandidate;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class ElectionCandidateController extends Controller
 {
@@ -16,10 +17,19 @@ class ElectionCandidateController extends Controller
         $validated = $request->validate([
             'nomor_urut' => ['required', 'integer', 'min:1'],
             'nama' => ['required', 'string', 'max:255'],
-            'nim' => ['nullable', 'string', 'max:32'],
+            'nim' => [
+                'required',
+                'string',
+                'max:32',
+                Rule::unique('election_candidates', 'nim')->where('election_id', $election->id),
+            ],
             'photo' => ['nullable', 'image', 'max:2048'],
-            'visi' => ['nullable', 'string'],
+            'visi' => ['required', 'string'],
             'misi_text' => ['nullable', 'string'],
+        ], [
+            'nim.required' => 'NIM kandidat wajib diisi.',
+            'nim.unique' => 'NIM kandidat sudah terdaftar pada periode pemilu ini.',
+            'visi.required' => 'Visi kandidat wajib diisi.',
         ]);
 
         $photoPath = $request->hasFile('photo')
@@ -28,10 +38,10 @@ class ElectionCandidateController extends Controller
 
         $election->candidates()->create([
             'nomor_urut' => (int) $validated['nomor_urut'],
-            'nama' => $validated['nama'],
-            'nim' => $validated['nim'] ?? null,
+            'nama' => trim($validated['nama']),
+            'nim' => trim($validated['nim']),
             'photo' => $photoPath,
-            'visi' => $validated['visi'] ?? null,
+            'visi' => trim($validated['visi']),
             'misi' => $this->parseMisi($validated['misi_text'] ?? ''),
         ]);
 
@@ -48,10 +58,21 @@ class ElectionCandidateController extends Controller
         $validated = $request->validate([
             'nomor_urut' => ['required', 'integer', 'min:1'],
             'nama' => ['required', 'string', 'max:255'],
-            'nim' => ['nullable', 'string', 'max:32'],
+            'nim' => [
+                'required',
+                'string',
+                'max:32',
+                Rule::unique('election_candidates', 'nim')
+                    ->where('election_id', $election->id)
+                    ->ignore($candidate->id),
+            ],
             'photo' => ['nullable', 'image', 'max:2048'],
-            'visi' => ['nullable', 'string'],
+            'visi' => ['required', 'string'],
             'misi_text' => ['nullable', 'string'],
+        ], [
+            'nim.required' => 'NIM kandidat wajib diisi.',
+            'nim.unique' => 'NIM kandidat sudah terdaftar pada periode pemilu ini.',
+            'visi.required' => 'Visi kandidat wajib diisi.',
         ]);
 
         $photoPath = $candidate->photo;
@@ -64,10 +85,10 @@ class ElectionCandidateController extends Controller
 
         $candidate->update([
             'nomor_urut' => (int) $validated['nomor_urut'],
-            'nama' => $validated['nama'],
-            'nim' => $validated['nim'] ?? null,
+            'nama' => trim($validated['nama']),
+            'nim' => trim($validated['nim']),
             'photo' => $photoPath,
-            'visi' => $validated['visi'] ?? null,
+            'visi' => trim($validated['visi']),
             'misi' => $this->parseMisi($validated['misi_text'] ?? ''),
         ]);
 

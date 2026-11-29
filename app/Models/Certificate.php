@@ -21,6 +21,8 @@ class Certificate extends Model
         'category',
         'recipient_name',
         'nim',
+        'institution',
+        'recipient_email',
         'certificate_number',
         'file_path',
         'issued_at',

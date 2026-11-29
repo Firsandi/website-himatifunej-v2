@@ -92,10 +92,10 @@ class Fase4PemiluTest extends TestCase
 
         $this->assertSame(0, ElectionBallot::query()->count());
 
-        // Valid vote succeeds
+        // Valid vote succeeds (also normalizes lowercase + surrounding whitespace on token)
         $this->post('/pemilu/vote/submit', [
-            'nim' => '232410102099',
-            'token' => 'ABCD1234',
+            'nim' => ' 232410102099 ',
+            'token' => ' abcd1234 ',
             'candidate_id' => $candidate->id,
         ])->assertRedirect('/pemilu/info?status=success');
 
@@ -112,5 +112,96 @@ class Fase4PemiluTest extends TestCase
         ])->assertRedirect('/pemilu/vote')->assertSessionHas('type', 'error');
 
         $this->assertSame(1, ElectionBallot::query()->count());
+    }
+
+    public function test_winner_announcement_lifecycle_and_vote_secrecy(): void
+    {
+        $election = Election::query()->active()->firstOrFail();
+
+        $winner = ElectionCandidate::query()->create([
+            'election_id' => $election->id,
+            'nomor_urut' => 1,
+            'nama' => 'Paslon Pemenang',
+            'nim' => '242410102001',
+            'visi' => 'Visi Menang',
+            'misi' => ['Misi 1'],
+        ]);
+
+        $runnerUp = ElectionCandidate::query()->create([
+            'election_id' => $election->id,
+            'nomor_urut' => 2,
+            'nama' => 'Paslon Kedua',
+            'nim' => '242410102002',
+            'visi' => 'Visi Dua',
+            'misi' => ['Misi 2'],
+        ]);
+
+        ElectionBallot::query()->create(['election_id' => $election->id, 'candidate_id' => $winner->id]);
+        ElectionBallot::query()->create(['election_id' => $election->id, 'candidate_id' => $winner->id]);
+        ElectionBallot::query()->create(['election_id' => $election->id, 'candidate_id' => $runnerUp->id]);
+
+        // 1. 30 minutes after voting ended -> waiting countdown, winner not yet revealed
+        $election->update([
+            'campaign_start_at' => now()->subDays(3),
+            'voting_start_at' => now()->subHours(5),
+            'voting_end_at' => now()->subMinutes(30),
+            'announcement_at' => null,
+            'announcement_end_at' => null,
+            'show_results_publicly' => false,
+        ]);
+
+        $this->get('/pemilu/info?status=ended')
+            ->assertOk()
+            ->assertSee('Pengumuman Pemenang Dalam')
+            ->assertDontSee('Paslon Pemenang');
+
+        // 2. 2 hours after voting ended -> winner revealed, vote counts still secret by default
+        $election->update([
+            'voting_end_at' => now()->subHours(2),
+        ]);
+
+        $this->get('/pemilu/info?status=ended')
+            ->assertOk()
+            ->assertSee('Paslon Pemenang')
+            ->assertDontSee('Rekapitulasi Perolehan Suara');
+
+        // 3. When admin enables show_results_publicly -> vote breakdown is shown
+        $election->update(['show_results_publicly' => true]);
+
+        $this->get('/pemilu/info?status=ended')
+            ->assertOk()
+            ->assertSee('Paslon Pemenang')
+            ->assertSee('Rekapitulasi Perolehan Suara')
+            ->assertSee('2 suara');
+
+        // 4. 8 days after voting ended -> expired, back to archive message
+        $election->update([
+            'campaign_start_at' => now()->subDays(12),
+            'voting_start_at' => now()->subDays(9),
+            'voting_end_at' => now()->subDays(8),
+        ]);
+
+        $this->get('/pemilu/info?status=ended')
+            ->assertOk()
+            ->assertSee('Periode Pemilu Telah Berakhir')
+            ->assertDontSee('Paslon Pemenang');
+    }
+
+    public function test_pemilu_token_mail_renders_v1_html_and_plain_text(): void
+    {
+        $election = Election::query()->active()->firstOrFail();
+        $voter = ElectionVoter::query()->create([
+            'election_id' => $election->id,
+            'nim' => '242410102056',
+            'token' => 'HIMATIF9',
+            'has_voted' => false,
+        ]);
+
+        $mailable = new \App\Mail\PemiluTokenMail($election, $voter);
+        $mailable->assertSeeInHtml('Suaramu Menentukan Arah HIMATIF');
+        $mailable->assertSeeInHtml('HIMATIF9');
+        $mailable->assertSeeInHtml('242410102056');
+        $mailable->assertSeeInHtml('HIMATIF, Muda Tidak Menyerah!');
+        $mailable->assertSeeInText('TOKEN VOTING: HIMATIF9');
     }
 }

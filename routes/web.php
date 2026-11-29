@@ -69,6 +69,7 @@ Route::middleware(['auth', 'role:admin'])
 
         // Pemilu Management
         Route::post('elections/{election}/activate', [AdminElectionController::class, 'activate'])->name('elections.activate');
+        Route::post('elections/{election}/toggle-results', [AdminElectionController::class, 'toggleResults'])->name('elections.toggle-results');
         Route::resource('elections', AdminElectionController::class);
 
         Route::post('elections/{election}/candidates', [AdminElectionCandidateController::class, 'store'])->name('elections.candidates.store');
@@ -78,8 +79,13 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('elections/{election}/voters', [AdminElectionVoterController::class, 'index'])->name('elections.voters.index');
         Route::post('elections/{election}/voters', [AdminElectionVoterController::class, 'store'])->name('elections.voters.store');
         Route::post('elections/{election}/voters/import', [AdminElectionVoterController::class, 'importCsv'])->name('elections.voters.import');
+        Route::post('elections/{election}/voters/sync-nim', [AdminElectionVoterController::class, 'syncFromNimRecords'])->name('elections.voters.sync-nim');
+        Route::get('elections/{election}/voters/export', [AdminElectionVoterController::class, 'exportCsv'])->name('elections.voters.export');
+        Route::get('elections/{election}/voters/template', [AdminElectionVoterController::class, 'downloadTemplate'])->name('elections.voters.template');
         Route::post('elections/{election}/voters/send-all', [AdminElectionVoterController::class, 'sendAllPending'])->name('elections.voters.send-all');
+        Route::post('elections/{election}/voters/send-failed', [AdminElectionVoterController::class, 'sendAllFailed'])->name('elections.voters.send-failed');
         Route::post('elections/{election}/voters/{voter}/send-token', [AdminElectionVoterController::class, 'sendToken'])->name('elections.voters.send-token');
+        Route::post('elections/{election}/voters/{voter}/regenerate-token', [AdminElectionVoterController::class, 'regenerateToken'])->name('elections.voters.regenerate-token');
         Route::delete('elections/{election}/voters/{voter}', [AdminElectionVoterController::class, 'destroy'])->name('elections.voters.destroy');
 
         // iThings

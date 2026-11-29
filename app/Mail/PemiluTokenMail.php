@@ -30,6 +30,7 @@ class PemiluTokenMail extends Mailable
     {
         return new Content(
             view: 'emails.pemilu-token',
+            text: 'emails.pemilu-token-plain',
         );
     }
 }

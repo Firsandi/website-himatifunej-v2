@@ -17,6 +17,39 @@
                 {{ $tema }}
             </p>
         </div>
+
+        @if ($election)
+            @php
+                $targetTime = $phase === 'campaign' ? $election->voting_start_at : $election->voting_end_at;
+                $countdownLabel = $phase === 'campaign' ? 'Voting dibuka dalam' : 'Sisa waktu voting';
+            @endphp
+            <div class="mt-8 max-w-2xl mx-auto rounded-2xl bg-[#013049] text-[#FEF9F1] px-6 py-4 shadow-lg opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
+                data-animate
+                x-data="{
+                    target: {{ $targetTime ? $targetTime->timestamp * 1000 : 'null' }},
+                    text: '',
+                    tick() {
+                        if (!this.target) return;
+                        const diff = this.target - Date.now();
+                        if (diff <= 0) { this.text = '00j 00m 00d'; return; }
+                        const d = Math.floor(diff / 86400000);
+                        const h = Math.floor((diff % 86400000) / 3600000);
+                        const m = Math.floor((diff % 3600000) / 60000);
+                        const s = Math.floor((diff % 60000) / 1000);
+                        this.text = (d > 0 ? d + ' hari ' : '') + String(h).padStart(2, '0') + 'j ' + String(m).padStart(2, '0') + 'm ' + String(s).padStart(2, '0') + 'd';
+                    }
+                }"
+                x-init="tick(); setInterval(() => tick(), 1000)">
+                <div class="text-xs uppercase tracking-widest text-[#FEF9F1]/75 font-bold">{{ $countdownLabel }}</div>
+                <div class="text-xl sm:text-2xl font-extrabold mt-1 font-mono" x-text="text"></div>
+                <div class="text-xs text-[#FEF9F1]/80 mt-2">
+                    Jadwal Voting:
+                    <strong>{{ $election->voting_start_at?->copy()->locale('id')->translatedFormat('d F Y H.i') }} WIB</strong>
+                    s/d
+                    <strong>{{ $election->voting_end_at?->copy()->locale('id')->translatedFormat('d F Y H.i') }} WIB</strong>
+                </div>
+            </div>
+        @endif
     </div>
 
     <div class="pemilu-wrapper">
@@ -67,7 +100,7 @@
         <div class="divider"></div>
 
         <div class="candidates-section">
-            @foreach ($candidates as $key => $candidate)
+            @forelse ($candidates as $key => $candidate)
                 @if ($key > 0)
                     <div class="divider opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate></div>
                 @endif
@@ -121,14 +154,26 @@
                         </div>
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="max-w-xl mx-auto text-center rounded-2xl border-2 border-[#FEF9F1]/40 p-8 text-[#FEF9F1]">
+                    <p class="text-lg font-bold">Belum ada kandidat yang dipublikasikan.</p>
+                    <p class="text-sm text-[#FEF9F1]/80 mt-2">Silakan cek kembali secara berkala untuk melihat profil, visi, dan misi paslon.</p>
+                </div>
+            @endforelse
         </div>
 
         <div class="vote-section opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
-            <p class="vote-text">Klik tombol, jika sudah siap memberikan suara</p>
-            <a href="{{ route('frontpage.pemilu.vote') }}" class="vote-button inline-block no-underline">
-                Vote Sekarang
-            </a>
+            @if ($phase === 'voting')
+                <p class="vote-text">Klik tombol, jika sudah siap memberikan suara</p>
+                <a href="{{ route('frontpage.pemilu.vote') }}" class="vote-button inline-block no-underline">
+                    Vote Sekarang
+                </a>
+            @else
+                <p class="vote-text">Masa kampanye sedang berlangsung. Voting akan dibuka sesuai jadwal.</p>
+                <span class="inline-block rounded-full bg-white/15 border border-white/30 text-[#FEF9F1] px-8 py-4 text-base font-bold cursor-not-allowed">
+                    Voting Dibuka {{ $election?->voting_start_at?->copy()->locale('id')->translatedFormat('d F Y, H.i') }} WIB
+                </span>
+            @endif
         </div>
 
         <div style="width:100%;text-align:center;margin:48px 0 0 0;"

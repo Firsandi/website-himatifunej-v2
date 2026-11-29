@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 use App\Enums\EmailStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Election;
+use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,6 +13,10 @@ use Illuminate\View\View;
 
 class ElectionController extends Controller
 {
+    public function __construct(
+        private readonly ElectionService $electionService
+    ) {}
+
     public function index(): View
     {
         $elections = Election::query()
@@ -32,11 +37,14 @@ class ElectionController extends Controller
     {
         $validated = $request->validate([
             'year' => ['required', 'integer', 'min:2020', 'max:2100', 'unique:elections,year'],
-            'theme' => ['nullable', 'string', 'max:255'],
+            'theme' => ['required', 'string', 'max:255'],
             'campaign_start_at' => ['required', 'date'],
             'voting_start_at' => ['required', 'date', 'after_or_equal:campaign_start_at'],
             'voting_end_at' => ['required', 'date', 'after:voting_start_at'],
+            'announcement_at' => ['nullable', 'date', 'after_or_equal:voting_end_at'],
+            'announcement_end_at' => ['nullable', 'date', 'after:announcement_at'],
             'is_active' => ['nullable', 'boolean'],
+            'show_results_publicly' => ['nullable', 'boolean'],
         ]);
 
         $election = DB::transaction(function () use ($validated, $request): Election {
@@ -47,11 +55,14 @@ class ElectionController extends Controller
 
             return Election::query()->create([
                 'year' => (int) $validated['year'],
-                'theme' => $validated['theme'] ?? null,
+                'theme' => trim($validated['theme']),
                 'campaign_start_at' => $validated['campaign_start_at'],
                 'voting_start_at' => $validated['voting_start_at'],
                 'voting_end_at' => $validated['voting_end_at'],
+                'announcement_at' => $validated['announcement_at'] ?? null,
+                'announcement_end_at' => $validated['announcement_end_at'] ?? null,
                 'is_active' => $isActive,
+                'show_results_publicly' => $request->boolean('show_results_publicly'),
             ]);
         });
 
@@ -77,7 +88,23 @@ class ElectionController extends Controller
             'failed_email' => $election->voters()->where('email_status', EmailStatus::Failed)->count(),
         ];
 
-        return view('dashboard.admin.elections.show', compact('election', 'candidates', 'totalBallots', 'voterStats'));
+        $phase = $this->electionService->getPhase($election);
+        $announcementState = $phase === 'ended'
+            ? $this->electionService->getAnnouncementState($election)
+            : null;
+        $participationPct = $voterStats['total'] > 0
+            ? round(($voterStats['voted'] / $voterStats['total']) * 100, 1)
+            : 0;
+
+        return view('dashboard.admin.elections.show', compact(
+            'election',
+            'candidates',
+            'totalBallots',
+            'voterStats',
+            'phase',
+            'announcementState',
+            'participationPct'
+        ));
     }
 
     public function edit(Election $election): View
@@ -89,11 +116,14 @@ class ElectionController extends Controller
     {
         $validated = $request->validate([
             'year' => ['required', 'integer', 'min:2020', 'max:2100', 'unique:elections,year,'.$election->id],
-            'theme' => ['nullable', 'string', 'max:255'],
+            'theme' => ['required', 'string', 'max:255'],
             'campaign_start_at' => ['required', 'date'],
             'voting_start_at' => ['required', 'date', 'after_or_equal:campaign_start_at'],
             'voting_end_at' => ['required', 'date', 'after:voting_start_at'],
+            'announcement_at' => ['nullable', 'date', 'after_or_equal:voting_end_at'],
+            'announcement_end_at' => ['nullable', 'date', 'after:announcement_at'],
             'is_active' => ['nullable', 'boolean'],
+            'show_results_publicly' => ['nullable', 'boolean'],
         ]);
 
         DB::transaction(function () use ($validated, $request, $election): void {
@@ -104,11 +134,14 @@ class ElectionController extends Controller
 
             $election->update([
                 'year' => (int) $validated['year'],
-                'theme' => $validated['theme'] ?? null,
+                'theme' => trim($validated['theme']),
                 'campaign_start_at' => $validated['campaign_start_at'],
                 'voting_start_at' => $validated['voting_start_at'],
                 'voting_end_at' => $validated['voting_end_at'],
+                'announcement_at' => $validated['announcement_at'] ?? null,
+                'announcement_end_at' => $validated['announcement_end_at'] ?? null,
                 'is_active' => $isActive,
+                'show_results_publicly' => $request->boolean('show_results_publicly'),
             ]);
         });
 
@@ -128,6 +161,20 @@ class ElectionController extends Controller
         return redirect()->route('dashboard.admin.elections.index')->with([
             'type' => 'success',
             'message' => "Pemilu {$election->year} diaktifkan.",
+        ]);
+    }
+
+    public function toggleResults(Election $election): RedirectResponse
+    {
+        $election->update([
+            'show_results_publicly' => ! $election->show_results_publicly,
+        ]);
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => $election->show_results_publicly
+                ? 'Rincian perolehan suara akan ikut ditampilkan saat masa pengumuman pemenang.'
+                : 'Rincian perolehan suara disembunyikan (hanya menampilkan pemenang saat pengumuman).',
         ]);
     }
 

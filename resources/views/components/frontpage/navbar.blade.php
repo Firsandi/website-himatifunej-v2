@@ -7,7 +7,8 @@
     $isIthings = request()->routeIs('frontpage.ithings*');
     $isNimChecker = request()->routeIs('frontpage.nim-checker');
     $isPemilu = request()->routeIs('frontpage.pemilu*');
-    $isLainnya = $isNimChecker || $isPemilu;
+    $isCertificates = request()->routeIs('frontpage.certificates*');
+    $isLainnya = $isNimChecker || $isPemilu || $isCertificates;
 @endphp
 
 <nav class="bg-[#FEF9F1] relative z-40 px-8 pt-0 pb-4"
@@ -34,8 +35,9 @@
                         <a id="lainnya" class="nav-item nav-link dropdown-toggle {{ $isLainnya ? 'active' : '' }}">Lainnya ▾</a>
                         <div class="dropdown-menu">
                             <ul class="dropdown-menu-inner">
-                                <li><a id="nim-checker" href="{{ route('frontpage.nim-checker') }}" class="dropdown-item">NIM CHECKER</a></li>
-                                <li><a id="pemilu" href="{{ route('frontpage.pemilu') }}" class="dropdown-item">PEMILU</a></li>
+                                <li><a id="nim-checker" href="{{ route('frontpage.nim-checker') }}" class="dropdown-item {{ $isNimChecker ? 'active' : '' }}">NIM CHECKER</a></li>
+                                <li><a id="pemilu" href="{{ route('frontpage.pemilu') }}" class="dropdown-item {{ $isPemilu ? 'active' : '' }}">PEMILU</a></li>
+                                <li><a id="sertifikat" href="{{ route('frontpage.certificates.index') }}" class="dropdown-item {{ $isCertificates ? 'active' : '' }}">E-SERTIFIKAT</a></li>
                             </ul>
                         </div>
                     </div>
@@ -101,6 +103,12 @@
                             <a id="pemilu-mobile" href="{{ route('frontpage.pemilu') }}"
                                 class="block w-full px-5 py-3 rounded-xl text-center text-sm font-medium transition-all duration-300 {{ $isPemilu ? 'bg-[#FEF9F1] text-[#00101A]' : 'bg-gray-100 text-[#00101A] hover:bg-gray-200' }}">
                                 PEMILU
+                            </a>
+                        </div>
+                        <div>
+                            <a id="sertifikat-mobile" href="{{ route('frontpage.certificates.index') }}"
+                                class="block w-full px-5 py-3 rounded-xl text-center text-sm font-medium transition-all duration-300 {{ $isCertificates ? 'bg-[#FEF9F1] text-[#00101A]' : 'bg-gray-100 text-[#00101A] hover:bg-gray-200' }}">
+                                E-SERTIFIKAT
                             </a>
                         </div>
                     </div>

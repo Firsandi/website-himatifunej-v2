@@ -41,8 +41,11 @@
 
                 <div class="input-group">
                     <label for="token" class="input-label">Token</label>
-                    <input type="text" id="token" name="token" class="form-input" placeholder="Masukkan Token Anda"
+                    <input type="text" id="token" name="token" class="form-input uppercase" placeholder="Masukkan Token Anda"
                         required>
+                    <p class="text-xs text-[#FEF9F1]/80 text-center mt-2">
+                        Token voting dikirim ke email kampus <strong>{nim}@mail.unej.ac.id</strong> (khusus mahasiswa TI Aktif). Cek folder Spam/Promosi atau hubungi panitia via Instagram @himatifunej jika belum menerima.
+                    </p>
                 </div>
             </div>
 
@@ -51,6 +54,9 @@
                     <div class="candidate-vote-card opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                         <input type="radio" name="candidate_id" value="{{ $candidate->id }}"
                             id="candidate-{{ $candidate->id }}" class="candidate-radio"
+                            data-nomor="{{ $candidate->nomor_urut }}"
+                            data-nama="{{ $candidate->nama }}"
+                            data-photo="{{ $candidate->photo ? asset('storage/' . $candidate->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
                             @checked(old('candidate_id') == $candidate->id) required />
                         <label for="candidate-{{ $candidate->id }}" class="candidate-vote-label">
                             <div class="paslon-badge-vote">Paslon {{ $candidate->nomor_urut }}</div>
@@ -78,6 +84,34 @@
                 <button type="submit" class="submit-button">Kirim Pilihan</button>
             </div>
         </form>
+
+        <!-- Modal Konfirmasi Voting -->
+        <div id="voteConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+            <div class="bg-[#FEF9F1] text-[#013049] rounded-3xl shadow-2xl max-w-md w-full p-6 sm:p-8 text-center space-y-4">
+                <span class="inline-block px-4 py-1 rounded-full bg-[#910E19] text-white text-xs font-extrabold uppercase tracking-wider">
+                    Konfirmasi Pilihan
+                </span>
+                <h3 class="text-xl font-extrabold">Yakin dengan pilihan Anda?</h3>
+                <div class="flex flex-col items-center gap-3 py-2">
+                    <img id="confirmCandidatePhoto" src="" alt="Kandidat" class="w-28 h-28 rounded-full object-cover border-4 border-[#910E19] shadow-md">
+                    <div id="confirmCandidateNomor" class="text-xs font-extrabold uppercase tracking-wider text-[#910E19]"></div>
+                    <div id="confirmCandidateNama" class="text-lg font-extrabold text-[#013049]"></div>
+                </div>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Suara yang sudah dikirim bersifat <strong>rahasia</strong> dan <strong>tidak dapat diubah</strong> kembali.
+                </p>
+                <div class="flex items-center justify-center gap-3 pt-2">
+                    <button type="button" id="cancelVoteConfirm"
+                        class="px-5 py-2.5 rounded-full border border-slate-300 bg-white text-slate-700 text-sm font-bold cursor-pointer hover:bg-slate-100">
+                        Batal
+                    </button>
+                    <button type="button" id="proceedVoteConfirm"
+                        class="px-6 py-2.5 rounded-full bg-[#910E19] hover:bg-[#740a13] text-white text-sm font-bold cursor-pointer">
+                        Ya, Kirim Suara
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <div style="width:100%;text-align:center;margin:0;"
@@ -180,12 +214,36 @@
                 }, 300);
 
                 const voteForm = document.querySelector('.vote-form-container');
-                if (voteForm) {
+                const modal = document.getElementById('voteConfirmModal');
+                const photoEl = document.getElementById('confirmCandidatePhoto');
+                const nomorEl = document.getElementById('confirmCandidateNomor');
+                const namaEl = document.getElementById('confirmCandidateNama');
+                const cancelBtn = document.getElementById('cancelVoteConfirm');
+                const proceedBtn = document.getElementById('proceedVoteConfirm');
+                let confirmed = false;
+
+                if (voteForm && modal) {
                     voteForm.addEventListener('submit', (e) => {
+                        if (confirmed) return;
                         const selected = voteForm.querySelector('input[name="candidate_id"]:checked');
-                        if (selected && !confirm('Apakah Anda yakin dengan pilihan ini? Suara yang sudah dikirim tidak dapat diubah.')) {
-                            e.preventDefault();
-                        }
+                        if (!selected) return;
+
+                        e.preventDefault();
+                        photoEl.src = selected.dataset.photo || '';
+                        nomorEl.textContent = 'Paslon ' + (selected.dataset.nomor || '');
+                        namaEl.textContent = selected.dataset.nama || '';
+                        modal.classList.remove('hidden');
+                        modal.classList.add('flex');
+                    });
+
+                    cancelBtn?.addEventListener('click', () => {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                    });
+
+                    proceedBtn?.addEventListener('click', () => {
+                        confirmed = true;
+                        voteForm.submit();
                     });
                 }
             });

@@ -16,7 +16,7 @@
 
         <!-- Top Link to Public Portal -->
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-slate-600">Unggah sertifikat kepanitiaan, peserta, atau juara agar mahasiswa bisa mencari, pratinjau, dan kirim ke email sendiri.</p>
+            <p class="text-sm text-slate-600">Unggah sertifikat kepanitiaan, peserta internal maupun eksternal (seperti lomba nasional TIC), pemateri, atau juara agar penerima bisa mencari, pratinjau, dan kirim ke email sendiri.</p>
             <a href="{{ route('frontpage.certificates.index') }}" target="_blank" rel="noopener noreferrer"
                 class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
                 Buka Portal Publik (/sertifikat) &nearr;
@@ -67,13 +67,28 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-700 mb-1.5">Nama Penerima *</label>
-                        <input type="text" name="recipient_name" x-model="recipientName" required placeholder="Nama lengkap mahasiswa"
+                        <input type="text" name="recipient_name" x-model="recipientName" required placeholder="Nama lengkap penerima"
                             class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">NIM Penerima *</label>
-                        <input type="text" name="nim" x-model="nim" required placeholder="Contoh: 232410101001"
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">NIM / ID Peserta <span class="font-normal text-slate-400">(Opsional untuk Eksternal)</span></label>
+                        <input type="text" name="nim" x-model="nim" placeholder="Contoh: 242410102056 atau kosongkan"
                             class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Asal Instansi / Universitas / Sekolah <span class="font-normal text-slate-400">(Opsional)</span></label>
+                        <input type="text" name="institution" value="{{ old('institution') }}"
+                            placeholder="Contoh: Universitas Jember / Universitas Brawijaya / Umum"
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Email Penerima <span class="font-normal text-slate-400">(Opsional, untuk pre-fill)</span></label>
+                        <input type="email" name="recipient_email" value="{{ old('recipient_email') }}"
+                            placeholder="peserta@email.com"
+                            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
                     </div>
                 </div>
 
@@ -144,7 +159,20 @@
                             <tr class="hover:bg-slate-50/60">
                                 <td class="px-6 py-4">
                                     <div class="font-bold text-slate-900">{{ $cert->recipient_name }}</div>
-                                    <div class="text-xs font-mono text-slate-500">{{ $cert->nim }}</div>
+                                    <div class="text-xs text-slate-500">
+                                        @if ($cert->nim)
+                                            <span class="font-mono">{{ $cert->nim }}</span>
+                                        @endif
+                                        @if ($cert->nim && $cert->institution)
+                                            &middot;
+                                        @endif
+                                        @if ($cert->institution)
+                                            <span>{{ $cert->institution }}</span>
+                                        @endif
+                                        @if (! $cert->nim && ! $cert->institution)
+                                            <span class="italic text-slate-400">Peserta Eksternal / Umum</span>
+                                        @endif
+                                    </div>
                                 </td>
                                 <td class="px-6 py-4">
                                     <div class="font-semibold text-slate-800">{{ $cert->title }}</div>

@@ -60,6 +60,43 @@ class CertificateAndProkerTest extends TestCase
         Mail::assertSent(CertificateMail::class, fn (CertificateMail $mail) => $mail->hasTo('232410101099@mail.unej.ac.id'));
     }
 
+    public function test_external_participant_certificate_and_navbar_menu(): void
+    {
+        Storage::fake('public');
+        Mail::fake();
+        $admin = $this->createAdmin();
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.admin.certificates.store'), [
+                'title' => 'Juara 1 TIC Web Development 2026',
+                'category' => 'Juara',
+                'recipient_name' => 'Andi Eksternal',
+                'nim' => '',
+                'institution' => 'Universitas Brawijaya',
+                'recipient_email' => 'andi.tic@gmail.com',
+                'certificate_number' => 'TIC/WEB/2026/001',
+                'file' => UploadedFile::fake()->create('tic-juara.pdf', 120, 'application/pdf'),
+            ])
+            ->assertRedirect(route('dashboard.admin.certificates.index'));
+
+        $cert = Certificate::query()->where('recipient_name', 'Andi Eksternal')->firstOrFail();
+        $this->assertNull($cert->nim);
+        $this->assertSame('Universitas Brawijaya', $cert->institution);
+
+        // Navbar contains E-SERTIFIKAT link & public search works by institution / title
+        $this->get('/sertifikat?q=Brawijaya')
+            ->assertOk()
+            ->assertSee('E-SERTIFIKAT')
+            ->assertSee('Juara 1 TIC Web Development 2026')
+            ->assertSee('Universitas Brawijaya');
+
+        $this->post(route('frontpage.certificates.send-email', $cert), [
+            'email' => 'andi.tic@gmail.com',
+        ])->assertRedirect();
+
+        Mail::assertSent(CertificateMail::class, fn (CertificateMail $mail) => $mail->hasTo('andi.tic@gmail.com'));
+    }
+
     public function test_proker_supports_timeline_gallery_and_linked_form_cta(): void
     {
         Storage::fake('public');

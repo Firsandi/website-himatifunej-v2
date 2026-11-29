@@ -22,7 +22,10 @@ class CertificateController extends Controller
                 ->with('proker:id,name')
                 ->where(function ($q) use ($query): void {
                     $q->where('nim', 'like', "%{$query}%")
-                        ->orWhere('recipient_name', 'like', "%{$query}%");
+                        ->orWhere('recipient_name', 'like', "%{$query}%")
+                        ->orWhere('institution', 'like', "%{$query}%")
+                        ->orWhere('certificate_number', 'like', "%{$query}%")
+                        ->orWhere('title', 'like', "%{$query}%");
                 })
                 ->latest('issued_at')
                 ->latest('id')

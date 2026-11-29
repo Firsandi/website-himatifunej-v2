@@ -11,6 +11,14 @@ class SubmitVoteRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $this->merge([
+            'nim' => trim((string) $this->input('nim', '')),
+            'token' => strtoupper(trim((string) $this->input('token', ''))),
+        ]);
+    }
+
     /**
      * @return array<string, mixed>
      */

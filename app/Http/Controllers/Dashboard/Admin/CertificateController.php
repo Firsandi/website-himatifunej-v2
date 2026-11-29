@@ -25,6 +25,7 @@ class CertificateController extends Controller
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('recipient_name', 'like', "%{$search}%")
                         ->orWhere('nim', 'like', "%{$search}%")
+                        ->orWhere('institution', 'like', "%{$search}%")
                         ->orWhere('title', 'like', "%{$search}%")
                         ->orWhere('certificate_number', 'like', "%{$search}%");
                 });
@@ -57,7 +58,9 @@ class CertificateController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:50'],
             'recipient_name' => ['required', 'string', 'max:255'],
-            'nim' => ['required', 'string', 'max:32'],
+            'nim' => ['nullable', 'string', 'max:32'],
+            'institution' => ['nullable', 'string', 'max:255'],
+            'recipient_email' => ['nullable', 'email', 'max:255'],
             'certificate_number' => ['nullable', 'string', 'max:100'],
             'issued_at' => ['nullable', 'date'],
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
@@ -68,13 +71,16 @@ class CertificateController extends Controller
         ]);
 
         $path = $request->file('file')->store('certificates', 'public');
+        $nimValue = isset($validated['nim']) ? trim($validated['nim']) : null;
 
         Certificate::query()->create([
             'proker_id' => $validated['proker_id'] ?? null,
             'title' => $validated['title'],
             'category' => $validated['category'],
             'recipient_name' => $validated['recipient_name'],
-            'nim' => trim($validated['nim']),
+            'nim' => $nimValue !== '' ? $nimValue : null,
+            'institution' => isset($validated['institution']) && trim($validated['institution']) !== '' ? trim($validated['institution']) : null,
+            'recipient_email' => isset($validated['recipient_email']) && trim($validated['recipient_email']) !== '' ? trim($validated['recipient_email']) : null,
             'certificate_number' => $validated['certificate_number'] ?? null,
             'file_path' => $path,
             'issued_at' => $validated['issued_at'] ?? null,

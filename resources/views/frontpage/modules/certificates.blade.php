@@ -9,13 +9,13 @@
                 </span>
                 <h1 class="text-2xl sm:text-4xl font-extrabold text-[#002F49]">Cari &amp; Klaim Sertifikat Anda</h1>
                 <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
-                    Masukkan <strong>Nama Lengkap</strong> atau <strong>NIM</strong> untuk melihat riwayat sertifikat kepanitiaan, lomba, atau kegiatan HIMATIF dan kirimkan langsung ke email Anda.
+                    Terbuka untuk <strong>peserta internal maupun eksternal</strong> (lomba nasional seperti TIC, seminar, pelatihan, dan kepanitiaan HIMATIF). Masukkan <strong>Nama Lengkap</strong>, <strong>NIM/ID</strong>, <strong>Asal Instansi</strong>, atau <strong>No. Sertifikat</strong> untuk pratinjau dan kirim ke email Anda.
                 </p>
 
                 <form action="{{ route('frontpage.certificates.index') }}" method="GET"
                     class="flex flex-col sm:flex-row gap-2.5 max-w-xl mx-auto pt-2">
                     <input type="search" name="q" value="{{ $query }}" required minlength="3"
-                        placeholder="Masukkan Nama atau NIM (min. 3 karakter)..."
+                        placeholder="Cari Nama, NIM, Instansi, atau No. Sertifikat (min. 3 karakter)..."
                         class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 focus:border-[#002F49] focus:outline-none">
                     <button type="submit"
                         class="px-6 py-3 rounded-xl bg-[#910E19] hover:bg-[#760b14] text-white text-sm font-extrabold cursor-pointer transition shrink-0">
@@ -58,7 +58,9 @@
                                 </div>
                                 <h3 class="text-base font-extrabold text-[#002F49]">{{ $cert->title }}</h3>
                                 <p class="text-xs text-slate-600">
-                                    <strong>{{ $cert->recipient_name }}</strong> &middot; <span class="font-mono">{{ $cert->nim }}</span>
+                                    <strong>{{ $cert->recipient_name }}</strong>
+                                    @if ($cert->nim) &middot; <span class="font-mono">{{ $cert->nim }}</span> @endif
+                                    @if ($cert->institution) &middot; <span>{{ $cert->institution }}</span> @endif
                                     @if ($cert->issued_at) &middot; {{ $cert->issued_at->format('d M Y') }} @endif
                                 </p>
                             </div>
@@ -74,11 +76,15 @@
                                     class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold cursor-pointer">
                                     Preview
                                 </button>
+                                @php
+                                    $defaultEmail = $cert->recipient_email
+                                        ?: ($cert->nim && preg_match('/^\d{2}241010\d{4}$/', $cert->nim) ? $cert->nim . '@mail.unej.ac.id' : '');
+                                @endphp
                                 <button type="button"
                                     @click="emailCert = {{ \Illuminate\Support\Js::from([
                                         'title' => $cert->title,
                                         'action' => route('frontpage.certificates.send-email', $cert),
-                                        'defaultEmail' => preg_match('/^\d{10,15}$/', $cert->nim) ? $cert->nim . '@mail.unej.ac.id' : '',
+                                        'defaultEmail' => $defaultEmail,
                                     ]) }}; targetEmail = emailCert.defaultEmail"
                                     class="px-4 py-2 rounded-xl bg-[#910E19] hover:bg-[#760b14] text-white text-xs font-bold cursor-pointer">
                                     Kirim ke Email
@@ -136,7 +142,7 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Email Tujuan *</label>
                             <input type="email" name="email" x-model="targetEmail" required
-                                placeholder="nama@mail.unej.ac.id"
+                                placeholder="nama@email.com"
                                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
                         </div>
                         <div class="flex justify-end gap-2">

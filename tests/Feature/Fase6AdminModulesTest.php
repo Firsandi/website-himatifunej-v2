@@ -67,25 +67,62 @@ class Fase6AdminModulesTest extends TestCase
             'nama' => 'Budi & Sari',
         ]);
 
-        // Add single voter & import CSV
+        // Seed eligible active TI records & ineligible records in nim_records
+        NimRecord::query()->create(['nim' => '242410102011', 'name' => 'TI Aktif 1', 'angkatan' => '2024', 'status' => StudentStatus::Aktif]);
+        NimRecord::query()->create(['nim' => '242410102022', 'name' => 'TI Aktif 2', 'angkatan' => '2024', 'status' => StudentStatus::Aktif]);
+        NimRecord::query()->create(['nim' => '242410102033', 'name' => 'TI Aktif 3', 'angkatan' => '2024', 'status' => StudentStatus::Aktif]);
+        NimRecord::query()->create(['nim' => '242410102044', 'name' => 'TI Aktif 4', 'angkatan' => '2024', 'status' => StudentStatus::Aktif]);
+        NimRecord::query()->create(['nim' => '222410102099', 'name' => 'TI Lulus', 'angkatan' => '2022', 'status' => StudentStatus::Lulus]);
+        NimRecord::query()->create(['nim' => '242410101055', 'name' => 'SI Aktif', 'angkatan' => '2024', 'status' => StudentStatus::Aktif]);
+
+        // Non-TI & Lulus voters must be rejected
+        $this->from(route('dashboard.admin.elections.voters.index', $election))
+            ->post(route('dashboard.admin.elections.voters.store', $election), ['nim' => '242410101055'])
+            ->assertRedirect(route('dashboard.admin.elections.voters.index', $election))
+            ->assertSessionHas('type', 'error');
+
+        $this->from(route('dashboard.admin.elections.voters.index', $election))
+            ->post(route('dashboard.admin.elections.voters.store', $election), ['nim' => '222410102099'])
+            ->assertRedirect(route('dashboard.admin.elections.voters.index', $election))
+            ->assertSessionHas('type', 'error');
+
+        // Add single active TI voter (with custom token) & import CSV (mixed valid + invalid)
         $this->post(route('dashboard.admin.elections.voters.store', $election), [
-            'nim' => '232410102111',
+            'nim' => '242410102011',
+            'token' => 'TI2027AB',
         ])->assertRedirect(route('dashboard.admin.elections.voters.index', $election));
 
-        $csv = UploadedFile::fake()->createWithContent('dpt.csv', "nim\n232410102222\n232410102333\n");
+        $csv = UploadedFile::fake()->createWithContent('dpt.csv', "nim\n242410102022\n242410102033\n242410101055\n222410102099\n");
         $this->post(route('dashboard.admin.elections.voters.import', $election), [
             'file' => $csv,
         ])->assertRedirect(route('dashboard.admin.elections.voters.index', $election));
 
         $this->assertSame(3, $election->voters()->count());
 
+        // Sync remaining active TI records from NIM Checker
+        $this->post(route('dashboard.admin.elections.voters.sync-nim', $election))
+            ->assertRedirect(route('dashboard.admin.elections.voters.index', $election));
+
+        $this->assertSame(4, $election->voters()->count());
+
+        // Regenerate token for unvoted voter
+        $firstVoter = $election->voters()->where('nim', '242410102011')->firstOrFail();
+        $oldToken = $firstVoter->token;
+        $this->post(route('dashboard.admin.elections.voters.regenerate-token', [$election, $firstVoter]))
+            ->assertRedirect();
+        $this->assertNotSame($oldToken, $firstVoter->fresh()->token);
+
         // Send all pending token emails
         Mail::fake();
         $this->post(route('dashboard.admin.elections.voters.send-all', $election))
             ->assertRedirect();
 
-        Mail::assertSent(PemiluTokenMail::class, 3);
-        $this->assertSame(3, $election->voters()->where('email_status', EmailStatus::Sent)->count());
+        Mail::assertSent(PemiluTokenMail::class, 4);
+        $this->assertSame(4, $election->voters()->where('email_status', EmailStatus::Sent)->count());
+
+        // Export CSV works
+        $this->get(route('dashboard.admin.elections.voters.export', $election))
+            ->assertOk();
     }
 
     public function test_admin_can_manage_ithings_nim_checker_alumni_and_site_settings(): void
