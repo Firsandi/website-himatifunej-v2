@@ -1,0 +1,66 @@
+{
+  "_module.esm-stJ4KnaK.js": {
+    "file": "assets/module.esm-stJ4KnaK.js",
+    "name": "module.esm"
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-5l9VRbAv.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/css/dashboard.css": {
+    "file": "assets/dashboard-DgNIKuzh.css",
+    "name": "dashboard",
+    "names": [
+      "dashboard.css"
+    ],
+    "src": "resources/css/dashboard.css",
+    "isEntry": true
+  },
+  "resources/css/frontpage.css": {
+    "file": "assets/frontpage-CISKkVlY.css",
+    "name": "frontpage",
+    "names": [
+      "frontpage.css"
+    ],
+    "src": "resources/css/frontpage.css",
+    "isEntry": true
+  },
+  "resources/css/frontpage/ckeditor.css": {
+    "file": "assets/ckeditor-ClQwR7-y.css",
+    "name": "ckeditor",
+    "names": [
+      "ckeditor.css"
+    ],
+    "src": "resources/css/frontpage/ckeditor.css",
+    "isEntry": true
+  },
+  "resources/js/app.js": {
+    "file": "assets/app-BvRk9kiK.js",
+    "name": "app",
+    "src": "resources/js/app.js",
+    "isEntry": true
+  },
+  "resources/js/dashboard.js": {
+    "file": "assets/dashboard-ByGRZPK5.js",
+    "name": "dashboard",
+    "src": "resources/js/dashboard.js",
+    "isEntry": true,
+    "imports": [
+      "_module.esm-stJ4KnaK.js"
+    ]
+  },
+  "resources/js/frontpage.js": {
+    "file": "assets/frontpage-7QxciL7w.js",
+    "name": "frontpage",
+    "src": "resources/js/frontpage.js",
+    "isEntry": true,
+    "imports": [
+      "_module.esm-stJ4KnaK.js"
+    ]
+  }
+}
