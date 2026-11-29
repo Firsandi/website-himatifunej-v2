@@ -17,7 +17,7 @@
                 placeholder="https://docs.google.com/document/d/..."
                 class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800">
             <button type="button" id="btn-import-gdocs"
-                class="px-4 py-2 rounded-xl bg-[#013049] hover:bg-[#012438] text-white text-xs font-bold cursor-pointer transition shrink-0">
+                class="px-4 py-2 rounded-xl bg-[#002F49] hover:bg-[#001f31] text-white text-xs font-bold cursor-pointer transition shrink-0">
                 Import Google Docs
             </button>
         </div>

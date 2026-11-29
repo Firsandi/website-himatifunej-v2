@@ -2,18 +2,9 @@
     <div x-data="{ editing: null, copiedCode: null }">
         <!-- Summary Cards -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Short URL</p>
-                <p class="text-2xl font-extrabold text-[#002F49] mt-1">{{ number_format($stats['total']) }}</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Link Aktif</p>
-                <p class="text-2xl font-extrabold text-emerald-700 mt-1">{{ number_format($stats['active']) }}</p>
-            </div>
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
-                <p class="text-xs font-bold uppercase tracking-wider text-slate-500">Total Klik</p>
-                <p class="text-2xl font-extrabold text-[#910E19] mt-1">{{ number_format($stats['clicks']) }}</p>
-            </div>
+            <x-dashboard.stat-card label="Total Short URL" :value="number_format($stats['total'])" accent="navy" />
+            <x-dashboard.stat-card label="Link Aktif" :value="number_format($stats['active'])" accent="green" />
+            <x-dashboard.stat-card label="Total Klik" :value="number_format($stats['clicks'])" accent="red" />
         </div>
 
         <!-- Create Form -->

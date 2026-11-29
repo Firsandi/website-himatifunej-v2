@@ -61,16 +61,16 @@
         </div>
 
         <!-- Forms Table -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="dash-table-wrap">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold border-b border-slate-200">
+                <table class="dash-table">
+                    <thead class="dash-thead">
                         <tr>
-                            <th class="px-6 py-3.5">Formulir</th>
-                            <th class="px-6 py-3.5">Link Publik</th>
-                            <th class="px-6 py-3.5">Responden</th>
-                            <th class="px-6 py-3.5">Status</th>
-                            <th class="px-6 py-3.5 text-right">Aksi</th>
+                            <th class="dash-th">Formulir</th>
+                            <th class="dash-th">Link Publik</th>
+                            <th class="dash-th">Responden</th>
+                            <th class="dash-th">Status</th>
+                            <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -125,18 +125,13 @@
                                 <td class="px-6 py-4">
                                     <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $badgeClass }}">{{ $status }}</span>
                                 </td>
-                                <td class="px-6 py-4 text-right space-x-1.5 whitespace-nowrap">
-                                    <a href="{{ route('dashboard.admin.forms.responses', $form) }}"
-                                        class="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold">Respon</a>
-                                    <a href="{{ route('dashboard.admin.forms.edit', $form) }}"
-                                        class="px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold">Edit</a>
+                                <td class="dash-td text-right space-x-1.5 whitespace-nowrap">
+                                    <a href="{{ route('dashboard.admin.forms.responses', $form) }}" class="dash-btn-sm dash-btn-secondary">Respon</a>
+                                    <a href="{{ route('dashboard.admin.forms.edit', $form) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
                                     <form action="{{ route('dashboard.admin.forms.destroy', $form) }}" method="POST" class="inline"
                                         onsubmit="return confirm('Hapus formulir ini beserta seluruh jawabannya?')">
                                         @csrf @method('DELETE')
-                                        <button type="submit"
-                                            class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">
-                                            Hapus
-                                        </button>
+                                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
                                     </form>
                                 </td>
                             </tr>

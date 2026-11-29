@@ -2,18 +2,23 @@
     'label',
     'value',
     'accent' => 'navy',
+    'hint' => null,
 ])
 
 @php
-    $accentClasses = match ($accent) {
-        'red' => 'border-l-4 border-[#910E19]',
-        'green' => 'border-l-4 border-emerald-600',
-        'amber' => 'border-l-4 border-amber-500',
-        default => 'border-l-4 border-[#002F49]',
+    $accentBar = match ($accent) {
+        'red' => 'border-l-[#910E19]',
+        'green' => 'border-l-emerald-600',
+        'amber' => 'border-l-amber-500',
+        'sky' => 'border-l-sky-600',
+        default => 'border-l-[#002F49]',
     };
 @endphp
 
-<div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 {{ $accentClasses }}">
-    <div class="text-xs font-bold uppercase tracking-wider text-slate-500">{{ $label }}</div>
-    <div class="mt-2 text-3xl font-black text-slate-900">{{ $value }}</div>
+<div class="dash-card border-l-4 {{ $accentBar }} p-5">
+    <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">{{ $label }}</div>
+    <div class="mt-1.5 text-2xl sm:text-3xl font-black text-[#002F49] leading-tight">{{ $value }}</div>
+    @if ($hint)
+        <div class="mt-1 text-xs text-slate-500">{{ $hint }}</div>
+    @endif
 </div>

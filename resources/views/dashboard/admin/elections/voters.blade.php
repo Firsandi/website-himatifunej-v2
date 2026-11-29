@@ -52,11 +52,11 @@
 
         <!-- Ringkasan Statistik -->
         <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <x-dashboard.stat-card label="Total DPT" :value="$stats['total']" />
-            <x-dashboard.stat-card label="Sudah Vote" :value="$stats['voted']" />
-            <x-dashboard.stat-card label="Email Pending" :value="$stats['pending']" />
-            <x-dashboard.stat-card label="Email Terkirim" :value="$stats['sent']" />
-            <x-dashboard.stat-card label="Email Gagal" :value="$stats['failed']" />
+            <x-dashboard.stat-card label="Total DPT" :value="$stats['total']" accent="navy" />
+            <x-dashboard.stat-card label="Sudah Vote" :value="$stats['voted']" accent="green" />
+            <x-dashboard.stat-card label="Email Pending" :value="$stats['pending']" accent="amber" />
+            <x-dashboard.stat-card label="Email Terkirim" :value="$stats['sent']" accent="sky" />
+            <x-dashboard.stat-card label="Email Gagal" :value="$stats['failed']" accent="red" />
         </div>
 
         <!-- Form Tambah Satuan & Import CSV -->
@@ -110,38 +110,37 @@
         </div>
 
         <!-- Filter -->
-        <form method="GET" class="flex flex-wrap gap-3">
+        <form method="GET" class="flex flex-wrap items-center gap-2.5">
             <input type="text" name="q" value="{{ $search }}" placeholder="Cari NIM..."
-                class="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-mono">
-            <select name="voted" class="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm">
+                class="w-full sm:w-56 dash-input py-2 font-mono">
+            <select name="voted" class="dash-select py-2">
                 <option value="">Semua Status Vote</option>
                 <option value="1" {{ $votedFilter === '1' ? 'selected' : '' }}>Sudah Vote</option>
                 <option value="0" {{ $votedFilter === '0' ? 'selected' : '' }}>Belum Vote</option>
             </select>
-            <select name="email_status" class="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm">
+            <select name="email_status" class="dash-select py-2">
                 <option value="">Semua Status Email</option>
                 <option value="0" {{ $emailFilter === '0' ? 'selected' : '' }}>Pending</option>
                 <option value="1" {{ $emailFilter === '1' ? 'selected' : '' }}>Terkirim</option>
                 <option value="2" {{ $emailFilter === '2' ? 'selected' : '' }}>Gagal</option>
             </select>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-sm font-semibold cursor-pointer">Filter</button>
+            <button type="submit" class="dash-btn dash-btn-secondary py-2">Filter</button>
             @if ($search !== '' || $votedFilter !== null || $emailFilter !== null)
-                <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}"
-                    class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Reset</a>
+                <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}" class="dash-btn dash-btn-soft py-2">Reset</a>
             @endif
         </form>
 
         <!-- Tabel Pemilih -->
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="dash-table-wrap">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                <table class="dash-table">
+                    <thead class="dash-thead">
                         <tr>
-                            <th class="px-5 py-3">NIM</th>
-                            <th class="px-5 py-3">Token Voting</th>
-                            <th class="px-5 py-3">Status Vote</th>
-                            <th class="px-5 py-3">Status Email</th>
-                            <th class="px-5 py-3 text-right">Aksi</th>
+                            <th class="dash-th">NIM</th>
+                            <th class="dash-th">Token Voting</th>
+                            <th class="dash-th">Status Vote</th>
+                            <th class="dash-th">Status Email</th>
+                            <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">

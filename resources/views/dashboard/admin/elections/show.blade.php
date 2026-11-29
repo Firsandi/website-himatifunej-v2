@@ -79,10 +79,10 @@
 
         <!-- Stat Cards -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <x-dashboard.stat-card label="Total DPT (TI Aktif)" :value="$voterStats['total']" />
-            <x-dashboard.stat-card label="Partisipasi" :value="$voterStats['voted'].' ('.$participationPct.'%)'" />
-            <x-dashboard.stat-card label="Total Suara Masuk" :value="$totalBallots" />
-            <x-dashboard.stat-card label="Email Terkirim" :value="$voterStats['sent_email'].' / '.$voterStats['total']" />
+            <x-dashboard.stat-card label="Total DPT (TI Aktif)" :value="$voterStats['total']" accent="navy" />
+            <x-dashboard.stat-card label="Partisipasi" :value="$voterStats['voted'].' ('.$participationPct.'%)'" accent="green" />
+            <x-dashboard.stat-card label="Total Suara Masuk" :value="$totalBallots" accent="red" />
+            <x-dashboard.stat-card label="Email Terkirim" :value="$voterStats['sent_email'].' / '.$voterStats['total']" accent="sky" />
         </div>
 
         <!-- Rekapitulasi Perolehan Suara -->

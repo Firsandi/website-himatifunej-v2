@@ -142,16 +142,16 @@
         </form>
 
         <!-- Table -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="dash-table-wrap">
             <div class="overflow-x-auto">
-                <table class="w-full text-sm text-left">
-                    <thead class="bg-slate-50 text-slate-600 uppercase text-xs font-bold border-b border-slate-200">
+                <table class="dash-table">
+                    <thead class="dash-thead">
                         <tr>
-                            <th class="px-6 py-3.5">Penerima</th>
-                            <th class="px-6 py-3.5">Kegiatan / Sertifikat</th>
-                            <th class="px-6 py-3.5">Kategori</th>
-                            <th class="px-6 py-3.5">File</th>
-                            <th class="px-6 py-3.5 text-right">Aksi</th>
+                            <th class="dash-th">Penerima</th>
+                            <th class="dash-th">Kegiatan / Sertifikat</th>
+                            <th class="dash-th">Kategori</th>
+                            <th class="dash-th">File</th>
+                            <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
