@@ -1,0 +1,96 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class CustomForm extends Model
+{
+    public const ACCENT_COLORS = [
+        '#910E19' => 'Maroon HIMATIF',
+        '#002F49' => 'Navy HIMATIF',
+        '#0F766E' => 'Teal',
+        '#1D4ED8' => 'Biru',
+        '#7C3AED' => 'Ungu',
+        '#B45309' => 'Amber',
+    ];
+
+    protected $fillable = [
+        'proker_id',
+        'title',
+        'slug',
+        'description',
+        'banner_image',
+        'accent_color',
+        'success_message',
+        'is_active',
+        'opens_at',
+        'closes_at',
+        'max_responses',
+        'google_sheet_webhook_url',
+        'created_by',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+            'opens_at' => 'datetime',
+            'closes_at' => 'datetime',
+            'max_responses' => 'integer',
+        ];
+    }
+
+    public function proker(): BelongsTo
+    {
+        return $this->belongsTo(Proker::class);
+    }
+
+    public function fields(): HasMany
+    {
+        return $this->hasMany(CustomFormField::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function submissions(): HasMany
+    {
+        return $this->hasMany(CustomFormSubmission::class)->latest('submitted_at');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function statusLabel(): string
+    {
+        if (! $this->is_active) {
+            return 'Ditutup';
+        }
+        if ($this->opens_at !== null && $this->opens_at->isFuture()) {
+            return 'Belum Dibuka';
+        }
+        if ($this->closes_at !== null && $this->closes_at->isPast()) {
+            return 'Sudah Berakhir';
+        }
+        if ($this->max_responses !== null) {
+            $count = $this->submissions_count ?? $this->submissions()->count();
+            if ($count >= $this->max_responses) {
+                return 'Kuota Penuh';
+            }
+        }
+
+        return 'Dibuka';
+    }
+
+    public function isAcceptingResponses(): bool
+    {
+        return $this->statusLabel() === 'Dibuka';
+    }
+
+    public function publicUrl(): string
+    {
+        return url('/f/'.$this->slug);
+    }
+}

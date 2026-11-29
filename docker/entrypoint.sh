@@ -3,7 +3,9 @@ set -e
 
 if [ ! -f .env ]; then
     cp .env.example .env
-    php artisan key:generate --force
+    if [ -z "${APP_KEY:-}" ]; then
+        php artisan key:generate --force
+    fi
 fi
 
 php artisan storage:link --force || true

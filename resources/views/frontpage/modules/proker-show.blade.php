@@ -41,12 +41,19 @@
                             {{ $proker->name }}
                         </h1>
 
-                        @if ($proker->is_registration_open)
-                            <a href="#accordion-timeline"
+                        @php
+                            $activeForm = $proker->activeRegistrationForm();
+                            $registrationUrl = $activeForm
+                                ? $activeForm->publicUrl()
+                                : ($proker->is_registration_open && $proker->link_registration ? $proker->link_registration : null);
+                        @endphp
+                        @if ($registrationUrl)
+                            <a href="{{ $registrationUrl }}"
+                                @if (! $activeForm) target="_blank" rel="noopener noreferrer" @endif
                                 class="inline-flex items-center px-6 py-3 border rounded-full bg-red-700 opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-600 cursor-pointer hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300"
                                 data-animate>
                                 <span class="font-semibold">
-                                    {{ strtolower($proker->name) === 'ithings' ? 'Pesan Sekarang' : 'Pendaftaran Dibuka' }}
+                                    {{ strtolower($proker->name) === 'ithings' ? 'Pesan Sekarang' : 'Daftar Sekarang' }}
                                 </span>
                             </a>
                         @endif

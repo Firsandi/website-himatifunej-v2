@@ -1,58 +1,102 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Website HIMATIF UNEJ v2
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Portal web resmi dan sistem manajemen organisasi **Himpunan Mahasiswa Informatika (HIMATIF) Fakultas Ilmu Komputer Universitas Jember** versi 2.
 
-## About Laravel
+Dibangun ulang dengan arsitektur modern menggunakan **Laravel 13**, **Tailwind CSS**, **Alpine.js**, dan **MySQL 8**.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Fitur Utama
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+### Frontpage Publik
+- **Beranda & Tentang HIMATIF**: Profil organisasi, periode kabinet aktif, dan konten dinamis.
+- **Pengurus & Divisi**: Direktori pengurus per periode & divisi, mendukung foto profil serta video profil interaktif (*hover*).
+- **Program Kerja (`/proker`)**: Detail proker lengkap dengan timeline kegiatan, galeri dokumentasi, struktur kepanitiaan, dan tombol CTA pendaftaran terintegrasi ke HIMATIF Forms.
+- **Berita / Blog (`/berita`)**: Artikel & informasi kegiatan dengan kategori dan pagination.
+- **Pemilu HIMATIF (`/pemilu`)**: Pemilihan berbasis token pemilih dan jadwal periode voting aktif.
+- **E-Sertifikat (`/sertifikat`)**: Pencarian sertifikat berdasarkan **Nama** atau **NIM**, pratinjau langsung (gambar/PDF), serta fitur kirim file sertifikat ke email mahasiswa.
+- **HIMATIF Forms (`/f/{slug}`)**: Formulir pendaftaran/survei publik ala Google Forms lengkap dengan banner header, tema warna, jadwal buka-tutup (WIB), dan kuota respons.
+- **Short URL (`/s/{code}`)**: Pemendek tautan internal organisasi dengan pencatatan jumlah klik.
+- **iThings & NIM Checker**: Katalog merchandise iThings serta pengecekan data NIM mahasiswa.
 
-## Learning Laravel
+### Dashboard Admin & Pengurus (`/dashboard`)
+- **Manajemen Organisasi**: Periode Kabinet, Divisi, Keanggotaan (User + role `admin` / `pengurus`, export CSV, toggle aktif), dan Program Kerja (Timeline builder, multi-upload galeri, picker pengurus aktif untuk kepanitiaan, dan tautan form pendaftaran).
+- **Form Builder (HIMATIF Forms)**: 3-tab builder (*Pertanyaan*, *Pengaturan*, *Respon*), template cepat, ringkasan grafik respons, export **CSV / Excel / JSON / Salin TSV ke Google Sheets**, serta sinkronisasi otomatis ke Google Sheets via Apps Script Webhook.
+- **Manajemen E-Sertifikat**: Upload sertifikat (PDF/JPG/PNG) tertaut ke Program Kerja, filter pencarian, dan hapus.
+- **Manajemen Berita**: Editor artikel dengan fitur import dari dokumen **Word (`.docx`)** dan **Google Docs**.
+- **Pemilu, iThings, Review Alumni, Short URL, NIM Checker, & Konten Halaman**.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+---
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Keamanan Aplikasi
+- **Autentikasi**: Password hashing `bcrypt` (12 rounds), rate limiting login per `email|ip` (5x/menit) + per IP (`throttle:15,1`), regenerasi session anti *session fixation*, dan cookie `HttpOnly` + `SameSite=Lax`.
+- **Proteksi Endpoint Publik**: Rate limiting pada submit form (`/f/{slug}`), voting pemilu (`/pemilu/vote/submit`), dan kirim email sertifikat (`/sertifikat/{id}/send-email`), ditambah *honeypot* anti-bot pada formulir publik.
+- **Validasi & Sanitasi**: Whitelist domain HTTPS (`script.google.com`) anti-SSRF untuk webhook Google Sheets, validasi `https?://` pada Short URL, pembatasan ekstensi upload aman, dan proteksi *CSV/Excel Formula Injection*.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+---
 
-## Agentic Development
+## Menjalankan Secara Lokal
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### Opsi 1: Menggunakan Docker (Direkomendasikan)
+Pastikan Docker & Docker Compose terpasang, lalu jalankan:
 
 ```bash
-composer require laravel/boost --dev
+cp .env.example .env
+# Generate APP_KEY di .env (atau isi APP_KEY yang valid)
+php artisan key:generate
 
-php artisan boost:install
+docker compose up -d --build
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Aplikasi berjalan di `http://localhost:8000` dengan MySQL pada port `3307` dan timezone `Asia/Jakarta` (WIB).
 
-## Contributing
+> **Catatan**: `docker-compose.yml` membaca `APP_KEY` dari file `.env` agar session login dan *remember me* tetap bertahan meski container di-rebuild.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### Opsi 2: Manual (PHP 8.4+ / Composer / Node.js)
+```bash
+cp .env.example .env
+composer install
+npm ci && npm run build
+php artisan key:generate
+php artisan migrate --seed
+php artisan storage:link
+php artisan serve
+```
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Deployment ke cPanel
 
-## Security Vulnerabilities
+Repositori ini menyertakan `.cpanel.yml` untuk deployment otomatis via **cPanel Git™ Version Control** dengan struktur symlink:
+```
+/home/<user>/v2.himatifunej.my.id -> /home/<user>/repositories/website-himatifunej-v2/public
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Langkah awal di server cPanel:
+1. Buat database & user MySQL di menu **MySQL® Databases**, lalu berikan **ALL PRIVILEGES**.
+2. Buat file `.env` di folder repositori server (`/home/<user>/repositories/website-himatifunej-v2/.env`) dengan konfigurasi produksi:
+   - `APP_ENV=production`
+   - `APP_DEBUG=false`
+   - `APP_URL=https://v2.himatifunej.my.id`
+   - `APP_TIMEZONE=Asia/Jakarta`
+   - `SESSION_SECURE_COOKIE=true`
+   - Kredensial `DB_*` dan `MAIL_*` sesuai server cPanel.
+3. Jalankan sekali lewat Terminal cPanel:
+   ```bash
+   cd /home/<user>/repositories/website-himatifunej-v2
+   php artisan migrate --force
+   php artisan db:seed --force   # hanya saat database masih kosong
+   php artisan storage:link
+   php artisan optimize
+   ```
 
-## License
+> **Keamanan**: Jangan pernah meng-commit file `.env`, dump database (`*.sql`), atau private key (`*.pem` / `*.key`) ke Git.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## Pengujian
+
+Jalankan seluruh *feature tests*:
+```bash
+php artisan test
+```

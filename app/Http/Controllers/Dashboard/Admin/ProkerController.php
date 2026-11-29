@@ -89,14 +89,32 @@ class ProkerController extends Controller
 
     public function edit(Proker $proker): View
     {
-        $proker->load('prokerUsers.prokerDivision', 'prokerUsers.user');
+        $proker->load([
+            'prokerUsers.prokerDivision',
+            'prokerUsers.user',
+            'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
+        ]);
+
+        $usersQuery = User::query()
+            ->where('is_active', true)
+            ->with('periodAssignments:id,period_id,user_id')
+            ->orderBy('name');
+
+        if ($proker->period_id) {
+            $periodUsers = (clone $usersQuery)
+                ->whereHas('periodAssignments', fn ($q) => $q->where('period_id', $proker->period_id))
+                ->get();
+            $users = $periodUsers->isNotEmpty() ? $periodUsers : $usersQuery->get();
+        } else {
+            $users = $usersQuery->get();
+        }
 
         return view('dashboard.admin.prokers.form', [
             'proker' => $proker,
             'divisions' => Division::query()->whereNull('parent_id')->orderBy('sort_order')->get(),
             'periods' => Period::query()->orderByDesc('slug')->get(),
             'prokerDivisions' => ProkerDivision::query()->orderBy('sort_order')->get(),
-            'users' => User::query()->where('is_active', true)->orderBy('name')->get(),
+            'users' => $users,
         ]);
     }
 
@@ -117,6 +135,9 @@ class ProkerController extends Controller
             'timeline_titles' => ['nullable', 'array'],
             'timeline_starts' => ['nullable', 'array'],
             'timeline_ends' => ['nullable', 'array'],
+            'dokumentasi_files' => ['nullable', 'array'],
+            'dokumentasi_files.*' => ['image', 'max:5120'],
+            'remove_dokumentasi' => ['nullable', 'array'],
         ]);
 
         $logoPath = $proker->logo;
@@ -140,6 +161,24 @@ class ProkerController extends Controller
             ];
         }
 
+        $existingGallery = is_array($proker->dokumentasi) ? array_values($proker->dokumentasi) : [];
+        $toRemove = (array) $request->input('remove_dokumentasi', []);
+        $gallery = [];
+        foreach ($existingGallery as $path) {
+            if (in_array($path, $toRemove, true)) {
+                Storage::disk('public')->delete($path);
+            } else {
+                $gallery[] = $path;
+            }
+        }
+        if ($request->hasFile('dokumentasi_files')) {
+            foreach ($request->file('dokumentasi_files') as $file) {
+                if ($file) {
+                    $gallery[] = $file->store('prokers/gallery', 'public');
+                }
+            }
+        }
+
         $proker->update([
             'name' => $validated['name'],
             'period_id' => $validated['period_id'] ?? null,
@@ -156,7 +195,8 @@ class ProkerController extends Controller
             'link_storage_certificate' => $validated['link_storage_certificate'] ?? null,
             'link_storage_pdd_documentation' => $validated['link_storage_pdd_documentation'] ?? null,
             'link_contact_person' => $validated['link_contact_person'] ?? null,
-            'timeline' => $timeline !== [] ? $timeline : $proker->timeline,
+            'timeline' => $request->boolean('timeline_submitted') ? $timeline : ($timeline !== [] ? $timeline : $proker->timeline),
+            'dokumentasi' => $gallery,
         ]);
 
         return redirect()->route('dashboard.admin.prokers.edit', $proker)->with([

@@ -50,7 +50,7 @@
 
             <div>
                 <label class="block text-sm font-semibold text-slate-700 mb-1.5">Foto Produk</label>
-                <input type="file" name="photo" accept="image/*" class="text-sm text-slate-600">
+                <x-dashboard.file-input name="photo" accept="image/*" button-label="Pilih Foto" hint="JPG/PNG maks 2 MB" />
             </div>
 
             <label class="inline-flex items-center gap-2.5 cursor-pointer">

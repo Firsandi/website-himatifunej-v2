@@ -57,6 +57,25 @@ class Proker extends Model
         return $this->hasMany(ProkerUser::class);
     }
 
+    public function forms(): HasMany
+    {
+        return $this->hasMany(CustomForm::class);
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
+    public function activeRegistrationForm(): ?CustomForm
+    {
+        $forms = $this->relationLoaded('forms')
+            ? $this->forms
+            : $this->forms()->withCount('submissions')->get();
+
+        return $forms->first(fn (CustomForm $form): bool => $form->isAcceptingResponses());
+    }
+
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('status', true);

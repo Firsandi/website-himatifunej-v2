@@ -26,7 +26,7 @@
                     <img src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
                         class="w-full h-40 object-cover rounded-xl mb-3 border border-slate-200">
                 @endif
-                <input type="file" name="photo" accept="image/*" class="w-full text-sm text-slate-600">
+                <x-dashboard.file-input name="photo" accept="image/*" button-label="Pilih Banner" hint="JPG/PNG/WebP maks 2 MB" />
             </div>
 
             <div>

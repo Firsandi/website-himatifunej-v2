@@ -105,6 +105,18 @@
                                     class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('dashboard.admin.nim-records.*') ? 'bg-[#910E19] text-white' : 'text-white/80 hover:bg-white/10' }}">
                                     <span>NIM Checker</span>
                                 </a>
+                                <a href="{{ route('dashboard.admin.short-urls.index') }}"
+                                    class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('dashboard.admin.short-urls.*') ? 'bg-[#910E19] text-white' : 'text-white/80 hover:bg-white/10' }}">
+                                    <span>Short URL</span>
+                                </a>
+                                <a href="{{ route('dashboard.admin.forms.index') }}"
+                                    class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('dashboard.admin.forms.*') ? 'bg-[#910E19] text-white' : 'text-white/80 hover:bg-white/10' }}">
+                                    <span>Formulir (GForm)</span>
+                                </a>
+                                <a href="{{ route('dashboard.admin.certificates.index') }}"
+                                    class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('dashboard.admin.certificates.*') ? 'bg-[#910E19] text-white' : 'text-white/80 hover:bg-white/10' }}">
+                                    <span>E-Sertifikat</span>
+                                </a>
                                 <a href="{{ route('dashboard.admin.site-settings.index') }}"
                                     class="flex items-center gap-3 px-3 py-2 rounded-xl font-medium transition {{ request()->routeIs('dashboard.admin.site-settings.*') ? 'bg-[#910E19] text-white' : 'text-white/80 hover:bg-white/10' }}">
                                     <span>Konten Halaman</span>

@@ -1,0 +1,11 @@
+---
+deployment:
+  tasks:
+    - export REPOPATH=/home/himatif1/repositories/website-himatifunej-v2
+    - cd $REPOPATH
+    - mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views bootstrap/cache
+    - chmod -R 775 storage bootstrap/cache
+    - php artisan storage:link || true
+    - php artisan migrate --force
+    - php artisan optimize:clear
+    - php artisan optimize

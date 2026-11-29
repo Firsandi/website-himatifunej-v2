@@ -42,21 +42,40 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($divisions as $div) {
-            $parentId = $div['parent_slug']
-                ? Division::query()->where('slug', $div['parent_slug'])->value('id')
-                : null;
+            $parentId = null;
+            if ($div['parent_slug']) {
+                $parentName = collect($divisions)->firstWhere('slug', $div['parent_slug'])['name'] ?? null;
+                $parentId = Division::query()
+                    ->where('slug', $div['parent_slug'])
+                    ->when($parentName, fn ($q) => $q->orWhere('name', $parentName))
+                    ->value('id');
+            }
 
-            Division::query()->updateOrCreate(
-                ['slug' => $div['slug']],
-                [
+            $existing = Division::query()
+                ->where('name', $div['name'])
+                ->orWhere('slug', $div['slug'])
+                ->orderBy('id')
+                ->first();
+
+            if ($existing) {
+                $existing->update([
+                    'parent_id' => $parentId,
+                    'short_name' => $existing->short_name ?: $div['short_name'],
+                    'logo' => $existing->logo ?: $div['logo'],
+                    'sort_order' => $div['sort_order'],
+                    'is_active' => true,
+                ]);
+            } else {
+                Division::query()->create([
                     'parent_id' => $parentId,
                     'name' => $div['name'],
+                    'slug' => $div['slug'],
                     'short_name' => $div['short_name'],
                     'logo' => $div['logo'],
                     'sort_order' => $div['sort_order'],
                     'is_active' => true,
-                ]
-            );
+                ]);
+            }
         }
 
         $prokerDivisions = [

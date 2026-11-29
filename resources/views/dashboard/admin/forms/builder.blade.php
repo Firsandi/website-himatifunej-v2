@@ -1,0 +1,396 @@
+<x-dashboard.layout :title="$form->exists ? 'Edit Formulir' : 'Buat Formulir'" :header="$form->exists ? 'Form Builder' : 'Buat Formulir Baru'">
+    <div class="max-w-4xl mx-auto"
+        x-data="formBuilder({{ \Illuminate\Support\Js::from($initialFields) }}, {{ \Illuminate\Support\Js::from($fieldTypes) }}, '{{ old('accent_color', $form->accent_color ?? '#910E19') }}', '{{ $form->banner_image ? asset('storage/' . $form->banner_image) : '' }}')">
+
+        <!-- Top Workspace Bar (Google Forms 3-Tab Header) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+                <a href="{{ route('dashboard.admin.forms.index') }}"
+                    class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                    &larr; Daftar
+                </a>
+                <div class="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-bold">
+                    <button type="button" @click="activeTab = 'questions'"
+                        :class="activeTab === 'questions' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                        class="px-3.5 py-1.5 rounded-lg transition cursor-pointer">
+                        Pertanyaan (<span x-text="fields.length"></span>)
+                    </button>
+                    <button type="button" @click="activeTab = 'settings'"
+                        :class="activeTab === 'settings' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                        class="px-3.5 py-1.5 rounded-lg transition cursor-pointer">
+                        Pengaturan
+                    </button>
+                    @if ($form->exists)
+                        <a href="{{ route('dashboard.admin.forms.responses', $form) }}"
+                            class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                            Respon ({{ $form->submissions_count ?? 0 }})
+                        </a>
+                    @endif
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                @if ($form->exists)
+                    <a href="{{ $form->publicUrl() }}" target="_blank" rel="noopener noreferrer"
+                        class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
+                        Pratinjau &nearr;
+                    </a>
+                @endif
+                <button type="button" @click="$refs.mainForm.requestSubmit()"
+                    class="px-4 py-1.5 rounded-xl text-white text-xs font-bold cursor-pointer shadow-xs transition"
+                    :style="'background:' + accentColor">
+                    Simpan Formulir
+                </button>
+            </div>
+        </div>
+
+        <form x-ref="mainForm"
+            action="{{ $form->exists ? route('dashboard.admin.forms.update', $form) : route('dashboard.admin.forms.store') }}"
+            method="POST" enctype="multipart/form-data" @submit="syncJson()" class="space-y-5">
+            @csrf
+            @if ($form->exists) @method('PUT') @endif
+            <input type="hidden" name="fields_json" x-ref="fieldsJson">
+
+            <!-- TAB 1: PERTANYAAN -->
+            <div x-show="activeTab === 'questions'" class="space-y-4">
+                <!-- Title & Description Card -->
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                    <div class="h-3 transition-colors" :style="'background:' + accentColor"></div>
+
+                    <!-- Banner Header Preview & Quick Upload -->
+                    <div class="relative bg-slate-100 border-b border-slate-200">
+                        <template x-if="bannerPreview">
+                            <img :src="bannerPreview" alt="Banner Formulir" class="w-full h-44 object-cover">
+                        </template>
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-slate-50/90">
+                            <span class="text-xs font-semibold text-slate-600" x-text="bannerPreview ? 'Banner header terpasang' : 'Belum ada banner header (opsional)'"></span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" @click="$refs.bannerInput.click()"
+                                    class="px-3 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                                    <span x-text="bannerPreview ? 'Ganti Banner' : '+ Tambah Banner'"></span>
+                                </button>
+                                <button type="button" x-show="bannerPreview" x-cloak @click="clearBanner()"
+                                    class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-xs font-bold text-red-700 cursor-pointer">
+                                    Hapus
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="p-6 space-y-3">
+                        <input type="text" name="title" value="{{ old('title', $form->title) }}" required
+                            placeholder="Judul Formulir Tanpa Judul"
+                            class="w-full text-2xl font-extrabold text-slate-900 border-0 border-b border-slate-200 focus:border-[#002F49] focus:outline-none pb-2 bg-transparent">
+                        @error('title') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
+
+                        <textarea name="description" rows="2" placeholder="Deskripsi formulir (opsional)..."
+                            class="w-full text-sm text-slate-600 border-0 border-b border-slate-100 focus:border-slate-300 focus:outline-none bg-transparent resize-none">{{ old('description', $form->description) }}</textarea>
+                    </div>
+                </div>
+
+                <!-- Question Cards -->
+                <template x-for="(field, index) in fields" :key="field._key">
+                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 transition"
+                        :style="'border-left: 4px solid ' + accentColor">
+                        <div class="flex flex-col md:flex-row gap-3">
+                            <div class="flex-1">
+                                <input type="text" x-model="field.label" required
+                                    :placeholder="'Pertanyaan #' + (index + 1)"
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-slate-900">
+                            </div>
+                            <div class="w-full md:w-52">
+                                <select x-model="field.type" @change="onTypeChange(field)"
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-slate-50 font-semibold text-slate-700">
+                                    <template x-for="(typeLabel, typeKey) in fieldTypes" :key="typeKey">
+                                        <option :value="typeKey" x-text="typeLabel"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </div>
+
+                        <input type="text" x-model="field.description" placeholder="Keterangan / petunjuk pengisian (opsional)"
+                            class="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-600">
+
+                        <!-- Visual Field Preview / Options Editor -->
+                        <template x-if="['radio', 'checkbox', 'select'].includes(field.type)">
+                            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                                <template x-for="(opt, optIndex) in field.options" :key="optIndex">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="w-4 h-4 shrink-0 border border-slate-400 flex items-center justify-center text-[10px] text-slate-400"
+                                            :class="field.type === 'radio' ? 'rounded-full' : (field.type === 'checkbox' ? 'rounded' : 'border-0 font-mono')"
+                                            x-text="field.type === 'select' ? (optIndex + 1) + '.' : ''"></span>
+                                        <input type="text" x-model="field.options[optIndex]" placeholder="Tulis opsi..."
+                                            class="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
+                                        <button type="button" @click="removeOption(field, optIndex)"
+                                            class="px-2 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">✕</button>
+                                    </div>
+                                </template>
+                                <button type="button" @click="addOption(field)"
+                                    class="mt-1 px-3 py-1.5 rounded-lg border border-dashed border-slate-400 text-slate-700 hover:bg-white text-xs font-bold cursor-pointer">
+                                    + Tambah Opsi
+                                </button>
+                            </div>
+                        </template>
+
+                        <template x-if="field.type === 'short_text' || field.type === 'email' || field.type === 'number'">
+                            <div class="border-b border-dashed border-slate-300 pb-1.5 text-xs text-slate-400 w-2/3">
+                                Teks jawaban singkat...
+                            </div>
+                        </template>
+
+                        <template x-if="field.type === 'long_text'">
+                            <div class="border-b border-dashed border-slate-300 pb-3 text-xs text-slate-400">
+                                Teks jawaban panjang (paragraf)...
+                            </div>
+                        </template>
+
+                        <template x-if="field.type === 'date'">
+                            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-dashed border-slate-300 text-xs text-slate-400">
+                                dd / mm / yyyy
+                            </div>
+                        </template>
+
+                        <template x-if="field.type === 'file'">
+                            <div class="rounded-xl bg-sky-50 border border-dashed border-sky-300 px-4 py-2.5 text-xs text-sky-800">
+                                Responden mengunggah file (PDF, gambar, dokumen) maksimal <strong>5 MB</strong>.
+                            </div>
+                        </template>
+
+                        <!-- Card Action Bar -->
+                        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                                <input type="checkbox" x-model="field.is_required" class="rounded border-slate-300 text-[#910E19]">
+                                <span>Wajib Diisi</span>
+                            </label>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" @click="moveUp(index)" :disabled="index === 0"
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-bold cursor-pointer">↑</button>
+                                <button type="button" @click="moveDown(index)" :disabled="index === fields.length - 1"
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-bold cursor-pointer">↓</button>
+                                <button type="button" @click="duplicateField(index)"
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Duplikat</button>
+                                <button type="button" @click="removeField(index)" :disabled="fields.length <= 1"
+                                    class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 disabled:opacity-40 text-red-700 text-xs font-bold cursor-pointer">Hapus</button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <div class="flex items-center justify-between pt-2">
+                    <button type="button" @click="addField()"
+                        class="px-5 py-2.5 rounded-xl border-2 border-dashed border-[#002F49] text-[#002F49] hover:bg-[#002F49] hover:text-white text-sm font-bold cursor-pointer transition">
+                        + Tambah Pertanyaan
+                    </button>
+                    <button type="submit"
+                        class="px-6 py-2.5 rounded-xl text-white text-sm font-bold cursor-pointer shadow-sm transition"
+                        :style="'background:' + accentColor">
+                        Simpan Formulir
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAB 2: PENGATURAN -->
+            <div x-show="activeTab === 'settings'" x-cloak class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+                <h3 class="text-base font-extrabold text-[#002F49]">Pengaturan Formulir &amp; Tampilan</h3>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Tautkan ke Program Kerja (Opsional)</label>
+                        <select name="proker_id" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                            <option value="">-- Formulir Mandiri (Tanpa Proker) --</option>
+                            @foreach ($prokers as $proker)
+                                <option value="{{ $proker->id }}" @selected((string) old('proker_id', $form->proker_id) === (string) $proker->id)>
+                                    {{ $proker->name }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Custom Link Slug</label>
+                        <div class="flex rounded-xl border border-slate-300 overflow-hidden bg-white">
+                            <span class="px-3 py-2.5 bg-slate-100 text-slate-600 text-xs font-mono flex items-center border-r border-slate-300 shrink-0">
+                                {{ rtrim(url('/f'), '/') }}/
+                            </span>
+                            <input type="text" name="slug" value="{{ old('slug', $form->slug) }}"
+                                placeholder="otomatis-dari-judul"
+                                class="w-full px-3 py-2.5 text-sm font-mono focus:outline-none">
+                        </div>
+                        @error('slug') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <!-- Accent Color & Banner -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-2">Warna Tema Aksen</label>
+                        <input type="hidden" name="accent_color" :value="accentColor">
+                        <div class="flex flex-wrap items-center gap-2">
+                            @foreach ($accentColors as $hex => $label)
+                                <button type="button" @click="accentColor = '{{ $hex }}'" title="{{ $label }}"
+                                    class="w-8 h-8 rounded-full border-2 transition cursor-pointer"
+                                    :class="accentColor === '{{ $hex }}' ? 'border-slate-900 scale-110' : 'border-transparent'"
+                                    style="background: {{ $hex }}"></button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Banner Header (Opsional, maks 5MB)</label>
+                        <label class="flex items-center gap-3 w-full rounded-xl border border-slate-300 bg-slate-50 hover:border-[#002F49] px-3 py-2 cursor-pointer transition">
+                            <span class="px-3 py-1.5 rounded-lg bg-[#002F49] text-white text-xs font-bold shrink-0">Pilih Banner</span>
+                            <span class="text-xs text-slate-600 truncate" x-text="bannerFileName || (bannerPreview ? 'Banner terpasang' : 'Belum ada file dipilih')"></span>
+                            <input x-ref="bannerInput" type="file" name="banner_image" accept="image/*"
+                                @change="onBannerSelected($event)" class="hidden">
+                        </label>
+                        <input type="hidden" name="remove_banner" :value="removeBanner ? '1' : '0'">
+                    </div>
+                </div>
+
+                <!-- Schedule & Quota -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Jadwal Buka (WIB)</label>
+                        <input type="datetime-local" name="opens_at"
+                            value="{{ old('opens_at', $form->opens_at?->format('Y-m-d\TH:i')) }}"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Jadwal Tutup (WIB)</label>
+                        <input type="datetime-local" name="closes_at"
+                            value="{{ old('closes_at', $form->closes_at?->format('Y-m-d\TH:i')) }}"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Kuota Maksimal Responden</label>
+                        <input type="number" name="max_responses" min="1"
+                            value="{{ old('max_responses', $form->max_responses) }}"
+                            placeholder="Kosong = tanpa batas"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    </div>
+                </div>
+
+                <!-- Google Sheets Webhook Sync -->
+                <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
+                    <label class="block text-xs font-bold text-emerald-900">
+                        Integrasi Google Sheets Auto-Sync (Webhook Apps Script - Opsional)
+                    </label>
+                    <input type="url" name="google_sheet_webhook_url"
+                        value="{{ old('google_sheet_webhook_url', $form->google_sheet_webhook_url) }}"
+                        placeholder="https://script.google.com/macros/s/.../exec"
+                        class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-sm font-mono">
+                    <p class="text-[11px] text-emerald-800">
+                        Jika diisi, setiap jawaban responden otomatis dikirim (POST JSON) ke Google Sheets Anda secara real-time.
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Pesan Konfirmasi Setelah Submit</label>
+                    <textarea name="success_message" rows="2"
+                        placeholder="Terima kasih! Jawaban Anda telah berhasil dikirim."
+                        class="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm">{{ old('success_message', $form->success_message) }}</textarea>
+                </div>
+
+                <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                        <input type="checkbox" name="is_active" value="1"
+                            @checked(old('is_active', $form->exists ? $form->is_active : true))
+                            class="rounded border-slate-300 text-[#910E19]">
+                        <span>Terima Jawaban (Formulir Aktif)</span>
+                    </label>
+                    <button type="submit"
+                        class="px-6 py-2.5 rounded-xl text-white text-sm font-bold cursor-pointer"
+                        :style="'background:' + accentColor">
+                        Simpan Pengaturan
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    @push('scripts')
+        <script>
+            function formBuilder(initialFields, fieldTypes, initialAccent, initialBanner) {
+                let uid = 1;
+                const normalize = (f) => ({
+                    _key: uid++,
+                    id: f.id ?? null,
+                    label: f.label ?? '',
+                    description: f.description ?? '',
+                    type: f.type ?? 'short_text',
+                    options: Array.isArray(f.options) && f.options.length ? [...f.options] : ['Pilihan 1', 'Pilihan 2'],
+                    is_required: Boolean(f.is_required),
+                });
+
+                return {
+                    activeTab: 'questions',
+                    accentColor: initialAccent || '#910E19',
+                    bannerPreview: initialBanner || '',
+                    bannerFileName: '',
+                    removeBanner: false,
+                    fieldTypes,
+                    fields: (initialFields && initialFields.length ? initialFields : [{}]).map(normalize),
+
+                    onBannerSelected(event) {
+                        const file = event.target.files[0];
+                        if (file) {
+                            this.bannerPreview = URL.createObjectURL(file);
+                            this.bannerFileName = file.name;
+                            this.removeBanner = false;
+                        }
+                    },
+                    clearBanner() {
+                        this.bannerPreview = '';
+                        this.bannerFileName = '';
+                        this.removeBanner = true;
+                        if (this.$refs.bannerInput) this.$refs.bannerInput.value = '';
+                    },
+
+                    addField() {
+                        this.fields.push(normalize({ label: '', type: 'short_text', is_required: false }));
+                    },
+                    duplicateField(index) {
+                        const copy = { ...this.fields[index], id: null };
+                        this.fields.splice(index + 1, 0, normalize(copy));
+                    },
+                    removeField(index) {
+                        if (this.fields.length > 1) this.fields.splice(index, 1);
+                    },
+                    moveUp(index) {
+                        if (index > 0) {
+                            const item = this.fields.splice(index, 1)[0];
+                            this.fields.splice(index - 1, 0, item);
+                        }
+                    },
+                    moveDown(index) {
+                        if (index < this.fields.length - 1) {
+                            const item = this.fields.splice(index, 1)[0];
+                            this.fields.splice(index + 1, 0, item);
+                        }
+                    },
+                    onTypeChange(field) {
+                        if (['radio', 'checkbox', 'select'].includes(field.type) && (!field.options || !field.options.length)) {
+                            field.options = ['Pilihan 1', 'Pilihan 2'];
+                        }
+                    },
+                    addOption(field) {
+                        field.options.push('Pilihan ' + (field.options.length + 1));
+                    },
+                    removeOption(field, optIndex) {
+                        if (field.options.length > 1) field.options.splice(optIndex, 1);
+                    },
+                    syncJson() {
+                        this.$refs.fieldsJson.value = JSON.stringify(this.fields.map(f => ({
+                            id: f.id,
+                            label: f.label,
+                            description: f.description,
+                            type: f.type,
+                            options: ['radio', 'checkbox', 'select'].includes(f.type) ? f.options : [],
+                            is_required: f.is_required,
+                        })));
+                    },
+                };
+            }
+        </script>
+    @endpush
+</x-dashboard.layout>

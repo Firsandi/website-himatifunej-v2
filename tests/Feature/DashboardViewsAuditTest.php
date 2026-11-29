@@ -1,0 +1,79 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
+
+class DashboardViewsAuditTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    public function test_fixed_admin_dashboard_views_render_non_empty_html(): void
+    {
+        $admin = User::query()->create([
+            'name' => 'Admin Audit',
+            'email' => 'admin.audit@example.com',
+            'password' => Hash::make('password'),
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.users.index'))
+            ->assertOk()
+            ->assertSee('Manajemen Keanggotaan')
+            ->assertSee('Export CSV');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.prokers.index'))
+            ->assertOk()
+            ->assertSee('Manajemen Program Kerja');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.divisions.create'))
+            ->assertOk()
+            ->assertSee('Tambah Divisi')
+            ->assertSee('Simpan Divisi');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.periods.create'))
+            ->assertOk()
+            ->assertSee('Tambah Periode')
+            ->assertSee('Nama Periode');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.posts.create'))
+            ->assertOk()
+            ->assertSee('post-import-panel')
+            ->assertSee('btn-import-gdocs')
+            ->assertSee('docx-dropzone');
+    }
+
+    public function test_pengurus_dashboard_renders_non_empty_html(): void
+    {
+        $pengurus = User::query()->create([
+            'name' => 'Pengurus Audit',
+            'email' => 'pengurus.audit@example.com',
+            'password' => Hash::make('password'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($pengurus)
+            ->get(route('dashboard.pengurus.index'))
+            ->assertOk()
+            ->assertSee('Dashboard Pengurus')
+            ->assertSee('Pengurus Audit')
+            ->assertSee('Program Kerja Terkait');
+    }
+}

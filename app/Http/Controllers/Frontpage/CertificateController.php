@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers\Frontpage;
+
+use App\Http\Controllers\Controller;
+use App\Mail\CertificateMail;
+use App\Models\Certificate;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\View\View;
+
+class CertificateController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $query = trim((string) $request->query('q', ''));
+        $certificates = collect();
+
+        if (mb_strlen($query) >= 3) {
+            $certificates = Certificate::query()
+                ->with('proker:id,name')
+                ->where(function ($q) use ($query): void {
+                    $q->where('nim', 'like', "%{$query}%")
+                        ->orWhere('recipient_name', 'like', "%{$query}%");
+                })
+                ->latest('issued_at')
+                ->latest('id')
+                ->limit(30)
+                ->get();
+        }
+
+        return view('frontpage.modules.certificates', compact('query', 'certificates'));
+    }
+
+    public function sendEmail(Request $request, Certificate $certificate): RedirectResponse
+    {
+        if ($request->filled('website_hp')) {
+            return redirect()->back()->with('error', 'Permintaan ditolak oleh sistem anti-spam.');
+        }
+
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+        ], [
+            'email.required' => 'Alamat email tujuan wajib diisi.',
+            'email.email' => 'Format alamat email tidak valid.',
+        ]);
+
+        try {
+            Mail::to($validated['email'])->send(new CertificateMail($certificate));
+
+            return redirect()->back()->with(
+                'success',
+                "E-Sertifikat \"{$certificate->title}\" berhasil dikirim ke {$validated['email']}."
+            );
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->with(
+                'error',
+                'Gagal mengirim email sertifikat. Silakan coba lagi atau hubungi panitia HIMATIF.'
+            );
+        }
+    }
+}

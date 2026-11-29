@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserRole;
 use App\Http\Middleware\CheckVotingPeriod;
 use App\Http\Middleware\EnsureUserHasRole;
 use Illuminate\Foundation\Application;
@@ -18,6 +19,13 @@ return Application::configure(basePath: dirname(__DIR__))
             'voting.period' => CheckVotingPeriod::class,
             'role' => EnsureUserHasRole::class,
         ]);
+
+        $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->redirectUsersTo(function (Request $request): string {
+            return $request->user()?->role === UserRole::Admin
+                ? route('dashboard.admin.index')
+                : route('dashboard.pengurus.index');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashboard\Admin\AlumniReviewController as AdminAlumniReviewController;
 use App\Http\Controllers\Dashboard\Admin\CategoryController as AdminCategoryController;
+use App\Http\Controllers\Dashboard\Admin\CertificateController as AdminCertificateController;
+use App\Http\Controllers\Dashboard\Admin\CustomFormController as AdminCustomFormController;
 use App\Http\Controllers\Dashboard\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Dashboard\Admin\DivisionController as AdminDivisionController;
 use App\Http\Controllers\Dashboard\Admin\ElectionCandidateController as AdminElectionCandidateController;
@@ -14,69 +16,29 @@ use App\Http\Controllers\Dashboard\Admin\NimRecordController as AdminNimRecordCo
 use App\Http\Controllers\Dashboard\Admin\PeriodController as AdminPeriodController;
 use App\Http\Controllers\Dashboard\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Dashboard\Admin\ProkerController as AdminProkerController;
+use App\Http\Controllers\Dashboard\Admin\ShortUrlController as AdminShortUrlController;
 use App\Http\Controllers\Dashboard\Admin\SiteSettingController as AdminSiteSettingController;
 use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Dashboard\Pengurus\DashboardController as PengurusDashboardController;
 use App\Http\Controllers\Dashboard\Pengurus\ProkerController as PengurusProkerController;
 use App\Http\Controllers\Frontpage\BeritaController;
+use App\Http\Controllers\Frontpage\CertificateController as FrontpageCertificateController;
 use App\Http\Controllers\Frontpage\HomeController;
 use App\Http\Controllers\Frontpage\IthingsController;
 use App\Http\Controllers\Frontpage\NimCheckerController;
 use App\Http\Controllers\Frontpage\PemiluController;
 use App\Http\Controllers\Frontpage\PengurusController;
 use App\Http\Controllers\Frontpage\ProkerController;
+use App\Http\Controllers\Frontpage\PublicFormController;
+use App\Http\Controllers\Frontpage\ShortUrlRedirectController;
 use Illuminate\Support\Facades\Route;
 
 // Auth Routes
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
-});
-Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
-
-// Admin Dashboard Routes
-Route::middleware(['auth', 'role:admin'])
-    ->prefix('dashboard/admin')
-    ->name('dashboard.admin.')
-    ->group(function (): void {
-        Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
-
-        Route::resource('periods', AdminPeriodController::class)->except(['show']);
-        Route::post('periods/{period}/activate', [AdminPeriodController::class, 'activate'])->name('periods.activate');
-
-        Route::resource('divisions', AdminDivisionController::class)->except(['show']);
-
-        Route::get('users/export', [AdminUserController::class, 'exportCsv'])->name('users.export');
-        Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
-        Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
-
-        Route::post('prokers/{proker}/committee', [AdminProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
-        Route::delete('prokers/{proker}/committee/{prokerUser}', [AdminProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
-        Route::resource('prokers', AdminProkerController::class)->except(['show']);
-
-        Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
-
-        Route::post('posts/import-gdocs', [AdminPostController::class, 'importGoogleDocs'])->name('posts.import-gdocs');
-        Route::resource('posts', AdminPostController::class)->except(['show']);
-    });
-
-// Pengurus Dashboard Routes
-Route::middleware(['auth', 'role:pengurus'])
-    ->prefix('dashboard/pengurus')
-    ->name('dashboard.pengurus.')
-    ->group(function (): void {
-        Route::get('/', [PengurusDashboardController::class, 'index'])->name('index');
-        Route::get('prokers', [PengurusProkerController::class, 'index'])->name('prokers.index');
-        Route::get('prokers/{proker}/edit', [PengurusProkerController::class, 'edit'])->name('prokers.edit');
-        Route::put('prokers/{proker}', [PengurusProkerController::class, 'update'])->name('prokers.update');
-        Route::post('prokers/{proker}/committee', [PengurusProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
-        Route::delete('prokers/{proker}/committee/{prokerUser}', [PengurusProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
-    });
-
-// Auth Routes
-Route::middleware('guest')->group(function (): void {
-    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
-    Route::post('/login', [LoginController::class, 'login'])->name('login.attempt');
+    Route::post('/login', [LoginController::class, 'login'])
+        ->middleware('throttle:15,1')
+        ->name('login.attempt');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -142,6 +104,24 @@ Route::middleware(['auth', 'role:admin'])
         // Site Settings
         Route::get('site-settings', [AdminSiteSettingController::class, 'index'])->name('site-settings.index');
         Route::put('site-settings/{siteSetting}', [AdminSiteSettingController::class, 'update'])->name('site-settings.update');
+
+        // Short URL
+        Route::post('short-urls/{shortUrl}/toggle-status', [AdminShortUrlController::class, 'toggleStatus'])->name('short-urls.toggle-status');
+        Route::resource('short-urls', AdminShortUrlController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['short-urls' => 'shortUrl']);
+
+        // Formulir (GForm)
+        Route::get('forms/{customForm}/responses', [AdminCustomFormController::class, 'responses'])->name('forms.responses');
+        Route::get('forms/{customForm}/export', [AdminCustomFormController::class, 'exportResponses'])->name('forms.export');
+        Route::delete('forms/{customForm}/submissions/{submission}', [AdminCustomFormController::class, 'destroySubmission'])->name('forms.submissions.destroy');
+        Route::resource('forms', AdminCustomFormController::class)
+            ->except(['show'])
+            ->parameters(['forms' => 'customForm']);
+
+        // E-Sertifikat
+        Route::resource('certificates', AdminCertificateController::class)
+            ->only(['index', 'store', 'destroy']);
     });
 
 // Pengurus Dashboard Routes
@@ -181,6 +161,22 @@ Route::name('frontpage.')->group(function (): void {
     Route::middleware('voting.period')->group(function (): void {
         Route::get('/pemilu', [PemiluController::class, 'index'])->name('pemilu');
         Route::get('/pemilu/vote', [PemiluController::class, 'voteForm'])->name('pemilu.vote');
-        Route::post('/pemilu/vote/submit', [PemiluController::class, 'submitVote'])->name('pemilu.submitVote');
+        Route::post('/pemilu/vote/submit', [PemiluController::class, 'submitVote'])
+            ->middleware('throttle:10,1')
+            ->name('pemilu.submitVote');
     });
+
+    Route::get('/s/{code}', ShortUrlRedirectController::class)
+        ->where('code', '[A-Za-z0-9_-]+')
+        ->name('short-url.redirect');
+
+    Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('forms.show');
+    Route::post('/f/{slug}', [PublicFormController::class, 'submit'])
+        ->middleware('throttle:10,1')
+        ->name('forms.submit');
+
+    Route::get('/sertifikat', [FrontpageCertificateController::class, 'index'])->name('certificates.index');
+    Route::post('/sertifikat/{certificate}/send-email', [FrontpageCertificateController::class, 'sendEmail'])
+        ->middleware('throttle:5,1')
+        ->name('certificates.send-email');
 });

@@ -64,6 +64,7 @@ class UserController extends Controller
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
             'photo' => ['nullable', 'image', 'max:2048'],
+            'profile_video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:15360'],
             'period_id' => ['nullable', 'exists:periods,id'],
             'division_id' => ['nullable', 'exists:divisions,id'],
             'position' => ['nullable', 'string', 'max:64'],
@@ -71,6 +72,10 @@ class UserController extends Controller
 
         $photoPath = $request->hasFile('photo')
             ? $request->file('photo')->store('users/photos', 'public')
+            : null;
+
+        $videoPath = $request->hasFile('profile_video')
+            ? $request->file('profile_video')->store('users/videos', 'public')
             : null;
 
         $user = User::query()->create([
@@ -83,6 +88,7 @@ class UserController extends Controller
             'instagram' => $validated['instagram'] ?? null,
             'linkedin' => $validated['linkedin'] ?? null,
             'photo' => $photoPath,
+            'profile_video' => $videoPath,
             'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -129,6 +135,7 @@ class UserController extends Controller
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
             'photo' => ['nullable', 'image', 'max:2048'],
+            'profile_video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:15360'],
             'period_id' => ['nullable', 'exists:periods,id'],
             'division_id' => ['nullable', 'exists:divisions,id'],
             'position' => ['nullable', 'string', 'max:64'],
@@ -142,6 +149,18 @@ class UserController extends Controller
             $photoPath = $request->file('photo')->store('users/photos', 'public');
         }
 
+        $videoPath = $user->profile_video;
+        if ($request->boolean('remove_profile_video') && $videoPath) {
+            Storage::disk('public')->delete($videoPath);
+            $videoPath = null;
+        }
+        if ($request->hasFile('profile_video')) {
+            if ($videoPath) {
+                Storage::disk('public')->delete($videoPath);
+            }
+            $videoPath = $request->file('profile_video')->store('users/videos', 'public');
+        }
+
         $data = [
             'name' => $validated['name'],
             'nim' => $validated['nim'] ?: null,
@@ -151,6 +170,7 @@ class UserController extends Controller
             'instagram' => $validated['instagram'] ?? null,
             'linkedin' => $validated['linkedin'] ?? null,
             'photo' => $photoPath,
+            'profile_video' => $videoPath,
             'is_active' => $request->boolean('is_active'),
         ];
 

@@ -1,0 +1,546 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\CustomForm;
+use App\Models\CustomFormField;
+use App\Models\CustomFormSubmission;
+use App\Models\Proker;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class CustomFormController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+        $prokerId = $request->query('proker_id');
+
+        $forms = CustomForm::query()
+            ->with('proker')
+            ->withCount(['fields', 'submissions'])
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('title', 'like', "%{$search}%")
+                        ->orWhere('slug', 'like', "%{$search}%");
+                });
+            })
+            ->when($prokerId, fn ($q) => $q->where('proker_id', (int) $prokerId))
+            ->latest('id')
+            ->paginate(12)
+            ->withQueryString();
+
+        $prokers = Proker::query()->orderBy('name')->get(['id', 'name']);
+
+        return view('dashboard.admin.forms.index', compact('forms', 'search', 'prokerId', 'prokers'));
+    }
+
+    public function create(Request $request): View
+    {
+        $template = (string) $request->query('template', 'blank');
+        $preset = $this->templatePreset($template);
+
+        return view('dashboard.admin.forms.builder', [
+            'form' => new CustomForm([
+                'proker_id' => $request->query('proker_id') ? (int) $request->query('proker_id') : null,
+                'title' => $preset['title'],
+                'description' => $preset['description'],
+                'accent_color' => $preset['accent_color'],
+                'is_active' => true,
+            ]),
+            'fieldTypes' => CustomFormField::TYPES,
+            'accentColors' => CustomForm::ACCENT_COLORS,
+            'prokers' => Proker::query()->orderBy('name')->get(['id', 'name']),
+            'initialFields' => $preset['fields'],
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $this->validateForm($request);
+
+        $slug = ! empty($validated['slug'])
+            ? Str::slug($validated['slug'])
+            : $this->generateUniqueSlug($validated['title']);
+
+        $bannerPath = $request->hasFile('banner_image')
+            ? $request->file('banner_image')->store('forms/banners', 'public')
+            : null;
+
+        $form = DB::transaction(function () use ($validated, $request, $slug, $bannerPath): CustomForm {
+            $form = CustomForm::query()->create([
+                'proker_id' => $validated['proker_id'] ?? null,
+                'title' => $validated['title'],
+                'slug' => $slug,
+                'description' => $validated['description'] ?? null,
+                'banner_image' => $bannerPath,
+                'accent_color' => $validated['accent_color'] ?? '#910E19',
+                'success_message' => $validated['success_message'] ?? null,
+                'is_active' => $request->boolean('is_active', true),
+                'opens_at' => $validated['opens_at'] ?? null,
+                'closes_at' => $validated['closes_at'] ?? null,
+                'max_responses' => $validated['max_responses'] ?? null,
+                'google_sheet_webhook_url' => $validated['google_sheet_webhook_url'] ?? null,
+                'created_by' => $request->user()?->id,
+            ]);
+
+            $this->syncFields($form, $validated['fields']);
+
+            return $form;
+        });
+
+        return redirect()->route('dashboard.admin.forms.edit', $form)->with([
+            'type' => 'success',
+            'message' => 'Formulir berhasil dibuat! Link publik: '.$form->publicUrl(),
+        ]);
+    }
+
+    public function edit(CustomForm $customForm): View
+    {
+        $customForm->load('fields')->loadCount('submissions');
+
+        $initialFields = $customForm->fields->map(fn (CustomFormField $field): array => [
+            'id' => $field->id,
+            'label' => $field->label,
+            'description' => $field->description ?? '',
+            'type' => $field->type,
+            'options' => $field->options ?? [],
+            'is_required' => (bool) $field->is_required,
+        ])->values()->all();
+
+        return view('dashboard.admin.forms.builder', [
+            'form' => $customForm,
+            'fieldTypes' => CustomFormField::TYPES,
+            'accentColors' => CustomForm::ACCENT_COLORS,
+            'prokers' => Proker::query()->orderBy('name')->get(['id', 'name']),
+            'initialFields' => $initialFields,
+        ]);
+    }
+
+    public function update(Request $request, CustomForm $customForm): RedirectResponse
+    {
+        $validated = $this->validateForm($request, $customForm);
+
+        $slug = ! empty($validated['slug'])
+            ? Str::slug($validated['slug'])
+            : $customForm->slug;
+
+        $bannerPath = $customForm->banner_image;
+        if ($request->boolean('remove_banner') && $bannerPath) {
+            Storage::disk('public')->delete($bannerPath);
+            $bannerPath = null;
+        }
+        if ($request->hasFile('banner_image')) {
+            if ($bannerPath) {
+                Storage::disk('public')->delete($bannerPath);
+            }
+            $bannerPath = $request->file('banner_image')->store('forms/banners', 'public');
+        }
+
+        DB::transaction(function () use ($customForm, $validated, $request, $slug, $bannerPath): void {
+            $customForm->update([
+                'proker_id' => $validated['proker_id'] ?? null,
+                'title' => $validated['title'],
+                'slug' => $slug,
+                'description' => $validated['description'] ?? null,
+                'banner_image' => $bannerPath,
+                'accent_color' => $validated['accent_color'] ?? '#910E19',
+                'success_message' => $validated['success_message'] ?? null,
+                'is_active' => $request->boolean('is_active'),
+                'opens_at' => $validated['opens_at'] ?? null,
+                'closes_at' => $validated['closes_at'] ?? null,
+                'max_responses' => $validated['max_responses'] ?? null,
+                'google_sheet_webhook_url' => $validated['google_sheet_webhook_url'] ?? null,
+            ]);
+
+            $this->syncFields($customForm, $validated['fields']);
+        });
+
+        return redirect()->route('dashboard.admin.forms.edit', $customForm)->with([
+            'type' => 'success',
+            'message' => 'Formulir berhasil diperbarui.',
+        ]);
+    }
+
+    public function responses(CustomForm $customForm): View
+    {
+        $customForm->load(['fields', 'proker']);
+        $submissions = $customForm->submissions()
+            ->with('answers')
+            ->paginate(20);
+
+        $allSubmissions = $customForm->submissions()->with('answers')->get();
+        $totalResponses = $allSubmissions->count();
+        $summary = [];
+
+        foreach ($customForm->fields as $field) {
+            if (! $field->hasOptions()) {
+                continue;
+            }
+
+            $counts = [];
+            foreach ($field->options ?? [] as $opt) {
+                $counts[$opt] = 0;
+            }
+
+            $answeredCount = 0;
+            foreach ($allSubmissions as $sub) {
+                $ans = $sub->answers->firstWhere('field_id', $field->id);
+                if (! $ans || $ans->value === null || $ans->value === '') {
+                    continue;
+                }
+
+                $answeredCount++;
+                if ($field->type === 'checkbox') {
+                    $decoded = json_decode($ans->value, true);
+                    if (is_array($decoded)) {
+                        foreach ($decoded as $val) {
+                            $counts[$val] = ($counts[$val] ?? 0) + 1;
+                        }
+                    }
+                } else {
+                    $counts[$ans->value] = ($counts[$ans->value] ?? 0) + 1;
+                }
+            }
+
+            $summary[] = [
+                'label' => $field->label,
+                'type' => CustomFormField::TYPES[$field->type] ?? $field->type,
+                'answered' => $answeredCount,
+                'counts' => $counts,
+            ];
+        }
+
+        $tsvLines = [];
+        $tsvHeader = ['No', 'Waktu Submit (WIB)'];
+        foreach ($customForm->fields as $field) {
+            $tsvHeader[] = str_replace(["\t", "\r", "\n"], ' ', $field->label);
+        }
+        $tsvLines[] = implode("\t", $tsvHeader);
+
+        foreach ($allSubmissions as $idx => $sub) {
+            $answersByField = $sub->answers->keyBy('field_id');
+            $cols = [
+                (string) ($idx + 1),
+                $sub->submitted_at?->format('Y-m-d H:i:s') ?? '-',
+            ];
+            foreach ($customForm->fields as $field) {
+                $ans = $answersByField->get($field->id);
+                $val = $ans ? $ans->formattedValue() : '-';
+                $cols[] = $this->sanitizeSpreadsheetCell(str_replace(["\t", "\r", "\n"], ' ', $val));
+            }
+            $tsvLines[] = implode("\t", $cols);
+        }
+        $tsvPayload = implode("\n", $tsvLines);
+
+        return view('dashboard.admin.forms.responses', compact('customForm', 'submissions', 'summary', 'totalResponses', 'tsvPayload'));
+    }
+
+    public function exportResponses(Request $request, CustomForm $customForm): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'csv'));
+        $customForm->load('fields');
+        $fields = $customForm->fields;
+        $submissions = $customForm->submissions()->with('answers')->get();
+        $timestamp = now()->format('Ymd-His');
+
+        if ($format === 'json') {
+            $filename = "responden-{$customForm->slug}-{$timestamp}.json";
+            $payload = $submissions->map(function (CustomFormSubmission $submission) use ($fields): array {
+                $answersByField = $submission->answers->keyBy('field_id');
+                $row = ['submitted_at' => $submission->submitted_at?->toIso8601String()];
+                foreach ($fields as $field) {
+                    $ans = $answersByField->get($field->id);
+                    $row[$field->label] = $ans ? $ans->formattedValue() : null;
+                }
+
+                return $row;
+            })->values()->all();
+
+            return response()->streamDownload(function () use ($payload): void {
+                echo json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }, $filename, ['Content-Type' => 'application/json; charset=UTF-8']);
+        }
+
+        if ($format === 'excel') {
+            $filename = "responden-{$customForm->slug}-{$timestamp}.xls";
+
+            return response()->streamDownload(function () use ($customForm, $fields, $submissions): void {
+                echo "\xEF\xBB\xBF";
+                echo '<html><head><meta charset="UTF-8"></head><body>';
+                echo '<table border="1"><thead><tr style="background:#002F49;color:#ffffff;font-weight:bold;">';
+                echo '<th>No</th><th>Waktu Submit (WIB)</th>';
+                foreach ($fields as $field) {
+                    echo '<th>'.e($field->label).'</th>';
+                }
+                echo '</tr></thead><tbody>';
+                foreach ($submissions as $index => $submission) {
+                    $answersByField = $submission->answers->keyBy('field_id');
+                    echo '<tr>';
+                    echo '<td>'.($index + 1).'</td>';
+                    echo '<td>'.e($submission->submitted_at?->format('Y-m-d H:i:s') ?? '-').'</td>';
+                    foreach ($fields as $field) {
+                        $ans = $answersByField->get($field->id);
+                        echo '<td>'.e($this->sanitizeSpreadsheetCell($ans ? $ans->formattedValue() : '-')).'</td>';
+                    }
+                    echo '</tr>';
+                }
+                echo '</tbody></table></body></html>';
+            }, $filename, ['Content-Type' => 'application/vnd.ms-excel; charset=UTF-8']);
+        }
+
+        $filename = "responden-{$customForm->slug}-{$timestamp}.csv";
+
+        return response()->streamDownload(function () use ($fields, $submissions): void {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            $headers = ['No', 'Waktu Submit (WIB)'];
+            foreach ($fields as $field) {
+                $headers[] = $field->label;
+            }
+            fputcsv($handle, $headers);
+
+            foreach ($submissions as $index => $submission) {
+                $answersByField = $submission->answers->keyBy('field_id');
+                $row = [
+                    $index + 1,
+                    $submission->submitted_at?->format('Y-m-d H:i:s') ?? '-',
+                ];
+                foreach ($fields as $field) {
+                    $answer = $answersByField->get($field->id);
+                    $row[] = $this->sanitizeSpreadsheetCell($answer ? $answer->formattedValue() : '-');
+                }
+                fputcsv($handle, $row);
+            }
+
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function destroySubmission(CustomForm $customForm, CustomFormSubmission $submission): RedirectResponse
+    {
+        abort_unless($submission->custom_form_id === $customForm->id, 404);
+
+        foreach ($submission->answers as $answer) {
+            if ($answer->file_path) {
+                Storage::disk('public')->delete($answer->file_path);
+            }
+        }
+
+        $submission->delete();
+
+        return redirect()->route('dashboard.admin.forms.responses', $customForm)->with([
+            'type' => 'success',
+            'message' => 'Respon berhasil dihapus.',
+        ]);
+    }
+
+    public function destroy(CustomForm $customForm): RedirectResponse
+    {
+        if ($customForm->banner_image) {
+            Storage::disk('public')->delete($customForm->banner_image);
+        }
+
+        $customForm->delete();
+
+        return redirect()->route('dashboard.admin.forms.index')->with([
+            'type' => 'success',
+            'message' => 'Formulir berhasil dihapus.',
+        ]);
+    }
+
+    private function templatePreset(string $template): array
+    {
+        return match ($template) {
+            'event' => [
+                'title' => 'Pendaftaran Peserta Event HIMATIF',
+                'description' => 'Silakan lengkapi data diri di bawah ini untuk mendaftar kegiatan.',
+                'accent_color' => '#910E19',
+                'fields' => [
+                    ['id' => null, 'label' => 'Nama Lengkap', 'description' => '', 'type' => 'short_text', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'NIM', 'description' => 'Contoh: 232410101001', 'type' => 'short_text', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'Email Aktif', 'description' => '', 'type' => 'email', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'Angkatan', 'description' => '', 'type' => 'select', 'options' => ['2023', '2024', '2025', '2026'], 'is_required' => true],
+                    ['id' => null, 'label' => 'Upload Bukti Follow / KTM', 'description' => 'Format JPG/PNG/PDF maks 5MB', 'type' => 'file', 'options' => [], 'is_required' => true],
+                ],
+            ],
+            'oprek' => [
+                'title' => 'Open Recruitment Pengurus HIMATIF',
+                'description' => 'Formulir pendaftaran calon pengurus baru HIMATIF FASILKOM UNEJ.',
+                'accent_color' => '#002F49',
+                'fields' => [
+                    ['id' => null, 'label' => 'Nama Lengkap', 'description' => '', 'type' => 'short_text', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'NIM', 'description' => '', 'type' => 'short_text', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'Divisi Pilihan Utama', 'description' => '', 'type' => 'radio', 'options' => ['PSDM', 'LITBANG', 'HUMAS', 'MEDIATEK'], 'is_required' => true],
+                    ['id' => null, 'label' => 'Keahlian / Minat', 'description' => 'Boleh pilih lebih dari satu', 'type' => 'checkbox', 'options' => ['Web / Mobile Dev', 'Desain Grafis / UI UX', 'Public Speaking / MC', 'Konten & Media Sosial'], 'is_required' => false],
+                    ['id' => null, 'label' => 'Motivasi Bergabung', 'description' => '', 'type' => 'long_text', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'Upload CV / Portofolio (PDF)', 'description' => 'Maksimal 5MB', 'type' => 'file', 'options' => [], 'is_required' => true],
+                ],
+            ],
+            'survei' => [
+                'title' => 'Survei Kepuasan & Aspirasi Mahasiswa TI',
+                'description' => 'Bantu kami meningkatkan kualitas program kerja dan layanan HIMATIF.',
+                'accent_color' => '#0F766E',
+                'fields' => [
+                    ['id' => null, 'label' => 'Seberapa puas Anda dengan kegiatan HIMATIF?', 'description' => '', 'type' => 'radio', 'options' => ['Sangat Puas', 'Puas', 'Cukup', 'Kurang Puas'], 'is_required' => true],
+                    ['id' => null, 'label' => 'Topik Kegiatan yang Paling Diminati', 'description' => 'Pilih satu atau lebih', 'type' => 'checkbox', 'options' => ['Workshop Coding', 'UI/UX Design', 'Karir & Magang', 'Lomba / Hackathon'], 'is_required' => true],
+                    ['id' => null, 'label' => 'Saran & Masukan', 'description' => '', 'type' => 'long_text', 'options' => [], 'is_required' => false],
+                ],
+            ],
+            default => [
+                'title' => '',
+                'description' => '',
+                'accent_color' => '#910E19',
+                'fields' => [
+                    ['id' => null, 'label' => 'Nama Lengkap', 'description' => '', 'type' => 'short_text', 'options' => [], 'is_required' => true],
+                ],
+            ],
+        };
+    }
+
+    private function validateForm(Request $request, ?CustomForm $existing = null): array
+    {
+        $slugRule = [
+            'nullable',
+            'string',
+            'max:100',
+            'regex:/^[A-Za-z0-9_-]+$/',
+            Rule::unique('custom_forms', 'slug')->ignore($existing?->id),
+        ];
+
+        $validated = $request->validate([
+            'proker_id' => ['nullable', 'exists:prokers,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'slug' => $slugRule,
+            'description' => ['nullable', 'string'],
+            'banner_image' => ['nullable', 'image', 'max:5120'],
+            'accent_color' => ['nullable', 'string', 'regex:/^#[0-9A-Fa-f]{6}$/'],
+            'success_message' => ['nullable', 'string', 'max:1000'],
+            'opens_at' => ['nullable', 'date'],
+            'closes_at' => ['nullable', 'date', 'after_or_equal:opens_at'],
+            'max_responses' => ['nullable', 'integer', 'min:1'],
+            'google_sheet_webhook_url' => ['nullable', 'url', 'max:1000', 'regex:/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/i'],
+            'fields_json' => ['required', 'string'],
+        ], [
+            'title.required' => 'Judul formulir wajib diisi.',
+            'slug.regex' => 'Slug hanya boleh huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'slug.unique' => 'Slug formulir sudah digunakan.',
+            'banner_image.uploaded' => 'Banner gagal diunggah (ukuran file melebihi batas server). Gunakan gambar maks 5 MB.',
+            'banner_image.image' => 'Banner harus berupa file gambar (JPG, PNG, WebP).',
+            'banner_image.max' => 'Ukuran banner maksimal 5 MB.',
+            'closes_at.after_or_equal' => 'Waktu tutup tidak boleh sebelum waktu buka.',
+            'google_sheet_webhook_url.url' => 'URL Webhook Google Sheets harus berupa link valid.',
+            'google_sheet_webhook_url.regex' => 'URL Webhook harus berasal dari Google Apps Script (https://script.google.com/macros/s/.../exec).',
+        ]);
+
+        $decoded = json_decode($validated['fields_json'], true);
+        if (! is_array($decoded) || count($decoded) === 0) {
+            abort(422, 'Formulir minimal harus memiliki 1 pertanyaan.');
+        }
+
+        $validTypes = array_keys(CustomFormField::TYPES);
+        $cleanFields = [];
+
+        foreach ($decoded as $item) {
+            $label = trim((string) ($item['label'] ?? ''));
+            $type = (string) ($item['type'] ?? 'short_text');
+            if ($label === '' || ! in_array($type, $validTypes, true)) {
+                continue;
+            }
+
+            $options = [];
+            if (in_array($type, ['radio', 'checkbox', 'select'], true) && is_array($item['options'] ?? null)) {
+                $options = array_values(array_filter(array_map(
+                    fn ($opt) => trim((string) $opt),
+                    $item['options']
+                ), fn ($opt) => $opt !== ''));
+            }
+
+            $cleanFields[] = [
+                'id' => isset($item['id']) && is_numeric($item['id']) ? (int) $item['id'] : null,
+                'label' => $label,
+                'description' => trim((string) ($item['description'] ?? '')) ?: null,
+                'type' => $type,
+                'options' => ! empty($options) ? $options : null,
+                'is_required' => (bool) ($item['is_required'] ?? false),
+            ];
+        }
+
+        if (empty($cleanFields)) {
+            abort(422, 'Formulir minimal harus memiliki 1 pertanyaan dengan judul yang valid.');
+        }
+
+        $validated['fields'] = $cleanFields;
+
+        return $validated;
+    }
+
+    private function syncFields(CustomForm $form, array $fields): void
+    {
+        $keptIds = [];
+
+        foreach ($fields as $order => $fieldData) {
+            $existing = null;
+            if ($fieldData['id'] !== null) {
+                $existing = $form->fields()->where('id', $fieldData['id'])->first();
+            }
+
+            if ($existing) {
+                $existing->update([
+                    'label' => $fieldData['label'],
+                    'description' => $fieldData['description'],
+                    'type' => $fieldData['type'],
+                    'options' => $fieldData['options'],
+                    'is_required' => $fieldData['is_required'],
+                    'sort_order' => $order,
+                ]);
+                $keptIds[] = $existing->id;
+            } else {
+                $created = $form->fields()->create([
+                    'label' => $fieldData['label'],
+                    'description' => $fieldData['description'],
+                    'type' => $fieldData['type'],
+                    'options' => $fieldData['options'],
+                    'is_required' => $fieldData['is_required'],
+                    'sort_order' => $order,
+                ]);
+                $keptIds[] = $created->id;
+            }
+        }
+
+        $form->fields()->whereNotIn('id', $keptIds)->delete();
+    }
+
+    private function generateUniqueSlug(string $title): string
+    {
+        $base = Str::slug($title) ?: 'formulir';
+        $slug = $base;
+        $counter = 1;
+
+        while (CustomForm::query()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$counter++;
+        }
+
+        return $slug;
+    }
+
+    /**
+     * Neutralize spreadsheet formula injection (=, +, -, @) in exported cells.
+     */
+    private function sanitizeSpreadsheetCell(string $value): string
+    {
+        if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'".$value;
+        }
+
+        return $value;
+    }
+}
