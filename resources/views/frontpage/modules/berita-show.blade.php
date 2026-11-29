@@ -1,0 +1,177 @@
+<x-frontpage.layout :title="$post->title" page-class="berita">
+    <div class="berita-header">
+        <div class="header-title-section opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+            <span class="berita-title">BERITA TERKINI</span>
+            <span class="berita-subtitle">TEKNOLOGI INFORMASI</span>
+        </div>
+
+        <div class="theme-card opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200" data-animate>
+            <h1 class="berita-show-title">{{ $post->title }}</h1>
+            <div class="berita-meta">
+                <span class="berita-date-header">{{ ($post->published_at ?? $post->created_at)?->diffForHumans() }}</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="berita-wrapper">
+        <div class="berita-content-section">
+            <div class="berita-content-grid">
+                <div class="berita-main-content">
+                    <div class="berita-article-card opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                        data-animate>
+                        <div class="berita-featured-image">
+                            @if ($post->photo)
+                                <img src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
+                                    class="article-image">
+                            @else
+                                <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                    alt="{{ $post->title }}" class="article-image">
+                            @endif
+                        </div>
+
+                        <div class="berita-article-content opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
+                            data-animate>
+                            @php
+                                $postBody = trim($post->body);
+                                $hasCkContentWrapper = preg_match('/^<div\b[^>]*class=(["\'])(?:(?!\1).)*\bck-content\b(?:(?!\1).)*\1[^>]*>/i', $postBody);
+                            @endphp
+                            <div class="article-body">
+                                {!! $hasCkContentWrapper ? $postBody : '<div class="ck-content">' . $postBody . '</div>' !!}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="berita-sidebar opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-300"
+                    data-animate>
+                    <div class="sidebar-card">
+                        <h3 class="sidebar-title">Berita Lainnya</h3>
+                        <div class="sidebar-posts">
+                            @foreach ($otherPosts as $otherPost)
+                                <div class="sidebar-post-item opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                                    data-animate>
+                                    <div class="sidebar-post-image">
+                                        @if ($otherPost->photo)
+                                            <img src="{{ asset('storage/' . $otherPost->photo) }}"
+                                                alt="{{ $otherPost->title }}">
+                                        @else
+                                            <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                                alt="{{ $otherPost->title }}">
+                                        @endif
+                                    </div>
+                                    <div class="sidebar-post-content">
+                                        <a href="{{ route('frontpage.berita.show', $otherPost->slug) }}"
+                                            class="sidebar-post-title">
+                                            {{ $otherPost->title }}
+                                        </a>
+                                        @php
+                                            $otherPostExcerpt = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />'], ' ', $otherPost->body)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                                        @endphp
+                                        <div class="sidebar-post-excerpt">
+                                            {{ Str::limit($otherPostExcerpt, 60) }}
+                                        </div>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        <div class="sidebar-link opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
+                            data-animate>
+                            <a href="{{ route('frontpage.berita') }}" class="view-all-link">
+                                Tampilkan Semua Berita →
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-image-section">
+            <div class="footer-image-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+                <div class="footer-image-wrapper">
+                    <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @push('styles')
+        @vite('resources/css/frontpage/ckeditor.css')
+        <style>
+            body.berita { background-color: #013049 !important; }
+            .berita-header {
+                background-color: #FEF9F1;
+                padding: 60px 20px 80px 20px;
+                text-align: center;
+                border-radius: 0 0 120px 120px;
+                width: 100%;
+                position: relative;
+            }
+            .berita-wrapper { background-color: #013049; min-height: 100vh; width: 100%; padding: 0 20px; }
+            .header-title-section {
+                display: flex; align-items: center; gap: 20px; margin: 0 auto 30px auto;
+                justify-content: flex-start; max-width: 1000px; flex-wrap: wrap;
+            }
+            .berita-title {
+                font-size: 1.8rem; font-weight: 700; color: white; background: #910E19;
+                padding: 15px 30px; border-radius: 50px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            }
+            .berita-subtitle { font-size: 1.8rem; color: #000000; font-weight: 900; }
+            .theme-card { max-width: 1000px; margin: 0 auto; text-align: left; }
+            .berita-show-title { font-size: 2.5rem; font-weight: 900; color: #013049; margin-bottom: 15px; line-height: 1.2; text-align: left; }
+            .berita-meta { display: flex; align-items: center; justify-content: flex-start; gap: 15px; margin-bottom: 10px; }
+            .berita-date-header { color: #013049; font-size: 0.95rem; font-weight: 500; }
+            .berita-content-section { padding: 60px 0; background-color: #013049; }
+            .berita-content-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 40px; max-width: 1400px; margin: 0 auto; }
+            .berita-featured-image { width: 100%; height: 400px; overflow: hidden; border-radius: 20px; margin-bottom: 30px; }
+            .article-image { width: 100%; height: 100%; object-fit: cover; }
+            .article-body { color: #FEF9F1; font-size: 1.1rem; line-height: 1.8; }
+            .article-body h1, .article-body h2, .article-body h3 { color: #FEF9F1; font-weight: 700; margin: 30px 0 20px 0; }
+            .article-body p { margin-bottom: 20px; color: #FEF9F1; }
+            .article-body a { color: #93c5fd; text-decoration: underline; }
+            .sidebar-title { color: #FEF9F1; font-size: 1.5rem; font-weight: 700; margin-bottom: 25px; text-align: center; }
+            .sidebar-posts { display: flex; flex-direction: column; gap: 20px; }
+            .sidebar-post-item { display: flex; gap: 15px; padding: 15px; background: #910E19; border-radius: 10px; transition: all 0.3s ease; }
+            .sidebar-post-item:hover { background: rgba(145, 14, 25, 0.8); }
+            .sidebar-post-image { width: 60px; height: 60px; flex-shrink: 0; border-radius: 8px; overflow: hidden; }
+            .sidebar-post-image img { width: 100%; height: 100%; object-fit: cover; }
+            .sidebar-post-content { flex: 1; }
+            .sidebar-post-title { color: #FEF9F1; font-weight: 600; font-size: 0.95rem; text-decoration: none; display: block; margin-bottom: 8px; line-height: 1.3; }
+            .sidebar-post-excerpt { color: rgba(254, 249, 241, 0.7); font-size: 0.85rem; line-height: 1.4; }
+            .sidebar-link { margin-top: 25px; text-align: center; }
+            .view-all-link {
+                color: #910E19; text-decoration: none; font-weight: 600; padding: 12px 25px;
+                background: #FEF9F1; border: 2px solid #FEF9F1; border-radius: 25px; display: inline-block; transition: all 0.3s ease;
+            }
+            .view-all-link:hover { background: rgba(254, 249, 241, 0.8); color: #910E19; }
+            .footer-image-section { width: 100%; text-align: center; margin: 48px 0 0 0; }
+            .footer-image-container {
+                background: #FEF9F1; width: 100vw; position: relative; left: 50%; right: 50%;
+                margin-left: -50vw; margin-right: -50vw; padding: 32px 0; display: flex; justify-content: center; align-items: center;
+            }
+            .footer-image-wrapper { width: 100%; text-align: center; position: relative; }
+            .footer-image { max-width: 1600px; width: 100%; height: auto; display: block; margin: 0 auto; position: absolute; top: -40px; left: 50%; transform: translateX(-50%); }
+            @media (max-width: 992px) {
+                .berita-content-grid { grid-template-columns: 1fr; }
+            }
+            @media (max-width: 768px) {
+                .footer-image-section { display: none; }
+                .berita-show-title { font-size: 1.8rem; }
+                .berita-featured-image { height: 240px; }
+            }
+        </style>
+    @endpush
+
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                setTimeout(() => {
+                    document.querySelectorAll('.berita-header [data-animate]').forEach((el) => {
+                        el.classList.remove('opacity-0', 'translate-y-8');
+                        el.classList.add('opacity-100', 'translate-y-0');
+                    });
+                }, 300);
+            });
+        </script>
+    @endpush
+</x-frontpage.layout>

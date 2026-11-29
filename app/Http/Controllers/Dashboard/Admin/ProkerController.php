@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Division;
+use App\Models\Period;
+use App\Models\Proker;
+use App\Models\ProkerDivision;
+use App\Models\ProkerUser;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class ProkerController extends Controller
+{
+    public function index(Request $request): View
+    {
+        $search = trim((string) $request->query('q', ''));
+
+        $prokers = Proker::query()
+            ->with(['division', 'period'])
+            ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
+            ->latest('id')
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('dashboard.admin.prokers.index', compact('prokers', 'search'));
+    }
+
+    public function create(): View
+    {
+        return view('dashboard.admin.prokers.form', [
+            'proker' => new Proker(['status' => true]),
+            'divisions' => Division::query()->whereNull('parent_id')->orderBy('sort_order')->get(),
+            'periods' => Period::query()->orderByDesc('slug')->get(),
+            'prokerDivisions' => collect(),
+            'users' => collect(),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'period_id' => ['nullable', 'exists:periods,id'],
+            'division_id' => ['nullable', 'exists:divisions,id'],
+            'description' => ['nullable', 'string'],
+            'logo' => ['nullable', 'image', 'max:2048'],
+            'link_registration' => ['nullable', 'string', 'max:500'],
+            'link_instagram' => ['nullable', 'string', 'max:500'],
+            'link_storage_document' => ['nullable', 'string', 'max:500'],
+            'link_storage_certificate' => ['nullable', 'string', 'max:500'],
+            'link_storage_pdd_documentation' => ['nullable', 'string', 'max:500'],
+            'link_contact_person' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $logoPath = $request->hasFile('logo')
+            ? $request->file('logo')->store('prokers', 'public')
+            : null;
+
+        $proker = Proker::query()->create([
+            'name' => $validated['name'],
+            'slug' => Str::slug($validated['name']).'-'.Str::lower(Str::random(4)),
+            'period_id' => $validated['period_id'] ?? null,
+            'division_id' => $validated['division_id'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'logo' => $logoPath,
+            'status' => $request->boolean('status', true),
+            'is_registration_open' => $request->boolean('is_registration_open'),
+            'is_timeline_open' => $request->boolean('is_timeline_open'),
+            'is_dokumentasi_open' => $request->boolean('is_dokumentasi_open'),
+            'link_registration' => $validated['link_registration'] ?? null,
+            'link_instagram' => $validated['link_instagram'] ?? null,
+            'link_storage_document' => $validated['link_storage_document'] ?? null,
+            'link_storage_certificate' => $validated['link_storage_certificate'] ?? null,
+            'link_storage_pdd_documentation' => $validated['link_storage_pdd_documentation'] ?? null,
+            'link_contact_person' => $validated['link_contact_person'] ?? null,
+        ]);
+
+        return redirect()->route('dashboard.admin.prokers.edit', $proker)->with([
+            'type' => 'success',
+            'message' => 'Program kerja berhasil ditambahkan.',
+        ]);
+    }
+
+    public function edit(Proker $proker): View
+    {
+        $proker->load('prokerUsers.prokerDivision', 'prokerUsers.user');
+
+        return view('dashboard.admin.prokers.form', [
+            'proker' => $proker,
+            'divisions' => Division::query()->whereNull('parent_id')->orderBy('sort_order')->get(),
+            'periods' => Period::query()->orderByDesc('slug')->get(),
+            'prokerDivisions' => ProkerDivision::query()->orderBy('sort_order')->get(),
+            'users' => User::query()->where('is_active', true)->orderBy('name')->get(),
+        ]);
+    }
+
+    public function update(Request $request, Proker $proker): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'period_id' => ['nullable', 'exists:periods,id'],
+            'division_id' => ['nullable', 'exists:divisions,id'],
+            'description' => ['nullable', 'string'],
+            'logo' => ['nullable', 'image', 'max:2048'],
+            'link_registration' => ['nullable', 'string', 'max:500'],
+            'link_instagram' => ['nullable', 'string', 'max:500'],
+            'link_storage_document' => ['nullable', 'string', 'max:500'],
+            'link_storage_certificate' => ['nullable', 'string', 'max:500'],
+            'link_storage_pdd_documentation' => ['nullable', 'string', 'max:500'],
+            'link_contact_person' => ['nullable', 'string', 'max:64'],
+            'timeline_titles' => ['nullable', 'array'],
+            'timeline_starts' => ['nullable', 'array'],
+            'timeline_ends' => ['nullable', 'array'],
+        ]);
+
+        $logoPath = $proker->logo;
+        if ($request->hasFile('logo')) {
+            if ($logoPath) {
+                Storage::disk('public')->delete($logoPath);
+            }
+            $logoPath = $request->file('logo')->store('prokers', 'public');
+        }
+
+        $timeline = [];
+        foreach ($request->input('timeline_titles', []) as $idx => $title) {
+            $title = trim((string) $title);
+            if ($title === '') {
+                continue;
+            }
+            $timeline[] = [
+                $title,
+                (string) ($request->input("timeline_starts.{$idx}") ?? ''),
+                (string) ($request->input("timeline_ends.{$idx}") ?? ''),
+            ];
+        }
+
+        $proker->update([
+            'name' => $validated['name'],
+            'period_id' => $validated['period_id'] ?? null,
+            'division_id' => $validated['division_id'] ?? null,
+            'description' => $validated['description'] ?? null,
+            'logo' => $logoPath,
+            'status' => $request->boolean('status'),
+            'is_registration_open' => $request->boolean('is_registration_open'),
+            'is_timeline_open' => $request->boolean('is_timeline_open'),
+            'is_dokumentasi_open' => $request->boolean('is_dokumentasi_open'),
+            'link_registration' => $validated['link_registration'] ?? null,
+            'link_instagram' => $validated['link_instagram'] ?? null,
+            'link_storage_document' => $validated['link_storage_document'] ?? null,
+            'link_storage_certificate' => $validated['link_storage_certificate'] ?? null,
+            'link_storage_pdd_documentation' => $validated['link_storage_pdd_documentation'] ?? null,
+            'link_contact_person' => $validated['link_contact_person'] ?? null,
+            'timeline' => $timeline !== [] ? $timeline : $proker->timeline,
+        ]);
+
+        return redirect()->route('dashboard.admin.prokers.edit', $proker)->with([
+            'type' => 'success',
+            'message' => 'Program kerja berhasil diperbarui.',
+        ]);
+    }
+
+    public function storeCommittee(Request $request, Proker $proker): RedirectResponse
+    {
+        $validated = $request->validate([
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'user_id' => ['nullable', 'exists:users,id'],
+            'name' => ['required', 'string', 'max:255'],
+            'nim' => ['required', 'string', 'max:32'],
+            'phone' => ['nullable', 'string', 'max:32'],
+            'note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $proker->prokerUsers()->create($validated);
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => 'Anggota panitia berhasil ditambahkan.',
+        ]);
+    }
+
+    public function destroyCommittee(Proker $proker, ProkerUser $prokerUser): RedirectResponse
+    {
+        if ($prokerUser->proker_id === $proker->id) {
+            $prokerUser->delete();
+        }
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => 'Anggota panitia berhasil dihapus.',
+        ]);
+    }
+
+    public function destroy(Proker $proker): RedirectResponse
+    {
+        $proker->delete();
+
+        return redirect()->route('dashboard.admin.prokers.index')->with([
+            'type' => 'success',
+            'message' => 'Program kerja berhasil dihapus.',
+        ]);
+    }
+}

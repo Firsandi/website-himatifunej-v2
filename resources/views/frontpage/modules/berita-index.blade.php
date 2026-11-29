@@ -1,0 +1,272 @@
+<x-frontpage.layout title="Berita" page-class="berita">
+    <!-- Header Section -->
+    <div class="berita-header">
+        <img src="{{ asset('img/bagian/3.png') }}"
+            class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
+            data-animate-left alt="">
+        <img src="{{ asset('img/bagian/4.png') }}"
+            class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
+            data-animate-right alt="">
+
+        <h1 class="berita-title opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>BERITA TERKINI</h1>
+        <p class="berita-subtitle opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200" data-animate>
+            TEKNOLOGI INFORMASI</p>
+        <div class="theme-card opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400" data-animate>
+            <p style="font-size: 1.2rem; line-height: 1.6; font-weight: 600;">
+                Dapatkan informasi terbaru seputar kegiatan, prestasi, dan perkembangan
+                Himpunan Mahasiswa Teknologi Informasi
+            </p>
+        </div>
+    </div>
+
+    <div class="berita-wrapper">
+        <!-- Search Section -->
+        <div class="search-section">
+            <form action="{{ route('frontpage.berita') }}" method="GET"
+                class="search-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+                <div class="search-input-wrapper">
+                    <input type="search" name="q" value="{{ $search }}" class="search-input"
+                        placeholder="Masukan Keyword Berita..." />
+                    <button type="submit" class="search-button" aria-label="Cari Berita"></button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Berita Cards Grid -->
+        <div class="berita-cards-section">
+            <div class="berita-cards-grid">
+                @forelse ($posts as $index => $post)
+                    <div class="berita-card opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                        style="transition-delay: {{ $index * 100 }}ms" data-animate>
+                        <a href="{{ route('frontpage.berita.show', $post->slug) }}" class="berita-card-link">
+                            <div class="berita-card-image">
+                                @if ($post->photo)
+                                    <img src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}" />
+                                @else
+                                    <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                        alt="{{ $post->title }}" />
+                                @endif
+                                @if ($post->category)
+                                    <div class="berita-category-badge">
+                                        {{ $post->category->name }}
+                                    </div>
+                                @endif
+                            </div>
+                            <div class="berita-card-content">
+                                <div class="berita-date">
+                                    {{ ($post->published_at ?? $post->created_at)?->diffForHumans() }}
+                                </div>
+                                <h3 class="berita-card-title">{{ $post->title }}</h3>
+                                @php
+                                    $excerpt = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace(['<br>', '<br/>', '<br />'], ' ', $post->body)), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+                                @endphp
+                                <p class="berita-card-excerpt">
+                                    {{ Str::limit($excerpt, 120) }}
+                                </p>
+                                <div class="read-more-btn">
+                                    Baca Selengkapnya →
+                                </div>
+                            </div>
+                        </a>
+                    </div>
+                @empty
+                    <div class="text-center text-[#FEF9F1] py-16">
+                        <p class="text-xl font-semibold">Belum ada berita ditemukan.</p>
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
+        <!-- Pagination Section -->
+        @if ($posts->lastPage() > 1)
+            <div class="pagination-section">
+                <div class="pagination-wrapper opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+                    @if (! $posts->onFirstPage())
+                        <a href="{{ $posts->url(1) }}" class="pagination-btn" aria-label="Halaman Pertama">«</a>
+                        <a href="{{ $posts->previousPageUrl() }}" class="pagination-btn" aria-label="Sebelumnya">‹</a>
+                    @endif
+
+                    <div class="page-info">
+                        {{ $posts->currentPage() }}/{{ $posts->lastPage() }}
+                    </div>
+
+                    @if ($posts->hasMorePages())
+                        <a href="{{ $posts->nextPageUrl() }}" class="pagination-btn" aria-label="Berikutnya">›</a>
+                        @if ($posts->lastPage() > 2)
+                            <a href="{{ $posts->url($posts->lastPage()) }}" class="pagination-btn" aria-label="Halaman Terakhir">»</a>
+                        @endif
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        <!-- Footer Image -->
+        <div class="footer-image-section">
+            <div class="footer-image-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+                <div class="footer-image-wrapper">
+                    <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    @push('styles')
+        <style>
+            body.berita { background-color: #013049 !important; }
+            .berita-header {
+                background-color: #FEF9F1;
+                padding: 60px 20px 80px 20px;
+                text-align: center;
+                border-radius: 0 0 120px 120px;
+                width: 100%;
+                position: relative;
+            }
+            .berita-wrapper {
+                background-color: #013049;
+                min-height: 100vh;
+                width: 100%;
+                padding: 0 20px;
+            }
+            .berita-title {
+                font-size: 3.5rem;
+                font-weight: 700;
+                color: white;
+                background: #910E19;
+                padding: 20px 40px;
+                border-radius: 50px;
+                display: inline-block;
+                margin: 0 0 30px;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            }
+            .berita-subtitle {
+                font-size: 3.5rem;
+                color: #000;
+                margin-bottom: 30px;
+                font-weight: 900;
+            }
+            .theme-card { max-width: 900px; margin: 0 auto; color: #000; font-weight: 600; }
+            .search-section { padding: 60px 0 40px 0; text-align: center; background-color: #013049; }
+            .search-container { max-width: 1000px; margin: 0 auto; width: 100%; }
+            .search-input-wrapper { display: flex; justify-content: center; align-items: center; width: 100%; position: relative; }
+            .search-input {
+                flex: 1;
+                padding: 10px 55px 10px 24px;
+                border: 3px solid #FEF9F1;
+                border-radius: 999px;
+                font-size: 1.1rem;
+                background: rgba(254, 249, 241, 0.05);
+                color: #FEF9F1;
+                outline: none;
+                text-align: left;
+                transition: border 0.2s;
+            }
+            .search-input::placeholder { color: #FEF9F1; font-size: 1.05rem; text-align: center; }
+            .search-input:focus::placeholder { opacity: 0; }
+            .search-input:focus { border-color: #910E19; }
+            .search-button {
+                position: absolute;
+                right: 10px;
+                top: 50%;
+                transform: translateY(-50%);
+                background: none;
+                border: none;
+                cursor: pointer;
+                width: 36px;
+                height: 36px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .search-button::before {
+                content: '';
+                display: inline-block;
+                width: 22px;
+                height: 22px;
+                background-image: url('data:image/svg+xml;utf8,<svg fill="none" stroke="%23FEF9F1" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>');
+                background-size: contain;
+                background-repeat: no-repeat;
+            }
+            .berita-cards-section { padding: 40px 0; background-color: #013049; }
+            .berita-cards-grid { display: flex; flex-wrap: wrap; gap: 30px; max-width: 1400px; margin: 0 auto; justify-content: center; }
+            .berita-card {
+                width: 350px;
+                flex: 0 0 350px;
+                background: #910E19;
+                border-radius: 20px;
+                overflow: hidden;
+                box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+                transition: all 0.3s ease;
+                position: relative;
+            }
+            .berita-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); }
+            .berita-card-link { display: block; text-decoration: none; color: inherit; height: 100%; }
+            .berita-card-image { position: relative; height: 250px; overflow: hidden; }
+            .berita-card-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+            .berita-card:hover .berita-card-image img { transform: scale(1.1); }
+            .berita-category-badge {
+                position: absolute;
+                top: 15px;
+                left: 15px;
+                background: #FEF9F1;
+                color: #910E19;
+                padding: 8px 16px;
+                border-radius: 20px;
+                font-size: 0.85rem;
+                font-weight: 600;
+                box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            }
+            .berita-card-content { padding: 25px; display: flex; flex-direction: column; height: calc(100% - 250px); }
+            .berita-date { color: rgba(254, 249, 241, 0.8); font-size: 0.9rem; margin-bottom: 10px; font-weight: 500; }
+            .berita-card-title { font-size: 1.3rem; font-weight: 700; color: #FEF9F1; margin-bottom: 15px; line-height: 1.4; }
+            .berita-card-excerpt { color: rgba(254, 249, 241, 0.9); line-height: 1.6; margin-bottom: 20px; flex-grow: 1; font-size: 0.95rem; }
+            .read-more-btn { color: #FEF9F1; font-weight: 600; font-size: 0.9rem; transition: all 0.3s ease; align-self: flex-start; }
+            .berita-card:hover .read-more-btn { color: rgba(254, 249, 241, 0.8); transform: translateX(5px); }
+            .pagination-section { text-align: center; padding: 60px 0; background-color: #013049; }
+            .pagination-wrapper { display: flex; align-items: center; justify-content: center; gap: 8px; }
+            .pagination-btn {
+                background: #910E19; color: #FEF9F1; width: 40px; height: 40px; border-radius: 6px;
+                font-size: 2.1rem; font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center;
+                text-decoration: none; transition: all 0.3s ease;
+            }
+            .pagination-btn:hover { background: rgba(145, 14, 25, 0.8); color: #FEF9F1; }
+            .page-info {
+                color: #FEF9F1; font-weight: 700; font-size: 1rem; background: #910E19;
+                height: 40px; min-width: 60px; display: flex; align-items: center; justify-content: center; border-radius: 6px;
+            }
+            .footer-image-section { width: 100%; text-align: center; margin: 48px 0 0 0; }
+            .footer-image-container {
+                background: #FEF9F1; width: 100vw; position: relative; left: 50%; right: 50%;
+                margin-left: -50vw; margin-right: -50vw; padding: 32px 0; display: flex; justify-content: center; align-items: center;
+            }
+            .footer-image-wrapper { width: 100%; text-align: center; position: relative; }
+            .footer-image { max-width: 1600px; width: 100%; height: auto; display: block; margin: 0 auto; position: absolute; top: -40px; left: 50%; transform: translateX(-50%); }
+            @media (max-width: 768px) {
+                .footer-image-section { display: none; }
+                .berita-title { font-size: 2.2rem; padding: 15px 30px; }
+                .berita-subtitle { font-size: 1.8rem; }
+                .berita-card { width: 100%; flex: 1 1 100%; max-width: 380px; }
+            }
+        </style>
+    @endpush
+
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                setTimeout(() => {
+                    document.querySelectorAll('.berita-header [data-animate]').forEach((el) => {
+                        el.classList.remove('opacity-0', 'translate-y-8');
+                        el.classList.add('opacity-100', 'translate-y-0');
+                    });
+                    document.querySelectorAll('.berita-header [data-animate-left]').forEach((el) => {
+                        el.classList.remove('opacity-0', '-translate-x-8');
+                        el.classList.add('opacity-100', 'translate-x-0');
+                    });
+                    document.querySelectorAll('.berita-header [data-animate-right]').forEach((el) => {
+                        el.classList.remove('opacity-0', 'translate-x-8');
+                        el.classList.add('opacity-100', 'translate-x-0');
+                    });
+                }, 300);
+            });
+        </script>
+    @endpush
+</x-frontpage.layout>

@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Election;
+use App\Models\ElectionCandidate;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+
+class ElectionCandidateController extends Controller
+{
+    public function store(Request $request, Election $election): RedirectResponse
+    {
+        $validated = $request->validate([
+            'nomor_urut' => ['required', 'integer', 'min:1'],
+            'nama' => ['required', 'string', 'max:255'],
+            'nim' => ['nullable', 'string', 'max:32'],
+            'photo' => ['nullable', 'image', 'max:2048'],
+            'visi' => ['nullable', 'string'],
+            'misi_text' => ['nullable', 'string'],
+        ]);
+
+        $photoPath = $request->hasFile('photo')
+            ? $request->file('photo')->store('pemilu/candidates', 'public')
+            : null;
+
+        $election->candidates()->create([
+            'nomor_urut' => (int) $validated['nomor_urut'],
+            'nama' => $validated['nama'],
+            'nim' => $validated['nim'] ?? null,
+            'photo' => $photoPath,
+            'visi' => $validated['visi'] ?? null,
+            'misi' => $this->parseMisi($validated['misi_text'] ?? ''),
+        ]);
+
+        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+            'type' => 'success',
+            'message' => 'Kandidat berhasil ditambahkan.',
+        ]);
+    }
+
+    public function update(Request $request, Election $election, ElectionCandidate $candidate): RedirectResponse
+    {
+        abort_unless($candidate->election_id === $election->id, 404);
+
+        $validated = $request->validate([
+            'nomor_urut' => ['required', 'integer', 'min:1'],
+            'nama' => ['required', 'string', 'max:255'],
+            'nim' => ['nullable', 'string', 'max:32'],
+            'photo' => ['nullable', 'image', 'max:2048'],
+            'visi' => ['nullable', 'string'],
+            'misi_text' => ['nullable', 'string'],
+        ]);
+
+        $photoPath = $candidate->photo;
+        if ($request->hasFile('photo')) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            $photoPath = $request->file('photo')->store('pemilu/candidates', 'public');
+        }
+
+        $candidate->update([
+            'nomor_urut' => (int) $validated['nomor_urut'],
+            'nama' => $validated['nama'],
+            'nim' => $validated['nim'] ?? null,
+            'photo' => $photoPath,
+            'visi' => $validated['visi'] ?? null,
+            'misi' => $this->parseMisi($validated['misi_text'] ?? ''),
+        ]);
+
+        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+            'type' => 'success',
+            'message' => 'Data kandidat berhasil diperbarui.',
+        ]);
+    }
+
+    public function destroy(Election $election, ElectionCandidate $candidate): RedirectResponse
+    {
+        abort_unless($candidate->election_id === $election->id, 404);
+
+        if ($candidate->photo) {
+            Storage::disk('public')->delete($candidate->photo);
+        }
+
+        $candidate->delete();
+
+        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+            'type' => 'success',
+            'message' => 'Kandidat berhasil dihapus.',
+        ]);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function parseMisi(string $misiText): array
+    {
+        return array_values(array_filter(
+            array_map('trim', preg_split('/\r\n|\r|\n/', $misiText) ?: []),
+            fn (string $line): bool => $line !== ''
+        ));
+    }
+}
