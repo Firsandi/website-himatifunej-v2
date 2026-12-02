@@ -1,5 +1,8 @@
 <x-dashboard.layout title="Pemilu HIMATIF" header="Manajemen Pemilu">
-    <x-dashboard.page-header description="Kelola jadwal kampanye, voting, pengumuman pemenang, kandidat, dan DPT/token mahasiswa TI Aktif.">
+    <x-dashboard.page-header
+        eyebrow="Demokrasi"
+        title="Manajemen Pemilu"
+        description="Kelola jadwal kampanye, voting, pengumuman pemenang, kandidat, dan DPT/token mahasiswa TI Aktif.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.elections.create') }}" class="dash-btn dash-btn-primary">
                 + Buat Pemilu Baru
@@ -7,7 +10,7 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="dash-table-wrap">
+    <div class="bg-white rounded-[28px] shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] overflow-hidden">
         <div class="overflow-x-auto">
             <table class="dash-table">
                 <thead class="dash-thead">
@@ -21,18 +24,18 @@
                         <th class="dash-th text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-[#F2ECE0]">
                     @forelse ($elections as $election)
                         <tr class="dash-tr">
-                            <td class="dash-td font-extrabold text-[#002F49]">{{ $election->year }}</td>
-                            <td class="dash-td text-slate-700 max-w-xs truncate">{{ $election->theme ?? '-' }}</td>
-                            <td class="dash-td text-xs text-slate-600">
+                            <td class="dash-td font-extrabold text-[#0B2538]">{{ $election->year }}</td>
+                            <td class="dash-td text-[#102332] max-w-xs truncate">{{ $election->theme ?? '-' }}</td>
+                            <td class="dash-td text-xs text-[#5F6368]">
                                 <div class="font-semibold">{{ $election->voting_start_at?->format('d M Y H:i') }}</div>
                                 <div class="text-slate-400">s/d {{ $election->voting_end_at?->format('d M Y H:i') }}</div>
                             </td>
-                            <td class="dash-td text-center font-bold text-slate-700">{{ $election->candidates_count }}</td>
+                            <td class="dash-td text-center font-bold text-[#102332]">{{ $election->candidates_count }}</td>
                             <td class="dash-td text-center">
-                                <span class="font-extrabold text-[#002F49]">{{ $election->ballots_count }}</span>
+                                <span class="font-extrabold text-[#0B2538]">{{ $election->ballots_count }}</span>
                                 <span class="text-slate-400">/ {{ $election->voters_count }}</span>
                             </td>
                             <td class="dash-td">
@@ -64,7 +67,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-10 text-center text-slate-500">Belum ada data pemilu.</td>
+                            <td colspan="7" class="px-5 py-10 text-center text-[#5F6368]">Belum ada data pemilu.</td>
                         </tr>
                     @endforelse
                 </tbody>

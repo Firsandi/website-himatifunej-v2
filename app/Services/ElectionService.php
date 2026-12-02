@@ -2,13 +2,20 @@
 
 namespace App\Services;
 
+use App\Enums\EmailStatus;
 use App\Enums\StudentStatus;
+use App\Enums\VotingMode;
+use App\Mail\PemiluTokenMail;
 use App\Models\Election;
 use App\Models\ElectionBallot;
 use App\Models\ElectionCandidate;
+use App\Models\ElectionKiosk;
 use App\Models\ElectionVoter;
 use App\Models\NimRecord;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
+use Throwable;
 
 class ElectionService
 {
@@ -130,8 +137,13 @@ class ElectionService
      * Record an anonymous ballot while marking the voter as having voted.
      * Returns null on success or an Indonesian error message on failure.
      */
-    public function submitVote(Election $election, string $nim, string $token, int $candidateId): ?string
-    {
+    public function submitVote(
+        Election $election,
+        string $nim,
+        string $token,
+        int $candidateId,
+        string $voteChannel = 'online',
+    ): ?string {
         $candidate = ElectionCandidate::query()
             ->where('election_id', $election->id)
             ->whereKey($candidateId)
@@ -141,7 +153,7 @@ class ElectionService
             return 'Kandidat yang Anda pilih tidak ditemukan, silahkan hubungi panitia bila ada kesalahan.';
         }
 
-        return DB::transaction(function () use ($election, $nim, $token, $candidate): ?string {
+        return DB::transaction(function () use ($election, $nim, $token, $candidate, $voteChannel): ?string {
             $voter = ElectionVoter::query()
                 ->where('election_id', $election->id)
                 ->where('nim', $nim)
@@ -163,6 +175,7 @@ class ElectionService
             $voter->update([
                 'has_voted' => true,
                 'voted_at' => now(),
+                'vote_channel' => $voteChannel,
             ]);
 
             ElectionBallot::query()->create([
@@ -172,5 +185,175 @@ class ElectionService
 
             return null;
         });
+    }
+
+    /**
+     * Record an anonymous ballot from an unlocked TPS kiosk booth.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function submitKioskVote(ElectionKiosk $kiosk, int $candidateId): array
+    {
+        $candidate = ElectionCandidate::query()
+            ->where('election_id', $kiosk->election_id)
+            ->whereKey($candidateId)
+            ->first();
+
+        if (! $candidate) {
+            return ['ok' => false, 'message' => 'Kandidat yang dipilih tidak valid.'];
+        }
+
+        return DB::transaction(function () use ($kiosk, $candidate): array {
+            $lockedKiosk = ElectionKiosk::query()->whereKey($kiosk->id)->lockForUpdate()->first();
+            if (! $lockedKiosk || ! $lockedKiosk->active_voter_id) {
+                return ['ok' => false, 'message' => 'Sesi bilik tidak aktif atau sudah berakhir. Silakan hubungi panitia di pintu.'];
+            }
+
+            if ($lockedKiosk->expires_at !== null && $lockedKiosk->expires_at->isPast()) {
+                $lockedKiosk->update([
+                    'active_voter_id' => null,
+                    'unlocked_at' => null,
+                    'expires_at' => null,
+                ]);
+
+                return ['ok' => false, 'message' => 'Waktu sesi bilik sudah habis. Silakan minta panitia mengaktifkan ulang bilik.'];
+            }
+
+            $voter = ElectionVoter::query()
+                ->where('election_id', $lockedKiosk->election_id)
+                ->whereKey($lockedKiosk->active_voter_id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $voter) {
+                $lockedKiosk->update([
+                    'active_voter_id' => null,
+                    'unlocked_at' => null,
+                    'expires_at' => null,
+                ]);
+
+                return ['ok' => false, 'message' => 'Data pemilih tidak ditemukan.'];
+            }
+
+            if ($voter->has_voted) {
+                $lockedKiosk->update([
+                    'active_voter_id' => null,
+                    'unlocked_at' => null,
+                    'expires_at' => null,
+                ]);
+
+                return ['ok' => false, 'message' => 'NIM ini sudah tercatat menggunakan hak pilihnya.'];
+            }
+
+            $voter->update([
+                'has_voted' => true,
+                'voted_at' => now(),
+                'vote_channel' => 'kiosk',
+            ]);
+
+            ElectionBallot::query()->create([
+                'election_id' => $lockedKiosk->election_id,
+                'candidate_id' => $candidate->id,
+            ]);
+
+            $lockedKiosk->update([
+                'active_voter_id' => null,
+                'unlocked_at' => null,
+                'expires_at' => null,
+                'last_voted_at' => now(),
+            ]);
+
+            return ['ok' => true, 'message' => 'Suara Anda berhasil dicatat. Terima kasih telah berpartisipasi!'];
+        });
+    }
+
+    /**
+     * Register or update a voter's preferred voting mode from an integrated public form.
+     */
+    public function registerVoterModeFromForm(Election $election, string $nim, VotingMode $mode): ?string
+    {
+        $nim = trim($nim);
+
+        return DB::transaction(function () use ($election, $nim, $mode): ?string {
+            $voter = ElectionVoter::query()
+                ->where('election_id', $election->id)
+                ->where('nim', $nim)
+                ->lockForUpdate()
+                ->first();
+
+            if ($voter) {
+                if ($voter->has_voted) {
+                    return "NIM {$nim} sudah menggunakan hak pilihnya sehingga metode memilih tidak dapat diubah.";
+                }
+
+                $voter->update([
+                    'voting_mode' => $mode,
+                ]);
+
+                return null;
+            }
+
+            $election->voters()->create([
+                'nim' => $nim,
+                'token' => $this->generateUniqueToken($election),
+                'voting_mode' => $mode,
+                'has_voted' => false,
+                'email_status' => EmailStatus::Pending,
+            ]);
+
+            return null;
+        });
+    }
+
+    /**
+     * Send token email to a batch of online-mode voters filtered by email status.
+     *
+     * @return array{sent: int, failed: int, blocked: int}
+     */
+    public function sendOnlineBatchByStatus(Election $election, EmailStatus $status): array
+    {
+        $sent = 0;
+        $failed = 0;
+        $blocked = 0;
+
+        $targets = $election->voters()
+            ->where('voting_mode', VotingMode::Online)
+            ->where('has_voted', false)
+            ->where('email_status', $status)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($targets as $voter) {
+            if ($this->validateEligibleTiVoter($voter->nim) !== null) {
+                $voter->update(['email_status' => EmailStatus::Failed]);
+                $blocked++;
+
+                continue;
+            }
+
+            try {
+                Mail::to($voter->nim.'@mail.unej.ac.id')->send(new PemiluTokenMail($election, $voter));
+                $voter->update(['email_status' => EmailStatus::Sent]);
+                $sent++;
+            } catch (Throwable) {
+                $voter->update(['email_status' => EmailStatus::Failed]);
+                $failed++;
+            }
+        }
+
+        return [
+            'sent' => $sent,
+            'failed' => $failed,
+            'blocked' => $blocked,
+        ];
+    }
+
+    public function generateUniqueToken(Election $election): string
+    {
+        do {
+            $token = Str::upper(Str::random(8));
+        } while ($election->voters()->where('token', $token)->exists());
+
+        return $token;
     }
 }

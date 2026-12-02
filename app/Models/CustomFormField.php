@@ -20,11 +20,18 @@ class CustomFormField extends Model
         'file' => 'Upload File',
     ];
 
+    public const ELECTION_ROLES = [
+        '' => 'Tidak Dipetakan',
+        'nim' => 'NIM Pemilih Pemilu',
+        'voting_mode' => 'Pilihan Mode (Online / Offline)',
+    ];
+
     protected $fillable = [
         'custom_form_id',
         'label',
         'description',
         'type',
+        'election_role',
         'options',
         'is_required',
         'sort_order',

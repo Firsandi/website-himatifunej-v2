@@ -19,6 +19,9 @@ class Election extends Model
         'announcement_end_at',
         'is_active',
         'show_results_publicly',
+        'auto_send_online_tokens',
+        'auto_tokens_dispatched_at',
+        'kiosk_pin',
     ];
 
     protected function casts(): array
@@ -31,6 +34,8 @@ class Election extends Model
             'announcement_end_at' => 'datetime',
             'is_active' => 'boolean',
             'show_results_publicly' => 'boolean',
+            'auto_send_online_tokens' => 'boolean',
+            'auto_tokens_dispatched_at' => 'datetime',
         ];
     }
 
@@ -57,6 +62,11 @@ class Election extends Model
     public function ballots(): HasMany
     {
         return $this->hasMany(ElectionBallot::class);
+    }
+
+    public function kiosks(): HasMany
+    {
+        return $this->hasMany(ElectionKiosk::class)->orderBy('id');
     }
 
     public function scopeActive(Builder $query): Builder

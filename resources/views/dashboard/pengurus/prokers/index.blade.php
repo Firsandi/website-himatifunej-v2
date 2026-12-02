@@ -1,5 +1,8 @@
 <x-dashboard.layout title="Proker Saya" header="Proker Saya">
-    <x-dashboard.page-header description="Daftar program kerja di divisi Anda atau yang mencantumkan Anda sebagai panitia." />
+    <x-dashboard.page-header
+        eyebrow="Pengurus"
+        title="Program Kerja Saya"
+        description="Daftar program kerja di divisi Anda atau yang mencantumkan Anda sebagai panitia." />
 
     <div class="dash-table-wrap">
         <div class="overflow-x-auto">
@@ -12,11 +15,11 @@
                         <th class="dash-th text-right">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-slate-100">
+                <tbody class="divide-y divide-[#F2ECE0]">
                     @forelse ($prokers as $proker)
                         <tr class="dash-tr">
-                            <td class="dash-td font-bold text-[#002F49]">{{ $proker->name }}</td>
-                            <td class="dash-td text-slate-600">{{ $proker->division?->name ?? '-' }}</td>
+                            <td class="dash-td font-bold text-[#0B2538]">{{ $proker->name }}</td>
+                            <td class="dash-td text-[#5F6368]">{{ $proker->division?->name ?? '-' }}</td>
                             <td class="dash-td">
                                 <span class="dash-badge {{ $proker->is_registration_open ? 'dash-badge-success' : 'dash-badge-neutral' }}">
                                     {{ $proker->is_registration_open ? 'Dibuka' : 'Tutup' }}
@@ -30,7 +33,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="4" class="px-5 py-10 text-center text-slate-500">Anda belum ditugaskan pada program kerja mana pun.</td>
+                            <td colspan="4" class="px-5 py-10 text-center text-[#5F6368]">Anda belum ditugaskan pada program kerja mana pun.</td>
                         </tr>
                     @endforelse
                 </tbody>

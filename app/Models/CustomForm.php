@@ -19,6 +19,7 @@ class CustomForm extends Model
 
     protected $fillable = [
         'proker_id',
+        'election_id',
         'title',
         'slug',
         'description',
@@ -46,6 +47,11 @@ class CustomForm extends Model
     public function proker(): BelongsTo
     {
         return $this->belongsTo(Proker::class);
+    }
+
+    public function election(): BelongsTo
+    {
+        return $this->belongsTo(Election::class);
     }
 
     public function fields(): HasMany

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Enums\EmailStatus;
+use App\Enums\VotingMode;
 use App\Http\Controllers\Controller;
 use App\Models\Election;
 use App\Services\ElectionService;
@@ -45,6 +46,8 @@ class ElectionController extends Controller
             'announcement_end_at' => ['nullable', 'date', 'after:announcement_at'],
             'is_active' => ['nullable', 'boolean'],
             'show_results_publicly' => ['nullable', 'boolean'],
+            'auto_send_online_tokens' => ['nullable', 'boolean'],
+            'kiosk_pin' => ['nullable', 'digits_between:4,12'],
         ]);
 
         $election = DB::transaction(function () use ($validated, $request): Election {
@@ -63,6 +66,8 @@ class ElectionController extends Controller
                 'announcement_end_at' => $validated['announcement_end_at'] ?? null,
                 'is_active' => $isActive,
                 'show_results_publicly' => $request->boolean('show_results_publicly'),
+                'auto_send_online_tokens' => $request->boolean('auto_send_online_tokens', true),
+                'kiosk_pin' => $validated['kiosk_pin'] ?? '1234',
             ]);
         });
 
@@ -82,10 +87,14 @@ class ElectionController extends Controller
         $totalBallots = $candidates->sum('ballots_count');
         $voterStats = [
             'total' => $election->voters()->count(),
+            'online' => $election->voters()->where('voting_mode', VotingMode::Online)->count(),
+            'offline' => $election->voters()->where('voting_mode', VotingMode::Offline)->count(),
             'voted' => $election->voters()->where('has_voted', true)->count(),
-            'pending_email' => $election->voters()->where('email_status', EmailStatus::Pending)->count(),
+            'voted_online' => $election->voters()->where('has_voted', true)->where('vote_channel', '!=', 'kiosk')->count(),
+            'voted_kiosk' => $election->voters()->where('has_voted', true)->where('vote_channel', 'kiosk')->count(),
+            'pending_email' => $election->voters()->where('voting_mode', VotingMode::Online)->where('email_status', EmailStatus::Pending)->count(),
             'sent_email' => $election->voters()->where('email_status', EmailStatus::Sent)->count(),
-            'failed_email' => $election->voters()->where('email_status', EmailStatus::Failed)->count(),
+            'failed_email' => $election->voters()->where('voting_mode', VotingMode::Online)->where('email_status', EmailStatus::Failed)->count(),
         ];
 
         $phase = $this->electionService->getPhase($election);
@@ -112,7 +121,32 @@ class ElectionController extends Controller
         return view('dashboard.admin.elections.form', compact('election'));
     }
 
+    public function settings(Election $election): View
+    {
+        return view('dashboard.admin.elections.settings', compact('election'));
+    }
+
     public function update(Request $request, Election $election): RedirectResponse
+    {
+        $this->persistElectionUpdate($request, $election);
+
+        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+            'type' => 'success',
+            'message' => 'Data Pemilu berhasil diperbarui.',
+        ]);
+    }
+
+    public function updateSettings(Request $request, Election $election): RedirectResponse
+    {
+        $this->persistElectionUpdate($request, $election);
+
+        return redirect()->route('dashboard.admin.elections.settings.edit', $election)->with([
+            'type' => 'success',
+            'message' => 'Pengaturan Vote & Jadwal Pemilu berhasil disimpan.',
+        ]);
+    }
+
+    private function persistElectionUpdate(Request $request, Election $election): void
     {
         $validated = $request->validate([
             'year' => ['required', 'integer', 'min:2020', 'max:2100', 'unique:elections,year,'.$election->id],
@@ -124,6 +158,8 @@ class ElectionController extends Controller
             'announcement_end_at' => ['nullable', 'date', 'after:announcement_at'],
             'is_active' => ['nullable', 'boolean'],
             'show_results_publicly' => ['nullable', 'boolean'],
+            'auto_send_online_tokens' => ['nullable', 'boolean'],
+            'kiosk_pin' => ['nullable', 'digits_between:4,12'],
         ]);
 
         DB::transaction(function () use ($validated, $request, $election): void {
@@ -142,13 +178,10 @@ class ElectionController extends Controller
                 'announcement_end_at' => $validated['announcement_end_at'] ?? null,
                 'is_active' => $isActive,
                 'show_results_publicly' => $request->boolean('show_results_publicly'),
+                'auto_send_online_tokens' => $request->boolean('auto_send_online_tokens'),
+                'kiosk_pin' => $validated['kiosk_pin'] ?: ($election->kiosk_pin ?: '1234'),
             ]);
         });
-
-        return redirect()->route('dashboard.admin.elections.show', $election)->with([
-            'type' => 'success',
-            'message' => 'Data Pemilu berhasil diperbarui.',
-        ]);
     }
 
     public function activate(Election $election): RedirectResponse

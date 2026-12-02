@@ -1,28 +1,28 @@
 <x-dashboard.layout :title="$form->exists ? 'Edit Formulir' : 'Buat Formulir'" :header="$form->exists ? 'Form Builder' : 'Buat Formulir Baru'">
     <div class="max-w-4xl mx-auto"
-        x-data="formBuilder({{ \Illuminate\Support\Js::from($initialFields) }}, {{ \Illuminate\Support\Js::from($fieldTypes) }}, '{{ old('accent_color', $form->accent_color ?? '#910E19') }}', '{{ $form->banner_image ? asset('storage/' . $form->banner_image) : '' }}')">
+        x-data="formBuilder({{ \Illuminate\Support\Js::from($initialFields) }}, {{ \Illuminate\Support\Js::from($fieldTypes) }}, {{ \Illuminate\Support\Js::from($electionRoles) }}, '{{ old('accent_color', $form->accent_color ?? '#8C2518') }}', '{{ $form->banner_image ? asset('storage/' . $form->banner_image) : '' }}', '{{ old('election_id', $form->election_id ?? '') }}')">
 
         <!-- Top Workspace Bar (Google Forms 3-Tab Header) -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
                 <a href="{{ route('dashboard.admin.forms.index') }}"
-                    class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+                    class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#102332] text-xs font-bold">
                     &larr; Daftar
                 </a>
                 <div class="flex items-center bg-slate-100 p-1 rounded-xl text-xs font-bold">
                     <button type="button" @click="activeTab = 'questions'"
-                        :class="activeTab === 'questions' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                        :class="activeTab === 'questions' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'"
                         class="px-3.5 py-1.5 rounded-lg transition cursor-pointer">
                         Pertanyaan (<span x-text="fields.length"></span>)
                     </button>
                     <button type="button" @click="activeTab = 'settings'"
-                        :class="activeTab === 'settings' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
+                        :class="activeTab === 'settings' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'"
                         class="px-3.5 py-1.5 rounded-lg transition cursor-pointer">
                         Pengaturan
                     </button>
                     @if ($form->exists)
                         <a href="{{ route('dashboard.admin.forms.responses', $form) }}"
-                            class="px-3.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 transition">
+                            class="px-3.5 py-1.5 rounded-lg text-[#5F6368] hover:text-[#102332] transition">
                             Respon ({{ $form->submissions_count ?? 0 }})
                         </a>
                     @endif
@@ -32,7 +32,7 @@
             <div class="flex items-center gap-2">
                 @if ($form->exists)
                     <a href="{{ $form->publicUrl() }}" target="_blank" rel="noopener noreferrer"
-                        class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold">
+                        class="px-3.5 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-[#F2ECE0]/60 text-[#102332] text-xs font-bold">
                         Pratinjau &nearr;
                     </a>
                 @endif
@@ -54,19 +54,19 @@
             <!-- TAB 1: PERTANYAAN -->
             <div x-show="activeTab === 'questions'" class="space-y-4">
                 <!-- Title & Description Card -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm overflow-hidden">
                     <div class="h-3 transition-colors" :style="'background:' + accentColor"></div>
 
                     <!-- Banner Header Preview & Quick Upload -->
-                    <div class="relative bg-slate-100 border-b border-slate-200">
+                    <div class="relative bg-slate-100 border-b border-[#DDD4C0]/70">
                         <template x-if="bannerPreview">
                             <img :src="bannerPreview" alt="Banner Formulir" class="w-full h-44 object-cover">
                         </template>
-                        <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-slate-50/90">
-                            <span class="text-xs font-semibold text-slate-600" x-text="bannerPreview ? 'Banner header terpasang' : 'Belum ada banner header (opsional)'"></span>
+                        <div class="flex flex-wrap items-center justify-between gap-2 px-5 py-2.5 bg-[#F2ECE0]/80">
+                            <span class="text-xs font-semibold text-[#5F6368]" x-text="bannerPreview ? 'Banner header terpasang' : 'Belum ada banner header (opsional)'"></span>
                             <div class="flex items-center gap-2">
                                 <button type="button" @click="$refs.bannerInput.click()"
-                                    class="px-3 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-700 cursor-pointer">
+                                    class="px-3 py-1 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-[#102332] cursor-pointer">
                                     <span x-text="bannerPreview ? 'Ganti Banner' : '+ Tambah Banner'"></span>
                                 </button>
                                 <button type="button" x-show="bannerPreview" x-cloak @click="clearBanner()"
@@ -80,27 +80,27 @@
                     <div class="p-6 space-y-3">
                         <input type="text" name="title" value="{{ old('title', $form->title) }}" required
                             placeholder="Judul Formulir Tanpa Judul"
-                            class="w-full text-2xl font-extrabold text-slate-900 border-0 border-b border-slate-200 focus:border-[#002F49] focus:outline-none pb-2 bg-transparent">
+                            class="w-full text-2xl font-extrabold text-[#102332] border-0 border-b border-[#DDD4C0]/70 focus:border-[#0B2538] focus:outline-none pb-2 bg-transparent">
                         @error('title') <p class="text-xs text-red-600">{{ $message }}</p> @enderror
 
                         <textarea name="description" rows="2" placeholder="Deskripsi formulir (opsional)..."
-                            class="w-full text-sm text-slate-600 border-0 border-b border-slate-100 focus:border-slate-300 focus:outline-none bg-transparent resize-none">{{ old('description', $form->description) }}</textarea>
+                            class="w-full text-sm text-[#5F6368] border-0 border-b border-[#F2ECE0] focus:border-slate-300 focus:outline-none bg-transparent resize-none">{{ old('description', $form->description) }}</textarea>
                     </div>
                 </div>
 
                 <!-- Question Cards -->
                 <template x-for="(field, index) in fields" :key="field._key">
-                    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 transition"
+                    <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm p-5 space-y-4 transition"
                         :style="'border-left: 4px solid ' + accentColor">
                         <div class="flex flex-col md:flex-row gap-3">
                             <div class="flex-1">
                                 <input type="text" x-model="field.label" required
                                     :placeholder="'Pertanyaan #' + (index + 1)"
-                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-slate-900">
+                                    class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-bold text-[#102332]">
                             </div>
                             <div class="w-full md:w-52">
                                 <select x-model="field.type" @change="onTypeChange(field)"
-                                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-slate-50 font-semibold text-slate-700">
+                                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-[#F2ECE0]/60 font-semibold text-[#102332]">
                                     <template x-for="(typeLabel, typeKey) in fieldTypes" :key="typeKey">
                                         <option :value="typeKey" x-text="typeLabel"></option>
                                     </template>
@@ -109,11 +109,11 @@
                         </div>
 
                         <input type="text" x-model="field.description" placeholder="Keterangan / petunjuk pengisian (opsional)"
-                            class="w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 text-xs text-slate-600">
+                            class="w-full rounded-lg border border-[#DDD4C0]/70 bg-[#FAF5EB]/70 px-3 py-1.5 text-xs text-[#5F6368]">
 
                         <!-- Visual Field Preview / Options Editor -->
                         <template x-if="['radio', 'checkbox', 'select'].includes(field.type)">
-                            <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2">
+                            <div class="rounded-xl bg-[#F2ECE0]/60 border border-[#DDD4C0]/70 p-4 space-y-2">
                                 <template x-for="(opt, optIndex) in field.options" :key="optIndex">
                                     <div class="flex items-center gap-2.5">
                                         <span class="w-4 h-4 shrink-0 border border-slate-400 flex items-center justify-center text-[10px] text-slate-400"
@@ -126,7 +126,7 @@
                                     </div>
                                 </template>
                                 <button type="button" @click="addOption(field)"
-                                    class="mt-1 px-3 py-1.5 rounded-lg border border-dashed border-slate-400 text-slate-700 hover:bg-white text-xs font-bold cursor-pointer">
+                                    class="mt-1 px-3 py-1.5 rounded-lg border border-dashed border-slate-400 text-[#102332] hover:bg-white text-xs font-bold cursor-pointer">
                                     + Tambah Opsi
                                 </button>
                             </div>
@@ -157,18 +157,29 @@
                         </template>
 
                         <!-- Card Action Bar -->
-                        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                            <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                                <input type="checkbox" x-model="field.is_required" class="rounded border-slate-300 text-[#910E19]">
-                                <span>Wajib Diisi</span>
-                            </label>
+                        <div class="pt-3 border-t border-[#F2ECE0] flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <label class="inline-flex items-center gap-2 text-xs font-bold text-[#102332] cursor-pointer">
+                                    <input type="checkbox" x-model="field.is_required" class="rounded border-slate-300 text-[#8C2518]">
+                                    <span>Wajib Diisi</span>
+                                </label>
+                                <div x-show="electionId !== ''" x-cloak class="flex items-center gap-1.5">
+                                    <span class="text-[11px] font-bold text-[#0B2538]">Pemilu:</span>
+                                    <select x-model="field.election_role"
+                                        class="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1 text-xs font-semibold text-[#0B2538]">
+                                        <template x-for="(roleLabel, roleKey) in electionRoles" :key="roleKey">
+                                            <option :value="roleKey" x-text="roleLabel"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </div>
                             <div class="flex items-center gap-1.5">
                                 <button type="button" @click="moveUp(index)" :disabled="index === 0"
-                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-bold cursor-pointer">↑</button>
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-[#102332] text-xs font-bold cursor-pointer">↑</button>
                                 <button type="button" @click="moveDown(index)" :disabled="index === fields.length - 1"
-                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-slate-700 text-xs font-bold cursor-pointer">↓</button>
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-[#102332] text-xs font-bold cursor-pointer">↓</button>
                                 <button type="button" @click="duplicateField(index)"
-                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer">Duplikat</button>
+                                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#102332] text-xs font-bold cursor-pointer">Duplikat</button>
                                 <button type="button" @click="removeField(index)" :disabled="fields.length <= 1"
                                     class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 disabled:opacity-40 text-red-700 text-xs font-bold cursor-pointer">Hapus</button>
                             </div>
@@ -178,7 +189,7 @@
 
                 <div class="flex items-center justify-between pt-2">
                     <button type="button" @click="addField()"
-                        class="px-5 py-2.5 rounded-xl border-2 border-dashed border-[#002F49] text-[#002F49] hover:bg-[#002F49] hover:text-white text-sm font-bold cursor-pointer transition">
+                        class="px-5 py-2.5 rounded-xl border-2 border-dashed border-[#0B2538] text-[#0B2538] hover:bg-[#0B2538] hover:text-white text-sm font-bold cursor-pointer transition">
                         + Tambah Pertanyaan
                     </button>
                     <button type="submit"
@@ -190,12 +201,12 @@
             </div>
 
             <!-- TAB 2: PENGATURAN -->
-            <div x-show="activeTab === 'settings'" x-cloak class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
-                <h3 class="text-base font-extrabold text-[#002F49]">Pengaturan Formulir &amp; Tampilan</h3>
+            <div x-show="activeTab === 'settings'" x-cloak class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm p-6 space-y-5">
+                <h3 class="text-base font-extrabold text-[#0B2538]">Pengaturan Formulir &amp; Tampilan</h3>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Tautkan ke Program Kerja (Opsional)</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Tautkan ke Program Kerja (Opsional)</label>
                         <select name="proker_id" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
                             <option value="">-- Formulir Mandiri (Tanpa Proker) --</option>
                             @foreach ($prokers as $proker)
@@ -207,9 +218,9 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Custom Link Slug</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Custom Link Slug</label>
                         <div class="flex rounded-xl border border-slate-300 overflow-hidden bg-white">
-                            <span class="px-3 py-2.5 bg-slate-100 text-slate-600 text-xs font-mono flex items-center border-r border-slate-300 shrink-0">
+                            <span class="px-3 py-2.5 bg-slate-100 text-[#5F6368] text-xs font-mono flex items-center border-r border-slate-300 shrink-0">
                                 {{ rtrim(url('/f'), '/') }}/
                             </span>
                             <input type="text" name="slug" value="{{ old('slug', $form->slug) }}"
@@ -221,9 +232,9 @@
                 </div>
 
                 <!-- Accent Color & Banner -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#F2ECE0]">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-2">Warna Tema Aksen</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-2">Warna Tema Aksen</label>
                         <input type="hidden" name="accent_color" :value="accentColor">
                         <div class="flex flex-wrap items-center gap-2">
                             @foreach ($accentColors as $hex => $label)
@@ -236,10 +247,10 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Banner Header (Opsional, maks 5MB)</label>
-                        <label class="flex items-center gap-3 w-full rounded-xl border border-slate-300 bg-slate-50 hover:border-[#002F49] px-3 py-2 cursor-pointer transition">
-                            <span class="px-3 py-1.5 rounded-lg bg-[#002F49] text-white text-xs font-bold shrink-0">Pilih Banner</span>
-                            <span class="text-xs text-slate-600 truncate" x-text="bannerFileName || (bannerPreview ? 'Banner terpasang' : 'Belum ada file dipilih')"></span>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Banner Header (Opsional, maks 5MB)</label>
+                        <label class="flex items-center gap-3 w-full rounded-xl border border-slate-300 bg-[#F2ECE0]/60 hover:border-[#0B2538] px-3 py-2 cursor-pointer transition">
+                            <span class="px-3 py-1.5 rounded-lg bg-[#0B2538] text-white text-xs font-bold shrink-0">Pilih Banner</span>
+                            <span class="text-xs text-[#5F6368] truncate" x-text="bannerFileName || (bannerPreview ? 'Banner terpasang' : 'Belum ada file dipilih')"></span>
                             <input x-ref="bannerInput" type="file" name="banner_image" accept="image/*"
                                 @change="onBannerSelected($event)" class="hidden">
                         </label>
@@ -248,26 +259,46 @@
                 </div>
 
                 <!-- Schedule & Quota -->
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-100">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#F2ECE0]">
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Jadwal Buka (WIB)</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Jadwal Buka (WIB)</label>
                         <input type="datetime-local" name="opens_at"
                             value="{{ old('opens_at', $form->opens_at?->format('Y-m-d\TH:i')) }}"
                             class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Jadwal Tutup (WIB)</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Jadwal Tutup (WIB)</label>
                         <input type="datetime-local" name="closes_at"
                             value="{{ old('closes_at', $form->closes_at?->format('Y-m-d\TH:i')) }}"
                             class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1.5">Kuota Maksimal Responden</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Kuota Maksimal Responden</label>
                         <input type="number" name="max_responses" min="1"
                             value="{{ old('max_responses', $form->max_responses) }}"
                             placeholder="Kosong = tanpa batas"
                             class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                     </div>
+                </div>
+
+                <!-- Pemilu Integration -->
+                <div class="rounded-xl border border-sky-200 bg-sky-50/70 p-4 space-y-2">
+                    <label class="block text-xs font-bold text-[#0B2538]">
+                        Integrasi DPT Pemilu (Pilih Mode Online / Offline Otomatis - Opsional)
+                    </label>
+                    <select name="election_id" x-model="electionId"
+                        class="w-full rounded-xl border border-sky-300 bg-white px-3.5 py-2.5 text-sm">
+                        <option value="">-- Tidak Terhubung ke Pemilu --</option>
+                        @foreach ($elections as $el)
+                            <option value="{{ $el->id }}" @selected((string) old('election_id', $form->election_id) === (string) $el->id)>
+                                Pemilu {{ $el->year }} {{ $el->is_active ? '(Aktif)' : '' }} · {{ \Illuminate\Support\Str::limit($el->theme, 55) }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-[11px] text-sky-900">
+                        Jika dipilih, pastikan ada 1 pertanyaan dipetakan sebagai <strong>NIM Pemilih Pemilu</strong> dan 1 pertanyaan sebagai <strong>Pilihan Mode (Online / Offline)</strong> di tab Pertanyaan. Responden yang submit akan otomatis terdaftar &amp; diperbarui modenya di DPT Pemilu tanpa rekap manual.
+                    </p>
+                    @error('election_id') <p class="text-xs text-red-600 font-semibold">{{ $message }}</p> @enderror
                 </div>
 
                 <!-- Google Sheets Webhook Sync -->
@@ -285,17 +316,17 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Pesan Konfirmasi Setelah Submit</label>
+                    <label class="block text-xs font-bold text-[#102332] mb-1.5">Pesan Konfirmasi Setelah Submit</label>
                     <textarea name="success_message" rows="2"
                         placeholder="Terima kasih! Jawaban Anda telah berhasil dikirim."
                         class="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm">{{ old('success_message', $form->success_message) }}</textarea>
                 </div>
 
-                <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 cursor-pointer">
+                <div class="flex items-center justify-between pt-2 border-t border-[#F2ECE0]">
+                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
                         <input type="checkbox" name="is_active" value="1"
                             @checked(old('is_active', $form->exists ? $form->is_active : true))
-                            class="rounded border-slate-300 text-[#910E19]">
+                            class="rounded border-slate-300 text-[#8C2518]">
                         <span>Terima Jawaban (Formulir Aktif)</span>
                     </label>
                     <button type="submit"
@@ -310,7 +341,7 @@
 
     @push('scripts')
         <script>
-            function formBuilder(initialFields, fieldTypes, initialAccent, initialBanner) {
+            function formBuilder(initialFields, fieldTypes, electionRoles, initialAccent, initialBanner, initialElectionId) {
                 let uid = 1;
                 const normalize = (f) => ({
                     _key: uid++,
@@ -318,13 +349,16 @@
                     label: f.label ?? '',
                     description: f.description ?? '',
                     type: f.type ?? 'short_text',
+                    election_role: f.election_role ?? '',
                     options: Array.isArray(f.options) && f.options.length ? [...f.options] : ['Pilihan 1', 'Pilihan 2'],
                     is_required: Boolean(f.is_required),
                 });
 
                 return {
                     activeTab: 'questions',
-                    accentColor: initialAccent || '#910E19',
+                    accentColor: initialAccent || '#8C2518',
+                    electionId: initialElectionId ? String(initialElectionId) : '',
+                    electionRoles,
                     bannerPreview: initialBanner || '',
                     bannerFileName: '',
                     removeBanner: false,
@@ -385,6 +419,7 @@
                             label: f.label,
                             description: f.description,
                             type: f.type,
+                            election_role: this.electionId !== '' ? (f.election_role || '') : '',
                             options: ['radio', 'checkbox', 'select'].includes(f.type) ? f.options : [],
                             is_required: f.is_required,
                         })));

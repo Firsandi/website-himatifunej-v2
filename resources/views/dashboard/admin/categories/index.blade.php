@@ -1,7 +1,12 @@
 <x-dashboard.layout title="Kategori Berita" header="Kategori Berita">
+    <x-dashboard.page-header
+        eyebrow="Publikasi"
+        title="Kategori Berita"
+        description="Kelola taksonomi kategori artikel untuk memudahkan pembaca di halaman blog HIMATIF." />
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="dash-card p-6 h-fit">
-            <h2 class="text-base font-extrabold text-[#002F49] mb-4">Tambah Kategori</h2>
+        <div class="dash-card rounded-[32px] p-7 h-fit">
+            <h3 class="font-display text-xl font-bold text-[#102332] mb-4">Tambah Kategori Baru</h3>
             <form action="{{ route('dashboard.admin.categories.store') }}" method="POST" class="space-y-4">
                 @csrf
                 <div>
@@ -12,36 +17,24 @@
             </form>
         </div>
 
-        <div class="lg:col-span-2 dash-table-wrap">
-            <div class="overflow-x-auto">
-                <table class="dash-table">
-                    <thead class="dash-thead">
-                        <tr>
-                            <th class="dash-th">Nama Kategori</th>
-                            <th class="dash-th">Jumlah Berita</th>
-                            <th class="dash-th text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($categories as $category)
-                            <tr class="dash-tr">
-                                <td class="dash-td font-bold text-[#002F49]">{{ $category->name }}</td>
-                                <td class="dash-td text-slate-600">{{ $category->posts_count }} berita</td>
-                                <td class="dash-td text-right">
-                                    <form action="{{ route('dashboard.admin.categories.destroy', $category) }}" method="POST"
-                                        onsubmit="return confirm('Hapus kategori ini?')">
-                                        @csrf @method('DELETE')
-                                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="3" class="px-5 py-10 text-center text-slate-500">Belum ada kategori berita.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
+        <div class="lg:col-span-2 dash-card rounded-[32px] p-7">
+            <h3 class="font-display text-xl font-bold text-[#102332] mb-4">Daftar Kategori Aktif</h3>
+            <div class="space-y-3">
+                @forelse ($categories as $category)
+                    <div class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0]/60 px-5 py-3.5 flex items-center justify-between gap-4">
+                        <span class="font-semibold text-[#102332]">{{ $category->name }}</span>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="dash-badge dash-badge-info">{{ $category->posts_count }} berita</span>
+                            <form action="{{ route('dashboard.admin.categories.destroy', $category) }}" method="POST"
+                                onsubmit="return confirm('Hapus kategori ini?')">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                            </form>
+                        </div>
+                    </div>
+                @empty
+                    <div class="py-10 text-center text-[#5F6368] text-sm">Belum ada kategori berita.</div>
+                @endforelse
             </div>
         </div>
     </div>

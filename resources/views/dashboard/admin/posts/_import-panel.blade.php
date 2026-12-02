@@ -1,37 +1,37 @@
-<div class="rounded-2xl border border-slate-200 bg-slate-50 p-4 mb-4 space-y-4" id="post-import-panel">
+<div class="rounded-2xl border border-[#DDD4C0]/70 bg-[#F2ECE0]/60 p-4 mb-4 space-y-4" id="post-import-panel">
     <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
-            <h4 class="text-sm font-bold text-slate-900">Import Cepat (Word / Google Docs)</h4>
-            <p class="text-xs text-slate-500">Copas langsung otomatis dibersihkan, atau import dari link Google Docs / file <code>.docx</code>.</p>
+            <h4 class="text-sm font-bold text-[#102332]">Import Cepat (Word / Google Docs)</h4>
+            <p class="text-xs text-[#5F6368]">Copas langsung otomatis dibersihkan, atau import dari link Google Docs / file <code>.docx</code>.</p>
         </div>
         <button type="button" id="btn-clean-format"
-            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition">
+            class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[#102332] text-xs font-bold cursor-pointer transition">
             Bersihkan Format
         </button>
     </div>
 
     <div class="space-y-1.5">
-        <label for="input-gdocs-url" class="block text-xs font-bold text-slate-700">Paste Link Google Docs</label>
+        <label for="input-gdocs-url" class="block text-xs font-bold text-[#102332]">Paste Link Google Docs</label>
         <div class="flex flex-col sm:flex-row gap-2">
             <input type="text" id="input-gdocs-url" autocomplete="off"
                 placeholder="https://docs.google.com/document/d/..."
-                class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800">
+                class="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-[#102332]">
             <button type="button" id="btn-import-gdocs"
-                class="px-4 py-2 rounded-xl bg-[#002F49] hover:bg-[#001f31] text-white text-xs font-bold cursor-pointer transition shrink-0">
+                class="px-4 py-2 rounded-xl bg-[#0B2538] hover:bg-[#13344D] text-white text-xs font-bold cursor-pointer transition shrink-0">
                 Import Google Docs
             </button>
         </div>
-        <p class="text-[11px] text-slate-500">Pastikan akses dokumen diatur ke <strong>"Siapa saja yang memiliki link" (Viewer)</strong>.</p>
+        <p class="text-[11px] text-[#5F6368]">Pastikan akses dokumen diatur ke <strong>"Siapa saja yang memiliki link" (Viewer)</strong>.</p>
     </div>
 
     <div class="space-y-1.5">
-        <label class="block text-xs font-bold text-slate-700">Atau Upload File .docx (Microsoft Word)</label>
+        <label class="block text-xs font-bold text-[#102332]">Atau Upload File .docx (Microsoft Word)</label>
         <div id="docx-dropzone"
-            class="rounded-xl border-2 border-dashed border-slate-300 hover:border-[#910E19] bg-white p-4 text-center cursor-pointer transition">
+            class="rounded-xl border-2 border-dashed border-slate-300 hover:border-[#8C2518] bg-white p-4 text-center cursor-pointer transition">
             <input type="file" id="input-docx-file"
                 accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden">
-            <p class="text-xs font-bold text-slate-700">Klik atau tarik file <code>.docx</code> ke sini</p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Heading, bold, italic, list, link, tabel, dan gambar akan masuk otomatis.</p>
+            <p class="text-xs font-bold text-[#102332]">Klik atau tarik file <code>.docx</code> ke sini</p>
+            <p class="text-[11px] text-[#5F6368] mt-0.5">Heading, bold, italic, list, link, tabel, dan gambar akan masuk otomatis.</p>
         </div>
     </div>
 

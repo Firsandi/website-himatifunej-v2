@@ -10,6 +10,8 @@ use App\Http\Controllers\Dashboard\Admin\DivisionController as AdminDivisionCont
 use App\Http\Controllers\Dashboard\Admin\ElectionCandidateController as AdminElectionCandidateController;
 use App\Http\Controllers\Dashboard\Admin\ElectionController as AdminElectionController;
 use App\Http\Controllers\Dashboard\Admin\ElectionVoterController as AdminElectionVoterController;
+use App\Http\Controllers\Dashboard\Admin\PemiluKioskController as AdminPemiluKioskController;
+use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\IthingsCategoryController as AdminIthingsCategoryController;
 use App\Http\Controllers\Dashboard\Admin\IthingsProductController as AdminIthingsProductController;
 use App\Http\Controllers\Dashboard\Admin\NimRecordController as AdminNimRecordController;
@@ -70,8 +72,11 @@ Route::middleware(['auth', 'role:admin'])
         // Pemilu Management
         Route::post('elections/{election}/activate', [AdminElectionController::class, 'activate'])->name('elections.activate');
         Route::post('elections/{election}/toggle-results', [AdminElectionController::class, 'toggleResults'])->name('elections.toggle-results');
+        Route::get('elections/{election}/settings', [AdminElectionController::class, 'settings'])->name('elections.settings.edit');
+        Route::put('elections/{election}/settings', [AdminElectionController::class, 'updateSettings'])->name('elections.settings.update');
         Route::resource('elections', AdminElectionController::class);
 
+        Route::get('elections/{election}/candidates', [AdminElectionCandidateController::class, 'index'])->name('elections.candidates.index');
         Route::post('elections/{election}/candidates', [AdminElectionCandidateController::class, 'store'])->name('elections.candidates.store');
         Route::put('elections/{election}/candidates/{candidate}', [AdminElectionCandidateController::class, 'update'])->name('elections.candidates.update');
         Route::delete('elections/{election}/candidates/{candidate}', [AdminElectionCandidateController::class, 'destroy'])->name('elections.candidates.destroy');
@@ -84,9 +89,27 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('elections/{election}/voters/template', [AdminElectionVoterController::class, 'downloadTemplate'])->name('elections.voters.template');
         Route::post('elections/{election}/voters/send-all', [AdminElectionVoterController::class, 'sendAllPending'])->name('elections.voters.send-all');
         Route::post('elections/{election}/voters/send-failed', [AdminElectionVoterController::class, 'sendAllFailed'])->name('elections.voters.send-failed');
+        Route::post('elections/{election}/voters/bulk-destroy', [AdminElectionVoterController::class, 'bulkDestroySelected'])->name('elections.voters.bulk-destroy');
+        Route::post('elections/{election}/voters/destroy-unvoted', [AdminElectionVoterController::class, 'destroyUnvoted'])->name('elections.voters.destroy-unvoted');
+        Route::post('elections/{election}/voters/reset-all', [AdminElectionVoterController::class, 'resetAll'])->name('elections.voters.reset-all');
         Route::post('elections/{election}/voters/{voter}/send-token', [AdminElectionVoterController::class, 'sendToken'])->name('elections.voters.send-token');
         Route::post('elections/{election}/voters/{voter}/regenerate-token', [AdminElectionVoterController::class, 'regenerateToken'])->name('elections.voters.regenerate-token');
+        Route::post('elections/{election}/voters/{voter}/toggle-mode', [AdminElectionVoterController::class, 'toggleMode'])->name('elections.voters.toggle-mode');
         Route::delete('elections/{election}/voters/{voter}', [AdminElectionVoterController::class, 'destroy'])->name('elections.voters.destroy');
+
+        // TPS Operator & Desktop Kiosk Mode (exempt from frontpage vote throttle)
+        Route::get('elections/{election}/tps', [AdminTpsOperatorController::class, 'index'])->name('elections.tps.index');
+        Route::get('elections/{election}/tps/status', [AdminTpsOperatorController::class, 'status'])->name('elections.tps.status');
+        Route::get('elections/{election}/tps/lookup', [AdminTpsOperatorController::class, 'lookupVoter'])->name('elections.tps.lookup');
+        Route::post('elections/{election}/tps/unlock', [AdminTpsOperatorController::class, 'unlockKiosk'])->name('elections.tps.unlock');
+        Route::post('elections/{election}/tps/kiosks', [AdminTpsOperatorController::class, 'storeKiosk'])->name('elections.tps.kiosks.store');
+        Route::post('elections/{election}/tps/kiosks/{kiosk}/lock', [AdminTpsOperatorController::class, 'lockKiosk'])->name('elections.tps.kiosks.lock');
+        Route::delete('elections/{election}/tps/kiosks/{kiosk}', [AdminTpsOperatorController::class, 'destroyKiosk'])->name('elections.tps.kiosks.destroy');
+
+        Route::get('elections-kiosk', [AdminPemiluKioskController::class, 'index'])->name('elections.kiosk.index');
+        Route::post('elections-kiosk/{kiosk}/heartbeat', [AdminPemiluKioskController::class, 'heartbeat'])->name('elections.kiosk.heartbeat');
+        Route::post('elections-kiosk/{kiosk}/vote', [AdminPemiluKioskController::class, 'submitVote'])->name('elections.kiosk.vote');
+        Route::post('elections-kiosk/{kiosk}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPin'])->name('elections.kiosk.verify-pin');
 
         // iThings
         Route::resource('ithings-categories', AdminIthingsCategoryController::class)
@@ -100,6 +123,7 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('nim-records', [AdminNimRecordController::class, 'index'])->name('nim-records.index');
         Route::post('nim-records', [AdminNimRecordController::class, 'store'])->name('nim-records.store');
         Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
+        Route::patch('nim-records/{nimRecord}/status', [AdminNimRecordController::class, 'updateStatus'])->name('nim-records.update-status');
         Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
 
         // Review Alumni
@@ -163,6 +187,9 @@ Route::name('frontpage.')->group(function (): void {
     Route::get('/nim-checker', [NimCheckerController::class, 'index'])->name('nim-checker');
 
     Route::get('/pemilu/info', [PemiluController::class, 'info'])->name('pemilu.info');
+    Route::get('/pemilu/kiosk', fn () => redirect()->route('dashboard.admin.elections.kiosk.index'))
+        ->middleware(['auth', 'role:admin'])
+        ->name('pemilu.kiosk');
 
     Route::middleware('voting.period')->group(function (): void {
         Route::get('/pemilu', [PemiluController::class, 'index'])->name('pemilu');

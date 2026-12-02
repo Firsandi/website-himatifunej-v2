@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Enums\EmailStatus;
 use App\Enums\StudentStatus;
+use App\Enums\VotingMode;
 use App\Http\Controllers\Controller;
 use App\Mail\PemiluTokenMail;
 use App\Models\Election;
@@ -14,6 +15,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
@@ -29,22 +31,26 @@ class ElectionVoterController extends Controller
         $search = trim((string) $request->query('q', ''));
         $votedFilter = $request->query('voted');
         $emailFilter = $request->query('email_status');
+        $modeFilter = $request->query('voting_mode');
 
         $voters = $election->voters()
             ->when($search !== '', fn ($q) => $q->where('nim', 'like', "%{$search}%"))
             ->when($votedFilter === '1', fn ($q) => $q->where('has_voted', true))
             ->when($votedFilter === '0', fn ($q) => $q->where('has_voted', false))
             ->when(in_array($emailFilter, ['0', '1', '2'], true), fn ($q) => $q->where('email_status', (int) $emailFilter))
+            ->when(in_array($modeFilter, ['online', 'offline'], true), fn ($q) => $q->where('voting_mode', $modeFilter))
             ->orderBy('nim')
             ->paginate(25)
             ->withQueryString();
 
         $stats = [
             'total' => $election->voters()->count(),
+            'online' => $election->voters()->where('voting_mode', VotingMode::Online)->count(),
+            'offline' => $election->voters()->where('voting_mode', VotingMode::Offline)->count(),
             'voted' => $election->voters()->where('has_voted', true)->count(),
-            'pending' => $election->voters()->where('email_status', EmailStatus::Pending)->count(),
+            'pending' => $election->voters()->where('voting_mode', VotingMode::Online)->where('has_voted', false)->where('email_status', EmailStatus::Pending)->count(),
             'sent' => $election->voters()->where('email_status', EmailStatus::Sent)->count(),
-            'failed' => $election->voters()->where('email_status', EmailStatus::Failed)->count(),
+            'failed' => $election->voters()->where('voting_mode', VotingMode::Online)->where('has_voted', false)->where('email_status', EmailStatus::Failed)->count(),
         ];
 
         return view('dashboard.admin.elections.voters', compact(
@@ -53,6 +59,7 @@ class ElectionVoterController extends Controller
             'search',
             'votedFilter',
             'emailFilter',
+            'modeFilter',
             'stats'
         ));
     }
@@ -62,6 +69,7 @@ class ElectionVoterController extends Controller
         $validated = $request->validate([
             'nim' => ['required', 'string', 'max:32'],
             'token' => ['nullable', 'string', 'alpha_num', 'min:6', 'max:16'],
+            'voting_mode' => ['nullable', Rule::enum(VotingMode::class)],
             'send_email' => ['nullable', 'boolean'],
         ], [
             'token.alpha_num' => 'Token custom hanya boleh berisi huruf dan angka.',
@@ -70,6 +78,9 @@ class ElectionVoterController extends Controller
         ]);
 
         $nim = trim($validated['nim']);
+        $mode = isset($validated['voting_mode'])
+            ? VotingMode::from($validated['voting_mode'])
+            : VotingMode::Online;
 
         if ($eligibilityError = $this->electionService->validateEligibleTiVoter($nim)) {
             return redirect()->back()->with([
@@ -98,12 +109,13 @@ class ElectionVoterController extends Controller
 
         $voter = $election->voters()->create([
             'nim' => $nim,
-            'token' => $customToken ?? $this->generateUniqueToken($election),
+            'token' => $customToken ?? $this->electionService->generateUniqueToken($election),
+            'voting_mode' => $mode,
             'has_voted' => false,
             'email_status' => EmailStatus::Pending,
         ]);
 
-        if ($request->boolean('send_email')) {
+        if ($mode === VotingMode::Online && $request->boolean('send_email')) {
             try {
                 Mail::to($voter->nim.'@mail.unej.ac.id')->send(new PemiluTokenMail($election, $voter));
                 $voter->update(['email_status' => EmailStatus::Sent]);
@@ -150,6 +162,7 @@ class ElectionVoterController extends Controller
             $cols = str_getcsv($line, $delimiter);
             $nim = trim((string) ($cols[0] ?? ''));
             $rawToken = trim((string) ($cols[1] ?? ''));
+            $rawMode = strtolower(trim((string) ($cols[2] ?? '')));
 
             if ($nim === '' || strtolower($nim) === 'nim') {
                 continue;
@@ -175,9 +188,12 @@ class ElectionVoterController extends Controller
                 $token = null;
             }
 
+            $mode = ($rawMode === 'offline' || $rawMode === 'tps') ? VotingMode::Offline : VotingMode::Online;
+
             $election->voters()->create([
                 'nim' => $nim,
-                'token' => $token ?? $this->generateUniqueToken($election),
+                'token' => $token ?? $this->electionService->generateUniqueToken($election),
+                'voting_mode' => $mode,
                 'has_voted' => false,
                 'email_status' => EmailStatus::Pending,
             ]);
@@ -224,7 +240,8 @@ class ElectionVoterController extends Controller
 
             $election->voters()->create([
                 'nim' => $nim,
-                'token' => $this->generateUniqueToken($election),
+                'token' => $this->electionService->generateUniqueToken($election),
+                'voting_mode' => VotingMode::Online,
                 'has_voted' => false,
                 'email_status' => EmailStatus::Pending,
             ]);
@@ -251,7 +268,7 @@ class ElectionVoterController extends Controller
             ]);
         }
 
-        $newToken = $this->generateUniqueToken($election);
+        $newToken = $this->electionService->generateUniqueToken($election);
         $voter->update([
             'token' => $newToken,
             'email_status' => EmailStatus::Pending,
@@ -260,6 +277,29 @@ class ElectionVoterController extends Controller
         return redirect()->back()->with([
             'type' => 'success',
             'message' => "Token baru untuk NIM {$voter->nim} berhasil dibuat ({$newToken}). Status email direset ke Pending.",
+        ]);
+    }
+
+    public function toggleMode(Election $election, ElectionVoter $voter): RedirectResponse
+    {
+        abort_unless($voter->election_id === $election->id, 404);
+
+        if ($voter->has_voted) {
+            return redirect()->back()->with([
+                'type' => 'error',
+                'message' => "Mode memilih NIM {$voter->nim} tidak dapat diubah karena sudah melakukan voting.",
+            ]);
+        }
+
+        $nextMode = $voter->voting_mode === VotingMode::Offline
+            ? VotingMode::Online
+            : VotingMode::Offline;
+
+        $voter->update(['voting_mode' => $nextMode]);
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => "Mode memilih NIM {$voter->nim} diubah menjadi {$nextMode->label()}.",
         ]);
     }
 
@@ -314,7 +354,7 @@ class ElectionVoterController extends Controller
                 return;
             }
 
-            fputcsv($handle, ['nim', 'email', 'token', 'status_vote', 'status_email', 'waktu_vote']);
+            fputcsv($handle, ['nim', 'email', 'token', 'mode_pilih', 'status_vote', 'channel_vote', 'status_email', 'waktu_vote']);
 
             $election->voters()->orderBy('nim')->chunk(200, function ($voters) use ($handle): void {
                 foreach ($voters as $voter) {
@@ -322,7 +362,9 @@ class ElectionVoterController extends Controller
                         $voter->nim,
                         $voter->nim.'@mail.unej.ac.id',
                         $voter->token,
+                        $voter->voting_mode?->label() ?? 'Online (Email)',
                         $voter->has_voted ? 'Sudah Vote' : 'Belum Vote',
+                        $voter->vote_channel ?? '-',
                         $voter->email_status?->label() ?? 'Pending',
                         $voter->voted_at?->format('Y-m-d H:i:s') ?? '-',
                     ]);
@@ -341,9 +383,9 @@ class ElectionVoterController extends Controller
                 return;
             }
 
-            fputcsv($handle, ['nim', 'token']);
-            fputcsv($handle, ['242410102001', '']);
-            fputcsv($handle, ['242410102002', 'CUSTOM01']);
+            fputcsv($handle, ['nim', 'token', 'mode']);
+            fputcsv($handle, ['242410102001', '', 'online']);
+            fputcsv($handle, ['242410102002', 'CUSTOM01', 'offline']);
             fclose($handle);
         }, 'template-dpt-pemilu.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
@@ -359,48 +401,101 @@ class ElectionVoterController extends Controller
         ]);
     }
 
+    public function bulkDestroySelected(Request $request, Election $election): RedirectResponse
+    {
+        $validated = $request->validate([
+            'voter_ids' => ['required', 'array', 'min:1'],
+            'voter_ids.*' => ['integer'],
+        ], [
+            'voter_ids.required' => 'Pilih minimal satu pemilih terlebih dahulu.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['voter_ids'])));
+
+        $voters = $election->voters()->whereIn('id', $ids)->get();
+        $unvotedIds = $voters->where('has_voted', false)->pluck('id')->all();
+        $skippedCount = $voters->where('has_voted', true)->count();
+
+        if ($unvotedIds !== []) {
+            $election->kiosks()->whereIn('active_voter_id', $unvotedIds)->update([
+                'active_voter_id' => null,
+                'unlocked_at' => null,
+                'expires_at' => null,
+            ]);
+            $deletedCount = $election->voters()->whereIn('id', $unvotedIds)->delete();
+        } else {
+            $deletedCount = 0;
+        }
+
+        $skippedText = $skippedCount > 0 ? " ({$skippedCount} dilewati karena sudah melakukan voting)" : '';
+
+        return redirect()->route('dashboard.admin.elections.voters.index', $election)->with([
+            'type' => $deletedCount > 0 ? 'success' : 'warning',
+            'message' => "{$deletedCount} pemilih terpilih berhasil dihapus{$skippedText}.",
+        ]);
+    }
+
+    public function destroyUnvoted(Election $election): RedirectResponse
+    {
+        $unvotedIds = $election->voters()->where('has_voted', false)->pluck('id')->all();
+
+        if ($unvotedIds === []) {
+            return redirect()->route('dashboard.admin.elections.voters.index', $election)->with([
+                'type' => 'info',
+                'message' => 'Tidak ada pemilih berstatus Belum Vote yang dapat dihapus.',
+            ]);
+        }
+
+        $election->kiosks()->whereIn('active_voter_id', $unvotedIds)->update([
+            'active_voter_id' => null,
+            'unlocked_at' => null,
+            'expires_at' => null,
+        ]);
+
+        $deletedCount = $election->voters()->whereIn('id', $unvotedIds)->delete();
+
+        return redirect()->route('dashboard.admin.elections.voters.index', $election)->with([
+            'type' => 'success',
+            'message' => "{$deletedCount} pemilih yang belum melakukan voting berhasil dihapus. Pemilih yang sudah vote tetap aman.",
+        ]);
+    }
+
+    public function resetAll(Request $request, Election $election): RedirectResponse
+    {
+        $confirmText = strtoupper(trim((string) $request->input('confirm_text', '')));
+        if ($confirmText !== 'RESET') {
+            return redirect()->route('dashboard.admin.elections.voters.index', $election)->with([
+                'type' => 'error',
+                'message' => 'Konfirmasi tidak valid. Ketik RESET untuk menghapus seluruh daftar pemilih.',
+            ]);
+        }
+
+        $election->kiosks()->update([
+            'active_voter_id' => null,
+            'unlocked_at' => null,
+            'expires_at' => null,
+        ]);
+
+        $deletedCount = $election->voters()->delete();
+
+        return redirect()->route('dashboard.admin.elections.voters.index', $election)->with([
+            'type' => 'success',
+            'message' => "Seluruh daftar pemilih ({$deletedCount} data) pada periode Pemilu {$election->year} berhasil direset.",
+        ]);
+    }
+
     private function sendBatchByStatus(Election $election, EmailStatus $status, string $label): RedirectResponse
     {
-        $targets = $election->voters()
-            ->where('email_status', $status)
-            ->get();
-
-        $sent = 0;
-        $failed = 0;
-        $blocked = 0;
-
-        foreach ($targets as $voter) {
-            if ($this->electionService->validateEligibleTiVoter($voter->nim) !== null) {
-                $voter->update(['email_status' => EmailStatus::Failed]);
-                $blocked++;
-
-                continue;
-            }
-
-            try {
-                Mail::to($voter->nim.'@mail.unej.ac.id')->send(new PemiluTokenMail($election, $voter));
-                $voter->update(['email_status' => EmailStatus::Sent]);
-                $sent++;
-            } catch (Throwable) {
-                $voter->update(['email_status' => EmailStatus::Failed]);
-                $failed++;
-            }
-        }
+        $result = $this->electionService->sendOnlineBatchByStatus($election, $status);
+        $sent = $result['sent'];
+        $failed = $result['failed'];
+        $blocked = $result['blocked'];
 
         $blockedText = $blocked > 0 ? ", {$blocked} diblokir (bukan TI Aktif)" : '';
 
         return redirect()->back()->with([
             'type' => ($failed > 0 || $blocked > 0) ? 'warning' : 'success',
-            'message' => "Pengiriman batch ({$label}) selesai: {$sent} terkirim, {$failed} gagal{$blockedText}.",
+            'message' => "Pengiriman batch Online ({$label}) selesai: {$sent} terkirim, {$failed} gagal{$blockedText}. Pemilih Offline otomatis dilewati.",
         ]);
-    }
-
-    private function generateUniqueToken(Election $election): string
-    {
-        do {
-            $token = Str::upper(Str::random(8));
-        } while ($election->voters()->where('token', $token)->exists());
-
-        return $token;
     }
 }

@@ -2,17 +2,23 @@
 
 namespace App\Http\Controllers\Frontpage;
 
+use App\Enums\VotingMode;
 use App\Http\Controllers\Controller;
 use App\Models\CustomForm;
+use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class PublicFormController extends Controller
 {
+    public function __construct(
+        private readonly ElectionService $electionService
+    ) {}
     public function show(string $slug): View
     {
         $form = CustomForm::query()
@@ -70,11 +76,28 @@ class PublicFormController extends Controller
 
         $validated = $request->validate($rules, [], $attributes);
 
+        $electionSync = null;
+        if ($form->election_id !== null) {
+            $electionSync = $this->resolveElectionSyncPayload($form, $validated);
+        }
+
         $webhookPayload = [];
-        $quotaReached = DB::transaction(function () use ($request, $form, $validated, &$webhookPayload): bool {
+        $syncError = null;
+        $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, &$webhookPayload, &$syncError): bool {
             $lockedForm = CustomForm::query()->where('id', $form->id)->lockForUpdate()->first();
             if ($lockedForm->max_responses !== null && $lockedForm->submissions()->count() >= $lockedForm->max_responses) {
                 return true;
+            }
+
+            if ($electionSync !== null && $form->election !== null) {
+                $syncError = $this->electionService->registerVoterModeFromForm(
+                    $form->election,
+                    $electionSync['nim'],
+                    $electionSync['mode']
+                );
+                if ($syncError !== null) {
+                    return false;
+                }
             }
 
             $submission = $lockedForm->submissions()->create([
@@ -122,6 +145,12 @@ class PublicFormController extends Controller
                 ->with('error', 'Maaf, kuota responden untuk formulir ini sudah penuh.');
         }
 
+        if ($syncError !== null) {
+            return redirect()->route('frontpage.forms.show', $form->slug)
+                ->withInput()
+                ->with('error', $syncError);
+        }
+
         if ($form->google_sheet_webhook_url) {
             try {
                 Http::timeout(5)->post($form->google_sheet_webhook_url, $webhookPayload);
@@ -134,5 +163,43 @@ class PublicFormController extends Controller
             'submitted' => true,
             'success_message' => $form->success_message ?: 'Terima kasih! Jawaban Anda telah berhasil dikirim.',
         ]);
+    }
+
+    /**
+     * Validate and extract NIM + voting mode for Pemilu-integrated forms.
+     *
+     * @return array{nim: string, mode: VotingMode}
+     */
+    private function resolveElectionSyncPayload(CustomForm $form, array $validated): array
+    {
+        $nimField = $form->fields->firstWhere('election_role', 'nim');
+        $modeField = $form->fields->firstWhere('election_role', 'voting_mode');
+
+        if (! $nimField || ! $modeField) {
+            throw ValidationException::withMessages([
+                'election' => 'Konfigurasi pemetaan kolom Pemilu pada formulir belum lengkap. Hubungi admin.',
+            ]);
+        }
+
+        $nimKey = 'field_'.$nimField->id;
+        $modeKey = 'field_'.$modeField->id;
+
+        $nim = trim((string) ($validated[$nimKey] ?? ''));
+        if ($eligibilityError = $this->electionService->validateEligibleTiVoter($nim)) {
+            throw ValidationException::withMessages([$nimKey => $eligibilityError]);
+        }
+
+        $rawMode = strtolower(trim((string) ($validated[$modeKey] ?? '')));
+        if (str_contains($rawMode, 'offline') || str_contains($rawMode, 'tps')) {
+            $mode = VotingMode::Offline;
+        } elseif (str_contains($rawMode, 'online') || str_contains($rawMode, 'email')) {
+            $mode = VotingMode::Online;
+        } else {
+            throw ValidationException::withMessages([
+                $modeKey => 'Pilihan metode memilih tidak dikenali. Pastikan opsi mengandung kata "Online" atau "Offline".',
+            ]);
+        }
+
+        return ['nim' => $nim, 'mode' => $mode];
     }
 }

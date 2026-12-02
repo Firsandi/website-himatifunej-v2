@@ -1,5 +1,8 @@
 <x-dashboard.layout title="Divisi" header="Manajemen Divisi">
-    <x-dashboard.page-header description="Urutan tampil divisi pada halaman publik mengikuti nilai Sort Order.">
+    <x-dashboard.page-header
+        eyebrow="Organisasi"
+        title="Manajemen Divisi"
+        description="Daftar divisi dan badan pengurus harian. Urutan tampil pada halaman publik mengikuti nilai Sort Order.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.divisions.create') }}" class="dash-btn dash-btn-primary">
                 + Tambah Divisi
@@ -7,48 +10,44 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="dash-table-wrap">
-        <div class="overflow-x-auto">
-            <table class="dash-table">
-                <thead class="dash-thead">
-                    <tr>
-                        <th class="dash-th">Urutan</th>
-                        <th class="dash-th">Nama Divisi</th>
-                        <th class="dash-th">Singkatan</th>
-                        <th class="dash-th">Induk</th>
-                        <th class="dash-th">Status</th>
-                        <th class="dash-th text-right">Aksi</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100">
-                    @forelse ($divisions as $division)
-                        <tr class="dash-tr">
-                            <td class="dash-td text-slate-500 font-mono text-xs">{{ $division->sort_order }}</td>
-                            <td class="dash-td font-bold text-[#002F49]">{{ $division->name }}</td>
-                            <td class="dash-td text-slate-600">{{ $division->short_name ?? '-' }}</td>
-                            <td class="dash-td text-slate-600">{{ $division->parent?->name ?? '-' }}</td>
-                            <td class="dash-td">
-                                <span class="dash-badge {{ $division->is_active ? 'dash-badge-success' : 'dash-badge-neutral' }}">
-                                    {{ $division->is_active ? 'Aktif' : 'Nonaktif' }}
-                                </span>
-                            </td>
-                            <td class="dash-td text-right space-x-1.5 whitespace-nowrap">
-                                <a href="{{ route('dashboard.admin.divisions.edit', $division) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
-                                <form action="{{ route('dashboard.admin.divisions.destroy', $division) }}" method="POST" class="inline"
-                                    onsubmit="return confirm('Hapus divisi ini?')">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                                </form>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="6" class="px-5 py-10 text-center text-slate-500">Belum ada divisi.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+        @forelse ($divisions as $division)
+            <div class="dash-card p-6 flex flex-col justify-between gap-5">
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="dash-badge dash-badge-navy uppercase tracking-wider text-[11px]">
+                            {{ $division->short_name ?: 'DIV' }}
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <span class="dash-badge dash-badge-info font-mono text-[11px]">#{{ $division->sort_order }}</span>
+                            <span class="dash-badge {{ $division->is_active ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                                {{ $division->is_active ? 'Aktif' : 'Nonaktif' }}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h3 class="font-display text-xl font-bold text-[#102332] tracking-tight">{{ $division->name }}</h3>
+                        @if ($division->parent)
+                            <p class="text-xs text-[#5F6368] mt-1">Induk: <span class="font-semibold text-[#0B2538]">{{ $division->parent->name }}</span></p>
+                        @endif
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
+                    <a href="{{ route('dashboard.admin.divisions.edit', $division) }}" class="dash-btn-sm dash-btn-soft">Edit Divisi</a>
+                    <form action="{{ route('dashboard.admin.divisions.destroy', $division) }}" method="POST" class="inline"
+                        onsubmit="return confirm('Hapus divisi ini?')">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                    </form>
+                </div>
+            </div>
+        @empty
+            <div class="md:col-span-2 xl:col-span-3 dash-card p-10 text-center text-[#5F6368]">
+                Belum ada divisi.
+            </div>
+        @endforelse
     </div>
 
     <x-dashboard.pagination :paginator="$divisions" />

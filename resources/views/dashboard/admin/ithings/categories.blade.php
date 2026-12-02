@@ -1,7 +1,7 @@
 <x-dashboard.layout title="Kategori iThings" header="Kategori Produk iThings">
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="dash-card p-6 h-fit">
-            <h2 class="text-base font-extrabold text-[#002F49] mb-4">Tambah Kategori</h2>
+            <h2 class="text-base font-extrabold text-[#0B2538] mb-4">Tambah Kategori</h2>
             <form method="POST" action="{{ route('dashboard.admin.ithings-categories.store') }}" class="space-y-4">
                 @csrf
                 <div>
@@ -22,11 +22,11 @@
                             <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-[#F2ECE0]">
                         @forelse ($categories as $category)
                             <tr x-data="{ editing: false }" class="dash-tr">
                                 <td class="dash-td">
-                                    <span x-show="!editing" class="font-bold text-[#002F49]">{{ $category->name }}</span>
+                                    <span x-show="!editing" class="font-bold text-[#0B2538]">{{ $category->name }}</span>
                                     <form x-show="editing" x-cloak method="POST"
                                         action="{{ route('dashboard.admin.ithings-categories.update', $category) }}" class="flex items-center gap-2">
                                         @csrf
@@ -37,7 +37,7 @@
                                         <button type="button" @click="editing = false" class="dash-btn-sm dash-btn-soft">Batal</button>
                                     </form>
                                 </td>
-                                <td class="dash-td text-center text-slate-600">{{ $category->products_count }}</td>
+                                <td class="dash-td text-center text-[#5F6368]">{{ $category->products_count }}</td>
                                 <td class="dash-td text-right whitespace-nowrap space-x-1.5">
                                     <button type="button" @click="editing = !editing" class="dash-btn-sm dash-btn-outline">Edit</button>
                                     <form method="POST" action="{{ route('dashboard.admin.ithings-categories.destroy', $category) }}" class="inline"
@@ -50,7 +50,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="3" class="px-5 py-10 text-center text-slate-500">Belum ada kategori iThings.</td>
+                                <td colspan="3" class="px-5 py-10 text-center text-[#5F6368]">Belum ada kategori iThings.</td>
                             </tr>
                         @endforelse
                     </tbody>

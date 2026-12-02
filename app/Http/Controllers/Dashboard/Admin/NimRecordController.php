@@ -104,6 +104,22 @@ class NimRecordController extends Controller
         ]);
     }
 
+    public function updateStatus(Request $request, NimRecord $nimRecord): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status' => ['required', Rule::enum(StudentStatus::class)],
+        ]);
+
+        $nimRecord->update([
+            'status' => $validated['status'],
+        ]);
+
+        return back()->with([
+            'type' => 'success',
+            'message' => "Status {$nimRecord->name} ({$nimRecord->nim}) diubah menjadi {$validated['status']}.",
+        ]);
+    }
+
     public function destroy(NimRecord $nimRecord): RedirectResponse
     {
         $nimRecord->delete();

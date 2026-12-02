@@ -1,10 +1,15 @@
 <x-dashboard.layout title="NIM Checker" header="Data Mahasiswa (NIM Checker)">
+    <x-dashboard.page-header
+        eyebrow="Layanan Mahasiswa"
+        title="NIM Checker"
+        description="Database validasi NIM mahasiswa Teknologi Informasi untuk verifikasi kepesertaan dan pemilu." />
+
     <div class="space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <form method="POST" action="{{ route('dashboard.admin.nim-records.store') }}"
                 class="lg:col-span-2 dash-card p-6 space-y-4">
                 @csrf
-                <h3 class="text-sm font-extrabold text-[#002F49]">Tambah / Update Data NIM</h3>
+                <h3 class="text-sm font-extrabold text-[#0B2538]">Tambah / Update Data NIM</h3>
                 <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <input type="text" name="nim" placeholder="NIM (242410102056)" required class="dash-input py-2 font-mono">
                     <input type="text" name="name" placeholder="Nama Lengkap" required class="sm:col-span-2 dash-input py-2">
@@ -23,9 +28,9 @@
             <form method="POST" action="{{ route('dashboard.admin.nim-records.import') }}" enctype="multipart/form-data"
                 class="dash-card p-6 space-y-3">
                 @csrf
-                <h3 class="text-sm font-extrabold text-[#002F49]">Import CSV (; atau ,)</h3>
-                <p class="text-xs text-slate-500">Format: <code class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">nim;name;angkatan;status</code></p>
-                <input type="file" name="file" accept=".csv,.txt" required class="w-full text-xs text-slate-600">
+                <h3 class="text-sm font-extrabold text-[#0B2538]">Import CSV (; atau ,)</h3>
+                <x-dashboard.file-input name="file" accept=".csv,.txt" required buttonLabel="Pilih CSV"
+                    placeholder="Unggah file CSV" hint="Format: nim;name;angkatan;status" />
                 <button type="submit" class="w-full dash-btn dash-btn-primary py-2">Import CSV</button>
             </form>
         </div>
@@ -57,22 +62,33 @@
                             <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-[#F2ECE0]">
                         @forelse ($records as $record)
                             @php
-                                $statusBadge = match ($record->status?->value) {
-                                    'Aktif' => 'dash-badge-success',
-                                    'Cuti' => 'dash-badge-warning',
-                                    'Lulus' => 'dash-badge-info',
-                                    default => 'dash-badge-neutral',
+                                $statusSelectClass = match ($record->status?->value) {
+                                    'Aktif' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                    'Cuti' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                    'Lulus' => 'bg-[#E6DEC8] text-[#102332] border-[#DDD4C0]',
+                                    default => 'bg-[#F2ECE0] text-[#5F6368] border-[#DDD4C0]',
                                 };
                             @endphp
                             <tr class="dash-tr">
-                                <td class="dash-td font-bold font-mono text-[#002F49]">{{ $record->nim }}</td>
-                                <td class="dash-td font-semibold text-slate-800">{{ $record->name }}</td>
-                                <td class="dash-td text-slate-600">{{ $record->angkatan }}</td>
+                                <td class="dash-td font-bold font-mono text-[#0B2538]">{{ $record->nim }}</td>
+                                <td class="dash-td font-semibold text-[#102332]">{{ $record->name }}</td>
+                                <td class="dash-td text-[#5F6368]">{{ $record->angkatan }}</td>
                                 <td class="dash-td">
-                                    <span class="dash-badge {{ $statusBadge }}">{{ $record->status?->value ?? '-' }}</span>
+                                    <form method="POST" action="{{ route('dashboard.admin.nim-records.update-status', $record) }}">
+                                        @csrf
+                                        @method('PATCH')
+                                        <select name="status" onchange="this.form.submit()" aria-label="Ubah status {{ $record->name }}"
+                                            class="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition {{ $statusSelectClass }}">
+                                            @foreach ($statuses as $st)
+                                                <option value="{{ $st->value }}" @selected($record->status?->value === $st->value) class="bg-white text-[#102332]">
+                                                    {{ $st->value }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </form>
                                 </td>
                                 <td class="dash-td text-right">
                                     <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
@@ -85,7 +101,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-5 py-10 text-center text-slate-500">Belum ada data NIM.</td>
+                                <td colspan="5" class="px-5 py-10 text-center text-[#5F6368]">Belum ada data NIM.</td>
                             </tr>
                         @endforelse
                     </tbody>

@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800;900&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap");
 @import "tailwindcss";
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -8,39 +8,64 @@
 @source '../views/auth/**/*.blade.php';
 
 @theme {
-    --font-sans: "Nunito", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --color-himatif-cream: #FEF9F1;
-    --color-himatif-navy: #002F49;
-    --color-himatif-red: #910E19;
+    --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Bricolage Grotesque", "Instrument Sans", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+    /* HIMATIF PDH Color Palette */
+    --color-pdh-cream: #FAF5EB;
+    --color-pdh-sand: #F2ECE0;
+    --color-pdh-khaki: #E6DEC8;
+    --color-pdh-border: #DDD4C0;
+    --color-pdh-navy: #0B2538;
+    --color-pdh-maroon: #8C2518;
+    --color-pdh-maroon-hover: #721D13;
+    --color-pdh-ink: #102332;
+    --color-pdh-muted: #5F6368;
+
+    /* Legacy aliases mapped to PDH palette */
+    --color-himatif-cream: #FAF5EB;
+    --color-himatif-navy: #0B2538;
+    --color-himatif-red: #8C2518;
 }
 
 @layer base {
     body {
         font-family: var(--font-sans);
+        background-color: #FAF5EB;
+        color: #102332;
+    }
+
+    h1, h2, h3, .font-display {
+        font-family: var(--font-display);
+    }
+
+    code, pre, .font-mono {
+        font-family: var(--font-mono);
     }
 
     main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
     main select,
     main textarea {
-        @apply transition-colors duration-150;
+        @apply transition-all duration-150;
     }
 
     main input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]):focus,
     main select:focus,
     main textarea:focus {
-        @apply border-[#002F49] ring-2 ring-[#002F49]/15 outline-none;
+        @apply border-[#0B2538] bg-white ring-4 ring-[#0B2538]/10 outline-none;
     }
 }
 
 @layer components {
-    /* Cards */
+    /* Elevated Bento Cards */
     .dash-card {
-        @apply bg-white rounded-2xl border border-slate-200/90 shadow-xs;
+        @apply bg-white rounded-[28px] border border-[#DDD4C0]/60 shadow-[0_1px_2px_rgba(16,35,50,0.04),0_18px_40px_-26px_rgba(16,35,50,0.22)];
     }
 
     /* Tables */
     .dash-table-wrap {
-        @apply bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden;
+        @apply bg-white rounded-[28px] border border-[#DDD4C0]/60 shadow-[0_1px_2px_rgba(16,35,50,0.04),0_18px_40px_-26px_rgba(16,35,50,0.22)] overflow-hidden;
     }
 
     .dash-table {
@@ -48,7 +73,7 @@
     }
 
     .dash-thead {
-        @apply bg-slate-50/90 text-slate-500 uppercase text-[11px] tracking-wider font-extrabold border-b border-slate-200;
+        @apply bg-[#F2ECE0]/85 text-[#5F6368] uppercase text-[11px] tracking-[0.12em] font-bold border-b border-[#DDD4C0]/80;
     }
 
     .dash-th {
@@ -56,40 +81,40 @@
     }
 
     .dash-td {
-        @apply px-5 py-3.5 align-middle;
+        @apply px-5 py-4 align-middle;
     }
 
     .dash-tr {
-        @apply hover:bg-slate-50/70 transition-colors;
+        @apply hover:bg-[#FAF5EB]/70 transition-colors;
     }
 
-    /* Buttons */
+    /* Pill Buttons */
     .dash-btn {
-        @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer whitespace-nowrap;
+        @apply inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-sm font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap;
     }
 
     .dash-btn-sm {
-        @apply inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer whitespace-nowrap;
+        @apply inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all duration-150 cursor-pointer whitespace-nowrap;
     }
 
     .dash-btn-primary {
-        @apply bg-[#910E19] hover:bg-[#760b14] text-white shadow-xs;
+        @apply bg-[#8C2518] hover:bg-[#721D13] text-white shadow-xs;
     }
 
     .dash-btn-secondary {
-        @apply bg-[#002F49] hover:bg-[#001f31] text-white shadow-xs;
+        @apply bg-[#0B2538] hover:bg-[#13344D] text-white shadow-xs;
     }
 
     .dash-btn-outline {
-        @apply bg-white hover:bg-slate-50 text-slate-700 border border-slate-300;
+        @apply bg-white hover:bg-[#FAF5EB] text-[#102332] border border-[#DDD4C0];
     }
 
     .dash-btn-soft {
-        @apply bg-slate-100 hover:bg-slate-200/80 text-slate-700;
+        @apply bg-[#F2ECE0] hover:bg-[#E6DEC8] text-[#102332];
     }
 
     .dash-btn-danger {
-        @apply bg-red-50 hover:bg-red-100 text-red-700 border border-red-200/70;
+        @apply bg-[#F9ECEA] hover:bg-red-100 text-[#8C2518] border border-[#8C2518]/20;
     }
 
     .dash-btn-success {
@@ -102,20 +127,20 @@
 
     /* Form Controls */
     .dash-label {
-        @apply block text-xs font-bold text-slate-700 mb-1.5;
+        @apply block text-xs font-bold text-[#102332] mb-1.5;
     }
 
     .dash-input {
-        @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400;
+        @apply w-full rounded-2xl border border-[#DDD4C0] bg-[#F2ECE0]/60 px-4 py-2.5 text-sm text-[#102332] placeholder:text-[#5F6368]/70;
     }
 
     .dash-select {
-        @apply rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900;
+        @apply rounded-2xl border border-[#DDD4C0] bg-[#F2ECE0]/60 px-4 py-2.5 text-sm text-[#102332];
     }
 
-    /* Badges */
+    /* Pill Badges */
     .dash-badge {
-        @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold;
+        @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold;
     }
 
     .dash-badge-success {
@@ -127,19 +152,19 @@
     }
 
     .dash-badge-danger {
-        @apply bg-red-50 text-red-700 border border-red-200/80;
+        @apply bg-[#F9ECEA] text-[#8C2518] border border-[#8C2518]/20;
     }
 
     .dash-badge-info {
-        @apply bg-sky-50 text-sky-800 border border-sky-200/80;
+        @apply bg-[#E6DEC8] text-[#102332] border border-[#DDD4C0];
     }
 
     .dash-badge-neutral {
-        @apply bg-slate-100 text-slate-600 border border-slate-200/80;
+        @apply bg-[#F2ECE0] text-[#5F6368] border border-[#DDD4C0];
     }
 
     .dash-badge-navy {
-        @apply bg-[#002F49] text-white;
+        @apply bg-[#0B2538] text-white;
     }
 }
 

@@ -1,37 +1,48 @@
-<x-dashboard.layout title="Formulir (GForm)" header="Formulir HIMATIF (GForm)">
+<x-dashboard.layout title="Formulir" header="Formulir HIMATIF">
+    <x-dashboard.page-header
+        eyebrow="Layanan Internal"
+        title="Formulir"
+        description="Buat formulir pendaftaran kegiatan, kuesioner, dan pantau responden langsung dari dashboard." />
+
     <div x-data="{ copiedSlug: null }" class="space-y-6">
         <!-- Template Gallery (Google Forms Home Style) -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+        <div class="dash-card rounded-[32px] p-6">
             <div class="flex items-center justify-between mb-3">
                 <div>
-                    <h3 class="text-sm font-extrabold text-[#002F49]">Mulai Formulir Baru</h3>
-                    <p class="text-xs text-slate-500">Pilih dari template siap pakai atau mulai dari formulir kosong.</p>
+                    <h3 class="text-sm font-extrabold text-[#0B2538]">Mulai Formulir Baru</h3>
+                    <p class="text-xs text-[#5F6368]">Pilih dari template siap pakai atau mulai dari formulir kosong.</p>
                 </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <a href="{{ route('dashboard.admin.forms.create', ['template' => 'blank']) }}"
-                    class="group rounded-xl border-2 border-dashed border-slate-300 hover:border-[#910E19] bg-slate-50/70 hover:bg-white p-4 transition">
-                    <div class="w-9 h-9 rounded-lg bg-[#910E19]/10 text-[#910E19] font-extrabold text-lg flex items-center justify-center mb-2">+</div>
-                    <div class="text-sm font-bold text-slate-900 group-hover:text-[#910E19]">Form Kosong</div>
-                    <div class="text-xs text-slate-500 mt-0.5">Susun pertanyaan bebas dari awal.</div>
+                    class="group rounded-xl border-2 border-dashed border-slate-300 hover:border-[#8C2518] bg-[#FAF5EB]/70 hover:bg-white p-4 transition">
+                    <div class="w-9 h-9 rounded-lg bg-[#8C2518]/10 text-[#8C2518] font-extrabold text-lg flex items-center justify-center mb-2">+</div>
+                    <div class="text-sm font-bold text-[#102332] group-hover:text-[#8C2518]">Form Kosong</div>
+                    <div class="text-xs text-[#5F6368] mt-0.5">Susun pertanyaan bebas dari awal.</div>
+                </a>
+                <a href="{{ route('dashboard.admin.forms.create', ['template' => 'pemilu']) }}"
+                    class="group rounded-xl border border-[#DDD4C0]/70 hover:border-[#0B2538] bg-white p-4 transition shadow-xs">
+                    <div class="h-1.5 w-12 rounded-full bg-[#0B2538] mb-3"></div>
+                    <div class="text-sm font-bold text-[#102332] group-hover:text-[#0B2538]">Mode Pemilu (Online/TPS)</div>
+                    <div class="text-xs text-[#5F6368] mt-0.5">Sinkron otomatis NIM &amp; mode pilih ke DPT Pemilu.</div>
                 </a>
                 <a href="{{ route('dashboard.admin.forms.create', ['template' => 'event']) }}"
-                    class="group rounded-xl border border-slate-200 hover:border-[#910E19] bg-white p-4 transition shadow-xs">
-                    <div class="h-1.5 w-12 rounded-full bg-[#910E19] mb-3"></div>
-                    <div class="text-sm font-bold text-slate-900 group-hover:text-[#910E19]">Pendaftaran Event</div>
-                    <div class="text-xs text-slate-500 mt-0.5">Nama, NIM, Email, Angkatan, Upload KTM.</div>
+                    class="group rounded-xl border border-[#DDD4C0]/70 hover:border-[#8C2518] bg-white p-4 transition shadow-xs">
+                    <div class="h-1.5 w-12 rounded-full bg-[#8C2518] mb-3"></div>
+                    <div class="text-sm font-bold text-[#102332] group-hover:text-[#8C2518]">Pendaftaran Event</div>
+                    <div class="text-xs text-[#5F6368] mt-0.5">Nama, NIM, Email, Angkatan, Upload KTM.</div>
                 </a>
                 <a href="{{ route('dashboard.admin.forms.create', ['template' => 'oprek']) }}"
-                    class="group rounded-xl border border-slate-200 hover:border-[#002F49] bg-white p-4 transition shadow-xs">
-                    <div class="h-1.5 w-12 rounded-full bg-[#002F49] mb-3"></div>
-                    <div class="text-sm font-bold text-slate-900 group-hover:text-[#002F49]">Open Recruitment</div>
-                    <div class="text-xs text-slate-500 mt-0.5">Divisi, keahlian, motivasi, upload CV.</div>
+                    class="group rounded-xl border border-[#DDD4C0]/70 hover:border-[#0B2538] bg-white p-4 transition shadow-xs">
+                    <div class="h-1.5 w-12 rounded-full bg-[#0B2538] mb-3"></div>
+                    <div class="text-sm font-bold text-[#102332] group-hover:text-[#0B2538]">Open Recruitment</div>
+                    <div class="text-xs text-[#5F6368] mt-0.5">Divisi, keahlian, motivasi, upload CV.</div>
                 </a>
                 <a href="{{ route('dashboard.admin.forms.create', ['template' => 'survei']) }}"
-                    class="group rounded-xl border border-slate-200 hover:border-teal-700 bg-white p-4 transition shadow-xs">
+                    class="group rounded-xl border border-[#DDD4C0]/70 hover:border-teal-700 bg-white p-4 transition shadow-xs">
                     <div class="h-1.5 w-12 rounded-full bg-teal-700 mb-3"></div>
-                    <div class="text-sm font-bold text-slate-900 group-hover:text-teal-700">Survei &amp; Aspirasi</div>
-                    <div class="text-xs text-slate-500 mt-0.5">Skala kepuasan, minat topik, masukan.</div>
+                    <div class="text-sm font-bold text-[#102332] group-hover:text-teal-700">Survei &amp; Aspirasi</div>
+                    <div class="text-xs text-[#5F6368] mt-0.5">Skala kepuasan, minat topik, masukan.</div>
                 </a>
             </div>
         </div>
@@ -50,12 +61,12 @@
                     @endforeach
                 </select>
                 <button type="submit"
-                    class="px-4 py-2 rounded-xl bg-[#002F49] text-white text-sm font-bold cursor-pointer">
+                    class="px-4 py-2 rounded-xl bg-[#0B2538] text-white text-sm font-bold cursor-pointer">
                     Filter
                 </button>
                 @if ($search !== '' || $prokerId)
                     <a href="{{ route('dashboard.admin.forms.index') }}"
-                        class="px-3 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold">Reset</a>
+                        class="px-3 py-2 rounded-xl bg-slate-100 text-[#102332] text-sm font-semibold">Reset</a>
                 @endif
             </form>
         </div>
@@ -73,7 +84,7 @@
                             <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-[#F2ECE0]">
                         @forelse ($forms as $form)
                             @php
                                 $status = $form->statusLabel();
@@ -82,17 +93,17 @@
                                     'Dibuka' => 'bg-emerald-100 text-emerald-700',
                                     'Belum Dibuka' => 'bg-amber-100 text-amber-800',
                                     'Kuota Penuh' => 'bg-red-100 text-red-700',
-                                    default => 'bg-slate-100 text-slate-600',
+                                    default => 'bg-slate-100 text-[#5F6368]',
                                 };
                             @endphp
-                            <tr class="hover:bg-slate-50/60">
+                            <tr class="hover:bg-[#F2ECE0]/60/60">
                                 <td class="px-6 py-4">
                                     <div class="flex items-start gap-2.5">
-                                        <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: {{ $form->accent_color ?? '#910E19' }}"></span>
+                                        <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: {{ $form->accent_color ?? '#8C2518' }}"></span>
                                         <div>
-                                            <div class="font-bold text-slate-900">{{ $form->title }}</div>
+                                            <div class="font-bold text-[#102332]">{{ $form->title }}</div>
                                             <div class="flex flex-wrap items-center gap-2 mt-1">
-                                                <span class="text-[11px] text-slate-500">{{ $form->fields_count }} pertanyaan</span>
+                                                <span class="text-[11px] text-[#5F6368]">{{ $form->fields_count }} pertanyaan</span>
                                                 @if ($form->proker)
                                                     <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold">
                                                         Proker: {{ $form->proker->name }}
@@ -105,12 +116,12 @@
                                 <td class="px-6 py-4">
                                     <div class="flex items-center gap-2">
                                         <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer"
-                                            class="font-mono text-xs font-bold text-[#910E19] hover:underline">
+                                            class="font-mono text-xs font-bold text-[#8C2518] hover:underline">
                                             /f/{{ $form->slug }}
                                         </a>
                                         <button type="button"
                                             @click="navigator.clipboard.writeText('{{ $publicUrl }}'); copiedSlug = '{{ $form->slug }}'; setTimeout(() => { if (copiedSlug === '{{ $form->slug }}') copiedSlug = null; }, 2000)"
-                                            class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
+                                            class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#102332] text-[11px] font-bold cursor-pointer">
                                             <span x-show="copiedSlug !== '{{ $form->slug }}'">Salin</span>
                                             <span x-show="copiedSlug === '{{ $form->slug }}'" x-cloak class="text-emerald-700">Tersalin!</span>
                                         </button>
@@ -137,7 +148,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-10 text-center text-slate-500">
+                                <td colspan="5" class="px-6 py-10 text-center text-[#5F6368]">
                                     Belum ada formulir. Pilih salah satu template di atas untuk memulai.
                                 </td>
                             </tr>

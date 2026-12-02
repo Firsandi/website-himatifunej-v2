@@ -1,132 +1,218 @@
-<x-dashboard.layout :title="'DPT & Token Pemilu '.$election->year" :header="'DPT & Token Voting — Pemilu '.$election->year">
-    <div x-data="{ copiedId: null }" class="space-y-6">
-        <div class="flex flex-wrap items-center justify-between gap-4">
-            <a href="{{ route('dashboard.admin.elections.show', $election) }}"
-                class="text-sm font-semibold text-[#002F49] hover:underline">
-                ← Kembali ke Ringkasan Pemilu {{ $election->year }}
-            </a>
+<x-dashboard.layout :title="'Pemilih (DPT) & Token Pemilu '.$election->year" :header="'Pemilih (DPT) & Token · Pemilu '.$election->year">
+    <div x-data="{
+        copiedId: null,
+        selectedIds: [],
+        addPanelOpen: {{ $errors->any() ? 'true' : 'false' }},
+        dangerMenuOpen: false,
+        resetModalOpen: false,
+        confirmResetText: '',
+        toggleAll(checked, ids) {
+            this.selectedIds = checked ? ids : [];
+        }
+    }" class="space-y-5">
+        <x-dashboard.election-tabs :election="$election" active="voters" />
 
+        <!-- Ringkasan Statistik (4 Kartu Ringkas) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="rounded-[28px] bg-white p-6 shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] flex flex-col justify-between gap-4 min-h-[144px]">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Total Pemilih (DPT)</div>
+                <div class="text-4xl font-extrabold tracking-tight text-[#0B2538] leading-none">{{ $stats['total'] }}</div>
+                <div class="text-xs text-[#5F6368]">Terdaftar di periode ini</div>
+            </div>
+
+            <div class="rounded-[28px] bg-[#0B2538] text-white p-6 shadow-[0_18px_40px_-22px_rgba(11,32,56,0.55)] flex flex-col justify-between gap-4 min-h-[144px]">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#AEBBCB]">Sudah Vote</div>
+                <div class="text-4xl font-extrabold tracking-tight leading-none">{{ $stats['voted'] }}</div>
+                <div class="text-xs text-[#AEBBCB]">Suara masuk terverifikasi</div>
+            </div>
+
+            <div class="rounded-[28px] bg-white p-6 shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] flex flex-col justify-between gap-4 min-h-[144px]">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Mode Online / TPS</div>
+                <div class="flex items-baseline gap-1.5 leading-none">
+                    <span class="text-4xl font-extrabold tracking-tight text-[#0B2538]">{{ $stats['online'] }}</span>
+                    <span class="text-2xl font-medium text-[#8A95A5]">/ {{ $stats['offline'] }}</span>
+                </div>
+                <div class="text-xs text-[#5F6368]">Pemilih Online vs TPS</div>
+            </div>
+
+            <div class="rounded-[28px] bg-white p-6 shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] flex flex-col justify-between gap-4 min-h-[144px]">
+                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Email Pending / Gagal</div>
+                <div class="flex items-baseline gap-1.5 leading-none">
+                    <span class="text-4xl font-extrabold tracking-tight text-[#0B2538]">{{ $stats['pending'] }}</span>
+                    <span class="text-2xl font-medium text-[#8C2518]">/ {{ $stats['failed'] }}</span>
+                </div>
+                <div class="text-xs text-[#5F6368]">Khusus pemilih mode Online</div>
+            </div>
+        </section>
+
+        <!-- Toolbar Aksi Utama -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
+                <button type="button" @click="addPanelOpen = !addPanelOpen"
+                    class="h-10 px-4 rounded-full bg-[#0B2538] hover:bg-[#132f4f] text-white text-xs font-semibold transition cursor-pointer">
+                    <span x-text="addPanelOpen ? 'Tutup Form Tambah' : '+ Tambah / Import'"></span>
+                </button>
+
                 <form method="POST" action="{{ route('dashboard.admin.elections.voters.sync-nim', $election) }}"
                     onsubmit="return confirm('Impor otomatis semua mahasiswa TI berstatus Aktif dari NIM Checker dan buat token voting unik untuk yang belum terdaftar?')">
                     @csrf
                     <button type="submit"
-                        class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition cursor-pointer">
+                        class="h-10 px-4 rounded-full border-[1.5px] border-[#DDD4C0] bg-white hover:border-[#0B2538] text-[#0B2538] text-xs font-semibold transition cursor-pointer">
                         Sync NIM TI Aktif
                     </button>
                 </form>
 
-                <a href="{{ route('dashboard.admin.elections.voters.export', $election) }}"
-                    class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
-                    Export CSV
-                </a>
+                <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-all', $election) }}"
+                    onsubmit="return confirm('Kirim email token ke semua pemilih mode ONLINE berstatus Pending? (Pemilih Offline otomatis dilewati)')">
+                    @csrf
+                    <button type="submit"
+                        class="h-10 px-4 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-semibold transition cursor-pointer">
+                        Kirim Online Pending ({{ $stats['pending'] }})
+                    </button>
+                </form>
 
                 @if ($stats['failed'] > 0)
                     <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-failed', $election) }}"
                         onsubmit="return confirm('Kirim ulang email token ke semua pemilih berstatus Gagal?')">
                         @csrf
                         <button type="submit"
-                            class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer">
-                            Kirim Ulang Gagal ({{ $stats['failed'] }})
+                            class="h-10 px-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer">
+                            Ulang Gagal ({{ $stats['failed'] }})
                         </button>
                     </form>
                 @endif
 
-                <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-all', $election) }}"
-                    onsubmit="return confirm('Kirim email token ke semua pemilih TI Aktif berstatus Pending?')">
+                <a href="{{ route('dashboard.admin.elections.voters.export', $election) }}"
+                    class="inline-flex items-center h-10 px-4 rounded-full border-[1.5px] border-[#DDD4C0] bg-white hover:border-[#0B2538] text-[#0B2538] text-xs font-semibold transition">
+                    Export CSV
+                </a>
+            </div>
+
+            <!-- Dropdown Hapus Massal -->
+            <div class="flex items-center gap-2">
+                <form id="bulk-delete-form" method="POST" action="{{ route('dashboard.admin.elections.voters.bulk-destroy', $election) }}"
+                    onsubmit="return confirm('Hapus pemilih yang dicentang? Pemilih yang sudah voting otomatis dilewati.')">
                     @csrf
-                    <button type="submit"
-                        class="px-4 py-2 rounded-xl bg-[#910E19] hover:bg-[#740a13] text-white text-xs font-semibold transition cursor-pointer">
-                        Kirim Semua Pending ({{ $stats['pending'] }})
+                    <button type="submit" x-show="selectedIds.length > 0" x-cloak
+                        class="h-10 px-4 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-semibold transition cursor-pointer">
+                        Hapus Terpilih (<span x-text="selectedIds.length"></span>)
                     </button>
                 </form>
+
+                @if ($stats['total'] > 0)
+                    <div class="relative" @click.away="dangerMenuOpen = false">
+                        <button type="button" @click="dangerMenuOpen = !dangerMenuOpen"
+                            class="h-10 px-4 rounded-full border-[1.5px] border-[#8C2518]/30 bg-white hover:bg-[#8C2518]/5 text-[#8C2518] text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5">
+                            <span>Hapus Massal</span>
+                            <span class="text-[10px]">&#9662;</span>
+                        </button>
+                        <div x-show="dangerMenuOpen" x-cloak
+                            class="absolute right-0 mt-1.5 w-52 bg-white rounded-2xl border border-[#E6E9EE] shadow-xl py-1.5 z-30">
+                            <form method="POST" action="{{ route('dashboard.admin.elections.voters.destroy-unvoted', $election) }}"
+                                onsubmit="return confirm('Hapus SEMUA pemilih yang BELUM melakukan voting pada periode ini? Pemilih yang sudah vote tetap aman.')">
+                                @csrf
+                                <button type="submit"
+                                    class="w-full text-left px-4 py-2 text-xs font-semibold text-[#0B2538] hover:bg-[#8C2518]/5 hover:text-[#8C2518] cursor-pointer">
+                                    Hapus Belum Vote
+                                </button>
+                            </form>
+                            <button type="button" @click="dangerMenuOpen = false; resetModalOpen = true; confirmResetText = ''"
+                                class="w-full text-left px-4 py-2 text-xs font-bold text-[#8C2518] hover:bg-[#8C2518]/5 cursor-pointer">
+                                Reset Semua DPT...
+                            </button>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
-        <!-- Info Syarat NIM TI Aktif -->
-        <div class="rounded-2xl bg-sky-50 border border-sky-200 px-5 py-3.5 text-xs text-sky-900">
-            <strong>Validasi Ketat Pemilih &amp; Email Token:</strong> Hanya mahasiswa <strong>Teknologi Informasi</strong> dengan format NIM 12 digit
-            (<code class="font-mono bg-white px-1.5 py-0.5 rounded border border-sky-200">XX24101020XX</code>, contoh <code class="font-mono">242410102056</code>)
-            yang berstatus <strong>Aktif</strong> di <strong>NIM Checker</strong> yang dapat didaftarkan dan menerima email token ke <code class="font-mono">{nim}@mail.unej.ac.id</code>.
-        </div>
-
-        <!-- Ringkasan Statistik -->
-        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-            <x-dashboard.stat-card label="Total DPT" :value="$stats['total']" accent="navy" />
-            <x-dashboard.stat-card label="Sudah Vote" :value="$stats['voted']" accent="green" />
-            <x-dashboard.stat-card label="Email Pending" :value="$stats['pending']" accent="amber" />
-            <x-dashboard.stat-card label="Email Terkirim" :value="$stats['sent']" accent="sky" />
-            <x-dashboard.stat-card label="Email Gagal" :value="$stats['failed']" accent="red" />
-        </div>
-
-        <!-- Form Tambah Satuan & Import CSV -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Panel Tambah Satuan & Import CSV (Collapsible) -->
+        <div x-show="addPanelOpen" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-5">
             <form method="POST" action="{{ route('dashboard.admin.elections.voters.store', $election) }}"
-                class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+                class="bg-white rounded-2xl border border-[#DDD4C0]/70 p-5 space-y-4">
                 @csrf
-                <h3 class="text-sm font-bold text-[#002F49]">Tambah Pemilih &amp; Token Satuan</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <h3 class="text-sm font-bold text-[#0B2538]">Tambah Pemilih Satuan</h3>
+                    <p class="text-xs text-[#5F6368]">Hanya menerima NIM mahasiswa TI berstatus Aktif.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">NIM Mahasiswa TI Aktif *</label>
-                        <input type="text" name="nim" value="{{ old('nim') }}" placeholder="Contoh: 242410102056" required
-                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono">
+                        <label class="block text-xs font-semibold text-[#5F6368] mb-1">NIM TI Aktif *</label>
+                        <input type="text" name="nim" value="{{ old('nim') }}" required placeholder="242410102001"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono focus:border-[#0B2538] focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-600 mb-1">Token Custom (Opsional)</label>
-                        <input type="text" name="token" value="{{ old('token') }}" placeholder="Kosongkan = auto 8 digit"
-                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase">
+                        <label class="block text-xs font-semibold text-[#5F6368] mb-1">Mode Voting</label>
+                        <select name="voting_mode" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-[#0B2538] focus:outline-none">
+                            <option value="online">Online (Email)</option>
+                            <option value="offline">Offline (TPS)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-[#5F6368] mb-1">Token (Opsional)</label>
+                        <input type="text" name="token" value="{{ old('token') }}" placeholder="Auto"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-mono uppercase focus:border-[#0B2538] focus:outline-none">
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
-                        <input type="checkbox" name="send_email" value="1" class="rounded border-slate-300 text-[#910E19]">
-                        Langsung kirim token ke email UNEJ
+                <div class="flex items-center justify-between pt-1">
+                    <label class="inline-flex items-center gap-2 text-xs text-[#5F6368] cursor-pointer">
+                        <input type="checkbox" name="send_email" value="1" class="rounded border-slate-300 text-[#8C2518]">
+                        <span>Langsung kirim email (Online)</span>
                     </label>
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#002F49] hover:bg-[#001d2e] text-white text-xs font-semibold cursor-pointer">
-                        + Tambah Pemilih
+                    <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-[#0B2538] hover:bg-[#001d2e] text-white text-xs font-semibold transition cursor-pointer">
+                        + Tambah
                     </button>
                 </div>
             </form>
 
-            <form method="POST" action="{{ route('dashboard.admin.elections.voters.import', $election) }}"
-                enctype="multipart/form-data"
-                class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+            <form method="POST" action="{{ route('dashboard.admin.elections.voters.import', $election) }}" enctype="multipart/form-data"
+                class="bg-white rounded-2xl border border-[#DDD4C0]/70 p-5 space-y-4">
                 @csrf
-                <div class="flex items-center justify-between gap-2">
-                    <h3 class="text-sm font-bold text-[#002F49]">Import DPT via CSV / TXT</h3>
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#0B2538]">Import CSV Pemilih</h3>
+                        <p class="text-xs text-[#5F6368]">Kolom: <code class="font-mono">nim, token, mode</code> (<code class="font-mono">online</code> / <code class="font-mono">offline</code>).</p>
+                    </div>
                     <a href="{{ route('dashboard.admin.elections.voters.template', $election) }}"
-                        class="text-xs font-semibold text-[#910E19] hover:underline">
-                        Download Template CSV
+                        class="text-xs font-semibold text-[#8C2518] hover:underline shrink-0">
+                        Template CSV
                     </a>
                 </div>
-                <p class="text-xs text-slate-500">Format 1 kolom (<code class="font-mono">nim</code>) atau 2 kolom (<code class="font-mono">nim,token</code>). Baris non-TI atau tidak aktif otomatis ditolak.</p>
-                <div class="flex flex-col sm:flex-row gap-3 items-start sm:items-center pt-1">
-                    <input type="file" name="file" accept=".csv,.txt" required class="text-xs text-slate-600 flex-1">
-                    <button type="submit" class="px-4 py-2 rounded-xl bg-[#002F49] hover:bg-[#001d2e] text-white text-xs font-semibold cursor-pointer">
-                        Import NIM
+                <input type="file" name="file" accept=".csv,.txt" required
+                    class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-[#5F6368] bg-[#F2ECE0]/60">
+                <div class="flex justify-end">
+                    <button type="submit"
+                        class="px-4 py-2 rounded-xl bg-[#0B2538] hover:bg-[#001d2e] text-white text-xs font-semibold transition cursor-pointer">
+                        Import CSV
                     </button>
                 </div>
             </form>
         </div>
 
-        <!-- Filter -->
-        <form method="GET" class="flex flex-wrap items-center gap-2.5">
+        <!-- Filter & Search -->
+        <form method="GET" class="flex flex-wrap items-center gap-2.5 bg-white rounded-2xl border border-[#DDD4C0]/70 p-3.5">
             <input type="text" name="q" value="{{ $search }}" placeholder="Cari NIM..."
-                class="w-full sm:w-56 dash-input py-2 font-mono">
-            <select name="voted" class="dash-select py-2">
+                class="w-full sm:w-52 rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-[#0B2538] focus:outline-none">
+            <select name="voting_mode" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
+                <option value="">Semua Mode</option>
+                <option value="online" {{ $modeFilter === 'online' ? 'selected' : '' }}>Online</option>
+                <option value="offline" {{ $modeFilter === 'offline' ? 'selected' : '' }}>Offline (TPS)</option>
+            </select>
+            <select name="voted" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
                 <option value="">Semua Status Vote</option>
                 <option value="1" {{ $votedFilter === '1' ? 'selected' : '' }}>Sudah Vote</option>
                 <option value="0" {{ $votedFilter === '0' ? 'selected' : '' }}>Belum Vote</option>
             </select>
-            <select name="email_status" class="dash-select py-2">
+            <select name="email_status" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
                 <option value="">Semua Status Email</option>
                 <option value="0" {{ $emailFilter === '0' ? 'selected' : '' }}>Pending</option>
                 <option value="1" {{ $emailFilter === '1' ? 'selected' : '' }}>Terkirim</option>
                 <option value="2" {{ $emailFilter === '2' ? 'selected' : '' }}>Gagal</option>
             </select>
-            <button type="submit" class="dash-btn dash-btn-secondary py-2">Filter</button>
-            @if ($search !== '' || $votedFilter !== null || $emailFilter !== null)
-                <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}" class="dash-btn dash-btn-soft py-2">Reset</a>
+            <button type="submit" class="dash-btn dash-btn-secondary py-1.5 text-xs">Filter</button>
+            @if ($search !== '' || $votedFilter !== null || $emailFilter !== null || $modeFilter !== null)
+                <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}" class="dash-btn dash-btn-soft py-1.5 text-xs">Reset</a>
             @endif
         </form>
 
@@ -136,59 +222,100 @@
                 <table class="dash-table">
                     <thead class="dash-thead">
                         <tr>
+                            <th class="dash-th w-10">
+                                @php
+                                    $pageUnvotedIds = $voters->getCollection()->where('has_voted', false)->pluck('id')->values()->all();
+                                @endphp
+                                <input type="checkbox"
+                                    @change="toggleAll($event.target.checked, {{ \Illuminate\Support\Js::from($pageUnvotedIds) }})"
+                                    :checked="{{ count($pageUnvotedIds) }} > 0 && selectedIds.length === {{ count($pageUnvotedIds) }}"
+                                    class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]"
+                                    title="Pilih semua yang belum vote di halaman ini">
+                            </th>
                             <th class="dash-th">NIM</th>
-                            <th class="dash-th">Token Voting</th>
+                            <th class="dash-th">Token</th>
+                            <th class="dash-th">Mode</th>
                             <th class="dash-th">Status Vote</th>
-                            <th class="dash-th">Status Email</th>
+                            <th class="dash-th">Email</th>
                             <th class="dash-th text-right">Aksi</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-100">
+                    <tbody class="divide-y divide-[#F2ECE0]">
                         @forelse ($voters as $voter)
                             @php
                                 $emailBadge = match ($voter->email_status?->value) {
-                                    1 => 'bg-emerald-100 text-emerald-700',
-                                    2 => 'bg-red-100 text-red-700',
-                                    default => 'bg-amber-100 text-amber-800',
+                                    1 => 'bg-emerald-50 text-emerald-700',
+                                    2 => 'bg-red-50 text-red-700',
+                                    default => 'bg-amber-50 text-amber-800',
                                 };
                             @endphp
-                            <tr class="hover:bg-slate-50/60">
-                                <td class="px-5 py-3 font-semibold font-mono text-[#002F49]">{{ $voter->nim }}</td>
+                            <tr class="hover:bg-[#F2ECE0]/60/60">
+                                <td class="px-5 py-3">
+                                    @if (! $voter->has_voted)
+                                        <input type="checkbox" name="voter_ids[]" value="{{ $voter->id }}"
+                                            form="bulk-delete-form"
+                                            x-model.number="selectedIds"
+                                            class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]">
+                                    @endif
+                                </td>
+                                <td class="px-5 py-3 font-semibold font-mono text-sm text-[#0B2538]">{{ $voter->nim }}</td>
                                 <td class="px-5 py-3">
                                     <div class="inline-flex items-center gap-2">
                                         <span class="font-mono text-xs font-bold bg-slate-100 px-2.5 py-1 rounded-lg tracking-wider">{{ $voter->token }}</span>
                                         <button type="button"
                                             @click="navigator.clipboard.writeText('{{ $voter->token }}'); copiedId = {{ $voter->id }}; setTimeout(() => { if (copiedId === {{ $voter->id }}) copiedId = null }, 1500)"
-                                            class="text-[11px] font-semibold text-slate-500 hover:text-[#002F49] cursor-pointer">
+                                            class="text-[11px] font-semibold text-slate-400 hover:text-[#0B2538] cursor-pointer">
                                             <span x-show="copiedId !== {{ $voter->id }}">Salin</span>
-                                            <span x-show="copiedId === {{ $voter->id }}" x-cloak class="text-emerald-600">Tersalin ✓</span>
+                                            <span x-show="copiedId === {{ $voter->id }}" x-cloak class="text-emerald-600">Tersalin</span>
                                         </button>
                                     </div>
                                 </td>
                                 <td class="px-5 py-3">
+                                    @php
+                                        $isOffline = $voter->voting_mode?->value === 'offline';
+                                    @endphp
+                                    <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold {{ $isOffline ? 'bg-amber-50 text-amber-800' : 'bg-sky-50 text-sky-700' }}">
+                                        {{ $isOffline ? 'TPS' : 'Online' }}
+                                    </span>
+                                </td>
+                                <td class="px-5 py-3">
                                     @if ($voter->has_voted)
-                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">Sudah Vote</span>
+                                        <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-50 text-emerald-700">
+                                            Sudah {{ $voter->vote_channel === 'kiosk' ? '(TPS)' : '(Online)' }}
+                                        </span>
                                     @else
-                                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600">Belum Vote</span>
+                                        <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-[#5F6368]">Belum</span>
                                     @endif
                                 </td>
                                 <td class="px-5 py-3">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold {{ $emailBadge }}">
-                                        {{ $voter->email_status?->label() ?? 'Pending' }}
-                                    </span>
+                                    @if ($voter->voting_mode?->value === 'offline' && $voter->email_status?->value === 0)
+                                        <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 text-[#5F6368]">TPS</span>
+                                    @else
+                                        <span class="px-2.5 py-0.5 rounded-md text-xs font-semibold {{ $emailBadge }}">
+                                            {{ $voter->email_status?->label() ?? 'Pending' }}
+                                        </span>
+                                    @endif
                                 </td>
-                                <td class="px-5 py-3 text-right whitespace-nowrap space-x-1.5">
+                                <td class="px-5 py-3 text-right whitespace-nowrap space-x-1">
+                                    @if (! $voter->has_voted)
+                                        <form method="POST" action="{{ route('dashboard.admin.elections.voters.toggle-mode', [$election, $voter]) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg border border-[#DDD4C0]/70 text-[#5F6368] hover:bg-[#F2ECE0]/60 text-xs font-semibold cursor-pointer">
+                                                {{ $voter->voting_mode?->value === 'offline' ? 'Ke Online' : 'Ke TPS' }}
+                                            </button>
+                                        </form>
+                                    @endif
                                     <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-token', [$election, $voter]) }}" class="inline">
                                         @csrf
-                                        <button type="submit" class="px-3 py-1 rounded-lg bg-[#002F49] hover:bg-[#001d2e] text-white text-xs font-semibold cursor-pointer">
-                                            Kirim Email
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-[#0B2538] hover:bg-[#001d2e] text-white text-xs font-semibold cursor-pointer">
+                                            Kirim
                                         </button>
                                     </form>
                                     @if (! $voter->has_voted)
                                         <form method="POST" action="{{ route('dashboard.admin.elections.voters.regenerate-token', [$election, $voter]) }}" class="inline"
-                                            onsubmit="return confirm('Buat token baru untuk NIM {{ $voter->nim }}? Token lama tidak akan berlaku lagi.')">
+                                            onsubmit="return confirm('Buat token baru untuk NIM {{ $voter->nim }}?')">
                                             @csrf
-                                            <button type="submit" class="px-3 py-1 rounded-lg border border-amber-300 text-amber-800 hover:bg-amber-50 text-xs font-semibold cursor-pointer">
+                                            <button type="submit" class="px-2.5 py-1 rounded-lg border border-[#DDD4C0]/70 text-[#5F6368] hover:bg-[#F2ECE0]/60 text-xs font-semibold cursor-pointer">
                                                 Reset Token
                                             </button>
                                         </form>
@@ -197,7 +324,7 @@
                                         onsubmit="return confirm('Hapus pemilih ini?')">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-3 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer">
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer">
                                             Hapus
                                         </button>
                                     </form>
@@ -205,7 +332,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-5 py-8 text-center text-slate-500">Belum ada data pemilih.</td>
+                                <td colspan="7" class="px-5 py-10 text-center text-sm text-[#5F6368]">Belum ada data pemilih.</td>
                             </tr>
                         @endforelse
                     </tbody>
@@ -215,6 +342,42 @@
 
         <div class="mt-4">
             <x-dashboard.pagination :paginator="$voters" />
+        </div>
+
+        <!-- Modal Konfirmasi Reset Semua DPT -->
+        <div x-show="resetModalOpen" x-cloak x-transition.opacity
+            class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-4">
+            <div @click.away="resetModalOpen = false" class="bg-white rounded-[32px] border border-[#DDD4C0]/70 shadow-2xl max-w-md w-full p-7 space-y-5">
+                <div class="flex items-start justify-between gap-4">
+                    <div>
+                        <div class="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8C2518]">Konfirmasi Berbahaya</div>
+                        <h3 class="font-display text-xl font-bold text-[#102332] mt-0.5">Reset Seluruh Daftar Pemilih (DPT)</h3>
+                    </div>
+                    <button type="button" @click="resetModalOpen = false"
+                        class="w-9 h-9 rounded-full bg-[#F2ECE0] hover:bg-[#E6DEC8] text-[#102332] flex items-center justify-center font-bold cursor-pointer transition shrink-0">✕</button>
+                </div>
+                <p class="text-xs text-[#5F6368] leading-relaxed">
+                    Tindakan ini akan menghapus <strong>semua {{ $stats['total'] }} pemilih</strong> pada Pemilu {{ $election->year }}, termasuk pemilih yang sudah melakukan voting.
+                </p>
+                <form method="POST" action="{{ route('dashboard.admin.elections.voters.reset-all', $election) }}" class="space-y-4">
+                    @csrf
+                    <div>
+                        <label class="dash-label">Ketik <code class="font-mono bg-[#F9ECEA] text-[#8C2518] px-1.5 py-0.5 rounded">RESET</code> untuk konfirmasi:</label>
+                        <input type="text" name="confirm_text" x-model="confirmResetText" required autocomplete="off"
+                            placeholder="RESET"
+                            class="dash-input font-mono uppercase">
+                    </div>
+                    <div class="flex justify-end gap-2.5 pt-3 border-t border-[#F2ECE0]">
+                        <button type="button" @click="resetModalOpen = false" class="dash-btn dash-btn-soft dash-btn-sm px-5 py-2.5">Batal</button>
+                        <button type="submit"
+                            :disabled="confirmResetText.trim().toUpperCase() !== 'RESET'"
+                            :class="confirmResetText.trim().toUpperCase() === 'RESET' ? 'bg-[#8C2518] hover:bg-[#721D13] text-white cursor-pointer' : 'bg-[#F2ECE0] text-[#5F6368]/60 cursor-not-allowed'"
+                            class="px-5 py-2.5 rounded-full text-xs font-semibold transition">
+                            Hapus Semua Pemilih
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 </x-dashboard.layout>

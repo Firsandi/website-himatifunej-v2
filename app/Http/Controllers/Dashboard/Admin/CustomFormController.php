@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\CustomForm;
 use App\Models\CustomFormField;
 use App\Models\CustomFormSubmission;
+use App\Models\Election;
 use App\Models\Proker;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,14 +51,17 @@ class CustomFormController extends Controller
         return view('dashboard.admin.forms.builder', [
             'form' => new CustomForm([
                 'proker_id' => $request->query('proker_id') ? (int) $request->query('proker_id') : null,
+                'election_id' => $preset['election_id'] ?? null,
                 'title' => $preset['title'],
                 'description' => $preset['description'],
                 'accent_color' => $preset['accent_color'],
                 'is_active' => true,
             ]),
             'fieldTypes' => CustomFormField::TYPES,
+            'electionRoles' => CustomFormField::ELECTION_ROLES,
             'accentColors' => CustomForm::ACCENT_COLORS,
             'prokers' => Proker::query()->orderBy('name')->get(['id', 'name']),
+            'elections' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active']),
             'initialFields' => $preset['fields'],
         ]);
     }
@@ -77,6 +81,7 @@ class CustomFormController extends Controller
         $form = DB::transaction(function () use ($validated, $request, $slug, $bannerPath): CustomForm {
             $form = CustomForm::query()->create([
                 'proker_id' => $validated['proker_id'] ?? null,
+                'election_id' => $validated['election_id'] ?? null,
                 'title' => $validated['title'],
                 'slug' => $slug,
                 'description' => $validated['description'] ?? null,
@@ -111,6 +116,7 @@ class CustomFormController extends Controller
             'label' => $field->label,
             'description' => $field->description ?? '',
             'type' => $field->type,
+            'election_role' => $field->election_role ?? '',
             'options' => $field->options ?? [],
             'is_required' => (bool) $field->is_required,
         ])->values()->all();
@@ -118,8 +124,10 @@ class CustomFormController extends Controller
         return view('dashboard.admin.forms.builder', [
             'form' => $customForm,
             'fieldTypes' => CustomFormField::TYPES,
+            'electionRoles' => CustomFormField::ELECTION_ROLES,
             'accentColors' => CustomForm::ACCENT_COLORS,
             'prokers' => Proker::query()->orderBy('name')->get(['id', 'name']),
+            'elections' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active']),
             'initialFields' => $initialFields,
         ]);
     }
@@ -147,6 +155,7 @@ class CustomFormController extends Controller
         DB::transaction(function () use ($customForm, $validated, $request, $slug, $bannerPath): void {
             $customForm->update([
                 'proker_id' => $validated['proker_id'] ?? null,
+                'election_id' => $validated['election_id'] ?? null,
                 'title' => $validated['title'],
                 'slug' => $slug,
                 'description' => $validated['description'] ?? null,
@@ -395,6 +404,17 @@ class CustomFormController extends Controller
                     ['id' => null, 'label' => 'Saran & Masukan', 'description' => '', 'type' => 'long_text', 'options' => [], 'is_required' => false],
                 ],
             ],
+            'pemilu' => [
+                'title' => 'Konfirmasi Mode Pemilu HIMATIF',
+                'description' => 'Pilih metode pemungutan suara Anda: Online (token dikirim otomatis ke email UNEJ 1 jam sebelum voting) atau Offline (datang langsung ke bilik TPS tanpa token email).',
+                'accent_color' => '#002F49',
+                'election_id' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->value('id'),
+                'fields' => [
+                    ['id' => null, 'label' => 'Nama Lengkap', 'description' => '', 'type' => 'short_text', 'election_role' => '', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'NIM Mahasiswa TI', 'description' => 'Contoh: 242410102056 (khusus mahasiswa TI Aktif)', 'type' => 'short_text', 'election_role' => 'nim', 'options' => [], 'is_required' => true],
+                    ['id' => null, 'label' => 'Metode Pemilihan', 'description' => 'Pilih Online untuk vote dari mana saja, atau Offline untuk coblos langsung di TPS.', 'type' => 'radio', 'election_role' => 'voting_mode', 'options' => ['Online (Vote dari mana saja via Email Token)', 'Offline (Datang langsung ke TPS)'], 'is_required' => true],
+                ],
+            ],
             default => [
                 'title' => '',
                 'description' => '',
@@ -418,6 +438,7 @@ class CustomFormController extends Controller
 
         $validated = $request->validate([
             'proker_id' => ['nullable', 'exists:prokers,id'],
+            'election_id' => ['nullable', 'exists:elections,id'],
             'title' => ['required', 'string', 'max:255'],
             'slug' => $slugRule,
             'description' => ['nullable', 'string'],
@@ -464,11 +485,15 @@ class CustomFormController extends Controller
                 ), fn ($opt) => $opt !== ''));
             }
 
+            $rawRole = (string) ($item['election_role'] ?? '');
+            $electionRole = in_array($rawRole, ['nim', 'voting_mode'], true) ? $rawRole : null;
+
             $cleanFields[] = [
                 'id' => isset($item['id']) && is_numeric($item['id']) ? (int) $item['id'] : null,
                 'label' => $label,
                 'description' => trim((string) ($item['description'] ?? '')) ?: null,
                 'type' => $type,
+                'election_role' => $electionRole,
                 'options' => ! empty($options) ? $options : null,
                 'is_required' => (bool) ($item['is_required'] ?? false),
             ];
@@ -476,6 +501,15 @@ class CustomFormController extends Controller
 
         if (empty($cleanFields)) {
             abort(422, 'Formulir minimal harus memiliki 1 pertanyaan dengan judul yang valid.');
+        }
+
+        if (! empty($validated['election_id'])) {
+            $mappedRoles = collect($cleanFields)->pluck('election_role')->filter();
+            if (! $mappedRoles->contains('nim') || ! $mappedRoles->contains('voting_mode')) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'election_id' => 'Formulir yang ditautkan ke Pemilu wajib memiliki 1 pertanyaan bertanda "NIM Pemilih Pemilu" dan 1 pertanyaan "Pilihan Mode (Online / Offline)".',
+                ]);
+            }
         }
 
         $validated['fields'] = $cleanFields;
@@ -498,6 +532,7 @@ class CustomFormController extends Controller
                     'label' => $fieldData['label'],
                     'description' => $fieldData['description'],
                     'type' => $fieldData['type'],
+                    'election_role' => $fieldData['election_role'],
                     'options' => $fieldData['options'],
                     'is_required' => $fieldData['is_required'],
                     'sort_order' => $order,
@@ -508,6 +543,7 @@ class CustomFormController extends Controller
                     'label' => $fieldData['label'],
                     'description' => $fieldData['description'],
                     'type' => $fieldData['type'],
+                    'election_role' => $fieldData['election_role'],
                     'options' => $fieldData['options'],
                     'is_required' => $fieldData['is_required'],
                     'sort_order' => $order,

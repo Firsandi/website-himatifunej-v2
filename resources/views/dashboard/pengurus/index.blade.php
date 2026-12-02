@@ -1,16 +1,16 @@
 <x-dashboard.layout title="Dashboard Pengurus" header="Dashboard Pengurus">
-    <div class="dash-card p-6 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <span class="dash-badge dash-badge-danger">Selamat Datang</span>
-            <h2 class="text-xl font-extrabold text-[#002F49] mt-2">{{ $user->name }}</h2>
-            <p class="text-sm text-slate-500 mt-0.5">
+    <div class="dash-card rounded-[32px] p-7 sm:p-8 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
+        <div class="space-y-2">
+            <span class="dash-badge dash-badge-danger uppercase tracking-wider text-[11px]">Selamat Datang Kembali</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#102332] tracking-tight">{{ $user->name }}</h2>
+            <p class="text-sm text-[#5F6368] font-mono">
                 {{ $user->email }}
                 @if ($user->nim)
-                    &middot; <span class="font-mono">NIM {{ $user->nim }}</span>
+                    &middot; NIM {{ $user->nim }}
                 @endif
             </p>
         </div>
-        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-primary">
+        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-primary shrink-0">
             Kelola Proker Saya &rarr;
         </a>
     </div>
@@ -20,18 +20,19 @@
             label="Program Kerja Terkait"
             :value="$myProkerCount"
             accent="navy"
+            tag="PROKER"
             hint="Total program kerja di divisi Anda atau yang mencantumkan Anda sebagai panitia." />
 
-        <div class="dash-card p-6 flex flex-col justify-between gap-4">
-            <div>
-                <p class="text-[11px] font-extrabold uppercase tracking-wider text-slate-500">Akses Cepat</p>
-                <p class="text-sm text-slate-600 mt-2 leading-relaxed">
+        <div class="rounded-[32px] bg-[#E6DEC8] border border-[#DDD4C0] shadow-[0_1px_2px_rgba(16,35,50,0.04),0_18px_40px_-26px_rgba(16,35,50,0.20)] p-7 flex flex-col justify-between gap-5">
+            <div class="space-y-2">
+                <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0B2538]">Akses Cepat Pengurus</p>
+                <h3 class="font-display text-2xl font-bold text-[#102332] tracking-tight">Pembaruan Data Proker</h3>
+                <p class="text-sm text-[#102332]/80 leading-relaxed">
                     Perbarui informasi proker, link pendaftaran, dokumentasi, dan susunan kepanitiaan langsung dari menu Proker Saya.
                 </p>
             </div>
-            <div class="pt-3 border-t border-slate-100">
-                <a href="{{ route('dashboard.pengurus.prokers.index') }}"
-                    class="inline-flex items-center gap-1 text-xs font-extrabold text-[#910E19] hover:underline">
+            <div>
+                <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-secondary dash-btn-sm">
                     Buka Daftar Proker &rarr;
                 </a>
             </div>

@@ -12,10 +12,31 @@ use Illuminate\Validation\Rule;
 
 class ElectionCandidateController extends Controller
 {
+    public function index(Election $election): \Illuminate\View\View
+    {
+        $candidates = $election->candidates()
+            ->withCount('ballots')
+            ->orderBy('nomor_urut')
+            ->get();
+
+        $nextNomorUrut = ((int) $election->candidates()->max('nomor_urut')) + 1;
+
+        return view('dashboard.admin.elections.candidates', compact(
+            'election',
+            'candidates',
+            'nextNomorUrut'
+        ));
+    }
+
     public function store(Request $request, Election $election): RedirectResponse
     {
         $validated = $request->validate([
-            'nomor_urut' => ['required', 'integer', 'min:1'],
+            'nomor_urut' => [
+                'required',
+                'integer',
+                'min:1',
+                Rule::unique('election_candidates', 'nomor_urut')->where('election_id', $election->id),
+            ],
             'nama' => ['required', 'string', 'max:255'],
             'nim' => [
                 'required',
@@ -27,6 +48,7 @@ class ElectionCandidateController extends Controller
             'visi' => ['required', 'string'],
             'misi_text' => ['nullable', 'string'],
         ], [
+            'nomor_urut.unique' => 'Nomor urut kandidat sudah digunakan pada periode pemilu ini.',
             'nim.required' => 'NIM kandidat wajib diisi.',
             'nim.unique' => 'NIM kandidat sudah terdaftar pada periode pemilu ini.',
             'visi.required' => 'Visi kandidat wajib diisi.',
@@ -45,7 +67,7 @@ class ElectionCandidateController extends Controller
             'misi' => $this->parseMisi($validated['misi_text'] ?? ''),
         ]);
 
-        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+        return redirect()->route('dashboard.admin.elections.candidates.index', $election)->with([
             'type' => 'success',
             'message' => 'Kandidat berhasil ditambahkan.',
         ]);
@@ -56,7 +78,14 @@ class ElectionCandidateController extends Controller
         abort_unless($candidate->election_id === $election->id, 404);
 
         $validated = $request->validate([
-            'nomor_urut' => ['required', 'integer', 'min:1'],
+            'nomor_urut' => [
+                'required',
+                'integer',
+                'min:1',
+                Rule::unique('election_candidates', 'nomor_urut')
+                    ->where('election_id', $election->id)
+                    ->ignore($candidate->id),
+            ],
             'nama' => ['required', 'string', 'max:255'],
             'nim' => [
                 'required',
@@ -70,6 +99,7 @@ class ElectionCandidateController extends Controller
             'visi' => ['required', 'string'],
             'misi_text' => ['nullable', 'string'],
         ], [
+            'nomor_urut.unique' => 'Nomor urut kandidat sudah digunakan pada periode pemilu ini.',
             'nim.required' => 'NIM kandidat wajib diisi.',
             'nim.unique' => 'NIM kandidat sudah terdaftar pada periode pemilu ini.',
             'visi.required' => 'Visi kandidat wajib diisi.',
@@ -92,7 +122,7 @@ class ElectionCandidateController extends Controller
             'misi' => $this->parseMisi($validated['misi_text'] ?? ''),
         ]);
 
-        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+        return redirect()->route('dashboard.admin.elections.candidates.index', $election)->with([
             'type' => 'success',
             'message' => 'Data kandidat berhasil diperbarui.',
         ]);
@@ -108,7 +138,7 @@ class ElectionCandidateController extends Controller
 
         $candidate->delete();
 
-        return redirect()->route('dashboard.admin.elections.show', $election)->with([
+        return redirect()->route('dashboard.admin.elections.candidates.index', $election)->with([
             'type' => 'success',
             'message' => 'Kandidat berhasil dihapus.',
         ]);
