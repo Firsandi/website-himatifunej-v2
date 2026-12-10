@@ -83,6 +83,11 @@ class User extends Authenticatable
         return $this->hasMany(ProkerUser::class);
     }
 
+    public function portalNotifications(): HasMany
+    {
+        return $this->hasMany(PortalNotification::class)->latest('id');
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;

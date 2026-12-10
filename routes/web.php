@@ -25,6 +25,7 @@ use App\Http\Controllers\Dashboard\Admin\SiteSettingController as AdminSiteSetti
 use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Dashboard\AdoptionMonitorController;
+use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\OnboardingController;
 use App\Http\Controllers\Dashboard\Pengurus\DashboardController as PengurusDashboardController;
 use App\Http\Controllers\Dashboard\Pengurus\JobdeskController as PengurusJobdeskController;
@@ -271,6 +272,10 @@ Route::middleware(['auth'])
 
         Route::get('panduan', [OnboardingController::class, 'guide'])->name('guide.index');
         Route::get('adopsi', [AdoptionMonitorController::class, 'index'])->name('adoption.index');
+
+        Route::get('notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
+        Route::post('notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
     });
 
 // Pengurus Dashboard Routes

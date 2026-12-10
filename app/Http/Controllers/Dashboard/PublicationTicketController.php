@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Proker;
 use App\Models\PublicationTicket;
 use App\Models\User;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -71,7 +72,7 @@ class PublicationTicketController extends Controller
         ));
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotificationService $notifications): RedirectResponse
     {
         $user = $request->user();
 
@@ -125,6 +126,12 @@ class PublicationTicketController extends Controller
             'note' => $submitNow ? 'Tiket dibuat & langsung diajukan ke Review Medsos.' : 'Draft skrip dibuat.',
         ]);
 
+        if ($submitNow) {
+            $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user);
+        } else {
+            $ticket->forceFill(['stage_entered_at' => now()])->save();
+        }
+
         return redirect()->route('dashboard.publications.index', ['proker_id' => $proker->id])->with([
             'type' => 'success',
             'message' => $submitNow
@@ -133,7 +140,7 @@ class PublicationTicketController extends Controller
         ]);
     }
 
-    public function submitScript(Request $request, PublicationTicket $ticket): RedirectResponse
+    public function submitScript(Request $request, PublicationTicket $ticket, NotificationService $notifications): RedirectResponse
     {
         $user = $request->user();
         abort_unless($ticket->userCanSubmitScript($user), 403, 'Anda tidak memiliki izin mengajukan skrip pada tiket ini.');
@@ -168,13 +175,15 @@ class PublicationTicketController extends Controller
             'note' => trim((string) ($validated['note'] ?? '')) ?: 'Skrip diajukan ke Review Medsos.',
         ]);
 
+        $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user, trim((string) ($validated['note'] ?? '')) ?: null);
+
         return redirect()->back()->with([
             'type' => 'success',
             'message' => "Skrip \"{$ticket->title}\" berhasil diajukan ke Medsos.",
         ]);
     }
 
-    public function submitDesign(Request $request, PublicationTicket $ticket): RedirectResponse
+    public function submitDesign(Request $request, PublicationTicket $ticket, NotificationService $notifications): RedirectResponse
     {
         $user = $request->user();
         abort_unless($ticket->userCanSubmitDesign($user), 403, 'Anda tidak memiliki izin mengunggah tautan desain pada tiket ini.');
@@ -202,13 +211,15 @@ class PublicationTicketController extends Controller
             'note' => trim((string) ($validated['design_note'] ?? '')) ?: 'Desain dikirim ke Review Medfo.',
         ]);
 
+        $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user, trim((string) ($validated['design_note'] ?? '')) ?: null);
+
         return redirect()->back()->with([
             'type' => 'success',
             'message' => "Desain \"{$ticket->title}\" berhasil dikirim ke antrean Review Medfo.",
         ]);
     }
 
-    public function review(Request $request, PublicationTicket $ticket): RedirectResponse
+    public function review(Request $request, PublicationTicket $ticket, NotificationService $notifications): RedirectResponse
     {
         $user = $request->user();
         abort_unless($ticket->userCanReviewCurrentStage($user), 403, 'Anda tidak memiliki wewenang review pada tahap ini.');
@@ -252,13 +263,15 @@ class PublicationTicketController extends Controller
             'note' => $note !== '' ? $note : $defaultMsg,
         ]);
 
+        $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user, $note !== '' ? $note : null);
+
         return redirect()->back()->with([
             'type' => $decision === 'approve' ? 'success' : 'warning',
             'message' => $defaultMsg,
         ]);
     }
 
-    public function submitToBph(Request $request, PublicationTicket $ticket): RedirectResponse
+    public function submitToBph(Request $request, PublicationTicket $ticket, NotificationService $notifications): RedirectResponse
     {
         $user = $request->user();
         abort_unless($ticket->userCanSubmitToBph($user), 403, 'Hanya Ketua Pelaksana / BPH Proker yang dapat mengajukan konten ini ke BPH Umum.');
@@ -279,6 +292,8 @@ class PublicationTicketController extends Controller
             'to_status' => PublicationTicketStatus::ReviewBph->value,
             'note' => trim((string) ($validated['note'] ?? '')) ?: 'Diajukan oleh Ketua Pelaksana ke BPH Umum untuk ACC final.',
         ]);
+
+        $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user, trim((string) ($validated['note'] ?? '')) ?: null);
 
         return redirect()->back()->with([
             'type' => 'success',

@@ -27,6 +27,9 @@ class PublicationTicket extends Model
         'content_type',
         'target_publish_at',
         'status',
+        'stage_entered_at',
+        'reminder_level',
+        'last_reminded_at',
         'script_content',
         'script_url',
         'design_url',
@@ -39,6 +42,9 @@ class PublicationTicket extends Model
     {
         return [
             'status' => PublicationTicketStatus::class,
+            'stage_entered_at' => 'datetime',
+            'reminder_level' => 'integer',
+            'last_reminded_at' => 'datetime',
             'target_publish_at' => 'date',
             'published_at' => 'datetime',
         ];

@@ -1,7 +1,10 @@
 <?php
 
+use App\Enums\PublicationTicketStatus;
 use App\Models\Period;
+use App\Models\PublicationTicket;
 use App\Models\User;
+use App\Services\NotificationService;
 use Database\Seeders\QaDummyAccountsSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -30,8 +33,49 @@ Artisan::command('qa:cleanup-dummies', function () {
     $this->info("Berhasil menghapus bersih {$users->count()} akun dummy QA.");
 })->purpose('Hapus bersih akun dummy QA hasil QaDummyAccountsSeeder');
 
+Artisan::command('notifications:send-reminders {--force : Abaikan jam tenang 22.00-07.00 WIB}', function (NotificationService $notifications) {
+    if (! $this->option('force') && $notifications->isQuietHours()) {
+        $this->info('Sedang jam tenang (22.00-07.00 WIB). Pengiriman reminder ditahan hingga pagi.');
+
+        return;
+    }
+
+    $tickets = PublicationTicket::query()
+        ->with(['proker', 'creator'])
+        ->whereNotIn('status', [
+            PublicationTicketStatus::DraftScript->value,
+            PublicationTicketStatus::Published->value,
+        ])
+        ->get();
+
+    $remindedCount = 0;
+    foreach ($tickets as $ticket) {
+        $enteredAt = $ticket->stage_entered_at ?? $ticket->updated_at;
+        if (! $enteredAt) {
+            continue;
+        }
+
+        $hours = $enteredAt->diffInHours(now());
+        $currentLevel = (int) $ticket->reminder_level;
+
+        if ($hours >= 48 && $currentLevel < NotificationService::LEVEL_48H_ESCALATION) {
+            $remindedCount += $notifications->sendTicketReminder($ticket, NotificationService::LEVEL_48H_ESCALATION);
+        } elseif ($hours >= 24 && $currentLevel < NotificationService::LEVEL_24H) {
+            $remindedCount += $notifications->sendTicketReminder($ticket, NotificationService::LEVEL_24H);
+        } elseif ($hours >= 6 && $currentLevel < NotificationService::LEVEL_6H) {
+            $remindedCount += $notifications->sendTicketReminder($ticket, NotificationService::LEVEL_6H);
+        }
+    }
+
+    $this->info("Reminder & eskalasi selesai: {$remindedCount} notifikasi terkirim.");
+})->purpose('Kirim reminder berkala (6 jam / 24 jam) & eskalasi 48 jam untuk tiket publikasi yang belum diproses');
+
 Schedule::command('elections:dispatch-online-tokens')
     ->everyMinute()
+    ->withoutOverlapping();
+
+Schedule::command('notifications:send-reminders')
+    ->everyFifteenMinutes()
     ->withoutOverlapping();
 
 Schedule::command('periods:sync-current')
