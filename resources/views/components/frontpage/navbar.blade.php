@@ -22,7 +22,7 @@
         </a>
 
         <!-- Desktop Menu (Custom Native CSS Shapes) -->
-        <div class="desktop-nav hidden lg:flex">
+        <div class="desktop-nav hidden xl:flex">
             <div class="nav-outer-shape">
                 <div class="nav-inner-pill">
                     <a id="beranda" href="{{ route('frontpage.homepage') }}" class="nav-item nav-link {{ $isHome ? 'active' : '' }}">Beranda</a>
@@ -46,7 +46,7 @@
         </div>
 
         <!-- Mobile Menu Button -->
-        <div class="lg:hidden">
+        <div class="xl:hidden">
             <button id="mobileMenuToggle" type="button" @click="mobileOpen = !mobileOpen"
                 class="w-10 h-10 flex items-center justify-center bg-[#00101A] text-white rounded-full">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
@@ -58,7 +58,7 @@
     </div>
 
     <!-- Mobile Menu -->
-    <div id="mobileMenu" class="lg:hidden mt-6" x-show="mobileOpen" x-cloak>
+    <div id="mobileMenu" class="xl:hidden mt-6" x-show="mobileOpen" x-cloak>
         <div class="bg-[#00101A] rounded-2xl p-4">
             <div class="flex flex-col space-y-3">
                 <a id="beranda-mobile"

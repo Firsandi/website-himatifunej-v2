@@ -93,7 +93,7 @@
                         class="w-full rounded-xl border border-[#DDD4C0] px-3 py-2 text-sm">
                 </div>
 
-                <div class="grid grid-cols-3 gap-2">
+                <div class="grid grid-cols-3 gap-2 items-end">
                     <div>
                         <label class="block text-xs font-bold text-[#102332] mb-1">Maks Divisi Sama</label>
                         <input type="number" name="max_same_division" min="1" max="20"

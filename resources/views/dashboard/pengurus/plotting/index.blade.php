@@ -93,7 +93,7 @@
                     $alreadyJoined = in_array($proker->id, $myProkerIds, true);
                     $isMyBphProker = in_array($proker->id, $myBphProkerIds ?? [], true);
                     $openQuotas = $proker->quotas->where('quota', '>', 0);
-                    $plainDescription = trim(preg_replace('/\s+/', ' ', strip_tags((string) $proker->description)) ?? '');
+                    $plainDescription = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) $proker->description), ENT_QUOTES | ENT_HTML5, 'UTF-8')) ?? '');
                     $shortDescription = \Illuminate\Support\Str::limit($plainDescription, 220);
                     $hasLongDescription = mb_strlen($plainDescription) > 220;
                     $logoUrl = $proker->logo

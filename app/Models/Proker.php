@@ -76,6 +76,11 @@ class Proker extends Model
         return $this->hasMany(ProkerJobdesk::class);
     }
 
+    public function publicationTickets(): HasMany
+    {
+        return $this->hasMany(PublicationTicket::class);
+    }
+
     public function forms(): HasMany
     {
         return $this->hasMany(CustomForm::class);

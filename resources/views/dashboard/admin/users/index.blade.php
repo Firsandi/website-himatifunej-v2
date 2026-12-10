@@ -89,16 +89,18 @@
                                     {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                                 </span>
                             </td>
-                            <td class="dash-td text-right space-x-1.5 whitespace-nowrap">
-                                <form action="{{ route('dashboard.admin.users.toggle-status', $user) }}" method="POST" class="inline">
-                                    @csrf
-                                    <button type="submit" class="dash-btn-sm dash-btn-soft">
-                                        {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
-                                    </button>
-                                </form>
-                                <a href="{{ route('dashboard.admin.users.edit', $user) }}" class="dash-btn-sm dash-btn-outline">
-                                    Edit
-                                </a>
+                            <td class="dash-td text-right whitespace-nowrap">
+                                <div class="inline-flex items-center justify-end gap-1.5">
+                                    <form action="{{ route('dashboard.admin.users.toggle-status', $user) }}" method="POST" class="inline">
+                                        @csrf
+                                        <button type="submit" class="dash-btn-sm dash-btn-soft !px-2.5">
+                                            {{ $user->is_active ? 'Nonaktifkan' : 'Aktifkan' }}
+                                        </button>
+                                    </form>
+                                    <a href="{{ route('dashboard.admin.users.edit', $user) }}" class="dash-btn-sm dash-btn-outline !px-2.5">
+                                        Edit
+                                    </a>
+                                </div>
                             </td>
                         </tr>
                     @empty

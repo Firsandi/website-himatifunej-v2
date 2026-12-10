@@ -21,7 +21,7 @@
 
     // Determine active top-level section & its sub-tabs (Admin)
     $isOrg = request()->routeIs('dashboard.admin.periods.*', 'dashboard.admin.divisions.*', 'dashboard.admin.users.*', 'dashboard.admin.prokers.*', 'dashboard.plotting.*');
-    $isPub = request()->routeIs('dashboard.admin.posts.*', 'dashboard.admin.categories.*', 'dashboard.admin.review-alumni.*', 'dashboard.admin.site-settings.*');
+    $isPub = request()->routeIs('dashboard.admin.posts.*', 'dashboard.admin.categories.*', 'dashboard.admin.review-alumni.*', 'dashboard.admin.site-settings.*', 'dashboard.publications.*');
     $isPemilu = request()->routeIs('dashboard.admin.elections.*');
     $isIthings = request()->routeIs('dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*');
     $isLayanan = request()->routeIs('dashboard.admin.nim-records.*', 'dashboard.admin.short-urls.*', 'dashboard.admin.certificates.*', 'dashboard.admin.forms.*');
@@ -42,6 +42,7 @@
         } elseif ($isPub) {
             $sectionLabel = 'Publikasi';
             $sectionTabs = [
+                ['label' => 'Approval Publikasi', 'href' => route('dashboard.publications.index'), 'active' => request()->routeIs('dashboard.publications.*')],
                 ['label' => 'Berita / Blog', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
                 ['label' => 'Kategori Berita', 'href' => route('dashboard.admin.categories.index'), 'active' => request()->routeIs('dashboard.admin.categories.*')],
             ];
@@ -82,6 +83,7 @@
         } elseif ($isPub && $user?->canManagePublication()) {
             $sectionLabel = 'Publikasi';
             $sectionTabs = [
+                ['label' => 'Approval Publikasi', 'href' => route('dashboard.publications.index'), 'active' => request()->routeIs('dashboard.publications.*')],
                 ['label' => 'Berita / Blog', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
                 ['label' => 'Kategori Berita', 'href' => route('dashboard.admin.categories.index'), 'active' => request()->routeIs('dashboard.admin.categories.*')],
             ];
@@ -284,6 +286,16 @@
                         <span class="flex-1">Proker Saya</span>
                     </a>
 
+                    <a href="{{ route('dashboard.publications.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.publications.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.publications.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Approval Publikasi</span>
+                    </a>
+
                     @if ($user?->canManagePemilu() && Route::has('dashboard.admin.elections.index'))
                         <a href="{{ route('dashboard.admin.elections.index') }}"
                             class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isPemilu) }}">
@@ -419,7 +431,7 @@
             <!-- Content -->
             <main class="flex-1 px-4 sm:px-8 lg:px-10 py-5 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
                 @if (count($sectionTabs) > 0)
-                    <div class="mb-6 overflow-x-auto">
+                    <div class="mb-6 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                         <nav aria-label="Submenu {{ $sectionLabel }}" class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
                             @foreach ($sectionTabs as $tab)
                                 <a href="{{ $tab['href'] }}"
@@ -553,6 +565,9 @@
             <div class="space-y-2">
                 <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Modul &amp; Pintasan</div>
                 <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
+                    <a href="{{ route('dashboard.publications.index') }}" class="rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 p-3.5 text-[#8C2518]">
+                        Approval Publikasi
+                    </a>
                     @if ($user?->isBphUmum())
                         <a href="{{ route('dashboard.plotting.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                             Panel Plotting BPH

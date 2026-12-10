@@ -148,6 +148,12 @@
                 </div>
 
                 <div class="grid grid-cols-1 gap-2.5">
+                    <a href="{{ route('dashboard.publications.index') }}"
+                        class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#8C2518] hover:bg-[#F9ECEA] shadow-2xs transition">
+                        <span>Approval Publikasi Konten</span>
+                        <span class="text-xs">&rarr;</span>
+                    </a>
+
                     @if ($user->isBphUmum())
                         <a href="{{ route('dashboard.plotting.index') }}"
                             class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">

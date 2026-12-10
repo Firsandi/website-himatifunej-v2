@@ -27,6 +27,7 @@ use App\Http\Controllers\Dashboard\Pengurus\JobdeskController as PengurusJobdesk
 use App\Http\Controllers\Dashboard\Pengurus\PlottingController as PengurusPlottingController;
 use App\Http\Controllers\Dashboard\Pengurus\ProkerController as PengurusProkerController;
 use App\Http\Controllers\Dashboard\PlottingController as BphPlottingController;
+use App\Http\Controllers\Dashboard\PublicationTicketController;
 use App\Http\Controllers\Frontpage\BeritaController;
 use App\Http\Controllers\Frontpage\CertificateController as FrontpageCertificateController;
 use App\Http\Controllers\Frontpage\HomeController;
@@ -219,6 +220,21 @@ Route::middleware(['auth', 'can:manage-plotting'])
         Route::post('reset', [BphPlottingController::class, 'reset'])->name('reset');
         Route::post('divisions', [BphPlottingController::class, 'storeDivision'])->name('divisions.store');
         Route::delete('divisions/{prokerDivision}', [BphPlottingController::class, 'destroyDivision'])->name('divisions.destroy');
+    });
+
+// Tahap 3: Pipeline Approval Publikasi (Humas -> Medsos -> PDD -> Medfo -> Ketupel -> BPH Umum)
+Route::middleware(['auth'])
+    ->prefix('dashboard/publikasi-tiket')
+    ->name('dashboard.publications.')
+    ->group(function (): void {
+        Route::get('/', [PublicationTicketController::class, 'index'])->name('index');
+        Route::post('/', [PublicationTicketController::class, 'store'])->name('store');
+        Route::post('{ticket}/script', [PublicationTicketController::class, 'submitScript'])->name('submit-script');
+        Route::post('{ticket}/design', [PublicationTicketController::class, 'submitDesign'])->name('submit-design');
+        Route::post('{ticket}/submit-bph', [PublicationTicketController::class, 'submitToBph'])->name('submit-bph');
+        Route::post('{ticket}/review', [PublicationTicketController::class, 'review'])->name('review');
+        Route::post('{ticket}/publish', [PublicationTicketController::class, 'publish'])->name('publish');
+        Route::delete('{ticket}', [PublicationTicketController::class, 'destroy'])->name('destroy');
     });
 
 // Pengurus Dashboard Routes
