@@ -15,12 +15,18 @@ class CertificateController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+        $scopedProkerIds = $user && ! $user->canManageAllFormsAndCertificates()
+            ? $user->managedBphProkerIds()
+            : null;
+
         $search = trim((string) $request->query('q', ''));
         $prokerId = $request->query('proker_id');
         $category = (string) $request->query('category', '');
 
         $certificates = Certificate::query()
             ->with('proker')
+            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('proker_id', $scopedProkerIds))
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('recipient_name', 'like', "%{$search}%")
@@ -36,7 +42,10 @@ class CertificateController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        $prokers = Proker::query()->orderBy('name')->get(['id', 'name']);
+        $prokers = Proker::query()
+            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->orderBy('name')
+            ->get(['id', 'name']);
         $users = User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'nim']);
         $categories = Certificate::CATEGORIES;
 
@@ -53,8 +62,13 @@ class CertificateController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $user = $request->user();
+        $scopedProkerIds = $user && ! $user->canManageAllFormsAndCertificates()
+            ? $user->managedBphProkerIds()
+            : null;
+
         $validated = $request->validate([
-            'proker_id' => ['nullable', 'exists:prokers,id'],
+            'proker_id' => [$scopedProkerIds !== null ? 'required' : 'nullable', 'exists:prokers,id'],
             'title' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:50'],
             'recipient_name' => ['required', 'string', 'max:255'],
@@ -65,10 +79,15 @@ class CertificateController extends Controller
             'issued_at' => ['nullable', 'date'],
             'file' => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp', 'max:5120'],
         ], [
+            'proker_id.required' => 'Pilih program kerja yang Anda kelola untuk menerbitkan e-sertifikat.',
             'file.required' => 'File sertifikat (PDF/JPG/PNG) wajib diunggah.',
             'file.mimes' => 'Format file sertifikat harus PDF, JPG, PNG, atau WebP.',
             'file.max' => 'Ukuran file sertifikat maksimal 5 MB.',
         ]);
+
+        if ($scopedProkerIds !== null && ! in_array((int) ($validated['proker_id'] ?? 0), $scopedProkerIds, true)) {
+            abort(403, 'Anda hanya dapat menerbitkan e-sertifikat untuk program kerja yang Anda kelola.');
+        }
 
         $path = $request->file('file')->store('certificates', 'public');
         $nimValue = isset($validated['nim']) ? trim($validated['nim']) : null;
@@ -93,8 +112,17 @@ class CertificateController extends Controller
         ]);
     }
 
-    public function destroy(Certificate $certificate): RedirectResponse
+    public function destroy(Request $request, Certificate $certificate): RedirectResponse
     {
+        $user = $request->user();
+        if ($user && ! $user->canManageAllFormsAndCertificates()) {
+            abort_unless(
+                $certificate->proker_id !== null && in_array((int) $certificate->proker_id, $user->managedBphProkerIds(), true),
+                403,
+                'Anda hanya dapat menghapus e-sertifikat milik program kerja Anda.'
+            );
+        }
+
         if ($certificate->file_path) {
             Storage::disk('public')->delete($certificate->file_path);
         }

@@ -1,9 +1,9 @@
 <x-frontpage.layout title="Pemilu Himatif" page-class="pemilu">
     <div class="pemilu-header">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-right alt="">
 
@@ -69,7 +69,7 @@
                             <div class="photo-vote-card">
                                 <div class="photo-vote-section">
                                     <div class="candidate-photo-vote-frame">
-                                        <img src="{{ $candidate->photo ? asset('storage/' . $candidate->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
+                                        <img loading="lazy" decoding="async" src="{{ $candidate->photo ? asset('storage/' . $candidate->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
                                             alt="{{ $candidate->nama }}" class="candidate-photo-vote">
                                     </div>
                                 </div>
@@ -77,7 +77,7 @@
                                 <div class="social-section-vote">
                                     <div class="arrow-left-vote">→</div>
                                     <div class="social-icons-vote">
-                                        <img src="{{ asset('img/bagian/icon.png') }}" alt="Social" class="social-icon-img-vote">
+                                        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/icon.png') }}" alt="Social" class="social-icon-img-vote">
                                     </div>
                                 </div>
                             </div>
@@ -99,7 +99,7 @@
                 </span>
                 <h3 class="text-xl font-extrabold">Yakin dengan pilihan Anda?</h3>
                 <div class="flex flex-col items-center gap-3 py-2">
-                    <img id="confirmCandidatePhoto" src="" alt="Kandidat" class="w-28 h-28 rounded-full object-cover border-4 border-[#910E19] shadow-md">
+                    <img loading="lazy" decoding="async" id="confirmCandidatePhoto" src="" alt="Kandidat" class="w-28 h-28 rounded-full object-cover border-4 border-[#910E19] shadow-md">
                     <div id="confirmCandidateNomor" class="text-xs font-extrabold uppercase tracking-wider text-[#910E19]"></div>
                     <div id="confirmCandidateNama" class="text-lg font-extrabold text-[#013049]"></div>
                 </div>
@@ -124,7 +124,7 @@
         class="opacity-0 translate-y-8 transition-all duration-1000 ease-out hidden md:block" data-animate>
         <div style="background:#FEF9F1;width:100vw;max-width:100%;margin:0 auto;padding:32px 0;display:flex;justify-content:center;align-items:center;position:relative;">
             <div style="width:100%;text-align:center;position:relative;">
-                <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9"
+                <img loading="lazy" decoding="async" src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9"
                     style="max-width:1600px;width:100%;height:auto;display:block;margin:0 auto;position:absolute;top:-40px;left:50%;transform:translateX(-50%);">
             </div>
         </div>

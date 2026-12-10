@@ -2,11 +2,18 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use App\Enums\VotingMode;
 use App\Models\Election;
+use App\Models\ElectionBallot;
 use App\Models\ElectionCandidate;
 use App\Models\ElectionVoter;
+use App\Models\Period;
+use App\Models\Proker;
+use App\Models\ProkerDivision;
+use App\Models\ProkerUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -245,5 +252,146 @@ class ElectionManagementTest extends TestCase
 
         $this->assertDatabaseHas('election_kiosks', ['id' => $first->id]);
         $this->assertDatabaseMissing('election_kiosks', ['id' => $second->id]);
+    }
+
+    public function test_co_pemilu_has_operational_access_only_and_cannot_view_vote_results(): void
+    {
+        $period = Period::query()->create([
+            'name' => 'Periode 2026/2027',
+            'slug' => '2026-2027',
+            'is_active' => true,
+        ]);
+
+        $pemiluProker = Proker::query()->create([
+            'period_id' => $period->id,
+            'name' => 'PEMILU',
+            'slug' => 'pemilu-2026',
+            'status' => true,
+        ]);
+
+        $ketuaDiv = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'ketua-panitia'],
+            ['name' => 'Ketua Panitia']
+        );
+
+        $acaraDiv = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'sie-acara'],
+            ['name' => 'SIE. Acara']
+        );
+
+        $bphPemilu = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410101001',
+            'is_active' => true,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $pemiluProker->id,
+            'user_id' => $bphPemilu->id,
+            'proker_division_id' => $ketuaDiv->id,
+            'name' => $bphPemilu->name,
+            'nim' => $bphPemilu->nim,
+            'level' => ProkerMemberLevel::BphProker,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        $coPemilu = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '252410101002',
+            'is_active' => true,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $pemiluProker->id,
+            'user_id' => $coPemilu->id,
+            'proker_division_id' => $acaraDiv->id,
+            'name' => $coPemilu->name,
+            'nim' => $coPemilu->nim,
+            'level' => ProkerMemberLevel::Co,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        $election = $this->createElection(2026, 'ended');
+        $candidate = ElectionCandidate::query()->create([
+            'election_id' => $election->id,
+            'nomor_urut' => 1,
+            'nama' => 'Kandidat Rahasia',
+            'nim' => '232410101010',
+            'visi' => 'Visi',
+            'misi' => ['Misi 1'],
+        ]);
+        ElectionBallot::query()->create([
+            'election_id' => $election->id,
+            'candidate_id' => $candidate->id,
+        ]);
+
+        // CO can access operational pages
+        $this->actingAs($coPemilu)
+            ->get(route('dashboard.admin.elections.index'))
+            ->assertOk()
+            ->assertDontSee('Buat Pemilu Baru');
+
+        $this->actingAs($coPemilu)
+            ->get(route('dashboard.admin.elections.show', $election))
+            ->assertOk()
+            ->assertSee('Kerahasiaan Hasil Suara')
+            ->assertDontSee('Kandidat Rahasia')
+            ->assertDontSee('1 suara');
+
+        $this->actingAs($coPemilu)
+            ->get(route('dashboard.admin.elections.candidates.index', $election))
+            ->assertOk();
+
+        $this->actingAs($coPemilu)
+            ->get(route('dashboard.admin.elections.voters.index', $election))
+            ->assertOk()
+            ->assertDontSee('Reset Semua DPT...');
+
+        $this->actingAs($coPemilu)
+            ->get(route('dashboard.admin.elections.tps.index', $election))
+            ->assertOk();
+
+        $this->actingAs($coPemilu)
+            ->get(route('dashboard.admin.elections.settings.edit', $election))
+            ->assertOk();
+
+        // CO cannot access Admin/BPH-only routes
+        $this->actingAs($coPemilu)->get(route('dashboard.admin.elections.create'))->assertForbidden();
+        $this->actingAs($coPemilu)->get(route('dashboard.admin.elections.edit', $election))->assertForbidden();
+        $this->actingAs($coPemilu)->post(route('dashboard.admin.elections.activate', $election))->assertForbidden();
+        $this->actingAs($coPemilu)->post(route('dashboard.admin.elections.toggle-results', $election))->assertForbidden();
+        $this->actingAs($coPemilu)->delete(route('dashboard.admin.elections.destroy', $election))->assertForbidden();
+        $this->actingAs($coPemilu)->post(route('dashboard.admin.elections.voters.reset-all', $election), [
+            'confirm_text' => 'RESET',
+        ])->assertForbidden();
+
+        // CO updating settings cannot toggle show_results_publicly or is_active
+        $this->actingAs($coPemilu)
+            ->put(route('dashboard.admin.elections.settings.update', $election), [
+                'year' => $election->year,
+                'theme' => $election->theme,
+                'campaign_start_at' => $election->campaign_start_at->format('Y-m-d\TH:i'),
+                'voting_start_at' => $election->voting_start_at->format('Y-m-d\TH:i'),
+                'voting_end_at' => $election->voting_end_at->format('Y-m-d\TH:i'),
+                'is_active' => 0,
+                'show_results_publicly' => 1,
+                'auto_send_online_tokens' => 1,
+                'kiosk_pin' => '5678',
+            ])
+            ->assertRedirect(route('dashboard.admin.elections.settings.edit', $election));
+
+        $election->refresh();
+        $this->assertTrue($election->is_active);
+        $this->assertFalse($election->show_results_publicly);
+        $this->assertSame('5678', $election->kiosk_pin);
+
+        // BPH Proker Pemilu CAN view vote results and access full controls
+        $this->actingAs($bphPemilu)
+            ->get(route('dashboard.admin.elections.show', $election))
+            ->assertOk()
+            ->assertSee('Kandidat Rahasia')
+            ->assertSee('1 suara');
+
+        $this->actingAs($bphPemilu)
+            ->get(route('dashboard.admin.elections.create'))
+            ->assertOk();
     }
 }

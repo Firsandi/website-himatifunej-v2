@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\IthingsCategory;
 use App\Models\IthingsProduct;
+use App\Services\ImageOptimizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -48,7 +49,7 @@ class IthingsProductController extends Controller
         ]);
 
         $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('ithings', 'public')
+            ? app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'ithings', 1200)
             : null;
 
         IthingsProduct::query()->create([
@@ -93,7 +94,7 @@ class IthingsProductController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
-            $photoPath = $request->file('photo')->store('ithings', 'public');
+            $photoPath = app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'ithings', 1200);
         }
 
         $ithingsProduct->update([

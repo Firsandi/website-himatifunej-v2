@@ -1,9 +1,9 @@
 <x-frontpage.layout title="TENTANG" page-class="about">
     <main class="relative bg-white">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="z-10 hidden transition-all duration-1000 ease-out -translate-x-8 opacity-0 header-decoration-left md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="z-10 hidden transition-all duration-1000 ease-out translate-x-8 opacity-0 header-decoration-right md:block"
             data-animate-right alt="">
 
@@ -31,7 +31,7 @@
                     <!-- Right Logo -->
                     <div class="flex items-center justify-center flex-1 transition-all duration-1000 ease-out translate-y-8 opacity-0 xl:justify-end delay-600"
                         data-animate>
-                        <img src="{{ asset('img/logo.png') }}" alt="HIMATIF Logo"
+                        <img loading="lazy" decoding="async" src="{{ asset('img/logo.png') }}" alt="HIMATIF Logo"
                             class="object-contain w-32 h-32 sm:w-40 sm:h-40 md:w-48 md:h-48 lg:w-64 lg:h-64 xl:w-80 xl:h-80">
                     </div>
                 </div>
@@ -82,7 +82,7 @@
                         <div class="relative">
                             <div class="absolute inset-0 bg-gradient-to-br from-[#910E19] to-[#BFB4A0] rounded-full blur-2xl sm:blur-3xl opacity-20 scale-110"></div>
                             <div class="relative w-48 h-48 sm:w-64 sm:h-64 md:w-72 md:h-72 lg:w-80 lg:h-80 flex items-center justify-center bg-white rounded-full shadow-xl sm:shadow-2xl border-2 sm:border-4 border-[#910E19]">
-                                <img src="{{ asset('img/logo.png') }}" alt="Logo HIMATIF" class="object-contain w-32 h-32 sm:w-40 sm:h-40 md:w-48 md:h-48 lg:w-64 lg:h-64">
+                                <img loading="lazy" decoding="async" src="{{ asset('img/logo.png') }}" alt="Logo HIMATIF" class="object-contain w-32 h-32 sm:w-40 sm:h-40 md:w-48 md:h-48 lg:w-64 lg:h-64">
                             </div>
                         </div>
                     </div>
@@ -131,7 +131,7 @@
                     <div class="flex justify-center pb-0 mb-0 transition-all duration-1000 ease-out translate-y-8 opacity-0 lg:w-1/3"
                         data-animate-scroll>
                         <div class="flex items-center justify-center w-48 h-48 text-gray-600 md:w-full md:h-full rounded-xl">
-                            <img src="{{ asset('img/hanif.png') }}" alt="HIMATIF Member" class="person-image">
+                            <img loading="lazy" decoding="async" src="{{ asset('img/hanif.png') }}" alt="HIMATIF Member" class="person-image">
                         </div>
                     </div>
 
@@ -187,7 +187,7 @@
         </section>
 
         <div class="w-full h-full bg-[#FEF9F1] hidden md:block">
-            <img src="{{ asset('img/bagian/horizontal-pattern.png') }}" alt="">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/horizontal-pattern.png') }}" alt="">
         </div>
 
         <!-- Struktur Kepengurusan Section -->
@@ -200,14 +200,14 @@
 
                 <div class="w-full h-full max-w-4xl mx-auto my-8 transition-all duration-1000 ease-out delay-200 translate-y-8 opacity-0 sm:max-w-5xl sm:my-12 md:my-16"
                     data-animate-scroll>
-                    <img src="{{ asset('img/bagian/struktur-pengurus.png') }}" class="object-contain w-full h-full" alt="Struktur Kepengurusan HIMATIF">
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/struktur-pengurus.png') }}" class="object-contain w-full h-full" alt="Struktur Kepengurusan HIMATIF">
                 </div>
 
                 <div class="p-4 mx-auto transition-all duration-1000 ease-out translate-y-8 opacity-0 max-w-7xl sm:p-6 md:p-8 lg:p-10 delay-400"
                     data-animate-scroll>
                     <div class="grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] opacity-0 -translate-x-8 transition-all duration-1000 ease-out" data-animate-left>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-1.png') }}" alt="BPH">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-1.png') }}" alt="BPH">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">BPH</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Badan Pengurus Harian</small>
@@ -215,7 +215,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] rounded-lg opacity-0 -translate-x-8 transition-all duration-1000 ease-out" data-animate-left>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-8.png') }}" alt="PSDM">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-8.png') }}" alt="PSDM">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">PSDM</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Pengembangan Sumber Daya Mahasiswa</small>
@@ -223,7 +223,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] rounded-lg opacity-0 translate-x-8 transition-all duration-1000 ease-out" data-animate-right>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-7.png') }}" alt="MEDIATEK">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-7.png') }}" alt="MEDIATEK">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">MEDIATEK</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Media &amp; Teknologi</small>
@@ -231,7 +231,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] rounded-lg opacity-0 translate-x-8 transition-all duration-1000 ease-out" data-animate-right>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-3.png') }}" alt="MEDFO">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-3.png') }}" alt="MEDFO">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">MEDFO</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Media &amp; Informasi</small>
@@ -239,7 +239,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] rounded-lg opacity-0 translate-x-8 transition-all duration-1000 ease-out" data-animate-right>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-2.png') }}" alt="PEMTEK">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-2.png') }}" alt="PEMTEK">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">PEMTEK</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Pengembangan Minat &amp; Teknologi</small>
@@ -247,7 +247,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] opacity-0 -translate-x-8 transition-all duration-1000 ease-out" data-animate-left>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-9.png') }}" alt="LITBANG">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-9.png') }}" alt="LITBANG">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">LITBANG</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Penelitian dan Pengembangan</small>
@@ -255,7 +255,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] opacity-0 -translate-x-8 transition-all duration-1000 ease-out" data-animate-left>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-4.png') }}" alt="HUMAS">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-4.png') }}" alt="HUMAS">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">HUMAS</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Hubungan Masyarakat</small>
@@ -263,7 +263,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] rounded-lg opacity-0 translate-x-8 transition-all duration-1000 ease-out" data-animate-right>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-5.png') }}" alt="HUBLU">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-5.png') }}" alt="HUBLU">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">HUBLU</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Hubungan Luar</small>
@@ -271,7 +271,7 @@
                         </div>
 
                         <div class="flex items-center p-3 sm:p-4 font-semibold text-left text-[#02314A] rounded-lg opacity-0 translate-x-8 transition-all duration-1000 ease-out" data-animate-right>
-                            <img class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-6.png') }}" alt="MEDSOS">
+                            <img loading="lazy" decoding="async" class="object-contain w-8 h-8 mr-3 sm:mr-4 sm:w-10 sm:h-10 md:w-12 md:h-12" src="{{ asset('img/bagian/logo-divisi/lodiv-6.png') }}" alt="MEDSOS">
                             <div class="flex flex-col items-start">
                                 <h3 class="text-sm font-bold text-left sm:text-base md:text-lg">MEDSOS</h3>
                                 <small class="text-xs font-normal leading-tight text-left text-gray-600 sm:text-sm line-clamp-2">Media Sosial</small>

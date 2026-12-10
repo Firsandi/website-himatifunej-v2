@@ -64,7 +64,7 @@
                             <td class="dash-td text-right whitespace-nowrap space-x-1.5">
                                 <a href="{{ route('dashboard.admin.ithings-products.edit', $product) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
                                 <form method="POST" action="{{ route('dashboard.admin.ithings-products.destroy', $product) }}" class="inline"
-                                    onsubmit="return confirm('Hapus produk ini?')">
+                                    data-confirm="Hapus produk ini?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>

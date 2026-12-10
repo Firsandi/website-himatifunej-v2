@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Dashboard\Admin\AlumniReviewController as AdminAlumniReviewController;
 use App\Http\Controllers\Dashboard\Admin\CategoryController as AdminCategoryController;
@@ -10,19 +11,22 @@ use App\Http\Controllers\Dashboard\Admin\DivisionController as AdminDivisionCont
 use App\Http\Controllers\Dashboard\Admin\ElectionCandidateController as AdminElectionCandidateController;
 use App\Http\Controllers\Dashboard\Admin\ElectionController as AdminElectionController;
 use App\Http\Controllers\Dashboard\Admin\ElectionVoterController as AdminElectionVoterController;
-use App\Http\Controllers\Dashboard\Admin\PemiluKioskController as AdminPemiluKioskController;
-use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\IthingsCategoryController as AdminIthingsCategoryController;
 use App\Http\Controllers\Dashboard\Admin\IthingsProductController as AdminIthingsProductController;
 use App\Http\Controllers\Dashboard\Admin\NimRecordController as AdminNimRecordController;
+use App\Http\Controllers\Dashboard\Admin\PemiluKioskController as AdminPemiluKioskController;
 use App\Http\Controllers\Dashboard\Admin\PeriodController as AdminPeriodController;
 use App\Http\Controllers\Dashboard\Admin\PostController as AdminPostController;
 use App\Http\Controllers\Dashboard\Admin\ProkerController as AdminProkerController;
 use App\Http\Controllers\Dashboard\Admin\ShortUrlController as AdminShortUrlController;
 use App\Http\Controllers\Dashboard\Admin\SiteSettingController as AdminSiteSettingController;
+use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Dashboard\Pengurus\DashboardController as PengurusDashboardController;
+use App\Http\Controllers\Dashboard\Pengurus\JobdeskController as PengurusJobdeskController;
+use App\Http\Controllers\Dashboard\Pengurus\PlottingController as PengurusPlottingController;
 use App\Http\Controllers\Dashboard\Pengurus\ProkerController as PengurusProkerController;
+use App\Http\Controllers\Dashboard\PlottingController as BphPlottingController;
 use App\Http\Controllers\Frontpage\BeritaController;
 use App\Http\Controllers\Frontpage\CertificateController as FrontpageCertificateController;
 use App\Http\Controllers\Frontpage\HomeController;
@@ -41,6 +45,8 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/login', [LoginController::class, 'login'])
         ->middleware('throttle:15,1')
         ->name('login.attempt');
+    Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('auth.google.redirect');
+    Route::get('/auth/google/callback', [GoogleAuthController::class, 'callback'])->name('auth.google.callback');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -51,12 +57,14 @@ Route::middleware(['auth', 'role:admin'])
     ->group(function (): void {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
 
-        Route::resource('periods', AdminPeriodController::class)->except(['show']);
+        Route::resource('periods', AdminPeriodController::class)->only(['index', 'store', 'edit', 'update', 'destroy']);
         Route::post('periods/{period}/activate', [AdminPeriodController::class, 'activate'])->name('periods.activate');
 
         Route::resource('divisions', AdminDivisionController::class)->except(['show']);
 
         Route::get('users/export', [AdminUserController::class, 'exportCsv'])->name('users.export');
+        Route::get('users/transfer', [AdminUserController::class, 'transferForm'])->name('users.transfer');
+        Route::post('users/transfer', [AdminUserController::class, 'transferStore'])->name('users.transfer.store');
         Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
         Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
 
@@ -64,17 +72,88 @@ Route::middleware(['auth', 'role:admin'])
         Route::delete('prokers/{proker}/committee/{prokerUser}', [AdminProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
         Route::resource('prokers', AdminProkerController::class)->except(['show']);
 
+        // Publikasi (moved to shared manage-publication gate group below for Admin + BPH Umum + Medfo + Medsos)
+
+        // Pemilu Management (moved to shared manage-pemilu gate group below so BPH/CO Pemilu & BPH Umum also unlock it)
+
+        // iThings (moved to shared manage-ithings gate group below so appointed iThings committee also unlocks it)
+
+        // NIM Checker
+        Route::get('nim-records', [AdminNimRecordController::class, 'index'])->name('nim-records.index');
+        Route::post('nim-records', [AdminNimRecordController::class, 'store'])->name('nim-records.store');
+        Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
+        Route::patch('nim-records/{nimRecord}/status', [AdminNimRecordController::class, 'updateStatus'])->name('nim-records.update-status');
+        Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
+    });
+
+// Publikasi Routes (Admin + BPH Umum + Medfo + Medsos)
+Route::middleware(['auth', 'can:manage-publication'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
         Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::post('posts/import-gdocs', [AdminPostController::class, 'importGoogleDocs'])->name('posts.import-gdocs');
         Route::resource('posts', AdminPostController::class)->except(['show']);
 
-        // Pemilu Management
-        Route::post('elections/{election}/activate', [AdminElectionController::class, 'activate'])->name('elections.activate');
-        Route::post('elections/{election}/toggle-results', [AdminElectionController::class, 'toggleResults'])->name('elections.toggle-results');
+        Route::resource('review-alumni', AdminAlumniReviewController::class)
+            ->except(['show'])
+            ->parameters(['review-alumni' => 'reviewAlumni']);
+
+        Route::get('site-settings', [AdminSiteSettingController::class, 'index'])->name('site-settings.index');
+        Route::put('site-settings/{siteSetting}', [AdminSiteSettingController::class, 'update'])->name('site-settings.update');
+    });
+
+// Short URL Routes (Admin + BPH Umum + PEMTEK + Medfo + Medsos)
+Route::middleware(['auth', 'can:manage-short-urls'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
+        Route::post('short-urls/{shortUrl}/toggle-status', [AdminShortUrlController::class, 'toggleStatus'])->name('short-urls.toggle-status');
+        Route::resource('short-urls', AdminShortUrlController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['short-urls' => 'shortUrl']);
+    });
+
+// Formulir (GForm) Routes (Admin + BPH Umum + PEMTEK + BPH Proker scoped to own prokers)
+Route::middleware(['auth', 'can:manage-forms'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
+        Route::get('forms/{customForm}/responses', [AdminCustomFormController::class, 'responses'])->name('forms.responses');
+        Route::get('forms/{customForm}/export', [AdminCustomFormController::class, 'exportResponses'])->name('forms.export');
+        Route::delete('forms/{customForm}/submissions/{submission}', [AdminCustomFormController::class, 'destroySubmission'])->name('forms.submissions.destroy');
+        Route::resource('forms', AdminCustomFormController::class)
+            ->except(['show'])
+            ->parameters(['forms' => 'customForm']);
+    });
+
+// E-Sertifikat Routes (Admin + BPH Umum + PEMTEK + BPH Proker scoped to own prokers)
+Route::middleware(['auth', 'can:manage-certificates'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
+        Route::resource('certificates', AdminCertificateController::class)
+            ->only(['index', 'store', 'destroy']);
+    });
+
+// Pemilu Management Routes (Admin + BPH Umum + Official BPH Proker / CO Divisi of Pemilu)
+Route::middleware(['auth', 'can:manage-pemilu'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
+        // Admin, BPH Umum & BPH Proker Pemilu only (full election control & sensitive actions)
+        Route::middleware('can:manage-pemilu-full')->group(function (): void {
+            Route::post('elections/{election}/activate', [AdminElectionController::class, 'activate'])->name('elections.activate');
+            Route::post('elections/{election}/toggle-results', [AdminElectionController::class, 'toggleResults'])->name('elections.toggle-results');
+            Route::resource('elections', AdminElectionController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
+            Route::post('elections/{election}/voters/reset-all', [AdminElectionVoterController::class, 'resetAll'])->name('elections.voters.reset-all');
+        });
+
+        // Operational election management (accessible to Admin, BPH, and CO Pemilu)
         Route::get('elections/{election}/settings', [AdminElectionController::class, 'settings'])->name('elections.settings.edit');
         Route::put('elections/{election}/settings', [AdminElectionController::class, 'updateSettings'])->name('elections.settings.update');
-        Route::resource('elections', AdminElectionController::class);
+        Route::resource('elections', AdminElectionController::class)->only(['index', 'show']);
 
         Route::get('elections/{election}/candidates', [AdminElectionCandidateController::class, 'index'])->name('elections.candidates.index');
         Route::post('elections/{election}/candidates', [AdminElectionCandidateController::class, 'store'])->name('elections.candidates.store');
@@ -91,7 +170,6 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('elections/{election}/voters/send-failed', [AdminElectionVoterController::class, 'sendAllFailed'])->name('elections.voters.send-failed');
         Route::post('elections/{election}/voters/bulk-destroy', [AdminElectionVoterController::class, 'bulkDestroySelected'])->name('elections.voters.bulk-destroy');
         Route::post('elections/{election}/voters/destroy-unvoted', [AdminElectionVoterController::class, 'destroyUnvoted'])->name('elections.voters.destroy-unvoted');
-        Route::post('elections/{election}/voters/reset-all', [AdminElectionVoterController::class, 'resetAll'])->name('elections.voters.reset-all');
         Route::post('elections/{election}/voters/{voter}/send-token', [AdminElectionVoterController::class, 'sendToken'])->name('elections.voters.send-token');
         Route::post('elections/{election}/voters/{voter}/regenerate-token', [AdminElectionVoterController::class, 'regenerateToken'])->name('elections.voters.regenerate-token');
         Route::post('elections/{election}/voters/{voter}/toggle-mode', [AdminElectionVoterController::class, 'toggleMode'])->name('elections.voters.toggle-mode');
@@ -110,48 +188,37 @@ Route::middleware(['auth', 'role:admin'])
         Route::post('elections-kiosk/{kiosk}/heartbeat', [AdminPemiluKioskController::class, 'heartbeat'])->name('elections.kiosk.heartbeat');
         Route::post('elections-kiosk/{kiosk}/vote', [AdminPemiluKioskController::class, 'submitVote'])->name('elections.kiosk.vote');
         Route::post('elections-kiosk/{kiosk}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPin'])->name('elections.kiosk.verify-pin');
+    });
 
-        // iThings
+// iThings Management Routes (Admin + Official Committee/BPH Proker of iThings)
+Route::middleware(['auth', 'can:manage-ithings'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
         Route::resource('ithings-categories', AdminIthingsCategoryController::class)
             ->only(['index', 'store', 'update', 'destroy'])
             ->parameters(['ithings-categories' => 'ithingsCategory']);
         Route::resource('ithings-products', AdminIthingsProductController::class)
             ->except(['show'])
             ->parameters(['ithings-products' => 'ithingsProduct']);
+    });
 
-        // NIM Checker
-        Route::get('nim-records', [AdminNimRecordController::class, 'index'])->name('nim-records.index');
-        Route::post('nim-records', [AdminNimRecordController::class, 'store'])->name('nim-records.store');
-        Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
-        Route::patch('nim-records/{nimRecord}/status', [AdminNimRecordController::class, 'updateStatus'])->name('nim-records.update-status');
-        Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
-
-        // Review Alumni
-        Route::resource('review-alumni', AdminAlumniReviewController::class)
-            ->except(['show'])
-            ->parameters(['review-alumni' => 'reviewAlumni']);
-
-        // Site Settings
-        Route::get('site-settings', [AdminSiteSettingController::class, 'index'])->name('site-settings.index');
-        Route::put('site-settings/{siteSetting}', [AdminSiteSettingController::class, 'update'])->name('site-settings.update');
-
-        // Short URL
-        Route::post('short-urls/{shortUrl}/toggle-status', [AdminShortUrlController::class, 'toggleStatus'])->name('short-urls.toggle-status');
-        Route::resource('short-urls', AdminShortUrlController::class)
-            ->only(['index', 'store', 'update', 'destroy'])
-            ->parameters(['short-urls' => 'shortUrl']);
-
-        // Formulir (GForm)
-        Route::get('forms/{customForm}/responses', [AdminCustomFormController::class, 'responses'])->name('forms.responses');
-        Route::get('forms/{customForm}/export', [AdminCustomFormController::class, 'exportResponses'])->name('forms.export');
-        Route::delete('forms/{customForm}/submissions/{submission}', [AdminCustomFormController::class, 'destroySubmission'])->name('forms.submissions.destroy');
-        Route::resource('forms', AdminCustomFormController::class)
-            ->except(['show'])
-            ->parameters(['forms' => 'customForm']);
-
-        // E-Sertifikat
-        Route::resource('certificates', AdminCertificateController::class)
-            ->only(['index', 'store', 'destroy']);
+// BPH Umum & Admin Plotting Routes
+Route::middleware(['auth', 'can:manage-plotting'])
+    ->prefix('dashboard/plotting')
+    ->name('dashboard.plotting.')
+    ->group(function (): void {
+        Route::get('/', [BphPlottingController::class, 'index'])->name('index');
+        Route::put('window', [BphPlottingController::class, 'updateWindow'])->name('window.update');
+        Route::patch('prokers/{proker}/settings', [BphPlottingController::class, 'updateProkerSettings'])->name('prokers.settings');
+        Route::put('prokers/{proker}/quotas', [BphPlottingController::class, 'updateQuotas'])->name('quotas.update');
+        Route::post('prokers/{proker}/bph', [BphPlottingController::class, 'assignBphProker'])->name('bph.assign');
+        Route::patch('assignments/{prokerUser}', [BphPlottingController::class, 'updateAssignment'])->name('assignments.update');
+        Route::post('finalize', [BphPlottingController::class, 'finalize'])->name('finalize');
+        Route::post('reopen', [BphPlottingController::class, 'reopen'])->name('reopen');
+        Route::post('reset', [BphPlottingController::class, 'reset'])->name('reset');
+        Route::post('divisions', [BphPlottingController::class, 'storeDivision'])->name('divisions.store');
+        Route::delete('divisions/{prokerDivision}', [BphPlottingController::class, 'destroyDivision'])->name('divisions.destroy');
     });
 
 // Pengurus Dashboard Routes
@@ -160,11 +227,22 @@ Route::middleware(['auth', 'role:pengurus'])
     ->name('dashboard.pengurus.')
     ->group(function (): void {
         Route::get('/', [PengurusDashboardController::class, 'index'])->name('index');
+        Route::get('plotting', [PengurusPlottingController::class, 'index'])->name('plotting.index');
+        Route::post('plotting/{proker}/apply', [PengurusPlottingController::class, 'apply'])->name('plotting.apply');
+        Route::delete('plotting/{prokerUser}', [PengurusPlottingController::class, 'cancel'])->name('plotting.cancel');
         Route::get('prokers', [PengurusProkerController::class, 'index'])->name('prokers.index');
         Route::get('prokers/{proker}/edit', [PengurusProkerController::class, 'edit'])->name('prokers.edit');
         Route::put('prokers/{proker}', [PengurusProkerController::class, 'update'])->name('prokers.update');
         Route::post('prokers/{proker}/committee', [PengurusProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
+        Route::patch('prokers/{proker}/committee/{prokerUser}', [PengurusProkerController::class, 'updateCommittee'])->name('prokers.committee.update');
         Route::delete('prokers/{proker}/committee/{prokerUser}', [PengurusProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
+        Route::post('prokers/{proker}/jobdesks', [PengurusJobdeskController::class, 'store'])->name('prokers.jobdesks.store');
+        Route::post('prokers/{proker}/jobdesks/bulk', [PengurusJobdeskController::class, 'bulkStore'])->name('prokers.jobdesks.bulk');
+        Route::post('prokers/{proker}/jobdesks/import-preview', [PengurusJobdeskController::class, 'importPreview'])->name('prokers.jobdesks.import-preview');
+        Route::post('prokers/{proker}/jobdesks/import-commit', [PengurusJobdeskController::class, 'importCommit'])->name('prokers.jobdesks.import-commit');
+        Route::patch('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'update'])->name('prokers.jobdesks.update');
+        Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [PengurusJobdeskController::class, 'submit'])->name('prokers.jobdesks.submit');
+        Route::delete('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'destroy'])->name('prokers.jobdesks.destroy');
     });
 
 // Frontpage Routes
@@ -188,7 +266,7 @@ Route::name('frontpage.')->group(function (): void {
 
     Route::get('/pemilu/info', [PemiluController::class, 'info'])->name('pemilu.info');
     Route::get('/pemilu/kiosk', fn () => redirect()->route('dashboard.admin.elections.kiosk.index'))
-        ->middleware(['auth', 'role:admin'])
+        ->middleware(['auth', 'can:manage-pemilu'])
         ->name('pemilu.kiosk');
 
     Route::middleware('voting.period')->group(function (): void {

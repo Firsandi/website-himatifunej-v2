@@ -2,24 +2,25 @@
 
 namespace App\Policies;
 
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use App\Models\Proker;
+use App\Models\ProkerDivision;
 use App\Models\User;
 
 class ProkerPolicy
 {
     public function view(User $user, Proker $proker): bool
     {
-        return $this->update($user, $proker);
-    }
-
-    public function update(User $user, Proker $proker): bool
-    {
-        if ($user->role === UserRole::Admin) {
+        if ($user->role === UserRole::Admin || $user->isBphUmum()) {
             return true;
         }
 
-        if ($proker->prokerUsers()->where('user_id', $user->id)->exists()) {
+        if ($proker->prokerUsers()
+            ->where('user_id', $user->id)
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->exists()) {
             return true;
         }
 
@@ -30,5 +31,76 @@ class ProkerPolicy
         }
 
         return false;
+    }
+
+    public function update(User $user, Proker $proker): bool
+    {
+        if ($user->role === UserRole::Admin || $user->isBphUmum()) {
+            return true;
+        }
+
+        $membership = $user->officialProkerMembership($proker);
+
+        if ($membership && in_array($membership->level, [ProkerMemberLevel::BphProker, ProkerMemberLevel::Co], true)) {
+            return true;
+        }
+
+        if ($proker->division_id) {
+            return $user->periodAssignments()
+                ->where('division_id', $proker->division_id)
+                ->exists();
+        }
+
+        return false;
+    }
+
+    public function manageCommittee(User $user, Proker $proker): bool
+    {
+        if ($user->role === UserRole::Admin || $user->isBphUmum()) {
+            return true;
+        }
+
+        return $user->isBphProker($proker) && $proker->allowsBphProkerCommitteeManagement();
+    }
+
+    public function manageJobdesk(User $user, Proker $proker, ?int $prokerDivisionId = null): bool
+    {
+        // Admin, BPH Umum, dan Ketua Pelaksana memiliki wewenang penuh mengelola jobdesk seluruh divisi
+        if ($user->role === UserRole::Admin || $user->isBphUmum() || $user->isKetuaPanitia($proker)) {
+            return true;
+        }
+
+        // Sekretaris & Bendahara dapat mengelola jobdesk divisinya sendiri & seluruh SIE panitia,
+        // tetapi TIDAK dapat memberi/mengubah jobdesk Ketua Panitia atau jabatan BPH Proker lain.
+        $membership = $user->officialProkerMembership($proker);
+        if ($membership && $membership->level === ProkerMemberLevel::BphProker) {
+            if ($prokerDivisionId === null) {
+                return true;
+            }
+
+            if ((int) $membership->proker_division_id === $prokerDivisionId) {
+                return true;
+            }
+
+            $targetDivision = ProkerDivision::query()->find($prokerDivisionId);
+
+            return $targetDivision !== null && ! $targetDivision->is_bph_proker;
+        }
+
+        return $user->isCoInProker($proker, $prokerDivisionId);
+    }
+
+    public function submitJobdesk(User $user, Proker $proker, ?int $prokerDivisionId = null): bool
+    {
+        if ($this->manageJobdesk($user, $proker, $prokerDivisionId)) {
+            return true;
+        }
+
+        $membership = $user->officialProkerMembership($proker);
+        if (! $membership) {
+            return false;
+        }
+
+        return $prokerDivisionId === null || (int) $membership->proker_division_id === $prokerDivisionId;
     }
 }

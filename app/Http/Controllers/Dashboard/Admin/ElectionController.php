@@ -77,14 +77,18 @@ class ElectionController extends Controller
         ]);
     }
 
-    public function show(Election $election): View
+    public function show(Request $request, Election $election): View
     {
-        $candidates = $election->candidates()
-            ->withCount('ballots')
-            ->orderBy('nomor_urut')
-            ->get();
+        $canViewResults = (bool) $request->user()?->canViewPemiluResults();
 
-        $totalBallots = $candidates->sum('ballots_count');
+        $candidates = $canViewResults
+            ? $election->candidates()
+                ->withCount('ballots')
+                ->orderBy('nomor_urut')
+                ->get()
+            : collect();
+
+        $totalBallots = $canViewResults ? $candidates->sum('ballots_count') : 0;
         $voterStats = [
             'total' => $election->voters()->count(),
             'online' => $election->voters()->where('voting_mode', VotingMode::Online)->count(),
@@ -112,7 +116,8 @@ class ElectionController extends Controller
             'voterStats',
             'phase',
             'announcementState',
-            'participationPct'
+            'participationPct',
+            'canViewResults'
         ));
     }
 
@@ -162,9 +167,15 @@ class ElectionController extends Controller
             'kiosk_pin' => ['nullable', 'digits_between:4,12'],
         ]);
 
-        DB::transaction(function () use ($validated, $request, $election): void {
-            $isActive = $request->boolean('is_active');
-            if ($isActive) {
+        $hasFullAccess = (bool) $request->user()?->canManagePemiluFull();
+
+        DB::transaction(function () use ($validated, $request, $election, $hasFullAccess): void {
+            $isActive = $hasFullAccess ? $request->boolean('is_active') : (bool) $election->is_active;
+            $showResultsPublicly = $hasFullAccess
+                ? $request->boolean('show_results_publicly')
+                : (bool) $election->show_results_publicly;
+
+            if ($hasFullAccess && $isActive) {
                 Election::query()->where('id', '!=', $election->id)->update(['is_active' => false]);
             }
 
@@ -177,7 +188,7 @@ class ElectionController extends Controller
                 'announcement_at' => $validated['announcement_at'] ?? null,
                 'announcement_end_at' => $validated['announcement_end_at'] ?? null,
                 'is_active' => $isActive,
-                'show_results_publicly' => $request->boolean('show_results_publicly'),
+                'show_results_publicly' => $showResultsPublicly,
                 'auto_send_online_tokens' => $request->boolean('auto_send_online_tokens'),
                 'kiosk_pin' => $validated['kiosk_pin'] ?: ($election->kiosk_pin ?: '1234'),
             ]);

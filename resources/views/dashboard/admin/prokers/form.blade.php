@@ -72,24 +72,80 @@
                     </div>
                 </div>
 
-                <!-- Toggles -->
-                <div class="flex flex-wrap gap-6 pt-2 border-t border-[#F2ECE0]">
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
-                        <input type="checkbox" name="status" value="1" @checked(old('status', $proker->status)) class="rounded border-slate-300 text-[#8C2518]">
-                        <span>Proker Aktif</span>
-                    </label>
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
-                        <input type="checkbox" name="is_registration_open" value="1" @checked(old('is_registration_open', $proker->is_registration_open)) class="rounded border-slate-300 text-[#8C2518]">
-                        <span>Buka Pendaftaran</span>
-                    </label>
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
-                        <input type="checkbox" name="is_timeline_open" value="1" @checked(old('is_timeline_open', $proker->is_timeline_open)) class="rounded border-slate-300 text-[#8C2518]">
-                        <span>Tampilkan Timeline</span>
-                    </label>
-                    <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
-                        <input type="checkbox" name="is_dokumentasi_open" value="1" @checked(old('is_dokumentasi_open', $proker->is_dokumentasi_open)) class="rounded border-slate-300 text-[#8C2518]">
-                        <span>Tampilkan Galeri</span>
-                    </label>
+                <!-- Toggles (Modern Toggle Switch Cards) -->
+                <div class="pt-4 border-t border-[#F2ECE0] space-y-2.5"
+                    x-data="{
+                        status: @js((bool) old('status', $proker->status)),
+                        regOpen: @js((bool) old('is_registration_open', $proker->is_registration_open)),
+                        timelineOpen: @js((bool) old('is_timeline_open', $proker->is_timeline_open)),
+                        galleryOpen: @js((bool) old('is_dokumentasi_open', $proker->is_dokumentasi_open)),
+                    }">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-[#0B2538]">Status &amp; Tampilan Publik</h3>
+                        <p class="text-xs text-[#5F6368]">Atur visibilitas proker di plotting dan halaman website publik.</p>
+                    </div>
+                    <input type="hidden" name="status" :value="status ? 1 : 0">
+                    <input type="hidden" name="is_registration_open" :value="regOpen ? 1 : 0">
+                    <input type="hidden" name="is_timeline_open" :value="timelineOpen ? 1 : 0">
+                    <input type="hidden" name="is_dokumentasi_open" :value="galleryOpen ? 1 : 0">
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <button type="button" @click="status = !status"
+                            class="flex items-center justify-between gap-3 text-left rounded-2xl border p-3.5 cursor-pointer transition"
+                            :class="status ? 'border-[#8C2518]/50 bg-[#F9ECEA]/50' : 'border-[#DDD4C0]/80 bg-[#FAF8F4] hover:border-[#8C2518]/40'">
+                            <div>
+                                <span class="block text-sm font-bold text-[#102332]">Proker Aktif</span>
+                                <span class="block text-[11px] text-[#5F6368]">Tampil di website publik &amp; panel plotting</span>
+                            </div>
+                            <span class="relative inline-flex h-6 w-11 items-center rounded-full shrink-0 transition-colors"
+                                :class="status ? 'bg-[#8C2518]' : 'bg-slate-300'">
+                                <span class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                                    :class="status ? 'translate-x-6' : 'translate-x-1'"></span>
+                            </span>
+                        </button>
+
+                        <button type="button" @click="regOpen = !regOpen"
+                            class="flex items-center justify-between gap-3 text-left rounded-2xl border p-3.5 cursor-pointer transition"
+                            :class="regOpen ? 'border-[#8C2518]/50 bg-[#F9ECEA]/50' : 'border-[#DDD4C0]/80 bg-[#FAF8F4] hover:border-[#8C2518]/40'">
+                            <div>
+                                <span class="block text-sm font-bold text-[#102332]">Buka Pendaftaran</span>
+                                <span class="block text-[11px] text-[#5F6368]">Aktifkan tombol daftar peserta proker</span>
+                            </div>
+                            <span class="relative inline-flex h-6 w-11 items-center rounded-full shrink-0 transition-colors"
+                                :class="regOpen ? 'bg-[#8C2518]' : 'bg-slate-300'">
+                                <span class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                                    :class="regOpen ? 'translate-x-6' : 'translate-x-1'"></span>
+                            </span>
+                        </button>
+
+                        <button type="button" @click="timelineOpen = !timelineOpen"
+                            class="flex items-center justify-between gap-3 text-left rounded-2xl border p-3.5 cursor-pointer transition"
+                            :class="timelineOpen ? 'border-[#0B2538]/50 bg-sky-50/50' : 'border-[#DDD4C0]/80 bg-[#FAF8F4] hover:border-[#0B2538]/40'">
+                            <div>
+                                <span class="block text-sm font-bold text-[#102332]">Tampilkan Timeline</span>
+                                <span class="block text-[11px] text-[#5F6368]">Tampilkan jadwal tahapan kegiatan</span>
+                            </div>
+                            <span class="relative inline-flex h-6 w-11 items-center rounded-full shrink-0 transition-colors"
+                                :class="timelineOpen ? 'bg-[#0B2538]' : 'bg-slate-300'">
+                                <span class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                                    :class="timelineOpen ? 'translate-x-6' : 'translate-x-1'"></span>
+                            </span>
+                        </button>
+
+                        <button type="button" @click="galleryOpen = !galleryOpen"
+                            class="flex items-center justify-between gap-3 text-left rounded-2xl border p-3.5 cursor-pointer transition"
+                            :class="galleryOpen ? 'border-[#0B2538]/50 bg-sky-50/50' : 'border-[#DDD4C0]/80 bg-[#FAF8F4] hover:border-[#0B2538]/40'">
+                            <div>
+                                <span class="block text-sm font-bold text-[#102332]">Tampilkan Galeri</span>
+                                <span class="block text-[11px] text-[#5F6368]">Tampilkan dokumentasi foto kegiatan</span>
+                            </div>
+                            <span class="relative inline-flex h-6 w-11 items-center rounded-full shrink-0 transition-colors"
+                                :class="galleryOpen ? 'bg-[#0B2538]' : 'bg-slate-300'">
+                                <span class="inline-block h-4 w-4 rounded-full bg-white shadow transition-transform"
+                                    :class="galleryOpen ? 'translate-x-6' : 'translate-x-1'"></span>
+                            </span>
+                        </button>
+                    </div>
                 </div>
 
                 @if ($proker->exists)
@@ -230,51 +286,40 @@
                 @endif
             </div>
 
-            <!-- Kepanitiaan Proker (Pick from Active Pengurus) -->
-            <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm p-6 space-y-4"
-                x-data="{
-                    selectedUserId: '',
-                    name: '',
-                    nim: '',
-                    pengurusList: {{ \Illuminate\Support\Js::from($users->map(fn($u) => ['id' => $u->id, 'name' => $u->name, 'nim' => $u->nim ?? ''])->values()) }},
-                    pickPengurus() {
-                        const found = this.pengurusList.find(u => String(u.id) === String(this.selectedUserId));
-                        if (found) {
-                            this.name = found.name;
-                            this.nim = found.nim;
-                        }
-                    }
-                }">
-                <div>
-                    <h3 class="text-base font-extrabold text-[#0B2538]">Kepanitiaan Proker</h3>
-                    <p class="text-xs text-[#5F6368]">Pilih langsung dari Pengurus Aktif (otomatis mengisi Nama &amp; NIM), atau ketik manual untuk non-pengurus.</p>
+            <!-- Panitia Eksternal / Non-Pengurus (Tombol Darurat) -->
+            <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm p-6 space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-extrabold text-[#0B2538]">Panitia Eksternal / Non-Pengurus (Darurat)</h3>
+                        <p class="text-xs text-[#5F6368]">Khusus input manual volunteer atau panitia di luar pengurus HIMATIF. Kepanitiaan pengurus aktif dikelola melalui <strong>Panel Plotting</strong> &amp; <strong>BPH Proker</strong>.</p>
+                    </div>
+                    <span class="dash-badge dash-badge-warning">Mode Darurat Eksternal</span>
                 </div>
 
-                <form action="{{ route('dashboard.admin.prokers.committee.store', $proker) }}" method="POST" class="space-y-3">
+                <form action="{{ route('dashboard.admin.prokers.committee.store', $proker) }}" method="POST"
+                    class="grid grid-cols-1 sm:grid-cols-12 gap-3 bg-[#FAF8F4] p-4 rounded-xl border border-[#DDD4C0]/60">
                     @csrf
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <select name="proker_division_id" required class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                            @foreach ($prokerDivisions as $pd)
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">Divisi SIE</label>
+                        <select name="proker_division_id" required class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                            @foreach ($prokerDivisions->where('is_bph_proker', false) as $pd)
                                 <option value="{{ $pd->id }}">{{ $pd->name }}</option>
                             @endforeach
                         </select>
-
-                        <select name="user_id" x-model="selectedUserId" @change="pickPengurus()"
-                            class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-[#F2ECE0]/60">
-                            <option value="">-- Pilih dari Pengurus Aktif (Opsional) --</option>
-                            @foreach ($users as $u)
-                                <option value="{{ $u->id }}">{{ $u->name }} {{ $u->nim ? '(' . $u->nim . ')' : '' }}</option>
-                            @endforeach
-                        </select>
                     </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <input type="text" name="name" x-model="name" placeholder="Nama Panitia" required
-                            class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                        <input type="text" name="nim" x-model="nim" placeholder="NIM" required
-                            class="rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                        <button type="submit" class="px-4 py-2 rounded-xl bg-[#0B2538] text-white text-sm font-bold cursor-pointer">
-                            + Tambah Panitia
+                    <div class="sm:col-span-4">
+                        <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">Nama Panitia Eksternal</label>
+                        <input type="text" name="name" placeholder="Nama lengkap..." required
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">NIM</label>
+                        <input type="text" name="nim" placeholder="NIM..." required
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                    </div>
+                    <div class="sm:col-span-2 flex items-end">
+                        <button type="submit" class="w-full px-4 py-2 rounded-xl bg-[#0B2538] text-white text-sm font-bold cursor-pointer">
+                            + Tambah
                         </button>
                     </div>
                 </form>
@@ -283,15 +328,20 @@
                     <div class="divide-y divide-[#F2ECE0] border border-[#DDD4C0]/70 rounded-xl overflow-hidden">
                         @foreach ($proker->prokerUsers as $member)
                             <div class="px-4 py-3 flex items-center justify-between gap-2 text-sm">
-                                <div>
+                                <div class="flex flex-wrap items-center gap-1.5">
                                     <span class="font-bold text-[#102332]">{{ $member->name }}</span>
-                                    <span class="text-xs font-mono text-[#5F6368] ml-1">({{ $member->nim }})</span>
-                                    <span class="ml-2 px-2 py-0.5 rounded-md bg-slate-100 text-[#102332] text-xs font-semibold">
+                                    <span class="text-xs font-mono text-[#5F6368]">({{ $member->nim }})</span>
+                                    <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[#102332] text-xs font-semibold">
                                         {{ $member->prokerDivision?->name ?? '-' }}
                                     </span>
+                                    @if (! $member->user_id)
+                                        <span class="dash-badge dash-badge-warning">Eksternal</span>
+                                    @endif
                                 </div>
                                 <form action="{{ route('dashboard.admin.prokers.committee.destroy', [$proker, $member]) }}" method="POST"
-                                    onsubmit="return confirm('Hapus panitia ini?')">
+                                    data-confirm="Hapus panitia {{ $member->name }} dari proker ini?"
+                                    data-confirm-title="Hapus Panitia"
+                                    data-confirm-ok="Ya, Hapus">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold cursor-pointer">Hapus</button>
                                 </form>

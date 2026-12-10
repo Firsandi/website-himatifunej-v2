@@ -44,7 +44,7 @@
                 <div class="pt-4 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
                     <a href="{{ route('dashboard.admin.review-alumni.edit', $review) }}" class="dash-btn-sm dash-btn-soft">Edit</a>
                     <form method="POST" action="{{ route('dashboard.admin.review-alumni.destroy', $review) }}" class="inline"
-                        onsubmit="return confirm('Hapus review alumni ini?')">
+                        data-confirm="Hapus review alumni ini?">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>

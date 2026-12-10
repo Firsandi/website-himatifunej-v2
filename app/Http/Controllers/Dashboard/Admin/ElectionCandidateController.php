@@ -9,15 +9,19 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class ElectionCandidateController extends Controller
 {
-    public function index(Election $election): \Illuminate\View\View
+    public function index(Request $request, Election $election): View
     {
-        $candidates = $election->candidates()
-            ->withCount('ballots')
-            ->orderBy('nomor_urut')
-            ->get();
+        $query = $election->candidates()->orderBy('nomor_urut');
+
+        if ($request->user()?->canViewPemiluResults()) {
+            $query->withCount('ballots');
+        }
+
+        $candidates = $query->get();
 
         $nextNomorUrut = ((int) $election->candidates()->max('nomor_urut')) + 1;
 

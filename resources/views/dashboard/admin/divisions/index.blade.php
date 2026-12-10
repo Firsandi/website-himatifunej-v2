@@ -37,7 +37,7 @@
                 <div class="pt-4 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
                     <a href="{{ route('dashboard.admin.divisions.edit', $division) }}" class="dash-btn-sm dash-btn-soft">Edit Divisi</a>
                     <form action="{{ route('dashboard.admin.divisions.destroy', $division) }}" method="POST" class="inline"
-                        onsubmit="return confirm('Hapus divisi ini?')">
+                        data-confirm="Hapus divisi ini?">
                         @csrf @method('DELETE')
                         <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
                     </form>

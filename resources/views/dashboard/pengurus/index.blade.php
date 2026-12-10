@@ -1,40 +1,207 @@
-<x-dashboard.layout title="Dashboard Pengurus" header="Dashboard Pengurus">
-    <div class="dash-card rounded-[32px] p-7 sm:p-8 mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5">
-        <div class="space-y-2">
-            <span class="dash-badge dash-badge-danger uppercase tracking-wider text-[11px]">Selamat Datang Kembali</span>
-            <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#102332] tracking-tight">{{ $user->name }}</h2>
-            <p class="text-sm text-[#5F6368] font-mono">
-                {{ $user->email }}
-                @if ($user->nim)
-                    &middot; NIM {{ $user->nim }}
+<x-dashboard.layout title="Dashboard Pengurus" header="Beranda">
+    <!-- Hero Banner (Navy Native Card on Mobile, Light Bento Card on Desktop) -->
+    <div class="rounded-[26px] sm:rounded-[32px] bg-[#0B2538] text-white sm:bg-white sm:text-[#102332] sm:dash-card p-5 sm:p-8 mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md sm:shadow-none">
+        <div class="space-y-1.5 sm:space-y-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+                @if ($activeAssignment?->position)
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[#E6DEC8] sm:bg-[#F9ECEA] sm:text-[#8C2518] uppercase tracking-wider text-[10px] sm:text-[11px] font-bold">
+                        <svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                        </svg>
+                        <span>{{ $activeAssignment->position->label() }}</span>
+                    </span>
+                    @if ($activeAssignment->division)
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-white/90 sm:bg-[#FAF5EB] sm:text-[#0B2538] sm:border sm:border-[#DDD4C0] text-[10.5px] sm:text-[11px] font-semibold">
+                            <svg class="w-3 h-3 shrink-0 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+                            </svg>
+                            <span>{{ $activeAssignment->division->name }}</span>
+                        </span>
+                    @endif
+                @else
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-[#E6DEC8] sm:bg-[#F9ECEA] sm:text-[#8C2518] uppercase tracking-wider text-[10px] sm:text-[11px] font-bold">
+                        Pengurus Aktif
+                    </span>
                 @endif
-            </p>
+            </div>
+            <h2 class="font-display text-2xl sm:text-3xl font-bold tracking-tight">Halo, {{ explode(' ', $user->name)[0] }}</h2>
+            <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs sm:text-sm text-[#AEBBCB] sm:text-[#5F6368]">
+                @if ($user->nim)
+                    <span class="inline-flex items-center gap-1.5 font-mono">
+                        <svg class="w-3.5 h-3.5 shrink-0 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0" />
+                        </svg>
+                        <span>{{ $user->nim }}</span>
+                    </span>
+                @endif
+                <span class="inline-flex items-center gap-1.5">
+                    <svg class="w-3.5 h-3.5 shrink-0 opacity-75" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span>{{ $activePeriod?->name ?? $user->email }}</span>
+                </span>
+            </div>
         </div>
-        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-primary shrink-0">
-            Kelola Proker Saya &rarr;
+        <div class="hidden sm:flex flex-wrap gap-2.5 shrink-0">
+            <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="dash-btn dash-btn-secondary">
+                Plotting Proker
+            </a>
+            <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-primary">
+                Proker Saya &rarr;
+            </a>
+        </div>
+    </div>
+
+    <!-- Mobile 3-Col Compact Bento Stats (< md) -->
+    <div class="grid grid-cols-3 gap-2.5 mb-5 md:hidden">
+        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
+            <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ $myProkerCount }}</div>
+            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">Proker</div>
+        </a>
+        <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="rounded-2xl bg-[#8C2518] text-white p-3.5 shadow-2xs">
+            <div class="font-display text-2xl font-extrabold leading-none">{{ $window ? ($plottingTakenCount . '/' . $window->max_prokers) : $plottingTakenCount }}</div>
+            <div class="text-[11px] font-semibold text-[#F9ECEA] mt-1">Plotting</div>
+        </a>
+        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
+            <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ $activeJobdeskCount }}</div>
+            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">Jobdesk</div>
         </a>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+    <!-- Desktop Ringkasan Statistik (md+) -->
+    <div class="hidden md:grid grid-cols-3 gap-4 mb-6">
         <x-dashboard.stat-card
             label="Program Kerja Terkait"
             :value="$myProkerCount"
             accent="navy"
             tag="PROKER"
-            hint="Total program kerja di divisi Anda atau yang mencantumkan Anda sebagai panitia." />
+            hint="Proker di divisi Anda atau yang mencantumkan Anda sebagai panitia." />
 
-        <div class="rounded-[32px] bg-[#E6DEC8] border border-[#DDD4C0] shadow-[0_1px_2px_rgba(16,35,50,0.04),0_18px_40px_-26px_rgba(16,35,50,0.20)] p-7 flex flex-col justify-between gap-5">
-            <div class="space-y-2">
-                <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0B2538]">Akses Cepat Pengurus</p>
-                <h3 class="font-display text-2xl font-bold text-[#102332] tracking-tight">Pembaruan Data Proker</h3>
-                <p class="text-sm text-[#102332]/80 leading-relaxed">
-                    Perbarui informasi proker, link pendaftaran, dokumentasi, dan susunan kepanitiaan langsung dari menu Proker Saya.
-                </p>
-            </div>
-            <div>
-                <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-secondary dash-btn-sm">
-                    Buka Daftar Proker &rarr;
+        <x-dashboard.stat-card
+            label="Kuota Plotting Aktif"
+            :value="$window ? ($plottingTakenCount . ' / ' . $window->max_prokers) : $plottingTakenCount"
+            accent="maroon"
+            :tag="$window?->isCurrentlyOpen() ? 'DIBUKA' : ($window?->is_finalized ? 'FINAL' : 'PLOTTING')"
+            :hint="$window ? 'Minimal ' . $window->min_prokers . ' proker pada periode ' . ($activePeriod?->name ?? 'aktif') . '.' : 'Jadwal plotting belum dibuka.'" />
+
+        <x-dashboard.stat-card
+            label="Jobdesk Aktif Saya"
+            :value="$activeJobdeskCount"
+            accent="navy"
+            tag="JOBDESK"
+            :hint="$doneJobdeskCount . ' jobdesk sudah selesai dikerjakan.'" />
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Daftar Jobdesk Aktif / Mendatang -->
+        <div class="lg:col-span-7 dash-card rounded-[28px] p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#F2ECE0]">
+                <div>
+                    <h3 class="font-display text-lg font-bold text-[#0B2538]">Jobdesk Aktif Anda</h3>
+                    <p class="text-xs text-[#5F6368]">Daftar tugas kepanitiaan yang belum selesai pada proker Anda.</p>
+                </div>
+                <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="text-xs font-bold text-[#8C2518] hover:underline shrink-0">
+                    Lihat Semua &rarr;
                 </a>
+            </div>
+
+            <div class="space-y-2.5">
+                @forelse ($upcomingJobdesks as $jobdesk)
+                    <a href="{{ route('dashboard.pengurus.prokers.edit', ['proker' => $jobdesk->proker_id, 'tab' => 'jobdesk']) }}"
+                        class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-2xl border border-[#F2ECE0] bg-[#FAF8F4] hover:border-[#8C2518]/40 px-4 py-3 transition">
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-[#0B2538] truncate">{{ $jobdesk->title }}</div>
+                            <div class="flex flex-wrap items-center gap-2 text-xs text-[#5F6368] mt-1">
+                                <span class="font-semibold text-[#0B2538]">{{ $jobdesk->proker?->name }}</span>
+                                @if ($jobdesk->prokerDivision)
+                                    <span class="px-2 py-0.5 rounded-md bg-white border border-[#DDD4C0] text-[10.5px] font-semibold text-[#5F6368]">
+                                        {{ $jobdesk->prokerDivision->shortName() }}
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            @if ($jobdesk->deadline_at)
+                                <span class="text-[11px] font-mono text-[#5F6368]">
+                                    {{ $jobdesk->deadline_at->format('d M Y') }}
+                                </span>
+                            @endif
+                            <span class="dash-badge whitespace-nowrap {{ $jobdesk->status === \App\Enums\JobdeskStatus::InProgress ? 'dash-badge-warning' : 'dash-badge-neutral' }}">
+                                {{ $jobdesk->status?->label() ?? 'Pending' }}
+                            </span>
+                        </div>
+                    </a>
+                @empty
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-dashed border-[#DDD4C0] p-6 text-center text-xs text-[#5F6368]">
+                        Tidak ada jobdesk tertunda saat ini. Mantap!
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
+        <!-- Akses Modul Terbuka -->
+        <div class="lg:col-span-5 rounded-[28px] bg-[#E6DEC8] border border-[#DDD4C0] p-6 flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+                <div>
+                    <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0B2538]">Akses Modul Anda</p>
+                    <h3 class="font-display text-lg font-bold text-[#102332]">Pintasan Fitur Terbuka</h3>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2.5">
+                    @if ($user->isBphUmum())
+                        <a href="{{ route('dashboard.plotting.index') }}"
+                            class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
+                            <span>Panel Plotting BPH Umum</span>
+                            <span class="text-xs">&rarr;</span>
+                        </a>
+                    @endif
+
+                    @if ($user->canManagePemilu())
+                        <a href="{{ route('dashboard.admin.elections.index') }}"
+                            class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
+                            <span>Kelola Pemilu <span class="text-[11px] font-normal text-[#5F6368]">({{ $user->canManagePemiluFull() ? 'Penuh' : 'Operasional CO' }})</span></span>
+                            <span class="text-xs">&rarr;</span>
+                        </a>
+                    @endif
+
+                    @if ($user->canManageIthings())
+                        <a href="{{ route('dashboard.admin.ithings-products.index') }}"
+                            class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
+                            <span>Kelola Produk iThings</span>
+                            <span class="text-xs">&rarr;</span>
+                        </a>
+                    @endif
+
+                    @if ($user->canManagePublication())
+                        <a href="{{ route('dashboard.admin.posts.index') }}"
+                            class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
+                            <span>Publikasi &amp; Berita</span>
+                            <span class="text-xs">&rarr;</span>
+                        </a>
+                    @endif
+
+                    @if ($user->canManageFormsAndCertificates())
+                        <a href="{{ route('dashboard.admin.forms.index') }}"
+                            class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
+                            <span>HIMATIF Forms &amp; E-Sertifikat</span>
+                            <span class="text-xs">&rarr;</span>
+                        </a>
+                    @endif
+
+                    @if ($user->canManageShortUrls())
+                        <a href="{{ route('dashboard.admin.short-urls.index') }}"
+                            class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
+                            <span>Short URL HIMATIF</span>
+                            <span class="text-xs">&rarr;</span>
+                        </a>
+                    @endif
+
+                    <a href="{{ route('dashboard.pengurus.prokers.index') }}"
+                        class="flex items-center justify-between rounded-2xl bg-[#0B2538] px-4 py-3 text-sm font-bold text-white hover:bg-[#8C2518] transition">
+                        <span>Kelola Kepanitiaan &amp; Jobdesk</span>
+                        <span class="text-xs">&rarr;</span>
+                    </a>
+                </div>
             </div>
         </div>
     </div>

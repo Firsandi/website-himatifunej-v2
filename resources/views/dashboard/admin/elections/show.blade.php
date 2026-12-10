@@ -90,15 +90,28 @@
                 <div>
                     <h3 class="text-base font-extrabold text-[#0B2538]">Rekapitulasi Perolehan Suara</h3>
                     <p class="text-xs text-[#5F6368] mt-0.5">
-                        Publikasi: {{ $election->show_results_publicly ? 'Pemenang + Rincian Suara' : 'Hanya Foto & Nama Pemenang' }}
+                        @if ($canViewResults)
+                            Publikasi: {{ $election->show_results_publicly ? 'Pemenang + Rincian Suara' : 'Hanya Foto & Nama Pemenang' }}
+                        @else
+                            Akses terbatas untuk menjaga kerahasiaan pilihan peserta
+                        @endif
                     </p>
                 </div>
-                <span class="px-3 py-1 rounded-full bg-slate-100 text-[#102332] text-xs font-bold">
-                    {{ $totalBallots }} Total Suara Masuk
-                </span>
+                @if ($canViewResults)
+                    <span class="px-3 py-1 rounded-full bg-slate-100 text-[#102332] text-xs font-bold">
+                        {{ $totalBallots }} Total Suara Masuk
+                    </span>
+                @endif
             </div>
 
-            @if ($phase === 'voting')
+            @if (! $canViewResults)
+                <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB] p-4 text-xs text-[#102332] space-y-1">
+                    <div class="font-bold text-sm text-[#0B2538]">Kerahasiaan Hasil Suara</div>
+                    <p class="leading-relaxed text-[#5F6368]">
+                        Anda masuk dengan akses operasional panitia (CO Divisi Pemilu). Untuk menjaga kerahasiaan hasil pemilihan, rincian perolehan suara per kandidat hanya dapat dilihat oleh <strong>Admin</strong>, <strong>BPH Umum</strong>, dan <strong>BPH Proker Pemilu</strong>. Anda tetap dapat mengatur kandidat, jadwal, DPT/token, serta operasional TPS &amp; Kiosk.
+                    </p>
+                </div>
+            @elseif ($phase === 'voting')
                 <div class="rounded-xl border border-amber-200/80 bg-amber-50/70 p-4 text-xs text-amber-900 space-y-1">
                     <div class="font-bold text-sm">Kerahasiaan Suara Dijaga Selama Voting Berlangsung</div>
                     <p class="leading-relaxed text-amber-800">

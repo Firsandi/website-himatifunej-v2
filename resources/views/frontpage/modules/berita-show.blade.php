@@ -21,10 +21,10 @@
                         data-animate>
                         <div class="berita-featured-image">
                             @if ($post->photo)
-                                <img src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
+                                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
                                     class="article-image">
                             @else
-                                <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                     alt="{{ $post->title }}" class="article-image">
                             @endif
                         </div>
@@ -52,10 +52,10 @@
                                     data-animate>
                                     <div class="sidebar-post-image">
                                         @if ($otherPost->photo)
-                                            <img src="{{ asset('storage/' . $otherPost->photo) }}"
+                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $otherPost->photo) }}"
                                                 alt="{{ $otherPost->title }}">
                                         @else
-                                            <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                            <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                                 alt="{{ $otherPost->title }}">
                                         @endif
                                     </div>
@@ -89,7 +89,7 @@
         <div class="footer-image-section">
             <div class="footer-image-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                 <div class="footer-image-wrapper">
-                    <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
                 </div>
             </div>
         </div>

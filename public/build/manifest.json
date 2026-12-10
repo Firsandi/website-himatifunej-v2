@@ -4,7 +4,7 @@
     "name": "module.esm"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DzIvKCke.css",
+    "file": "assets/app-B6SCwByO.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-CfMtO5rH.css",
+    "file": "assets/dashboard-KzfZ4K03.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-OyswQYbz.css",
+    "file": "assets/frontpage-BOV6hL95.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"

@@ -20,7 +20,7 @@
         : 'bg-white/[0.08] text-[#9CB0C1]';
 
     // Determine active top-level section & its sub-tabs (Admin)
-    $isOrg = request()->routeIs('dashboard.admin.periods.*', 'dashboard.admin.divisions.*', 'dashboard.admin.users.*', 'dashboard.admin.prokers.*');
+    $isOrg = request()->routeIs('dashboard.admin.periods.*', 'dashboard.admin.divisions.*', 'dashboard.admin.users.*', 'dashboard.admin.prokers.*', 'dashboard.plotting.*');
     $isPub = request()->routeIs('dashboard.admin.posts.*', 'dashboard.admin.categories.*', 'dashboard.admin.review-alumni.*', 'dashboard.admin.site-settings.*');
     $isPemilu = request()->routeIs('dashboard.admin.elections.*');
     $isIthings = request()->routeIs('dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*');
@@ -37,6 +37,7 @@
                 ['label' => 'Divisi', 'href' => route('dashboard.admin.divisions.index'), 'active' => request()->routeIs('dashboard.admin.divisions.*')],
                 ['label' => 'Keanggotaan', 'href' => route('dashboard.admin.users.index'), 'active' => request()->routeIs('dashboard.admin.users.*')],
                 ['label' => 'Program Kerja', 'href' => route('dashboard.admin.prokers.index'), 'active' => request()->routeIs('dashboard.admin.prokers.*')],
+                ['label' => 'Plotting Proker', 'href' => route('dashboard.plotting.index'), 'active' => request()->routeIs('dashboard.plotting.*')],
             ];
         } elseif ($isPub) {
             $sectionLabel = 'Publikasi';
@@ -70,7 +71,40 @@
             $sectionLabel = 'Utama';
         }
     } else {
-        $sectionLabel = 'Pengurus';
+        if ($isIthings && $user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index')) {
+            $sectionLabel = 'iThings';
+            $sectionTabs = [
+                ['label' => 'Produk iThings', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
+                ['label' => 'Kategori iThings', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
+            ];
+        } elseif ($isPemilu && $user?->canManagePemilu()) {
+            $sectionLabel = 'Pemilu';
+        } elseif ($isPub && $user?->canManagePublication()) {
+            $sectionLabel = 'Publikasi';
+            $sectionTabs = [
+                ['label' => 'Berita / Blog', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
+                ['label' => 'Kategori Berita', 'href' => route('dashboard.admin.categories.index'), 'active' => request()->routeIs('dashboard.admin.categories.*')],
+            ];
+            if (Route::has('dashboard.admin.review-alumni.index')) {
+                $sectionTabs[] = ['label' => 'Review Alumni', 'href' => route('dashboard.admin.review-alumni.index'), 'active' => request()->routeIs('dashboard.admin.review-alumni.*')];
+            }
+            if (Route::has('dashboard.admin.site-settings.index')) {
+                $sectionTabs[] = ['label' => 'Konten Halaman', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
+            }
+        } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canManageFormsAndCertificates())) {
+            $sectionLabel = 'Layanan';
+            if ($user?->canManageShortUrls() && Route::has('dashboard.admin.short-urls.index')) {
+                $sectionTabs[] = ['label' => 'Short URL', 'href' => route('dashboard.admin.short-urls.index'), 'active' => request()->routeIs('dashboard.admin.short-urls.*')];
+            }
+            if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.forms.index')) {
+                $sectionTabs[] = ['label' => 'Formulir', 'href' => route('dashboard.admin.forms.index'), 'active' => request()->routeIs('dashboard.admin.forms.*')];
+            }
+            if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.certificates.index')) {
+                $sectionTabs[] = ['label' => 'E-Sertifikat', 'href' => route('dashboard.admin.certificates.index'), 'active' => request()->routeIs('dashboard.admin.certificates.*')];
+            }
+        } else {
+            $sectionLabel = 'Pengurus';
+        }
     }
 @endphp
 
@@ -79,15 +113,49 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#0B2538">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="HIMATIF">
     <title>HIMATIF | {{ $title }}</title>
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/pwa-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('img/favicon-32x32.png') }}" sizes="32x32" />
     @vite(['resources/css/dashboard.css', 'resources/js/dashboard.js'])
     @stack('styles')
 </head>
 
-<body class="bg-[#FAF5EB] text-[#102332] antialiased" x-data="{ sidebarOpen: false }">
+<body class="bg-[#FAF5EB] text-[#102332] antialiased"
+    x-data="{
+        sidebarOpen: false,
+        moduleSheetOpen: false,
+        pwaPrompt: null,
+        canInstallPwa: false,
+        initPwa() {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            }
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                this.pwaPrompt = e;
+                this.canInstallPwa = true;
+            });
+            window.addEventListener('appinstalled', () => {
+                this.pwaPrompt = null;
+                this.canInstallPwa = false;
+            });
+        },
+        async installPwa() {
+            if (!this.pwaPrompt) return;
+            this.pwaPrompt.prompt();
+            await this.pwaPrompt.userChoice;
+            this.pwaPrompt = null;
+            this.canInstallPwa = false;
+        }
+    }"
+    x-init="initPwa()">
     <div class="min-h-screen flex">
         <!-- Mobile Backdrop -->
         <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false"
@@ -95,7 +163,7 @@
 
         <!-- Sidebar -->
         <aside
-            class="fixed inset-y-0 left-0 z-50 w-[260px] bg-[#0B2538] text-[#D4DFE8] flex flex-col transition-transform duration-200 lg:static lg:translate-x-0 shrink-0 shadow-2xl lg:shadow-none"
+            class="fixed inset-y-0 left-0 z-50 w-[260px] bg-[#0B2538] text-[#D4DFE8] flex flex-col -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 shrink-0 shadow-2xl lg:shadow-none"
             :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
             <div class="px-5 pt-6 pb-6 flex items-center justify-between">
                 <a href="{{ route('frontpage.homepage') }}" class="flex items-center gap-3 group">
@@ -196,6 +264,16 @@
                         <span class="flex-1">Dashboard</span>
                     </a>
 
+                    <a href="{{ route('dashboard.pengurus.plotting.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.pengurus.plotting.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.pengurus.plotting.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Plotting Proker</span>
+                    </a>
+
                     <a href="{{ route('dashboard.pengurus.prokers.index') }}"
                         class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.pengurus.prokers.*')) }}">
                         <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.pengurus.prokers.*')) }}">
@@ -205,6 +283,66 @@
                         </span>
                         <span class="flex-1">Proker Saya</span>
                     </a>
+
+                    @if ($user?->canManagePemilu() && Route::has('dashboard.admin.elections.index'))
+                        <a href="{{ route('dashboard.admin.elections.index') }}"
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isPemilu) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isPemilu) }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            </span>
+                            <span class="flex-1">Kelola Pemilu</span>
+                        </a>
+                    @endif
+
+                    @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index'))
+                        <a href="{{ route('dashboard.admin.ithings-products.index') }}"
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isIthings) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isIthings) }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
+                                </svg>
+                            </span>
+                            <span class="flex-1">Kelola iThings</span>
+                        </a>
+                    @endif
+
+                    @if ($user?->canManagePublication() && Route::has('dashboard.admin.posts.index'))
+                        <a href="{{ route('dashboard.admin.posts.index') }}"
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isPub) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isPub) }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2" />
+                                </svg>
+                            </span>
+                            <span class="flex-1">Publikasi</span>
+                        </a>
+                    @endif
+
+                    @if (($user?->canManageFormsAndCertificates() || $user?->canManageShortUrls()) && Route::has('dashboard.admin.forms.index'))
+                        <a href="{{ $user?->canManageFormsAndCertificates() ? route('dashboard.admin.forms.index') : route('dashboard.admin.short-urls.index') }}"
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isLayanan) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isLayanan) }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                </svg>
+                            </span>
+                            <span class="flex-1">Form &amp; Sertifikat</span>
+                        </a>
+                    @endif
+
+                    @if ($user?->isBphUmum())
+                        <a href="{{ route('dashboard.plotting.index') }}"
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.plotting.*')) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.plotting.*')) }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                                </svg>
+                            </span>
+                            <span class="flex-1">Panel Plotting BPH</span>
+                        </a>
+                    @endif
                 @endif
             </nav>
 
@@ -218,13 +356,35 @@
 
         <!-- Main Area -->
         <div class="flex-1 flex flex-col min-w-0">
-            <!-- Topbar -->
-            <header class="px-4 sm:px-8 lg:px-10 pt-5 pb-2 flex items-center justify-between gap-4 sticky top-0 z-30 bg-[#FAF5EB]/85 backdrop-blur-md">
-                <div class="flex items-center gap-3 min-w-0">
-                    <button type="button" @click="sidebarOpen = true"
-                        class="lg:hidden w-10 h-10 rounded-full bg-white border border-[#DDD4C0] flex items-center justify-center text-[#102332] hover:bg-[#F2ECE0] cursor-pointer shrink-0 shadow-2xs">
-                        ☰
+            <!-- Mobile Native App Bar (< lg) -->
+            <header class="lg:hidden px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-3 sticky top-0 z-30 bg-[#FAF5EB]/92 backdrop-blur-md border-b border-[#DDD4C0]/50">
+                <a href="{{ $user?->isAdmin() ? route('dashboard.admin.index') : route('dashboard.pengurus.index') }}"
+                    class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-9 h-9 rounded-xl bg-[#0B2538] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
+                        <img src="{{ asset('img/logo.png') }}" alt="HIMATIF" class="w-full h-full object-contain">
+                    </span>
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-sm text-[#0B2538] leading-tight truncate">{{ $header }}</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-[#8C2518] leading-tight">HIMATIF App</div>
+                    </div>
+                </a>
+
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" x-show="canInstallPwa" x-cloak @click="installPwa()"
+                        class="px-3 py-1.5 rounded-full bg-[#8C2518] text-white text-[11px] font-bold shadow-xs cursor-pointer">
+                        Install App
                     </button>
+                    <button type="button" @click="moduleSheetOpen = true"
+                        class="w-9 h-9 rounded-full bg-[#0B2538] text-white text-xs font-bold flex items-center justify-center shadow-2xs cursor-pointer"
+                        aria-label="Menu Akun dan Modul">
+                        {{ $initials }}
+                    </button>
+                </div>
+            </header>
+
+            <!-- Desktop Topbar (lg+) -->
+            <header class="hidden lg:flex px-4 sm:px-8 lg:px-10 pt-5 pb-2 items-center justify-between gap-4 sticky top-0 z-30 bg-[#FAF5EB]/85 backdrop-blur-md">
+                <div class="flex items-center gap-3 min-w-0">
                     <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#DDD4C0]/70 text-xs shadow-[0_1px_2px_rgba(16,35,50,0.04)] min-w-0">
                         <span class="text-[#5F6368] font-medium shrink-0">{{ $sectionLabel }}</span>
                         <span class="text-[#DDD4C0]">/</span>
@@ -233,6 +393,10 @@
                 </div>
 
                 <div class="flex items-center gap-3 shrink-0">
+                    <button type="button" x-show="canInstallPwa" x-cloak @click="installPwa()"
+                        class="px-3.5 py-1.5 rounded-full bg-[#8C2518] hover:bg-[#721D13] text-white text-xs font-bold transition cursor-pointer">
+                        Install App
+                    </button>
                     <div class="flex items-center gap-2.5 p-1 pr-1.5 rounded-full bg-white border border-[#DDD4C0]/70 shadow-[0_1px_2px_rgba(16,35,50,0.05)]">
                         <div class="w-8 h-8 rounded-full bg-[#0B2538] text-white text-xs font-bold flex items-center justify-center shrink-0">
                             {{ $initials }}
@@ -253,7 +417,7 @@
             </header>
 
             <!-- Content -->
-            <main class="flex-1 px-4 sm:px-8 lg:px-10 py-5 max-w-7xl w-full mx-auto">
+            <main class="flex-1 px-4 sm:px-8 lg:px-10 py-5 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
                 @if (count($sectionTabs) > 0)
                     <div class="mb-6 overflow-x-auto">
                         <nav aria-label="Submenu {{ $sectionLabel }}" class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
@@ -273,6 +437,276 @@
             </main>
         </div>
     </div>
+
+    <!-- Mobile Native Bottom Navigation Bar (< lg) -->
+    <nav aria-label="Navigasi bawah"
+        class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#DDD4C0] px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_-12px_rgba(11,37,56,0.16)]">
+        <div class="max-w-md mx-auto grid grid-cols-4 gap-1">
+            @if ($user?->isAdmin())
+                @php
+                    $mHome = request()->routeIs('dashboard.admin.index');
+                @endphp
+                <a href="{{ route('dashboard.admin.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ $mHome ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                    <span class="text-[10.5px]">Beranda</span>
+                </a>
+                <a href="{{ route('dashboard.admin.periods.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ $isOrg ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    <span class="text-[10.5px]">Organisasi</span>
+                </a>
+                <a href="{{ route('dashboard.admin.elections.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ $isPemilu ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span class="text-[10.5px]">Pemilu</span>
+                </a>
+                <button type="button" @click="sidebarOpen = true"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl text-[#5F6368] font-medium cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                    <span class="text-[10.5px]">Menu</span>
+                </button>
+            @else
+                @php
+                    $mBeranda = request()->routeIs('dashboard.pengurus.index');
+                    $mProker = request()->routeIs('dashboard.pengurus.prokers.*');
+                    $mPlotting = request()->routeIs('dashboard.pengurus.plotting.*', 'dashboard.plotting.*');
+                    $mModul = $isPemilu || $isIthings || $isPub || $isLayanan;
+                @endphp
+                <a href="{{ route('dashboard.pengurus.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ $mBeranda ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                    <span class="text-[10.5px]">Beranda</span>
+                </a>
+                <a href="{{ route('dashboard.pengurus.prokers.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ $mProker ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                    <span class="text-[10.5px]">Proker</span>
+                </a>
+                <a href="{{ route('dashboard.pengurus.plotting.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ $mPlotting ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span class="text-[10.5px]">Plotting</span>
+                </a>
+                <button type="button" @click="moduleSheetOpen = true"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition cursor-pointer {{ $mModul ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    <span class="text-[10.5px]">Modul</span>
+                </button>
+            @endif
+        </div>
+    </nav>
+
+    <!-- Mobile Bottom Sheet: Modul Terbuka & Akun (< lg) -->
+    <div x-show="moduleSheetOpen" x-cloak x-transition.opacity
+        class="lg:hidden fixed inset-0 z-50 flex items-end bg-[#0B2538]/65 backdrop-blur-[2px]">
+        <div @click.away="moduleSheetOpen = false"
+            class="w-full bg-white rounded-t-[28px] border-t border-[#DDD4C0] px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[85vh] overflow-y-auto space-y-4 shadow-2xl">
+            <div class="flex justify-center">
+                <span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span>
+            </div>
+
+            <!-- Profile Summary -->
+            <div class="flex items-center justify-between gap-3 rounded-2xl bg-[#0B2538] text-white p-4">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="w-10 h-10 rounded-full bg-white/15 text-white text-sm font-bold flex items-center justify-center shrink-0">
+                        {{ $initials }}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-display font-bold text-sm truncate">{{ $user?->name }}</div>
+                        <div class="flex items-center gap-2 text-[11px] text-[#AEBBCB] truncate">
+                            <span>{{ $user?->role?->label() }}</span>
+                            @if ($user?->nim)
+                                <span class="px-1.5 py-0.5 rounded bg-white/10 font-mono text-[10px]">{{ $user->nim }}</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                <form action="{{ route('logout') }}" method="POST">
+                    @csrf
+                    <button type="submit" class="px-3 py-1.5 rounded-full bg-[#8C2518] text-white text-xs font-bold cursor-pointer">
+                        Keluar
+                    </button>
+                </form>
+            </div>
+
+            <!-- Unlocked Modules Grid -->
+            <div class="space-y-2">
+                <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Modul &amp; Pintasan</div>
+                <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
+                    @if ($user?->isBphUmum())
+                        <a href="{{ route('dashboard.plotting.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Panel Plotting BPH
+                        </a>
+                    @endif
+                    @if ($user?->canManagePemilu() && Route::has('dashboard.admin.elections.index'))
+                        <a href="{{ route('dashboard.admin.elections.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Kelola Pemilu
+                        </a>
+                    @endif
+                    @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index'))
+                        <a href="{{ route('dashboard.admin.ithings-products.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Kelola iThings
+                        </a>
+                    @endif
+                    @if ($user?->canManagePublication() && Route::has('dashboard.admin.posts.index'))
+                        <a href="{{ route('dashboard.admin.posts.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Publikasi &amp; Berita
+                        </a>
+                    @endif
+                    @if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.forms.index'))
+                        <a href="{{ route('dashboard.admin.forms.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            HIMATIF Forms
+                        </a>
+                        <a href="{{ route('dashboard.admin.certificates.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            E-Sertifikat
+                        </a>
+                    @endif
+                    @if ($user?->canManageShortUrls() && Route::has('dashboard.admin.short-urls.index'))
+                        <a href="{{ route('dashboard.admin.short-urls.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Short URL
+                        </a>
+                    @endif
+                    <a href="{{ route('frontpage.homepage') }}" class="rounded-2xl bg-[#F2ECE0] p-3.5 text-[#102332]">
+                        Website Publik &nearr;
+                    </a>
+                </div>
+            </div>
+
+            <button type="button" x-show="canInstallPwa" x-cloak @click="installPwa(); moduleSheetOpen = false"
+                class="w-full py-3 rounded-full bg-[#8C2518] text-white text-xs font-bold cursor-pointer">
+                Install Aplikasi HIMATIF ke Layar Utama
+            </button>
+        </div>
+    </div>
+
+    <!-- Global Confirmation Modal (replaces native browser confirm()) -->
+    <div id="dash-confirm-modal"
+        class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-[#0B2538]/60 backdrop-blur-xs"
+        role="dialog" aria-modal="true" aria-labelledby="dash-confirm-title">
+        <div class="w-full max-w-md rounded-3xl bg-white border border-[#DDD4C0] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="p-6 space-y-3">
+                <div class="flex items-start gap-3.5">
+                    <div id="dash-confirm-icon" class="w-10 h-10 rounded-2xl bg-[#F9ECEA] text-[#8C2518] flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+                        </svg>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <h3 id="dash-confirm-title" class="font-display text-base font-bold text-[#0B2538]">Konfirmasi Tindakan</h3>
+                        <p id="dash-confirm-message" class="mt-1 text-sm text-[#5F6368] leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-4 bg-[#FAF8F4] border-t border-[#F2ECE0] flex items-center justify-end gap-2.5">
+                <button type="button" id="dash-confirm-cancel"
+                    class="px-4 py-2 rounded-xl bg-white border border-[#DDD4C0] hover:bg-[#F2ECE0] text-[#102332] text-xs font-bold transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="button" id="dash-confirm-ok"
+                    class="px-4 py-2 rounded-xl bg-[#8C2518] hover:bg-[#721D13] text-white text-xs font-bold transition cursor-pointer">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const modal = document.getElementById('dash-confirm-modal');
+            const titleEl = document.getElementById('dash-confirm-title');
+            const messageEl = document.getElementById('dash-confirm-message');
+            const okBtn = document.getElementById('dash-confirm-ok');
+            const cancelBtn = document.getElementById('dash-confirm-cancel');
+            const iconEl = document.getElementById('dash-confirm-icon');
+            if (!modal) return;
+
+            let pendingForm = null;
+
+            const closeModal = () => {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                pendingForm = null;
+            };
+
+            const openModal = (form) => {
+                pendingForm = form;
+                const message = form.getAttribute('data-confirm') || 'Apakah Anda yakin ingin melanjutkan?';
+                const title = form.getAttribute('data-confirm-title') || 'Konfirmasi Tindakan';
+                const okText = form.getAttribute('data-confirm-ok') || 'Ya, Lanjutkan';
+                const variant = form.getAttribute('data-confirm-variant') || 'danger';
+
+                titleEl.textContent = title;
+                messageEl.textContent = message;
+                okBtn.textContent = okText;
+
+                if (variant === 'primary') {
+                    okBtn.className = 'px-4 py-2 rounded-xl bg-[#0B2538] hover:bg-[#102332] text-white text-xs font-bold transition cursor-pointer';
+                    iconEl.className = 'w-10 h-10 rounded-2xl bg-sky-100 text-[#0B2538] flex items-center justify-center shrink-0';
+                } else {
+                    okBtn.className = 'px-4 py-2 rounded-xl bg-[#8C2518] hover:bg-[#721D13] text-white text-xs font-bold transition cursor-pointer';
+                    iconEl.className = 'w-10 h-10 rounded-2xl bg-[#F9ECEA] text-[#8C2518] flex items-center justify-center shrink-0';
+                }
+
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                okBtn.focus();
+            };
+
+            document.addEventListener('submit', (event) => {
+                const form = event.target;
+                if (!(form instanceof HTMLFormElement)) return;
+                if (!form.hasAttribute('data-confirm')) return;
+                if (form.dataset.confirmed === 'true') {
+                    delete form.dataset.confirmed;
+                    return;
+                }
+                event.preventDefault();
+                openModal(form);
+            });
+
+            okBtn.addEventListener('click', () => {
+                if (!pendingForm) return;
+                const formToSubmit = pendingForm;
+                closeModal();
+                formToSubmit.dataset.confirmed = 'true';
+                if (typeof formToSubmit.requestSubmit === 'function') {
+                    formToSubmit.requestSubmit();
+                } else {
+                    formToSubmit.submit();
+                }
+            });
+
+            cancelBtn.addEventListener('click', closeModal);
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal) closeModal();
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
+                    closeModal();
+                }
+            });
+        })();
+    </script>
 
     @stack('scripts')
 </body>

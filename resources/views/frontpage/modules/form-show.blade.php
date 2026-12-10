@@ -8,7 +8,7 @@
             <div class="bg-[#FEF9F1] rounded-2xl shadow-xl overflow-hidden border border-white/20">
                 <div class="h-3" style="background: {{ $accent }}"></div>
                 @if ($form->banner_image)
-                    <img src="{{ asset('storage/' . $form->banner_image) }}" alt="{{ $form->title }}"
+                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $form->banner_image) }}" alt="{{ $form->title }}"
                         class="w-full h-48 sm:h-56 object-cover">
                 @endif
                 <div class="p-6 sm:p-8">

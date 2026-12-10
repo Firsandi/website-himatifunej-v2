@@ -1,13 +1,19 @@
+@php
+    $canManageFull = (bool) auth()->user()?->canManagePemiluFull();
+@endphp
+
 <x-dashboard.layout title="Pemilu HIMATIF" header="Manajemen Pemilu">
     <x-dashboard.page-header
         eyebrow="Demokrasi"
         title="Manajemen Pemilu"
         description="Kelola jadwal kampanye, voting, pengumuman pemenang, kandidat, dan DPT/token mahasiswa TI Aktif.">
-        <x-slot:actions>
-            <a href="{{ route('dashboard.admin.elections.create') }}" class="dash-btn dash-btn-primary">
-                + Buat Pemilu Baru
-            </a>
-        </x-slot:actions>
+        @if ($canManageFull)
+            <x-slot:actions>
+                <a href="{{ route('dashboard.admin.elections.create') }}" class="dash-btn dash-btn-primary">
+                    + Buat Pemilu Baru
+                </a>
+            </x-slot:actions>
+        @endif
     </x-dashboard.page-header>
 
     <div class="bg-white rounded-[28px] shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] overflow-hidden">
@@ -50,19 +56,21 @@
                                 <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}" class="dash-btn-sm dash-btn-primary">
                                     DPT &amp; Token
                                 </a>
-                                @if (! $election->is_active)
-                                    <form method="POST" action="{{ route('dashboard.admin.elections.activate', $election) }}" class="inline">
+                                @if ($canManageFull)
+                                    @if (! $election->is_active)
+                                        <form method="POST" action="{{ route('dashboard.admin.elections.activate', $election) }}" class="inline">
+                                            @csrf
+                                            <button type="submit" class="dash-btn-sm dash-btn-success">Aktifkan</button>
+                                        </form>
+                                    @endif
+                                    <a href="{{ route('dashboard.admin.elections.edit', $election) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
+                                    <form method="POST" action="{{ route('dashboard.admin.elections.destroy', $election) }}" class="inline"
+                                        data-confirm="Hapus periode Pemilu {{ $election->year }} beserta seluruh kandidat, DPT, dan suara?">
                                         @csrf
-                                        <button type="submit" class="dash-btn-sm dash-btn-success">Aktifkan</button>
+                                        @method('DELETE')
+                                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
                                     </form>
                                 @endif
-                                <a href="{{ route('dashboard.admin.elections.edit', $election) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
-                                <form method="POST" action="{{ route('dashboard.admin.elections.destroy', $election) }}" class="inline"
-                                    onsubmit="return confirm('Hapus periode Pemilu {{ $election->year }} beserta seluruh kandidat, DPT, dan suara?')">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                                </form>
                             </td>
                         </tr>
                     @empty

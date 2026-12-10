@@ -79,19 +79,25 @@ class DatabaseSeeder extends Seeder
         }
 
         $prokerDivisions = [
-            'Ketua Panitia',
-            'Sekretaris',
-            'Bendahara',
-            'Acara',
-            'Hubungan Masyarakat',
-            'Publikasi, Dekorasi & Dokumentasi',
-            'Perlengkapan',
+            ['slug' => 'ketua-panitia', 'name' => 'Ketua Panitia', 'is_bph_proker' => true, 'default_jobdesk' => "Mengkoordinasikan seluruh divisi panitia\nMemimpin rapat progres dan rapat koordinasi bersama BPH\nBertanggung jawab atas kelancaran pelaksanaan proker"],
+            ['slug' => 'sekretaris', 'name' => 'Sekretaris', 'is_bph_proker' => true, 'default_jobdesk' => "Menyusun proposal kegiatan, surat-menyurat, dan LPJ\nMencatat notulensi rapat dan daftar hadir panitia\nMengarsipkan seluruh dokumen kesekretariatan proker"],
+            ['slug' => 'bendahara', 'name' => 'Bendahara', 'is_bph_proker' => true, 'default_jobdesk' => "Menyusun RAB bersama seluruh divisi\nMencatat pemasukan, pengeluaran, dan bukti transaksi\nMenyusun laporan keuangan untuk LPJ"],
+            ['slug' => 'sie-acara', 'name' => 'SIE. Acara', 'is_bph_proker' => false, 'default_jobdesk' => "Menyusun konsep, rundown, dan teks MC kegiatan\nMengkoordinasikan pemateri, moderator, dan pengisi acara\nMengatur jalannya acara pada hari-H"],
+            ['slug' => 'sie-humas', 'name' => 'SIE. Humas', 'is_bph_proker' => false, 'default_jobdesk' => "Menyusun skrip dan caption publikasi kegiatan\nMenjadi narahubung peserta, tamu undangan, dan media partner\nMenyebarkan informasi kegiatan ke kanal terkait"],
+            ['slug' => 'sie-pdd', 'name' => 'SIE. Publikasi, Dekorasi & Dokumentasi', 'is_bph_proker' => false, 'default_jobdesk' => "Membuat desain poster, feed, banner, dan sertifikat\nMenyiapkan dekorasi lokasi kegiatan\nMendokumentasikan rangkaian acara dalam bentuk foto/video"],
+            ['slug' => 'sie-perlengkapan', 'name' => 'SIE. Perlengkapan', 'is_bph_proker' => false, 'default_jobdesk' => "Mendata dan menyiapkan seluruh kebutuhan logistik serta peralatan\nMengurus peminjaman ruangan dan inventaris\nMemastikan kesiapan teknis perlengkapan sebelum dan sesudah acara"],
         ];
 
-        foreach ($prokerDivisions as $index => $name) {
+        foreach ($prokerDivisions as $index => $item) {
             ProkerDivision::query()->updateOrCreate(
-                ['slug' => str($name)->slug()->toString()],
-                ['name' => $name, 'sort_order' => $index + 1, 'is_active' => true]
+                ['slug' => $item['slug']],
+                [
+                    'name' => $item['name'],
+                    'is_bph_proker' => $item['is_bph_proker'],
+                    'default_jobdesk' => $item['default_jobdesk'],
+                    'sort_order' => $index + 1,
+                    'is_active' => true,
+                ]
             );
         }
 

@@ -140,7 +140,7 @@
                                     <a href="{{ route('dashboard.admin.forms.responses', $form) }}" class="dash-btn-sm dash-btn-secondary">Respon</a>
                                     <a href="{{ route('dashboard.admin.forms.edit', $form) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
                                     <form action="{{ route('dashboard.admin.forms.destroy', $form) }}" method="POST" class="inline"
-                                        onsubmit="return confirm('Hapus formulir ini beserta seluruh jawabannya?')">
+                                        data-confirm="Hapus formulir ini beserta seluruh jawabannya?">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
                                     </form>

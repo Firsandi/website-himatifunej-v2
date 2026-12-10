@@ -1,0 +1,32 @@
+{
+  "name": "HIMATIF UNEJ — Dashboard Pengurus",
+  "short_name": "HIMATIF",
+  "description": "Aplikasi dashboard pengurus, plotting proker, jobdesk, dan layanan HIMATIF Universitas Jember.",
+  "start_url": "/dashboard/pengurus",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF5EB",
+  "theme_color": "#0B2538",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/img/pwa-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/pwa-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/img/pwa-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

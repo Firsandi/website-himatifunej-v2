@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Period;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,46 +14,47 @@ class PeriodController extends Controller
 {
     public function index(): View
     {
+        Period::ensureCurrentYearExists();
+        User::deactivateExpiredPengurus();
+
         $periods = Period::query()
-            ->withCount('assignments')
+            ->withCount(['assignments', 'prokers'])
+            ->withExists('plottingWindow')
             ->orderByDesc('is_active')
             ->orderByDesc('slug')
             ->paginate(15);
 
-        return view('dashboard.admin.periods.index', compact('periods'));
+        $currentYear = (int) now()->year;
+        $nextYear = Period::nextPreparableYear();
+        $hasNextYearPeriod = Period::hasNextYearPeriod();
+
+        return view('dashboard.admin.periods.index', compact(
+            'periods',
+            'currentYear',
+            'nextYear',
+            'hasNextYearPeriod',
+        ));
     }
 
-    public function create(): View
+    public function store(): RedirectResponse
     {
-        return view('dashboard.admin.periods.form', ['period' => new Period]);
-    }
+        Period::ensureCurrentYearExists();
 
-    public function store(Request $request): RedirectResponse
-    {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:32', 'unique:periods,slug'],
-            'cabinet_name' => ['nullable', 'string', 'max:255'],
-            'is_active' => ['nullable', 'boolean'],
-        ]);
+        $nextYear = Period::nextPreparableYear();
+        $nextLabel = "{$nextYear} / ".($nextYear + 1);
 
-        DB::transaction(function () use ($validated, $request): void {
-            $isActive = $request->boolean('is_active');
-            if ($isActive) {
-                Period::query()->update(['is_active' => false]);
-            }
-
-            Period::query()->create([
-                'name' => $validated['name'],
-                'slug' => $validated['slug'],
-                'cabinet_name' => $validated['cabinet_name'] ?? null,
-                'is_active' => $isActive,
+        if (Period::hasNextYearPeriod()) {
+            return redirect()->route('dashboard.admin.periods.index')->with([
+                'type' => 'info',
+                'message' => "Periode {$nextLabel} sudah disiapkan.",
             ]);
-        });
+        }
+
+        $period = Period::ensureForYear($nextYear, activateIfNone: false);
 
         return redirect()->route('dashboard.admin.periods.index')->with([
             'type' => 'success',
-            'message' => 'Periode kepengurusan berhasil ditambahkan.',
+            'message' => "Periode {$period->name} berhasil disiapkan sebagai arsip.",
         ]);
     }
 
@@ -64,48 +66,75 @@ class PeriodController extends Controller
     public function update(Request $request, Period $period): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:32', 'unique:periods,slug,'.$period->id],
             'cabinet_name' => ['nullable', 'string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
         DB::transaction(function () use ($validated, $request, $period): void {
-            $isActive = $request->boolean('is_active');
-            if ($isActive) {
+            $activate = $request->boolean('is_active');
+            $isActive = $period->is_active || $activate;
+
+            if ($activate && ! $period->is_active) {
                 Period::query()->where('id', '!=', $period->id)->update(['is_active' => false]);
             }
 
             $period->update([
-                'name' => $validated['name'],
-                'slug' => $validated['slug'],
                 'cabinet_name' => $validated['cabinet_name'] ?? null,
                 'is_active' => $isActive,
             ]);
+
+            if ($isActive) {
+                User::deactivateExpiredPengurus($period);
+            }
         });
 
         return redirect()->route('dashboard.admin.periods.index')->with([
             'type' => 'success',
-            'message' => 'Periode kepengurusan berhasil diperbarui.',
+            'message' => 'Nama kabinet periode berhasil diperbarui.',
         ]);
     }
 
     public function activate(Period $period): RedirectResponse
     {
-        DB::transaction(function () use ($period): void {
+        $deactivatedCount = 0;
+
+        DB::transaction(function () use ($period, &$deactivatedCount): void {
             Period::query()->update(['is_active' => false]);
             $period->update(['is_active' => true]);
+            $deactivatedCount = User::deactivateExpiredPengurus($period);
         });
+
+        $suffix = $deactivatedCount > 0
+            ? " {$deactivatedCount} pengurus yang sudah melewati batas 3 periode otomatis dinonaktifkan."
+            : '';
 
         return redirect()->route('dashboard.admin.periods.index')->with([
             'type' => 'success',
-            'message' => "Periode {$period->name} dijadikan periode aktif.",
+            'message' => "Periode {$period->name} dijadikan periode aktif.{$suffix}",
         ]);
     }
 
-    public function destroy(Period $period): RedirectResponse
+    public function destroy(Request $request, Period $period): RedirectResponse
     {
-        $period->delete();
+        if (! $period->canBeDeleted($request->user())) {
+            return redirect()->route('dashboard.admin.periods.index')->with([
+                'type' => 'error',
+                'message' => 'Hanya Super Admin / PEMTEK yang dapat menghapus periode aktif, periode tahun berjalan, atau periode yang sudah memiliki data.',
+            ]);
+        }
+
+        $wasActive = $period->is_active;
+
+        DB::transaction(function () use ($period, $wasActive): void {
+            $period->delete();
+
+            if ($wasActive) {
+                $fallback = Period::query()->orderByDesc('slug')->first();
+                if ($fallback) {
+                    $fallback->update(['is_active' => true]);
+                }
+            }
+        });
 
         return redirect()->route('dashboard.admin.periods.index')->with([
             'type' => 'success',

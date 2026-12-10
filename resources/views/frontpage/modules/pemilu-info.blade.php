@@ -14,7 +14,7 @@
                             Voting dibuka: {{ $election->voting_start_at->copy()->locale('id')->translatedFormat('l, d F Y • H.i') }} WIB
                         </div>
                     @endif
-                    <img src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
+                    <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
                         class="w-2/3 max-w-lg my-8 rounded-2xl shadow-lg" />
                     <p class="text-lg md:text-xl text-[#013049]">
                         Silahkan klik
@@ -75,7 +75,7 @@
                                     Paslon Nomor Urut {{ $winner->nomor_urut }}
                                 </div>
                                 <div class="w-44 h-44 sm:w-52 sm:h-52 mx-auto rounded-full overflow-hidden border-4 border-[#FEF9F1] shadow-2xl mb-5">
-                                    <img src="{{ $winner->photo ? asset('storage/' . $winner->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
+                                    <img loading="lazy" decoding="async" src="{{ $winner->photo ? asset('storage/' . $winner->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
                                         alt="{{ $winner->nama }}" class="w-full h-full object-cover object-top">
                                 </div>
                                 <h3 class="text-2xl sm:text-3xl font-extrabold text-white">{{ $winner->nama }}</h3>
@@ -112,7 +112,7 @@
                             </p>
                         @else
                             <h2 class="font-extrabold text-3xl md:text-5xl text-[#013049] mb-6">Periode Pemilu Telah Berakhir</h2>
-                            <img src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
+                            <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
                                 class="w-2/3 max-w-lg my-8 rounded-2xl shadow-lg" />
                             <p class="text-lg md:text-xl text-[#013049]">
                                 Hasil akhir Pemilu HIMATIF {{ $tahun }} sedang dalam proses penetapan resmi oleh panitia.
@@ -120,7 +120,7 @@
                         @endif
                     @else
                         <h2 class="font-extrabold text-3xl md:text-5xl text-[#013049] mb-10">Periode Pemilu Telah Berakhir</h2>
-                        <img src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
+                        <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
                             class="w-2/3 max-w-lg my-10 rounded-2xl shadow-lg" />
                         <p class="text-lg md:text-xl text-[#013049]">
                             Terima kasih sudah mengikuti kegiatan Pemilu HIMATIF {{ $tahun }}.
@@ -133,21 +133,21 @@
                             Kampanye dimulai: {{ $election->campaign_start_at->copy()->locale('id')->translatedFormat('l, d F Y • H.i') }} WIB
                         </div>
                     @endif
-                    <img src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
+                    <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
                         class="w-2/3 max-w-lg my-8 rounded-2xl shadow-lg" />
                     <p class="text-lg md:text-xl text-[#013049]">
                         Silahkan menunggu informasi lebih lanjut terkait PEMILU HIMATIF {{ $tahun }}.
                     </p>
                 @elseif ($status === 'success')
                     <h2 class="font-extrabold text-3xl md:text-5xl text-[#013049] mb-10">Suara Berhasil Disimpan ✔</h2>
-                    <img src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
+                    <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
                         class="w-2/3 max-w-lg my-10 rounded-2xl shadow-lg" />
                     <p class="text-lg md:text-xl text-[#013049]">
                         Terima kasih sudah mengikuti kegiatan Pemilu HIMATIF {{ $tahun }}.
                     </p>
                 @else
                     <h2 class="font-extrabold text-3xl md:text-5xl text-[#013049] mb-10">Pemilu HIMATIF {{ $tahun }}</h2>
-                    <img src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
+                    <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
                         class="w-2/3 max-w-lg my-10 rounded-2xl shadow-lg" />
                     <p class="text-lg md:text-xl text-[#013049]">
                         Silahkan nantikan informasi lebih lanjut terkait Pemilu HIMATIF {{ $tahun }}.

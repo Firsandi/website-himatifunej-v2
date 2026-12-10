@@ -4,6 +4,9 @@
         title="Manajemen Keanggotaan"
         description="Kelola data pengurus, peran akun, penempatan divisi per periode, dan ekspor daftar anggota.">
         <x-slot:actions>
+            <a href="{{ route('dashboard.admin.users.transfer') }}" class="dash-btn dash-btn-secondary">
+                Transfer Pengurus
+            </a>
             <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id'])) }}" class="dash-btn dash-btn-outline">
                 Export CSV
             </a>

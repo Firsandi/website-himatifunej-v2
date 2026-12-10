@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Period;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -45,11 +46,19 @@ class DashboardViewsAuditTest extends TestCase
             ->assertSee('Tambah Divisi')
             ->assertSee('Simpan Divisi');
 
+        $currentPeriod = Period::ensureCurrentYearExists();
+        $nextYear = (int) now()->year + 1;
+
         $this->actingAs($admin)
-            ->get(route('dashboard.admin.periods.create'))
+            ->get(route('dashboard.admin.periods.index'))
             ->assertOk()
-            ->assertSee('Tambah Periode')
-            ->assertSee('Nama Periode');
+            ->assertSee("Siapkan Periode {$nextYear} / ".($nextYear + 1));
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.periods.edit', $currentPeriod))
+            ->assertOk()
+            ->assertSee('Edit Kabinet Periode')
+            ->assertSee('Nama Periode (Otomatis)');
 
         $this->actingAs($admin)
             ->get(route('dashboard.admin.posts.create'))

@@ -156,7 +156,7 @@
                                     @endforeach
                                     <td class="px-5 py-4 text-right whitespace-nowrap">
                                         <form action="{{ route('dashboard.admin.forms.submissions.destroy', [$customForm, $submission]) }}"
-                                            method="POST" class="inline" onsubmit="return confirm('Hapus respon ini?')">
+                                            method="POST" class="inline" data-confirm="Hapus respon ini?">
                                             @csrf @method('DELETE')
                                             <button type="submit"
                                                 class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">

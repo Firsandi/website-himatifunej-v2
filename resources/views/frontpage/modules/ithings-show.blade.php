@@ -23,9 +23,9 @@
                     <div class="product-detail-card opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                         <div class="product-featured-image">
                             @if ($product->photo)
-                                <img src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" class="detail-image">
+                                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" class="detail-image">
                             @else
-                                <img src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $product->name }}" class="detail-image">
+                                <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $product->name }}" class="detail-image">
                             @endif
                             <div class="product-status-badge-detail {{ $product->status ? 'status-available' : 'status-unavailable' }}">
                                 {{ $product->status ? 'Tersedia' : 'Belum Tersedia' }}
@@ -83,9 +83,9 @@
                                 <div class="sidebar-product-item">
                                     <div class="sidebar-product-image">
                                         @if ($related->photo)
-                                            <img src="{{ asset('storage/' . $related->photo) }}" alt="{{ $related->name }}">
+                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $related->photo) }}" alt="{{ $related->name }}">
                                         @else
-                                            <img src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $related->name }}">
+                                            <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $related->name }}">
                                         @endif
                                     </div>
                                     <div class="sidebar-product-content">
@@ -113,7 +113,7 @@
         <div class="footer-image-section">
             <div class="footer-image-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                 <div class="footer-image-wrapper">
-                    <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
                 </div>
             </div>
         </div>

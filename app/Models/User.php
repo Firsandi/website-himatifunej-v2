@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\DivisionPosition;
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,6 +17,8 @@ class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
+
+    public const int MAX_ACTIVE_PERIODS = 3;
 
     protected $fillable = [
         'role',
@@ -75,5 +80,316 @@ class User extends Authenticatable
     public function isPengurus(): bool
     {
         return $this->role === UserRole::Pengurus;
+    }
+
+    public function activePeriodAssignment(?Period $period = null): ?PeriodUser
+    {
+        $periodId = $period?->id ?? Period::query()->where('is_active', true)->value('id');
+
+        if (! $periodId) {
+            return null;
+        }
+
+        if ($this->relationLoaded('periodAssignments')) {
+            return $this->periodAssignments->firstWhere('period_id', $periodId);
+        }
+
+        return $this->periodAssignments()
+            ->with('division')
+            ->where('period_id', $periodId)
+            ->first();
+    }
+
+    public function isBphInti(?Period $period = null): bool
+    {
+        $assignment = $this->activePeriodAssignment($period);
+
+        return in_array($assignment?->position, [
+            DivisionPosition::KetuaUmum,
+            DivisionPosition::Sekretaris,
+            DivisionPosition::Bendahara,
+        ], true);
+    }
+
+    public function isBphUmum(?Period $period = null): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $assignment = $this->activePeriodAssignment($period);
+
+        return in_array($assignment?->position, [
+            DivisionPosition::KetuaUmum,
+            DivisionPosition::Sekretaris,
+            DivisionPosition::Bendahara,
+            DivisionPosition::KepalaDivisi,
+            DivisionPosition::KepalaSubdivisi,
+        ], true);
+    }
+
+    public function isPemtek(?Period $period = null): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->activePeriodAssignment($period)?->division?->slug === 'pengembangan-teknologi';
+    }
+
+    public function isMedsos(?Period $period = null): bool
+    {
+        return $this->activePeriodAssignment($period)?->division?->slug === 'media-sosial';
+    }
+
+    public function isMedfo(?Period $period = null): bool
+    {
+        return $this->activePeriodAssignment($period)?->division?->slug === 'media-informasi';
+    }
+
+    public function officialProkerMembership(Proker $proker): ?ProkerUser
+    {
+        return $proker->prokerUsers()
+            ->with('prokerDivision')
+            ->where('user_id', $this->id)
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->first();
+    }
+
+    public function isBphProker(Proker $proker): bool
+    {
+        return $this->officialProkerMembership($proker)?->level === ProkerMemberLevel::BphProker;
+    }
+
+    public function isKetuaPanitia(Proker $proker): bool
+    {
+        $membership = $this->officialProkerMembership($proker);
+
+        return $membership?->level === ProkerMemberLevel::BphProker
+            && $membership->prokerDivision?->slug === 'ketua-panitia';
+    }
+
+    /**
+     * Admin or any official (Ditetapkan) committee member / BPH Proker on an active iThings proker
+     * automatically unlocks the iThings management module.
+     */
+    public function canManageIthings(): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->whereHas('proker', function ($query): void {
+                $query->where('status', true)
+                    ->where(function ($q): void {
+                        $q->whereRaw('LOWER(slug) LIKE ?', ['%ithings%'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%ithings%']);
+                    });
+            })
+            ->exists();
+    }
+
+    /**
+     * Admin, BPH Umum, or official BPH Proker / CO Divisi on an active Pemilu proker
+     * automatically unlocks the Pemilu management module.
+     */
+    public function canManagePemilu(): bool
+    {
+        if ($this->canManagePemiluFull()) {
+            return true;
+        }
+
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->where('level', ProkerMemberLevel::Co)
+            ->whereHas('proker', function ($query): void {
+                $query->where('status', true)
+                    ->where(function ($q): void {
+                        $q->whereRaw('LOWER(slug) LIKE ?', ['%pemilu%'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%pemilu%']);
+                    });
+            })
+            ->exists();
+    }
+
+    /**
+     * Full Pemilu access (viewing vote tallies/results, creating/deleting/activating elections,
+     * toggling public results, and resetting all voters) is restricted to Admin, BPH Umum,
+     * and official BPH Proker Pemilu. CO Divisi only gets operational election management.
+     */
+    public function canManagePemiluFull(): bool
+    {
+        if ($this->isAdmin() || $this->isBphUmum()) {
+            return true;
+        }
+
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->where('level', ProkerMemberLevel::BphProker)
+            ->whereHas('proker', function ($query): void {
+                $query->where('status', true)
+                    ->where(function ($q): void {
+                        $q->whereRaw('LOWER(slug) LIKE ?', ['%pemilu%'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%pemilu%']);
+                    });
+            })
+            ->exists();
+    }
+
+    public function canViewPemiluResults(): bool
+    {
+        return $this->canManagePemiluFull();
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    public function managedBphProkerIds(): array
+    {
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->where('level', ProkerMemberLevel::BphProker)
+            ->whereHas('proker', fn ($query) => $query->where('status', true))
+            ->pluck('proker_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    public function canManagePublication(): bool
+    {
+        return $this->isAdmin() || $this->isBphUmum() || $this->isMedfo() || $this->isMedsos();
+    }
+
+    public function canManageShortUrls(): bool
+    {
+        return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek() || $this->isMedfo() || $this->isMedsos();
+    }
+
+    public function canManageAllFormsAndCertificates(): bool
+    {
+        return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek();
+    }
+
+    public function canManageFormsAndCertificates(): bool
+    {
+        return $this->canManageAllFormsAndCertificates() || $this->managedBphProkerIds() !== [];
+    }
+
+    public function isCoInProker(Proker $proker, ?int $prokerDivisionId = null): bool
+    {
+        $membership = $this->officialProkerMembership($proker);
+
+        if (! $membership || $membership->level !== ProkerMemberLevel::Co) {
+            return false;
+        }
+
+        return $prokerDivisionId === null || (int) $membership->proker_division_id === $prokerDivisionId;
+    }
+
+    public function resolvedYearEntry(): ?int
+    {
+        if ($this->year_entry) {
+            return (int) $this->year_entry;
+        }
+
+        if ($this->nim && preg_match('/^(\d{2})/', (string) $this->nim, $matches)) {
+            return 2000 + (int) $matches[1];
+        }
+
+        return null;
+    }
+
+    /**
+     * Determine which period of kepengurusan (1st, 2nd, 3rd) this user is in for the given period.
+     * Supports HIMATIF's 2-cohort oprek: if angkatan 25 & 26 both newly joined in 2026/2027,
+     * both have 1 previous period in 2027/2028 -> both are in their 2nd period (tenure = 2).
+     */
+    public function tenureInPeriod(?Period $period = null): int
+    {
+        $period ??= Period::query()->where('is_active', true)->first();
+        $activeYear = $period?->startYear() ?? (int) now()->year;
+
+        $hasHistoricalPeriods = Period::query()
+            ->get(['id', 'slug'])
+            ->contains(fn (Period $p): bool => ($p->startYear() ?? PHP_INT_MAX) < $activeYear);
+
+        if ($hasHistoricalPeriods) {
+            $assignments = $this->relationLoaded('periodAssignments')
+                ? $this->periodAssignments
+                : $this->periodAssignments()->with('period:id,slug')->get();
+
+            $previousPeriodsCount = $assignments
+                ->map(fn (PeriodUser $assignment): ?int => $assignment->period?->startYear())
+                ->filter(fn (?int $year): bool => $year !== null && $year < $activeYear)
+                ->unique()
+                ->count();
+
+            return $previousPeriodsCount + 1;
+        }
+
+        $yearEntry = $this->resolvedYearEntry();
+        if ($yearEntry !== null) {
+            return max(1, ($activeYear - $yearEntry) + 1);
+        }
+
+        return 1;
+    }
+
+    /**
+     * Check whether a pengurus has exceeded the maximum 3-period tenure.
+     * Example: angkatan 2024 serves 2024/2025, 2025/2026, 2026/2027 (3 periods).
+     * Once active period reaches 2027/2028 (2027 - 2024 = 3), they are automatically inactive.
+     */
+    public function hasExceededMaxPeriods(?Period $activePeriod = null): bool
+    {
+        if (! $this->isPengurus()) {
+            return false;
+        }
+
+        $activePeriod ??= Period::query()->where('is_active', true)->first();
+        $activeYear = $activePeriod?->startYear() ?? (int) now()->year;
+        $yearEntry = $this->resolvedYearEntry();
+
+        if ($yearEntry !== null) {
+            return ($activeYear - $yearEntry) >= self::MAX_ACTIVE_PERIODS;
+        }
+
+        $pastPeriodsCount = $this->periodAssignments()
+            ->with('period:id,slug')
+            ->get()
+            ->map(fn (PeriodUser $assignment): ?int => $assignment->period?->startYear())
+            ->filter(fn (?int $year): bool => $year !== null && $year < $activeYear)
+            ->unique()
+            ->count();
+
+        return $pastPeriodsCount >= self::MAX_ACTIVE_PERIODS;
+    }
+
+    /**
+     * Automatically deactivate active pengurus who have exceeded 3 periods.
+     */
+    public static function deactivateExpiredPengurus(?Period $activePeriod = null): int
+    {
+        $activePeriod ??= Period::query()->where('is_active', true)->first();
+
+        $expiredIds = self::query()
+            ->where('role', UserRole::Pengurus)
+            ->where('is_active', true)
+            ->get()
+            ->filter(fn (self $user): bool => $user->hasExceededMaxPeriods($activePeriod))
+            ->pluck('id')
+            ->all();
+
+        if ($expiredIds === []) {
+            return 0;
+        }
+
+        return self::query()
+            ->whereIn('id', $expiredIds)
+            ->update(['is_active' => false]);
     }
 }

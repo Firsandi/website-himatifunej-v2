@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Dashboard\Admin;
 
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
 use App\Models\Division;
 use App\Models\Period;
@@ -9,6 +11,7 @@ use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\ImageOptimizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -59,7 +62,7 @@ class ProkerController extends Controller
         ]);
 
         $logoPath = $request->hasFile('logo')
-            ? $request->file('logo')->store('prokers', 'public')
+            ? app(ImageOptimizerService::class)->storeOptimized($request->file('logo'), 'prokers', 800)
             : null;
 
         $proker = Proker::query()->create([
@@ -145,7 +148,7 @@ class ProkerController extends Controller
             if ($logoPath) {
                 Storage::disk('public')->delete($logoPath);
             }
-            $logoPath = $request->file('logo')->store('prokers', 'public');
+            $logoPath = app(ImageOptimizerService::class)->storeOptimized($request->file('logo'), 'prokers', 800);
         }
 
         $timeline = [];
@@ -174,7 +177,7 @@ class ProkerController extends Controller
         if ($request->hasFile('dokumentasi_files')) {
             foreach ($request->file('dokumentasi_files') as $file) {
                 if ($file) {
-                    $gallery[] = $file->store('prokers/gallery', 'public');
+                    $gallery[] = app(ImageOptimizerService::class)->storeOptimized($file, 'prokers/gallery', 1400);
                 }
             }
         }
@@ -209,18 +212,25 @@ class ProkerController extends Controller
     {
         $validated = $request->validate([
             'proker_division_id' => ['required', 'exists:proker_divisions,id'],
-            'user_id' => ['nullable', 'exists:users,id'],
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['required', 'string', 'max:32'],
             'phone' => ['nullable', 'string', 'max:32'],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $proker->prokerUsers()->create($validated);
+        $proker->prokerUsers()->create([
+            ...$validated,
+            'user_id' => null,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => 'Anggota panitia berhasil ditambahkan.',
+            'message' => 'Panitia eksternal (non-pengurus) berhasil ditambahkan.',
         ]);
     }
 

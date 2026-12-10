@@ -6,6 +6,7 @@ use App\Enums\PostStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Post;
+use App\Services\ImageOptimizerService;
 use App\Services\PostContentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -62,7 +63,7 @@ class PostController extends Controller
         ]);
 
         $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('posts', 'public')
+            ? app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'posts')
             : null;
 
         $status = PostStatus::from((int) $validated['status']);
@@ -113,7 +114,7 @@ class PostController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
-            $photoPath = $request->file('photo')->store('posts', 'public');
+            $photoPath = app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'posts');
         }
 
         $status = PostStatus::from((int) $validated['status']);

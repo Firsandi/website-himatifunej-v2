@@ -5,10 +5,10 @@
     @endphp
 
     <main class="bg-[#02314A] relative">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-right alt="">
 
@@ -26,7 +26,7 @@
                             data-animate>
                             <div class="flex items-center justify-center w-32 h-32 p-4 bg-white shadow-lg rounded-2xl">
                                 @if ($proker->logo)
-                                    <img src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }} Logo"
+                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }} Logo"
                                         class="object-contain w-full h-full">
                                 @else
                                     <div class="flex items-center justify-center w-full h-full text-4xl text-gray-400">
@@ -148,7 +148,7 @@
                                     <div class="relative h-56 overflow-hidden rounded-lg md:h-96 bg-black/20">
                                         @foreach ($dokumentasiList as $key => $dokumentasi)
                                             <div x-show="slide === {{ $key }}" class="h-full w-full flex items-center justify-center">
-                                                <img src="{{ asset('storage/' . $dokumentasi) }}"
+                                                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $dokumentasi) }}"
                                                     alt="Dokumentasi {{ $key + 1 }}"
                                                     class="max-h-full max-w-full object-contain">
                                             </div>

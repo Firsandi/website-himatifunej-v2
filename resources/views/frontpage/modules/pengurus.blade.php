@@ -1,9 +1,9 @@
 <x-frontpage.layout title="PENGURUS" page-class="pengurus">
     <main class="relative bg-white">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="hidden transition-all duration-1000 ease-out -translate-x-8 opacity-0 header-decoration-left md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="hidden transition-all duration-1000 ease-out translate-x-8 opacity-0 header-decoration-right md:block"
             data-animate-right alt="">
 
@@ -67,7 +67,7 @@
                             <div class="flex flex-col items-center gap-6 mb-10">
                                 @if ($divisionLogo)
                                     <div class="w-40 h-40">
-                                        <img src="{{ asset('img/bagian/logo-divisi/' . $divisionLogo) }}"
+                                        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/logo-divisi/' . $divisionLogo) }}"
                                             class="object-contain w-full h-full" alt="Logo {{ $divisionName }}">
                                     </div>
                                 @endif
@@ -388,7 +388,7 @@
                     <div class="flex flex-col items-center gap-6 mb-10">
                         ${logoFile ? `
                             <div class="w-40 h-40">
-                                <img src="/img/bagian/logo-divisi/${encodeURIComponent(logoFile)}"
+                                <img loading="lazy" decoding="async" src="/img/bagian/logo-divisi/${encodeURIComponent(logoFile)}"
                                      class="object-contain w-full h-full" alt="Logo ${escapeHtml(name)}" />
                             </div>
                         ` : ''}

@@ -345,7 +345,7 @@
                                             </a>
                                             <form x-show="kiosks.length > 1 && !kiosk.has_active_session" x-cloak
                                                 :action="lockBaseUrl + '/' + kiosk.id" method="POST"
-                                                onsubmit="return confirm('Hapus bilik ini?')">
+                                                data-confirm="Hapus bilik ini?">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button type="submit" class="inline-flex items-center gap-1 h-8 px-2.5 rounded-full text-xs font-semibold text-[#8C2518] hover:bg-[#8C2518]/10 cursor-pointer">

@@ -1,9 +1,9 @@
 <x-frontpage.layout title="PROKER" page-class="proker">
     <main class="relative bg-white">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-right alt="">
 
@@ -55,10 +55,10 @@
                             <div class="overflow-hidden shadow-lg proker-card rounded-br-[8rem] rounded-t-3xl rounded-bl-3xl hover:shadow-2xl transition-all duration-300 h-[420px] flex flex-col bg-[#910E19]">
                                 <div class="absolute top-6 left-1/2 transform -translate-x-1/2 w-38 h-38 flex items-center justify-center">
                                     @if ($proker->logo)
-                                        <img src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }}"
+                                        <img loading="lazy" decoding="async" src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }}"
                                             class="w-32 h-32 object-cover rounded-lg border-2 border-white/20">
                                     @else
-                                        <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                        <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                             alt="placeholder" class="w-32 h-32 object-contain">
                                     @endif
                                 </div>
@@ -127,7 +127,7 @@
 
         <div class="w-full h-full bg-[#FEF9F1] opacity-0 translate-y-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate>
-            <img src="{{ asset('img/bagian/horizontal-pattern.png') }}" alt="">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/horizontal-pattern.png') }}" alt="">
         </div>
     </main>
 

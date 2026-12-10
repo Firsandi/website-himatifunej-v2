@@ -59,7 +59,7 @@
                             <td class="dash-td text-right space-x-1.5 whitespace-nowrap">
                                 <a href="{{ route('dashboard.admin.posts.edit', $post) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
                                 <form action="{{ route('dashboard.admin.posts.destroy', $post) }}" method="POST" class="inline"
-                                    onsubmit="return confirm('Hapus berita ini?')">
+                                    data-confirm="Hapus berita ini?">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
                                 </form>

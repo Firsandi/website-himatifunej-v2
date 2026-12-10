@@ -1,9 +1,9 @@
 <x-frontpage.layout title="Pemilu Himatif" page-class="pemilu">
     <div class="pemilu-header">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-right alt="">
 
@@ -115,7 +115,7 @@
                             <div class="photo-name-card">
                                 <div class="photo-section">
                                     <div class="candidate-photo-frame">
-                                        <img src="{{ $candidate->photo ? asset('storage/' . $candidate->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
+                                        <img loading="lazy" decoding="async" src="{{ $candidate->photo ? asset('storage/' . $candidate->photo) : asset('img/placeholder/profile-placeholder.svg') }}"
                                             alt="Candidate {{ $candidate->nomor_urut }}" class="candidate-photo">
                                     </div>
                                 </div>
@@ -128,7 +128,7 @@
                                     <div class="social-section">
                                         <div class="arrow-left">→</div>
                                         <div class="social-icons-right">
-                                            <img src="{{ asset('img/bagian/icon.png') }}" alt="Social" class="social-icon-img">
+                                            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/icon.png') }}" alt="Social" class="social-icon-img">
                                         </div>
                                     </div>
                                 </div>
@@ -180,7 +180,7 @@
             class="opacity-0 translate-y-8 transition-all duration-1000 ease-out hidden md:block" data-animate>
             <div style="background:#FEF9F1;width:100vw;max-width:100%;margin:0 auto;padding:32px 0;display:flex;justify-content:center;align-items:center;position:relative;">
                 <div style="width:100%;text-align:center;position:relative;">
-                    <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9"
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9"
                         style="max-width:1600px;width:100%;height:auto;display:block;margin:0 auto;position:absolute;top:-40px;left:50%;transform:translateX(-50%);">
                 </div>
             </div>

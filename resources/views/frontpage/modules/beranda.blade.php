@@ -19,7 +19,7 @@
     <section class="hero-section" style="background-color: #FEF9F1 !important;">
         <div class="decorative-side left-side opacity-0 -translate-x-8 transition-all duration-1000 ease-out"
             data-animate-left>
-            <img src="{{ asset('img/bagian/1.png') }}" alt="decorative left">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/1.png') }}" alt="decorative left">
         </div>
 
         <div class="hero-container">
@@ -40,7 +40,7 @@
 
             <div class="right-content opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-300" data-animate>
                 <div class="person-wrapper">
-                    <img src="{{ asset('img/bagian/hanif.png') }}" alt="HIMATIF Member" class="person-image">
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/hanif.png') }}" alt="HIMATIF Member" class="person-image">
                 </div>
             </div>
         </div>
@@ -50,7 +50,7 @@
     <section class="apa-kami-lakukan relative py-20" style="background: linear-gradient(to bottom, #FEF9F1, #002F49);">
         <div class="decorative-side right-side-apa opacity-0 translate-x-8 transition-all duration-1000 ease-out"
             data-animate-right>
-            <img src="{{ asset('img/bagian/5.png') }}" alt="decorative right">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/5.png') }}" alt="decorative right">
         </div>
 
         <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-center px-6 md:px-12">
@@ -108,7 +108,7 @@
 
             <div class="flex justify-center md:justify-start mb-10 md:mb-0 relative opacity-0 translate-y-8 transition-all duration-1000 ease-out order-1 md:order-1"
                 data-animate>
-                <img src="{{ asset('img/bagian/karin.png') }}" alt="HIMATIF Member"
+                <img loading="lazy" decoding="async" src="{{ asset('img/bagian/karin.png') }}" alt="HIMATIF Member"
                     class="adinadunadan-image z-10 relative" />
             </div>
         </div>
@@ -118,7 +118,7 @@
     <section class="visi-misi-section">
         <div class="decorative-side visi-misi-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out"
             data-animate-left>
-            <img src="{{ asset('img/bagian/6.png') }}" alt="decorative left visi misi">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/6.png') }}" alt="decorative left visi misi">
         </div>
         <div class="container">
             <h2 class="title font-black opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
@@ -161,7 +161,7 @@
                     </ol>
                 </div>
                 <div class="photo opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-600" data-animate>
-                    <img src="{{ asset('img/bagian/arifa.png') }}" alt="Foto Pengurus HIMATIF" />
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/arifa.png') }}" alt="Foto Pengurus HIMATIF" />
                 </div>
             </div>
         </div>
@@ -176,7 +176,7 @@
                     <div class="divisi-item opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                         style="transition-delay: {{ 200 + ($index * 100) }}ms" data-animate>
                         <div class="logo-wrapper">
-                            <img src="{{ asset('img/logo' . ($index + 1) . '.png') }}"
+                            <img loading="lazy" decoding="async" src="{{ asset('img/logo' . ($index + 1) . '.png') }}"
                                 alt="{{ $division->short_name ?? $division->name }}">
                         </div>
                         <strong>{{ $division->short_name ?? strtoupper($division->name) }}</strong>
@@ -184,7 +184,7 @@
                     </div>
                 @empty
                     <div class="divisi-item">
-                        <div class="logo-wrapper"><img src="{{ asset('img/logo1.png') }}" alt="BPH"></div>
+                        <div class="logo-wrapper"><img loading="lazy" decoding="async" src="{{ asset('img/logo1.png') }}" alt="BPH"></div>
                         <strong>BPH</strong>
                         <p>Badan Pengurus Harian</p>
                     </div>
@@ -197,7 +197,7 @@
     <section id="proker-section">
         <div class="decorative-side proker-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out"
             data-animate-left>
-            <img src="{{ asset('img/bagian/7.png') }}" alt="decorative left program kerja">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/7.png') }}" alt="decorative left program kerja">
         </div>
         <div class="container">
             <h2 class="section-title font-black opacity-0 translate-y-8 transition-all duration-1000 ease-out"
@@ -233,9 +233,9 @@
                             <div class="proker-card">
                                 <div class="card-img">
                                     @if ($proker->logo)
-                                        <img src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }}">
+                                        <img loading="lazy" decoding="async" src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }}">
                                     @else
-                                        <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                        <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                             alt="placeholder">
                                     @endif
                                 </div>
@@ -264,7 +264,7 @@
     <section id="alumni-section">
         <div class="decorative-side alumni-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out"
             data-animate-left>
-            <img src="{{ asset('img/bagian/8.png') }}" alt="decorative left alumni">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/8.png') }}" alt="decorative left alumni">
         </div>
         <div class="container">
             <h2 class="section-title font-black opacity-0 translate-y-8 transition-all duration-1000 ease-out"
@@ -303,10 +303,10 @@
                                         <div class="alumni-image-content">
                                             <div class="alumni-card-image">
                                                 @if ($review->photo)
-                                                    <img src="{{ asset('storage/' . $review->photo) }}"
+                                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $review->photo) }}"
                                                         alt="{{ $review->name }}" class="alumni-img">
                                                 @else
-                                                    <img src="{{ asset('img/placeholder/profile-placeholder.svg') }}"
+                                                    <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/profile-placeholder.svg') }}"
                                                         alt="placeholder" class="alumni-img">
                                                 @endif
                                             </div>

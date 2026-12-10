@@ -55,6 +55,18 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         $user = $request->user();
+
+        if ($user && $user->hasExceededMaxPeriods()) {
+            $user->update(['is_active' => false]);
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Masa kepengurusan Anda (maksimal 3 periode) telah berakhir sehingga akun dinonaktifkan secara otomatis.',
+            ])->onlyInput('email');
+        }
+
         $defaultRoute = $user?->role === UserRole::Admin
             ? route('dashboard.admin.index')
             : route('dashboard.pengurus.index');

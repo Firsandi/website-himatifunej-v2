@@ -1,9 +1,9 @@
 <x-frontpage.layout title="iThings - Produk HIMATIF" page-class="ithings">
     <div class="ithings-header">
-        <img src="{{ asset('img/bagian/3.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
             class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-left alt="">
-        <img src="{{ asset('img/bagian/4.png') }}"
+        <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
             class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
             data-animate-right alt="">
 
@@ -28,9 +28,9 @@
                                 <a href="{{ route('frontpage.ithings.show', $product->slug) }}" class="carousel-link-fullwidth">
                                     <div class="carousel-image-wrapper">
                                         @if ($product->photo)
-                                            <img src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" />
+                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" />
                                         @else
-                                            <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                            <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                                 alt="{{ $product->name }}" />
                                         @endif
                                         <div class="carousel-overlay">
@@ -88,9 +88,9 @@
                         <a href="{{ route('frontpage.ithings.show', $product->slug) }}" class="product-card-link">
                             <div class="product-card-image">
                                 @if ($product->photo)
-                                    <img src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" />
+                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" />
                                 @else
-                                    <img src="{{ asset('img/placeholder/product-image-default.svg') }}"
+                                    <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                         alt="{{ $product->name }}" />
                                 @endif
                                 <div class="product-status-badge {{ $product->status ? 'status-available' : 'status-unavailable' }}">
@@ -147,7 +147,7 @@
         <div class="footer-image-section">
             <div class="footer-image-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                 <div class="footer-image-wrapper">
-                    <img src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
+                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/9.png') }}" alt="Bagian 9" class="footer-image">
                 </div>
             </div>
         </div>

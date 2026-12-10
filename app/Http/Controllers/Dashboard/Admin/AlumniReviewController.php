@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AlumniReview;
+use App\Services\ImageOptimizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -44,7 +45,7 @@ class AlumniReviewController extends Controller
         ]);
 
         $photoPath = $request->hasFile('photo')
-            ? $request->file('photo')->store('alumni', 'public')
+            ? app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'alumni', 800)
             : null;
 
         AlumniReview::query()->create([
@@ -93,7 +94,7 @@ class AlumniReviewController extends Controller
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
-            $photoPath = $request->file('photo')->store('alumni', 'public');
+            $photoPath = app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'alumni', 800);
         }
 
         $reviewAlumni->update([

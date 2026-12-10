@@ -2,11 +2,20 @@
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Periode Kabinet"
-        description="Kelola periode kepengurusan HIMATIF lintas tahun dan tetapkan kabinet yang sedang aktif di website publik.">
+        description="Periode kepengurusan dibuat otomatis mengikuti tahun kalender ({{ $currentYear }} / {{ $currentYear + 1 }}). Admin cukup mengatur nama kabinet dan menetapkan periode aktif saat kabinet resmi dilantik.">
         <x-slot:actions>
-            <a href="{{ route('dashboard.admin.periods.create') }}" class="dash-btn dash-btn-primary">
-                + Tambah Periode
-            </a>
+            @if (! $hasNextYearPeriod)
+                <form action="{{ route('dashboard.admin.periods.store') }}" method="POST" class="inline">
+                    @csrf
+                    <button type="submit" class="dash-btn dash-btn-primary">
+                        + Siapkan Periode {{ $nextYear }} / {{ $nextYear + 1 }}
+                    </button>
+                </form>
+            @else
+                <span class="dash-badge dash-badge-info px-3 py-2 text-xs">
+                    Periode {{ $nextYear }} / {{ $nextYear + 1 }} sudah disiapkan
+                </span>
+            @endif
         </x-slot:actions>
     </x-dashboard.page-header>
 
@@ -26,6 +35,9 @@
 
                     <div>
                         <h3 class="font-display text-2xl font-bold text-[#102332] tracking-tight">{{ $period->name }}</h3>
+                        @if ($period->cabinet_name)
+                            <p class="text-sm font-semibold text-[#8C2518] mt-0.5">{{ $period->cabinet_name }}</p>
+                        @endif
                         <p class="text-xs text-[#5F6368] mt-1 font-medium">{{ $period->assignments_count }} pengurus terdaftar</p>
                     </div>
                 </div>
@@ -37,12 +49,16 @@
                             <button type="submit" class="dash-btn-sm dash-btn-secondary">Set Aktif</button>
                         </form>
                     @endif
-                    <a href="{{ route('dashboard.admin.periods.edit', $period) }}" class="dash-btn-sm dash-btn-soft">Edit</a>
-                    <form action="{{ route('dashboard.admin.periods.destroy', $period) }}" method="POST" class="inline ml-auto"
-                        onsubmit="return confirm('Hapus periode ini?')">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                    </form>
+                    <a href="{{ route('dashboard.admin.periods.edit', $period) }}" class="dash-btn-sm dash-btn-soft">Edit Kabinet</a>
+                    @if ($period->canBeDeleted(auth()->user()))
+                        <form action="{{ route('dashboard.admin.periods.destroy', $period) }}" method="POST" class="inline ml-auto"
+                            data-confirm-title="Hapus Periode"
+                            data-confirm-ok="Ya, Hapus Periode"
+                            data-confirm="{{ $period->is_active || $period->assignments_count > 0 ? 'PERHATIAN: Periode ini berstatus aktif atau memiliki data pengurus. Yakin ingin menghapus periode ' . $period->name . '?' : 'Hapus periode ' . $period->name . '?' }}">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                        </form>
+                    @endif
                 </div>
             </div>
         @empty

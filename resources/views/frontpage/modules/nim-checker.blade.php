@@ -1,7 +1,7 @@
 <x-frontpage.layout title="NIM Checker" page-class="blog">
     <div class="nim-wrapper">
         <div class="side left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:flex" data-animate-left>
-            <img src="{{ asset('img/bagian/1.png') }}" alt="kiri">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/1.png') }}" alt="kiri">
         </div>
 
         <main class="nim-main">
@@ -40,7 +40,7 @@
         </main>
 
         <div class="side right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:flex" data-animate-right>
-            <img src="{{ asset('img/bagian/2.png') }}" alt="kanan">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/2.png') }}" alt="kanan">
         </div>
     </div>
 

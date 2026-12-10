@@ -54,7 +54,7 @@
                 </button>
 
                 <form method="POST" action="{{ route('dashboard.admin.elections.voters.sync-nim', $election) }}"
-                    onsubmit="return confirm('Impor otomatis semua mahasiswa TI berstatus Aktif dari NIM Checker dan buat token voting unik untuk yang belum terdaftar?')">
+                    data-confirm="Impor otomatis semua mahasiswa TI berstatus Aktif dari NIM Checker dan buat token voting unik untuk yang belum terdaftar?">
                     @csrf
                     <button type="submit"
                         class="h-10 px-4 rounded-full border-[1.5px] border-[#DDD4C0] bg-white hover:border-[#0B2538] text-[#0B2538] text-xs font-semibold transition cursor-pointer">
@@ -63,7 +63,7 @@
                 </form>
 
                 <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-all', $election) }}"
-                    onsubmit="return confirm('Kirim email token ke semua pemilih mode ONLINE berstatus Pending? (Pemilih Offline otomatis dilewati)')">
+                    data-confirm="Kirim email token ke semua pemilih mode ONLINE berstatus Pending? (Pemilih Offline otomatis dilewati)">
                     @csrf
                     <button type="submit"
                         class="h-10 px-4 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-semibold transition cursor-pointer">
@@ -73,7 +73,7 @@
 
                 @if ($stats['failed'] > 0)
                     <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-failed', $election) }}"
-                        onsubmit="return confirm('Kirim ulang email token ke semua pemilih berstatus Gagal?')">
+                        data-confirm="Kirim ulang email token ke semua pemilih berstatus Gagal?">
                         @csrf
                         <button type="submit"
                             class="h-10 px-4 rounded-full bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition cursor-pointer">
@@ -91,7 +91,7 @@
             <!-- Dropdown Hapus Massal -->
             <div class="flex items-center gap-2">
                 <form id="bulk-delete-form" method="POST" action="{{ route('dashboard.admin.elections.voters.bulk-destroy', $election) }}"
-                    onsubmit="return confirm('Hapus pemilih yang dicentang? Pemilih yang sudah voting otomatis dilewati.')">
+                    data-confirm="Hapus pemilih yang dicentang? Pemilih yang sudah voting otomatis dilewati.">
                     @csrf
                     <button type="submit" x-show="selectedIds.length > 0" x-cloak
                         class="h-10 px-4 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-semibold transition cursor-pointer">
@@ -109,17 +109,19 @@
                         <div x-show="dangerMenuOpen" x-cloak
                             class="absolute right-0 mt-1.5 w-52 bg-white rounded-2xl border border-[#E6E9EE] shadow-xl py-1.5 z-30">
                             <form method="POST" action="{{ route('dashboard.admin.elections.voters.destroy-unvoted', $election) }}"
-                                onsubmit="return confirm('Hapus SEMUA pemilih yang BELUM melakukan voting pada periode ini? Pemilih yang sudah vote tetap aman.')">
+                                data-confirm="Hapus SEMUA pemilih yang BELUM melakukan voting pada periode ini? Pemilih yang sudah vote tetap aman.">
                                 @csrf
                                 <button type="submit"
                                     class="w-full text-left px-4 py-2 text-xs font-semibold text-[#0B2538] hover:bg-[#8C2518]/5 hover:text-[#8C2518] cursor-pointer">
                                     Hapus Belum Vote
                                 </button>
                             </form>
-                            <button type="button" @click="dangerMenuOpen = false; resetModalOpen = true; confirmResetText = ''"
-                                class="w-full text-left px-4 py-2 text-xs font-bold text-[#8C2518] hover:bg-[#8C2518]/5 cursor-pointer">
-                                Reset Semua DPT...
-                            </button>
+                            @if (auth()->user()?->canManagePemiluFull())
+                                <button type="button" @click="dangerMenuOpen = false; resetModalOpen = true; confirmResetText = ''"
+                                    class="w-full text-left px-4 py-2 text-xs font-bold text-[#8C2518] hover:bg-[#8C2518]/5 cursor-pointer">
+                                    Reset Semua DPT...
+                                </button>
+                            @endif
                         </div>
                     </div>
                 @endif
@@ -313,7 +315,7 @@
                                     </form>
                                     @if (! $voter->has_voted)
                                         <form method="POST" action="{{ route('dashboard.admin.elections.voters.regenerate-token', [$election, $voter]) }}" class="inline"
-                                            onsubmit="return confirm('Buat token baru untuk NIM {{ $voter->nim }}?')">
+                                            data-confirm="Buat token baru untuk NIM {{ $voter->nim }}?">
                                             @csrf
                                             <button type="submit" class="px-2.5 py-1 rounded-lg border border-[#DDD4C0]/70 text-[#5F6368] hover:bg-[#F2ECE0]/60 text-xs font-semibold cursor-pointer">
                                                 Reset Token
@@ -321,7 +323,7 @@
                                         </form>
                                     @endif
                                     <form method="POST" action="{{ route('dashboard.admin.elections.voters.destroy', [$election, $voter]) }}" class="inline"
-                                        onsubmit="return confirm('Hapus pemilih ini?')">
+                                        data-confirm="Hapus pemilih ini?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="px-2.5 py-1 rounded-lg border border-red-200 text-red-600 hover:bg-red-50 text-xs font-semibold cursor-pointer">
@@ -344,40 +346,42 @@
             <x-dashboard.pagination :paginator="$voters" />
         </div>
 
-        <!-- Modal Konfirmasi Reset Semua DPT -->
-        <div x-show="resetModalOpen" x-cloak x-transition.opacity
-            class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-4">
-            <div @click.away="resetModalOpen = false" class="bg-white rounded-[32px] border border-[#DDD4C0]/70 shadow-2xl max-w-md w-full p-7 space-y-5">
-                <div class="flex items-start justify-between gap-4">
-                    <div>
-                        <div class="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8C2518]">Konfirmasi Berbahaya</div>
-                        <h3 class="font-display text-xl font-bold text-[#102332] mt-0.5">Reset Seluruh Daftar Pemilih (DPT)</h3>
+        @if (auth()->user()?->canManagePemiluFull())
+            <!-- Modal Konfirmasi Reset Semua DPT -->
+            <div x-show="resetModalOpen" x-cloak x-transition.opacity
+                class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-4">
+                <div @click.away="resetModalOpen = false" class="bg-white rounded-[32px] border border-[#DDD4C0]/70 shadow-2xl max-w-md w-full p-7 space-y-5">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8C2518]">Konfirmasi Berbahaya</div>
+                            <h3 class="font-display text-xl font-bold text-[#102332] mt-0.5">Reset Seluruh Daftar Pemilih (DPT)</h3>
+                        </div>
+                        <button type="button" @click="resetModalOpen = false"
+                            class="w-9 h-9 rounded-full bg-[#F2ECE0] hover:bg-[#E6DEC8] text-[#102332] flex items-center justify-center font-bold cursor-pointer transition shrink-0">✕</button>
                     </div>
-                    <button type="button" @click="resetModalOpen = false"
-                        class="w-9 h-9 rounded-full bg-[#F2ECE0] hover:bg-[#E6DEC8] text-[#102332] flex items-center justify-center font-bold cursor-pointer transition shrink-0">✕</button>
+                    <p class="text-xs text-[#5F6368] leading-relaxed">
+                        Tindakan ini akan menghapus <strong>semua {{ $stats['total'] }} pemilih</strong> pada Pemilu {{ $election->year }}, termasuk pemilih yang sudah melakukan voting.
+                    </p>
+                    <form method="POST" action="{{ route('dashboard.admin.elections.voters.reset-all', $election) }}" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label class="dash-label">Ketik <code class="font-mono bg-[#F9ECEA] text-[#8C2518] px-1.5 py-0.5 rounded">RESET</code> untuk konfirmasi:</label>
+                            <input type="text" name="confirm_text" x-model="confirmResetText" required autocomplete="off"
+                                placeholder="RESET"
+                                class="dash-input font-mono uppercase">
+                        </div>
+                        <div class="flex justify-end gap-2.5 pt-3 border-t border-[#F2ECE0]">
+                            <button type="button" @click="resetModalOpen = false" class="dash-btn dash-btn-soft dash-btn-sm px-5 py-2.5">Batal</button>
+                            <button type="submit"
+                                :disabled="confirmResetText.trim().toUpperCase() !== 'RESET'"
+                                :class="confirmResetText.trim().toUpperCase() === 'RESET' ? 'bg-[#8C2518] hover:bg-[#721D13] text-white cursor-pointer' : 'bg-[#F2ECE0] text-[#5F6368]/60 cursor-not-allowed'"
+                                class="px-5 py-2.5 rounded-full text-xs font-semibold transition">
+                                Hapus Semua Pemilih
+                            </button>
+                        </div>
+                    </form>
                 </div>
-                <p class="text-xs text-[#5F6368] leading-relaxed">
-                    Tindakan ini akan menghapus <strong>semua {{ $stats['total'] }} pemilih</strong> pada Pemilu {{ $election->year }}, termasuk pemilih yang sudah melakukan voting.
-                </p>
-                <form method="POST" action="{{ route('dashboard.admin.elections.voters.reset-all', $election) }}" class="space-y-4">
-                    @csrf
-                    <div>
-                        <label class="dash-label">Ketik <code class="font-mono bg-[#F9ECEA] text-[#8C2518] px-1.5 py-0.5 rounded">RESET</code> untuk konfirmasi:</label>
-                        <input type="text" name="confirm_text" x-model="confirmResetText" required autocomplete="off"
-                            placeholder="RESET"
-                            class="dash-input font-mono uppercase">
-                    </div>
-                    <div class="flex justify-end gap-2.5 pt-3 border-t border-[#F2ECE0]">
-                        <button type="button" @click="resetModalOpen = false" class="dash-btn dash-btn-soft dash-btn-sm px-5 py-2.5">Batal</button>
-                        <button type="submit"
-                            :disabled="confirmResetText.trim().toUpperCase() !== 'RESET'"
-                            :class="confirmResetText.trim().toUpperCase() === 'RESET' ? 'bg-[#8C2518] hover:bg-[#721D13] text-white cursor-pointer' : 'bg-[#F2ECE0] text-[#5F6368]/60 cursor-not-allowed'"
-                            class="px-5 py-2.5 rounded-full text-xs font-semibold transition">
-                            Hapus Semua Pemilih
-                        </button>
-                    </div>
-                </form>
             </div>
-        </div>
+        @endif
     </div>
 </x-dashboard.layout>

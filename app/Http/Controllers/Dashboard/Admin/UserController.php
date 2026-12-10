@@ -11,6 +11,7 @@ use App\Models\PeriodUser;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -20,6 +21,8 @@ class UserController extends Controller
 {
     public function index(Request $request): View
     {
+        User::deactivateExpiredPengurus();
+
         $search = trim((string) $request->query('q', ''));
         $periodId = $request->query('period_id');
         $periods = Period::query()->orderByDesc('slug')->get();
@@ -206,6 +209,172 @@ class UserController extends Controller
             'type' => 'success',
             'message' => 'Status akun berhasil diperbarui.',
         ]);
+    }
+
+    public function transferForm(Request $request): View
+    {
+        $periods = Period::query()->orderByDesc('slug')->get();
+
+        $targetPeriod = $request->filled('target_period_id')
+            ? $periods->firstWhere('id', (int) $request->query('target_period_id'))
+            : ($periods->firstWhere('is_active', true) ?? $periods->first());
+
+        $sourcePeriod = $request->filled('source_period_id')
+            ? $periods->firstWhere('id', (int) $request->query('source_period_id'))
+            : $periods->first(fn (Period $p): bool => $targetPeriod && $p->id !== $targetPeriod->id);
+
+        $alreadyInTargetIds = $targetPeriod
+            ? PeriodUser::query()->where('period_id', $targetPeriod->id)->pluck('user_id')->all()
+            : [];
+
+        $sourceAssignments = $sourcePeriod
+            ? PeriodUser::query()
+                ->with(['user', 'division'])
+                ->where('period_id', $sourcePeriod->id)
+                ->whereHas('user', fn ($q) => $q->where('role', UserRole::Pengurus))
+                ->get()
+                ->sortBy(fn (PeriodUser $a): string => strtolower((string) $a->user?->name))
+                ->values()
+                ->map(function (PeriodUser $assignment) use ($targetPeriod, $alreadyInTargetIds): array {
+                    $user = $assignment->user;
+                    $isExpired = $targetPeriod ? $user->hasExceededMaxPeriods($targetPeriod) : false;
+                    $alreadyTransferred = in_array($assignment->user_id, $alreadyInTargetIds, true);
+                    $isDemisioner = $assignment->position === DivisionPosition::Demisioner;
+
+                    return [
+                        'assignment' => $assignment,
+                        'user' => $user,
+                        'is_expired' => $isExpired,
+                        'already_transferred' => $alreadyTransferred,
+                        'is_demisioner' => $isDemisioner,
+                        'eligible' => ! $isExpired && ! $alreadyTransferred && ! $isDemisioner,
+                    ];
+                })
+            : collect();
+
+        $divisions = Division::query()->orderBy('sort_order')->get();
+        $positions = DivisionPosition::cases();
+
+        return view('dashboard.admin.users.transfer', compact(
+            'periods',
+            'sourcePeriod',
+            'targetPeriod',
+            'sourceAssignments',
+            'divisions',
+            'positions',
+        ));
+    }
+
+    public function transferStore(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'source_period_id' => ['required', 'exists:periods,id'],
+            'target_period_id' => ['required', 'exists:periods,id', 'different:source_period_id'],
+            'user_ids' => ['nullable', 'array'],
+            'user_ids.*' => ['integer', 'exists:users,id'],
+            'divisions' => ['nullable', 'array'],
+            'divisions.*' => ['nullable', 'exists:divisions,id'],
+            'positions' => ['nullable', 'array'],
+            'positions.*' => ['nullable', 'string', 'max:64'],
+        ], [
+            'target_period_id.different' => 'Periode tujuan harus berbeda dengan periode asal.',
+        ]);
+
+        $sourcePeriod = Period::query()->findOrFail($validated['source_period_id']);
+        $targetPeriod = Period::query()->findOrFail($validated['target_period_id']);
+
+        $selectedIds = array_map('intval', $validated['user_ids'] ?? []);
+
+        $allSourceAssignments = PeriodUser::query()
+            ->with('user')
+            ->where('period_id', $sourcePeriod->id)
+            ->whereHas('user', fn ($q) => $q->where('role', UserRole::Pengurus))
+            ->get()
+            ->keyBy('user_id');
+
+        $alreadyInTargetIds = PeriodUser::query()
+            ->where('period_id', $targetPeriod->id)
+            ->pluck('user_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        $transferred = 0;
+        $deactivated = 0;
+        $skippedExpired = 0;
+
+        DB::transaction(function () use (
+            $validated,
+            $targetPeriod,
+            $selectedIds,
+            $allSourceAssignments,
+            $alreadyInTargetIds,
+            &$transferred,
+            &$deactivated,
+            &$skippedExpired,
+        ): void {
+            foreach ($allSourceAssignments as $userId => $source) {
+                $user = $source->user;
+                if (! $user) {
+                    continue;
+                }
+
+                $isSelected = in_array((int) $userId, $selectedIds, true);
+                $alreadyInTarget = in_array((int) $userId, $alreadyInTargetIds, true);
+
+                if ($isSelected) {
+                    if ($user->hasExceededMaxPeriods($targetPeriod)) {
+                        $skippedExpired++;
+                        if ($user->is_active) {
+                            $user->update(['is_active' => false]);
+                            $deactivated++;
+                        }
+
+                        continue;
+                    }
+
+                    $divisionId = $validated['divisions'][$user->id] ?? $source->division_id;
+                    $rawPosition = $validated['positions'][$user->id] ?? $source->position?->value;
+                    $position = DivisionPosition::tryFrom((string) $rawPosition) ?? DivisionPosition::Anggota;
+
+                    PeriodUser::query()->updateOrCreate(
+                        [
+                            'period_id' => $targetPeriod->id,
+                            'user_id' => $user->id,
+                        ],
+                        [
+                            'division_id' => $divisionId ?: null,
+                            'position' => $position,
+                            'sort_order' => $position->priority(),
+                        ]
+                    );
+
+                    if (! $user->is_active) {
+                        $user->update(['is_active' => true]);
+                    }
+
+                    $transferred++;
+                } elseif (! $alreadyInTarget && $user->is_active) {
+                    // Pengurus dari periode asal yang tidak dicentang (tidak lanjut) otomatis dinonaktifkan
+                    $user->update(['is_active' => false]);
+                    $deactivated++;
+                }
+            }
+        });
+
+        $parts = ["{$transferred} pengurus berhasil ditransfer dari {$sourcePeriod->name} ke {$targetPeriod->name}."];
+        if ($deactivated > 0) {
+            $parts[] = "{$deactivated} pengurus yang tidak lanjut otomatis dinonaktifkan.";
+        }
+        if ($skippedExpired > 0) {
+            $parts[] = "({$skippedExpired} pengurus dilewati karena melewati batas 3 periode.)";
+        }
+
+        return redirect()
+            ->route('dashboard.admin.users.index', ['period_id' => $targetPeriod->id])
+            ->with([
+                'type' => 'success',
+                'message' => implode(' ', $parts),
+            ]);
     }
 
     public function exportCsv(): StreamedResponse

@@ -169,7 +169,7 @@
                                         Edit
                                     </button>
                                     <form action="{{ route('dashboard.admin.short-urls.destroy', $item) }}" method="POST" class="inline"
-                                        onsubmit="return confirm('Hapus short URL /s/{{ $item->code }}?')">
+                                        data-confirm="Hapus short URL /s/{{ $item->code }}?">
                                         @csrf @method('DELETE')
                                         <button type="submit"
                                             class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">

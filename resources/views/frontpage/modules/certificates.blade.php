@@ -116,7 +116,7 @@
                         <iframe :src="previewCert.url" class="w-full h-[65vh] rounded-lg border border-slate-200 bg-white"></iframe>
                     </template>
                     <template x-if="previewCert && !previewCert.isPdf">
-                        <img :src="previewCert.url" :alt="previewCert.title" class="max-h-[65vh] max-w-full rounded-lg shadow">
+                        <img loading="lazy" decoding="async" :src="previewCert.url" :alt="previewCert.title" class="max-h-[65vh] max-w-full rounded-lg shadow">
                     </template>
                 </div>
             </div>

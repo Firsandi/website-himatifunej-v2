@@ -53,7 +53,7 @@
                                             Edit
                                         </button>
                                         <form method="POST" action="{{ route('dashboard.admin.elections.candidates.destroy', [$election, $candidate]) }}"
-                                            onsubmit="return confirm('Hapus kandidat {{ $candidate->nama }}?')">
+                                            data-confirm="Hapus kandidat {{ $candidate->nama }}?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit" class="px-3 py-1.5 rounded-lg border border-red-200 text-red-600 text-xs font-bold hover:bg-red-50 cursor-pointer">

@@ -60,7 +60,7 @@ class Fase6AdminModulesTest extends TestCase
             'nim' => '232410102001',
             'visi' => 'HIMATIF Berkemajuan',
             'misi_text' => "Misi Satu\nMisi Dua",
-        ])->assertRedirect(route('dashboard.admin.elections.show', $election));
+        ])->assertRedirect(route('dashboard.admin.elections.candidates.index', $election));
 
         $this->assertDatabaseHas('election_candidates', [
             'election_id' => $election->id,

@@ -70,7 +70,7 @@
             <!-- Organization Info -->
             <div class="w-full lg:w-1/2 mb-6 lg:mb-0">
                 <div class="flex items-center mb-4">
-                    <img src="{{ asset('img/logo.png') }}" class="h-10 w-10 sm:h-12 sm:w-12 mr-3 sm:mr-4 flex-shrink-0"
+                    <img loading="lazy" decoding="async" src="{{ asset('img/logo.png') }}" class="h-10 w-10 sm:h-12 sm:w-12 mr-3 sm:mr-4 flex-shrink-0"
                         alt="Logo Himatif">
                     <h3 class="font-bold text-lg sm:text-xl">HIMATIF</h3>
                 </div>
@@ -89,10 +89,10 @@
                         <div
                             class="w-12 h-12 sm:w-14 sm:h-14 border border-gray-300 rounded-lg overflow-hidden flex-shrink-0">
                             @if ($post->photo)
-                                <img src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
+                                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
                                     class="w-full h-full object-cover">
                             @else
-                                <img src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $post->title }}"
+                                <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $post->title }}"
                                     class="w-full h-full object-cover">
                             @endif
                         </div>

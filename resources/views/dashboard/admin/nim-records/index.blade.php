@@ -92,7 +92,7 @@
                                 </td>
                                 <td class="dash-td text-right">
                                     <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
-                                        onsubmit="return confirm('Hapus data NIM ini?')">
+                                        data-confirm="Hapus data NIM ini?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>

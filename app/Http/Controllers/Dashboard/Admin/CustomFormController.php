@@ -8,12 +8,14 @@ use App\Models\CustomFormField;
 use App\Models\CustomFormSubmission;
 use App\Models\Election;
 use App\Models\Proker;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -21,12 +23,16 @@ class CustomFormController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+        $scopedProkerIds = $this->scopedProkerIds($user);
+
         $search = trim((string) $request->query('q', ''));
         $prokerId = $request->query('proker_id');
 
         $forms = CustomForm::query()
             ->with('proker')
             ->withCount(['fields', 'submissions'])
+            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('proker_id', $scopedProkerIds))
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('title', 'like', "%{$search}%")
@@ -38,19 +44,26 @@ class CustomFormController extends Controller
             ->paginate(12)
             ->withQueryString();
 
-        $prokers = Proker::query()->orderBy('name')->get(['id', 'name']);
+        $prokers = Proker::query()
+            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->orderBy('name')
+            ->get(['id', 'name']);
 
         return view('dashboard.admin.forms.index', compact('forms', 'search', 'prokerId', 'prokers'));
     }
 
     public function create(Request $request): View
     {
+        $scopedProkerIds = $this->scopedProkerIds($request->user());
         $template = (string) $request->query('template', 'blank');
         $preset = $this->templatePreset($template);
+        $defaultProkerId = $request->query('proker_id')
+            ? (int) $request->query('proker_id')
+            : ($scopedProkerIds !== null && count($scopedProkerIds) === 1 ? $scopedProkerIds[0] : null);
 
         return view('dashboard.admin.forms.builder', [
             'form' => new CustomForm([
-                'proker_id' => $request->query('proker_id') ? (int) $request->query('proker_id') : null,
+                'proker_id' => $defaultProkerId,
                 'election_id' => $preset['election_id'] ?? null,
                 'title' => $preset['title'],
                 'description' => $preset['description'],
@@ -60,7 +73,10 @@ class CustomFormController extends Controller
             'fieldTypes' => CustomFormField::TYPES,
             'electionRoles' => CustomFormField::ELECTION_ROLES,
             'accentColors' => CustomForm::ACCENT_COLORS,
-            'prokers' => Proker::query()->orderBy('name')->get(['id', 'name']),
+            'prokers' => Proker::query()
+                ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'elections' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active']),
             'initialFields' => $preset['fields'],
         ]);
@@ -69,6 +85,7 @@ class CustomFormController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $this->validateForm($request);
+        $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -107,8 +124,10 @@ class CustomFormController extends Controller
         ]);
     }
 
-    public function edit(CustomForm $customForm): View
+    public function edit(Request $request, CustomForm $customForm): View
     {
+        $this->authorizeFormAccess($request->user(), $customForm);
+        $scopedProkerIds = $this->scopedProkerIds($request->user());
         $customForm->load('fields')->loadCount('submissions');
 
         $initialFields = $customForm->fields->map(fn (CustomFormField $field): array => [
@@ -126,7 +145,10 @@ class CustomFormController extends Controller
             'fieldTypes' => CustomFormField::TYPES,
             'electionRoles' => CustomFormField::ELECTION_ROLES,
             'accentColors' => CustomForm::ACCENT_COLORS,
-            'prokers' => Proker::query()->orderBy('name')->get(['id', 'name']),
+            'prokers' => Proker::query()
+                ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+                ->orderBy('name')
+                ->get(['id', 'name']),
             'elections' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active']),
             'initialFields' => $initialFields,
         ]);
@@ -134,7 +156,9 @@ class CustomFormController extends Controller
 
     public function update(Request $request, CustomForm $customForm): RedirectResponse
     {
+        $this->authorizeFormAccess($request->user(), $customForm);
         $validated = $this->validateForm($request, $customForm);
+        $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -178,8 +202,9 @@ class CustomFormController extends Controller
         ]);
     }
 
-    public function responses(CustomForm $customForm): View
+    public function responses(Request $request, CustomForm $customForm): View
     {
+        $this->authorizeFormAccess($request->user(), $customForm);
         $customForm->load(['fields', 'proker']);
         $submissions = $customForm->submissions()
             ->with('answers')
@@ -254,6 +279,7 @@ class CustomFormController extends Controller
 
     public function exportResponses(Request $request, CustomForm $customForm): StreamedResponse
     {
+        $this->authorizeFormAccess($request->user(), $customForm);
         $format = strtolower((string) $request->query('format', 'csv'));
         $customForm->load('fields');
         $fields = $customForm->fields;
@@ -281,7 +307,7 @@ class CustomFormController extends Controller
         if ($format === 'excel') {
             $filename = "responden-{$customForm->slug}-{$timestamp}.xls";
 
-            return response()->streamDownload(function () use ($customForm, $fields, $submissions): void {
+            return response()->streamDownload(function () use ($fields, $submissions): void {
                 echo "\xEF\xBB\xBF";
                 echo '<html><head><meta charset="UTF-8"></head><body>';
                 echo '<table border="1"><thead><tr style="background:#002F49;color:#ffffff;font-weight:bold;">';
@@ -334,8 +360,9 @@ class CustomFormController extends Controller
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function destroySubmission(CustomForm $customForm, CustomFormSubmission $submission): RedirectResponse
+    public function destroySubmission(Request $request, CustomForm $customForm, CustomFormSubmission $submission): RedirectResponse
     {
+        $this->authorizeFormAccess($request->user(), $customForm);
         abort_unless($submission->custom_form_id === $customForm->id, 404);
 
         foreach ($submission->answers as $answer) {
@@ -352,8 +379,9 @@ class CustomFormController extends Controller
         ]);
     }
 
-    public function destroy(CustomForm $customForm): RedirectResponse
+    public function destroy(Request $request, CustomForm $customForm): RedirectResponse
     {
+        $this->authorizeFormAccess($request->user(), $customForm);
         if ($customForm->banner_image) {
             Storage::disk('public')->delete($customForm->banner_image);
         }
@@ -364,6 +392,37 @@ class CustomFormController extends Controller
             'type' => 'success',
             'message' => 'Formulir berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * @return array<int, int>|null
+     */
+    private function scopedProkerIds(?User $user): ?array
+    {
+        if (! $user || $user->canManageAllFormsAndCertificates()) {
+            return null;
+        }
+
+        return $user->managedBphProkerIds();
+    }
+
+    private function authorizeProkerScope(?User $user, mixed $prokerId): void
+    {
+        $scoped = $this->scopedProkerIds($user);
+        if ($scoped === null) {
+            return;
+        }
+
+        abort_unless(
+            $prokerId !== null && in_array((int) $prokerId, $scoped, true),
+            403,
+            'Anda hanya dapat mengelola formulir untuk program kerja yang Anda pimpin.'
+        );
+    }
+
+    private function authorizeFormAccess(?User $user, CustomForm $customForm): void
+    {
+        $this->authorizeProkerScope($user, $customForm->proker_id);
     }
 
     private function templatePreset(string $template): array
@@ -506,7 +565,7 @@ class CustomFormController extends Controller
         if (! empty($validated['election_id'])) {
             $mappedRoles = collect($cleanFields)->pluck('election_role')->filter();
             if (! $mappedRoles->contains('nim') || ! $mappedRoles->contains('voting_mode')) {
-                throw \Illuminate\Validation\ValidationException::withMessages([
+                throw ValidationException::withMessages([
                     'election_id' => 'Formulir yang ditautkan ke Pemilu wajib memiliki 1 pertanyaan bertanda "NIM Pemilih Pemilu" dan 1 pertanyaan "Pilihan Mode (Online / Offline)".',
                 ]);
             }

@@ -12,6 +12,11 @@ enum DivisionPosition: string
     case Anggota = 'Anggota';
     case Demisioner = 'Demisioner';
 
+    public function label(): string
+    {
+        return $this->value;
+    }
+
     public function priority(): int
     {
         return match ($this) {

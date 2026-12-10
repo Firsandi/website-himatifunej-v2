@@ -14,7 +14,7 @@
         'settings' => 'PENGATURAN VOTE & JADWAL',
         'voters' => 'DAFTAR PEMILIH TETAP (DPT)',
         'tps' => 'OPERATOR TPS & BILIK SUARA',
-        default => 'RINGKASAN & HASIL PEMILU',
+        default => auth()->user()?->canViewPemiluResults() ? 'RINGKASAN & HASIL PEMILU' : 'RINGKASAN PEMILU',
     };
 
     $tabs = [

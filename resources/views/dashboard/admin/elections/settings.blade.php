@@ -79,23 +79,29 @@
                     </div>
                 </div>
 
-                <div class="space-y-3">
-                    <label class="flex items-center gap-2.5 cursor-pointer">
-                        <input type="checkbox" name="is_active" value="1"
-                            {{ old('is_active', $election->is_active) ? 'checked' : '' }}
-                            class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]">
-                        <span class="text-sm font-medium text-[#102332]">Jadikan periode Pemilu ini aktif</span>
-                    </label>
+                @php
+                    $canManageFull = (bool) auth()->user()?->canManagePemiluFull();
+                @endphp
 
-                    <label class="flex items-start gap-2.5 cursor-pointer">
-                        <input type="checkbox" name="show_results_publicly" value="1"
-                            {{ old('show_results_publicly', $election->show_results_publicly) ? 'checked' : '' }}
-                            class="mt-0.5 rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]">
-                        <span class="text-sm text-[#102332]">
-                            <strong class="font-medium">Tampilkan rincian angka/persentase suara saat pengumuman pemenang</strong>
-                            <span class="block text-xs text-[#5F6368]">Jika tidak dicentang (rekomendasi), halaman publik hanya menampilkan foto &amp; nama pemenang tanpa merinci angka suara kandidat lain.</span>
-                        </span>
-                    </label>
+                <div class="space-y-3">
+                    @if ($canManageFull)
+                        <label class="flex items-center gap-2.5 cursor-pointer">
+                            <input type="checkbox" name="is_active" value="1"
+                                {{ old('is_active', $election->is_active) ? 'checked' : '' }}
+                                class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]">
+                            <span class="text-sm font-medium text-[#102332]">Jadikan periode Pemilu ini aktif</span>
+                        </label>
+
+                        <label class="flex items-start gap-2.5 cursor-pointer">
+                            <input type="checkbox" name="show_results_publicly" value="1"
+                                {{ old('show_results_publicly', $election->show_results_publicly) ? 'checked' : '' }}
+                                class="mt-0.5 rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]">
+                            <span class="text-sm text-[#102332]">
+                                <strong class="font-medium">Tampilkan rincian angka/persentase suara saat pengumuman pemenang</strong>
+                                <span class="block text-xs text-[#5F6368]">Jika tidak dicentang (rekomendasi), halaman publik hanya menampilkan foto &amp; nama pemenang tanpa merinci angka suara kandidat lain.</span>
+                            </span>
+                        </label>
+                    @endif
 
                     <label class="flex items-start gap-2.5 cursor-pointer">
                         <input type="checkbox" name="auto_send_online_tokens" value="1"

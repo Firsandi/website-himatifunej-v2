@@ -36,7 +36,7 @@ class Fase5DashboardTest extends TestCase
         $pengurus = User::query()->create([
             'name' => 'Pengurus Himatif',
             'email' => 'pengurus@himatif.test',
-            'nim' => '232410102002',
+            'nim' => '252410102002',
             'password' => Hash::make('secret123'),
             'role' => UserRole::Pengurus,
             'is_active' => true,
@@ -94,23 +94,20 @@ class Fase5DashboardTest extends TestCase
 
         $this->actingAs($admin);
 
-        // Periods: create & activate
-        $this->post(route('dashboard.admin.periods.store'), [
-            'name' => 'Periode 2025/2026',
-            'slug' => '2025-2026',
-            'cabinet_name' => 'Kabinet Sinergi',
-            'is_active' => 1,
-        ])->assertRedirect(route('dashboard.admin.periods.index'));
+        // Periods: auto-sync current year, 1-click prepare next year & activate
+        $this->get(route('dashboard.admin.periods.index'))->assertOk();
 
-        $period1 = Period::query()->where('slug', '2025-2026')->firstOrFail();
+        $currentYear = (int) now()->year;
+        $nextYear = $currentYear + 1;
+
+        $period1 = Period::query()->where('slug', (string) $currentYear)->firstOrFail();
         $this->assertTrue($period1->is_active);
 
-        $period2 = Period::query()->create([
-            'name' => 'Periode 2026/2027',
-            'slug' => '2026-2027',
-            'cabinet_name' => 'Kabinet Harmoni',
-            'is_active' => false,
-        ]);
+        $this->post(route('dashboard.admin.periods.store'))
+            ->assertRedirect(route('dashboard.admin.periods.index'));
+
+        $period2 = Period::query()->where('slug', (string) $nextYear)->firstOrFail();
+        $this->assertFalse($period2->is_active);
 
         $this->post(route('dashboard.admin.periods.activate', $period2))
             ->assertRedirect(route('dashboard.admin.periods.index'));

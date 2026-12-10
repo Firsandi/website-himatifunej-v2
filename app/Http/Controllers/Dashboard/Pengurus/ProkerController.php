@@ -2,26 +2,46 @@
 
 namespace App\Http\Controllers\Dashboard\Pengurus;
 
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
+use App\Models\Period;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
+use App\Models\User;
+use App\Services\PlottingEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProkerController extends Controller
 {
+    public function __construct(
+        private readonly PlottingEligibilityService $eligibilityService,
+    ) {}
+
     public function index(Request $request): View
     {
         $user = $request->user();
         $divisionIds = $user->periodAssignments()->pluck('division_id')->filter()->unique();
 
         $prokers = Proker::query()
-            ->with(['division', 'period'])
+            ->with([
+                'division',
+                'period',
+                'jobdesks:id,proker_id,status',
+                'prokerUsers' => fn ($q) => $q
+                    ->where('user_id', $user->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->with('prokerDivision'),
+            ])
             ->where(function ($query) use ($user, $divisionIds): void {
-                $query->whereHas('prokerUsers', fn ($q) => $q->where('user_id', $user->id))
+                $query->whereHas('prokerUsers', fn ($q) => $q
+                    ->where('user_id', $user->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan))
                     ->when($divisionIds->isNotEmpty(), fn ($q) => $q->orWhereIn('division_id', $divisionIds));
             })
             ->latest('id')
@@ -30,13 +50,69 @@ class ProkerController extends Controller
         return view('dashboard.pengurus.prokers.index', compact('prokers'));
     }
 
-    public function edit(Proker $proker): View
+    public function edit(Request $request, Proker $proker): View
     {
-        Gate::authorize('update', $proker);
-        $proker->load('prokerUsers.prokerDivision');
-        $prokerDivisions = ProkerDivision::query()->orderBy('sort_order')->get();
+        Gate::authorize('view', $proker);
 
-        return view('dashboard.pengurus.prokers.edit', compact('proker', 'prokerDivisions'));
+        $user = $request->user();
+        $canAssignCommittee = Gate::allows('manageCommittee', $proker);
+
+        $proker->load([
+            'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
+            'quotas.prokerDivision',
+            'prokerUsers' => fn ($q) => $q
+                ->when(
+                    $canAssignCommittee,
+                    fn ($query) => $query->whereIn('status', [
+                        ProkerAssignmentStatus::Diajukan,
+                        ProkerAssignmentStatus::Ditetapkan,
+                    ]),
+                    fn ($query) => $query->where('status', ProkerAssignmentStatus::Ditetapkan)
+                )
+                ->with('prokerDivision')
+                ->orderBy('status')
+                ->orderBy('level'),
+            'jobdesks' => fn ($q) => $q->with(['prokerDivision', 'submitter:id,name'])->orderBy('deadline_at')->orderBy('id'),
+        ]);
+
+        $prokerDivisions = ProkerDivision::query()
+            ->forProker($proker->id)
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+        $memberDivisions = $prokerDivisions->where('is_bph_proker', false)->values();
+
+        $myMembership = $user->officialProkerMembership($proker);
+        $canEditProker = Gate::allows('update', $proker);
+        $canManageAllJobdesks = $user->isAdmin() || $user->isBphUmum() || $user->isBphProker($proker);
+
+        $period = $proker->period ?? Period::query()->where('is_active', true)->first();
+        $eligibleUsers = $canAssignCommittee
+            ? $this->eligibilityService->eligibleUsersForProker($proker, $period)
+            : collect();
+        $latestCohorts = $this->eligibilityService->latestTwoCohorts($period);
+        $secondYearCohort = $this->eligibilityService->secondYearCohort($period);
+
+        $manageableDivisions = $prokerDivisions
+            ->filter(fn (ProkerDivision $div): bool => Gate::allows('manageJobdesk', [$proker, $div->id]))
+            ->values();
+
+        $activeRegistrationForm = $proker->activeRegistrationForm();
+
+        return view('dashboard.pengurus.prokers.edit', compact(
+            'proker',
+            'prokerDivisions',
+            'memberDivisions',
+            'myMembership',
+            'canEditProker',
+            'canManageAllJobdesks',
+            'canAssignCommittee',
+            'eligibleUsers',
+            'latestCohorts',
+            'secondYearCohort',
+            'manageableDivisions',
+            'activeRegistrationForm',
+        ));
     }
 
     public function update(Request $request, Proker $proker): RedirectResponse
@@ -66,31 +142,186 @@ class ProkerController extends Controller
 
     public function storeCommittee(Request $request, Proker $proker): RedirectResponse
     {
-        Gate::authorize('update', $proker);
+        Gate::authorize('manageCommittee', $proker);
+
+        // Mode Darurat: Tambah Panitia Eksternal / Non-Pengurus (tanpa user_id)
+        if ($request->boolean('is_external')) {
+            $validated = $request->validate([
+                'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+                'name' => ['required', 'string', 'max:255'],
+                'nim' => ['required', 'string', 'max:32'],
+                'phone' => ['nullable', 'string', 'max:32'],
+            ]);
+
+            $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
+            if ($division->is_bph_proker) {
+                return redirect()->back()->withErrors([
+                    'committee' => 'Panitia eksternal hanya dapat ditempatkan pada divisi SIE.',
+                ]);
+            }
+
+            $quota = $proker->quotas()->where('proker_division_id', $division->id)->first();
+            if ($quota && $quota->external_quota > 0) {
+                $externalTaken = ProkerUser::query()
+                    ->where('proker_id', $proker->id)
+                    ->where('proker_division_id', $division->id)
+                    ->whereNull('user_id')
+                    ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                    ->count();
+
+                if ($externalTaken >= $quota->external_quota) {
+                    return redirect()->back()->withErrors([
+                        'committee' => "Kuota panitia eksternal untuk {$division->name} sudah penuh ({$externalTaken} / {$quota->external_quota}).",
+                    ]);
+                }
+            }
+
+            $proker->prokerUsers()->create([
+                ...$validated,
+                'user_id' => null,
+                'level' => ProkerMemberLevel::Anggota,
+                'status' => ProkerAssignmentStatus::Ditetapkan,
+                'assigned_by' => 'external',
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+            ]);
+
+            return redirect()->back()->with([
+                'type' => 'success',
+                'message' => "Panitia eksternal {$validated['name']} ({$division->name}) berhasil ditambahkan.",
+            ]);
+        }
+
+        if ($proker->is_self_plotting_open) {
+            return redirect()->back()->withErrors([
+                'committee' => "Proker {$proker->name} menggunakan mode Plotting Terbuka. Pengurus mendaftar melalui menu Plotting Proker, sedangkan BPH Proker cukup meng-ACC atau mengatur jabatan pendaftar (atau gunakan mode Panitia Eksternal untuk non-pengurus).",
+            ]);
+        }
 
         $validated = $request->validate([
+            'user_id' => ['required', 'exists:users,id'],
             'proker_division_id' => ['required', 'exists:proker_divisions,id'],
-            'name' => ['required', 'string', 'max:255'],
-            'nim' => ['required', 'string', 'max:32'],
-            'phone' => ['nullable', 'string', 'max:32'],
-            'note' => ['nullable', 'string', 'max:255'],
+            'level' => ['nullable', Rule::enum(ProkerMemberLevel::class)],
         ]);
 
-        $proker->prokerUsers()->create($validated);
+        $targetUser = User::query()->findOrFail($validated['user_id']);
+        $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
+
+        if ($division->is_bph_proker) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Jabatan BPH Proker (Ketua Pelaksana, Sekretaris, Bendahara) hanya ditetapkan oleh BPH Umum di Panel Plotting.',
+            ]);
+        }
+
+        $period = $proker->period ?? Period::query()->where('is_active', true)->first();
+        $eligibility = $this->eligibilityService->checkProkerEligibility($targetUser, $proker, $period);
+        if (! $eligibility['eligible']) {
+            return redirect()->back()->withErrors([
+                'committee' => $eligibility['reason'],
+            ]);
+        }
+
+        $existingBph = ProkerUser::query()
+            ->where('proker_id', $proker->id)
+            ->where('user_id', $targetUser->id)
+            ->where('level', ProkerMemberLevel::BphProker)
+            ->exists();
+
+        if ($existingBph) {
+            return redirect()->back()->withErrors([
+                'committee' => "{$targetUser->name} sudah ditetapkan sebagai BPH Proker pada {$proker->name}.",
+            ]);
+        }
+
+        $requestedLevel = isset($validated['level'])
+            ? ProkerMemberLevel::from($validated['level'])
+            : ProkerMemberLevel::Anggota;
+        $level = $requestedLevel === ProkerMemberLevel::Co
+            ? ProkerMemberLevel::Co
+            : ProkerMemberLevel::Anggota;
+
+        ProkerUser::query()->updateOrCreate(
+            ['proker_id' => $proker->id, 'user_id' => $targetUser->id],
+            [
+                'proker_division_id' => $division->id,
+                'level' => $level,
+                'status' => ProkerAssignmentStatus::Ditetapkan,
+                'assigned_by' => 'bph_proker',
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+                'name' => $targetUser->name,
+                'nim' => $targetUser->nim ?: '-',
+                'phone' => $targetUser->phone,
+            ]
+        );
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => 'Anggota panitia berhasil ditambahkan.',
+            'message' => "{$targetUser->name} berhasil ditetapkan sebagai {$level->label()} ({$division->name}).",
+        ]);
+    }
+
+    public function updateCommittee(Request $request, Proker $proker, ProkerUser $prokerUser): RedirectResponse
+    {
+        Gate::authorize('manageCommittee', $proker);
+
+        if ($prokerUser->proker_id !== $proker->id) {
+            abort(404);
+        }
+
+        if ($prokerUser->level === ProkerMemberLevel::BphProker) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Jabatan BPH Proker hanya dapat diubah oleh BPH Umum melalui Panel Plotting.',
+            ]);
+        }
+
+        $validated = $request->validate([
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'level' => ['required', Rule::enum(ProkerMemberLevel::class)],
+            'status' => ['required', Rule::enum(ProkerAssignmentStatus::class)],
+        ]);
+
+        $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
+        if ($division->is_bph_proker) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Jabatan BPH Proker hanya ditetapkan oleh BPH Umum di Panel Plotting.',
+            ]);
+        }
+
+        $requestedLevel = ProkerMemberLevel::from($validated['level']);
+        $level = $requestedLevel === ProkerMemberLevel::Co
+            ? ProkerMemberLevel::Co
+            : ProkerMemberLevel::Anggota;
+
+        $prokerUser->update([
+            'proker_division_id' => $division->id,
+            'level' => $level,
+            'status' => $validated['status'],
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+        ]);
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => "Kepanitiaan {$prokerUser->name} berhasil diperbarui.",
         ]);
     }
 
     public function destroyCommittee(Proker $proker, ProkerUser $prokerUser): RedirectResponse
     {
-        Gate::authorize('update', $proker);
+        Gate::authorize('manageCommittee', $proker);
 
-        if ($prokerUser->proker_id === $proker->id) {
-            $prokerUser->delete();
+        if ($prokerUser->proker_id !== $proker->id) {
+            abort(404);
         }
+
+        if ($prokerUser->level === ProkerMemberLevel::BphProker) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Jabatan BPH Proker hanya dapat diubah atau dihapus oleh BPH Umum melalui Panel Plotting.',
+            ]);
+        }
+
+        $prokerUser->delete();
 
         return redirect()->back()->with([
             'type' => 'success',

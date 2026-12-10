@@ -1,0 +1,510 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard\Pengurus;
+
+use App\Enums\JobdeskStatus;
+use App\Http\Controllers\Controller;
+use App\Models\Proker;
+use App\Models\ProkerJobdesk;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
+use Throwable;
+
+class JobdeskController extends Controller
+{
+    public function store(Request $request, Proker $proker): RedirectResponse
+    {
+        $validated = $request->validate([
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'section' => ['nullable', 'string', 'max:120'],
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'deadline_at' => ['nullable', 'date'],
+        ]);
+
+        Gate::authorize('manageJobdesk', [$proker, (int) $validated['proker_division_id']]);
+
+        $section = isset($validated['section']) && trim($validated['section']) !== ''
+            ? trim($validated['section'])
+            : null;
+
+        $proker->jobdesks()->create([
+            'proker_division_id' => $validated['proker_division_id'],
+            'section' => $section,
+            'title' => trim($validated['title']),
+            'description' => $validated['description'] ?? null,
+            'deadline_at' => $validated['deadline_at'] ?? null,
+            'status' => JobdeskStatus::Pending,
+            'is_from_template' => false,
+            'created_by' => $request->user()->id,
+        ]);
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => (int) $validated['proker_division_id'],
+        ])->with([
+            'type' => 'success',
+            'message' => 'Jobdesk baru berhasil ditambahkan.',
+        ]);
+    }
+
+    public function bulkStore(Request $request, Proker $proker): RedirectResponse
+    {
+        $validated = $request->validate([
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'section' => ['nullable', 'string', 'max:120'],
+            'deadline_at' => ['nullable', 'date'],
+            'items_text' => ['required', 'string', 'max:20000'],
+        ], [
+            'items_text.required' => 'Daftar jobdesk wajib diisi (1 baris = 1 jobdesk).',
+        ]);
+
+        $divisionId = (int) $validated['proker_division_id'];
+        Gate::authorize('manageJobdesk', [$proker, $divisionId]);
+
+        $section = isset($validated['section']) && trim($validated['section']) !== ''
+            ? trim($validated['section'])
+            : null;
+
+        $lines = array_values(array_filter(
+            array_map(
+                fn (string $line): string => trim((string) preg_replace('/^[\-\*\•\d\.\)\s]+/', '', trim($line))),
+                preg_split('/\r\n|\r|\n/', $validated['items_text']) ?: []
+            ),
+            fn (string $line): bool => $line !== ''
+        ));
+
+        $added = 0;
+        $skipped = 0;
+
+        foreach ($lines as $title) {
+            $title = mb_substr($title, 0, 255);
+            $exists = $proker->jobdesks()
+                ->where('proker_division_id', $divisionId)
+                ->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])
+                ->exists();
+
+            if ($exists) {
+                $skipped++;
+
+                continue;
+            }
+
+            $proker->jobdesks()->create([
+                'proker_division_id' => $divisionId,
+                'section' => $section,
+                'title' => $title,
+                'deadline_at' => $validated['deadline_at'] ?? null,
+                'status' => JobdeskStatus::Pending,
+                'is_from_template' => false,
+                'created_by' => $request->user()->id,
+            ]);
+            $added++;
+        }
+
+        $suffix = $skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.';
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => $divisionId,
+        ])->with([
+            'type' => $added > 0 ? 'success' : 'warning',
+            'message' => "{$added} jobdesk berhasil ditambahkan{$suffix}",
+        ]);
+    }
+
+    public function importPreview(Request $request, Proker $proker): JsonResponse
+    {
+        Gate::authorize('view', $proker);
+
+        $validated = $request->validate([
+            'sheet_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'csv_file' => ['nullable', 'file', 'mimes:csv,txt', 'max:4096'],
+        ]);
+
+        $csvContent = null;
+
+        if ($request->hasFile('csv_file')) {
+            $csvContent = (string) file_get_contents($request->file('csv_file')->getRealPath());
+        } elseif (! empty($validated['sheet_url'])) {
+            $exportUrl = $this->resolveGoogleSheetsCsvUrl($validated['sheet_url']);
+            if (! $exportUrl) {
+                return response()->json([
+                    'message' => 'Tautan Google Sheets tidak valid. Gunakan link Google Sheets (docs.google.com/spreadsheets/d/...).',
+                ], 422);
+            }
+
+            try {
+                $response = Http::timeout(12)->get($exportUrl);
+                if (! $response->successful()) {
+                    return response()->json([
+                        'message' => 'Gagal mengambil data Google Sheets. Pastikan akses file diset ke "Anyone with the link can view".',
+                    ], 422);
+                }
+                $csvContent = $response->body();
+            } catch (Throwable) {
+                return response()->json([
+                    'message' => 'Tidak dapat terhubung ke Google Sheets saat ini. Coba unduh sebagai CSV lalu unggah file-nya.',
+                ], 422);
+            }
+        } else {
+            return response()->json([
+                'message' => 'Tempel link Google Sheets atau unggah file CSV terlebih dahulu.',
+            ], 422);
+        }
+
+        $rows = $this->parseCsvRows($csvContent);
+        if (count($rows) < 2) {
+            return response()->json([
+                'message' => 'File tidak memiliki cukup data (minimal 1 baris header dan 1 baris isi).',
+            ], 422);
+        }
+
+        // Find the most likely header row within the first 5 non-empty rows
+        $headerIndex = 0;
+        $bestScore = -1;
+        foreach (array_slice($rows, 0, 5) as $idx => $row) {
+            $score = 0;
+            foreach ($row as $cell) {
+                $c = mb_strtolower(trim($cell));
+                if (preg_match('/jobdesk|tugas|kegiatan|uraian|agenda|tahap|section|deadline|tanggal|status|link/', $c)) {
+                    $score++;
+                }
+            }
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $headerIndex = $idx;
+            }
+        }
+
+        $headers = array_map(
+            fn (string $h, int $i): string => trim($h) !== '' ? trim($h) : 'Kolom '.($i + 1),
+            $rows[$headerIndex],
+            array_keys($rows[$headerIndex])
+        );
+
+        $dataRows = array_values(array_filter(
+            array_slice($rows, $headerIndex + 1),
+            fn (array $row): bool => implode('', array_map('trim', $row)) !== ''
+        ));
+
+        $guess = [
+            'title' => $this->guessColumn($headers, ['jobdesk', 'tugas', 'kegiatan', 'uraian', 'agenda', 'aktivitas', 'deskripsi', 'item']),
+            'section' => $this->guessColumn($headers, ['tahap', 'section', 'fase', 'bagian', 'kategori', 'timeline']),
+            'deadline' => $this->guessColumn($headers, ['deadline', 'tanggal', 'tgl', 'waktu', 'due', 'batas']),
+            'status' => $this->guessColumn($headers, ['status', 'progress', 'progres', 'ket', 'keterangan']),
+            'url' => $this->guessColumn($headers, ['link', 'url', 'dokumen', 'drive', 'file', 'lampiran', 'docs']),
+        ];
+
+        if ($guess['title'] === null && count($headers) > 0) {
+            $guess['title'] = count($headers) > 1 && preg_match('/^no\.?$/i', $headers[0]) ? 1 : 0;
+        }
+
+        return response()->json([
+            'headers' => $headers,
+            'total_rows' => count($dataRows),
+            'preview_rows' => array_slice($dataRows, 0, 8),
+            'rows' => array_slice($dataRows, 0, 300),
+            'guess' => $guess,
+        ]);
+    }
+
+    public function importCommit(Request $request, Proker $proker): RedirectResponse
+    {
+        $validated = $request->validate([
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'default_section' => ['nullable', 'string', 'max:120'],
+            'title_col' => ['required', 'integer', 'min:0'],
+            'section_col' => ['nullable', 'integer', 'min:0'],
+            'deadline_col' => ['nullable', 'integer', 'min:0'],
+            'status_col' => ['nullable', 'integer', 'min:0'],
+            'url_col' => ['nullable', 'integer', 'min:0'],
+            'rows_json' => ['required', 'string'],
+        ]);
+
+        $divisionId = (int) $validated['proker_division_id'];
+        Gate::authorize('manageJobdesk', [$proker, $divisionId]);
+
+        $rows = json_decode($validated['rows_json'], true);
+        if (! is_array($rows)) {
+            return redirect()->back()->withErrors(['jobdesk' => 'Data impor tidak valid.']);
+        }
+
+        $titleCol = (int) $validated['title_col'];
+        $sectionCol = isset($validated['section_col']) ? (int) $validated['section_col'] : null;
+        $deadlineCol = isset($validated['deadline_col']) ? (int) $validated['deadline_col'] : null;
+        $statusCol = isset($validated['status_col']) ? (int) $validated['status_col'] : null;
+        $urlCol = isset($validated['url_col']) ? (int) $validated['url_col'] : null;
+        $defaultSection = isset($validated['default_section']) && trim($validated['default_section']) !== ''
+            ? trim($validated['default_section'])
+            : null;
+
+        $added = 0;
+        $skipped = 0;
+        $carrySection = $defaultSection;
+
+        foreach (array_slice($rows, 0, 300) as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $title = trim((string) ($row[$titleCol] ?? ''));
+            if ($title === '') {
+                continue;
+            }
+            $title = mb_substr($title, 0, 255);
+
+            $rawSection = $sectionCol !== null ? trim((string) ($row[$sectionCol] ?? '')) : '';
+            if ($rawSection !== '') {
+                $carrySection = mb_substr($rawSection, 0, 120);
+            }
+            $section = $sectionCol !== null ? ($rawSection !== '' ? mb_substr($rawSection, 0, 120) : $carrySection) : $defaultSection;
+
+            $exists = $proker->jobdesks()
+                ->where('proker_division_id', $divisionId)
+                ->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])
+                ->exists();
+
+            if ($exists) {
+                $skipped++;
+
+                continue;
+            }
+
+            $deadline = null;
+            if ($deadlineCol !== null) {
+                $rawDate = trim((string) ($row[$deadlineCol] ?? ''));
+                if ($rawDate !== '') {
+                    try {
+                        $deadline = Carbon::parse($rawDate)->toDateString();
+                    } catch (Throwable) {
+                        $deadline = null;
+                    }
+                }
+            }
+
+            $status = JobdeskStatus::Pending;
+            if ($statusCol !== null) {
+                $rawStatus = mb_strtolower(trim((string) ($row[$statusCol] ?? '')));
+                if (preg_match('/done|selesai|beres|ok|100%|sudah/', $rawStatus)) {
+                    $status = JobdeskStatus::Done;
+                } elseif (preg_match('/progress|berjalan|proses|dikerjakan|ongoing/', $rawStatus)) {
+                    $status = JobdeskStatus::InProgress;
+                }
+            }
+
+            $url = null;
+            if ($urlCol !== null) {
+                $rawUrl = trim((string) ($row[$urlCol] ?? ''));
+                if (preg_match('#^https?://#i', $rawUrl)) {
+                    $url = mb_substr($rawUrl, 0, 2048);
+                }
+            }
+
+            $proker->jobdesks()->create([
+                'proker_division_id' => $divisionId,
+                'section' => $section,
+                'title' => $title,
+                'deadline_at' => $deadline,
+                'status' => $status,
+                'submission_url' => $url,
+                'submitted_by' => $url !== null ? $request->user()->id : null,
+                'submitted_at' => $url !== null ? now() : null,
+                'is_from_template' => false,
+                'created_by' => $request->user()->id,
+            ]);
+            $added++;
+        }
+
+        $suffix = $skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.';
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => $divisionId,
+        ])->with([
+            'type' => $added > 0 ? 'success' : 'warning',
+            'message' => "{$added} jobdesk berhasil diimpor dari spreadsheet{$suffix}",
+        ]);
+    }
+
+    public function update(Request $request, Proker $proker, ProkerJobdesk $jobdesk): RedirectResponse
+    {
+        if ($jobdesk->proker_id !== $proker->id) {
+            abort(404);
+        }
+
+        Gate::authorize('manageJobdesk', [$proker, $jobdesk->proker_division_id]);
+
+        $validated = $request->validate([
+            'section' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'title' => ['sometimes', 'required', 'string', 'max:255'],
+            'description' => ['nullable', 'string', 'max:2000'],
+            'deadline_at' => ['nullable', 'date'],
+            'status' => ['required', Rule::enum(JobdeskStatus::class)],
+        ]);
+
+        if (array_key_exists('section', $validated)) {
+            $validated['section'] = $validated['section'] !== null && trim($validated['section']) !== ''
+                ? trim($validated['section'])
+                : null;
+        }
+
+        $jobdesk->update($validated);
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => $jobdesk->proker_division_id,
+        ])->with([
+            'type' => 'success',
+            'message' => 'Jobdesk berhasil diperbarui.',
+        ]);
+    }
+
+    public function submit(Request $request, Proker $proker, ProkerJobdesk $jobdesk): RedirectResponse
+    {
+        if ($jobdesk->proker_id !== $proker->id) {
+            abort(404);
+        }
+
+        Gate::authorize('submitJobdesk', [$proker, $jobdesk->proker_division_id]);
+
+        $validated = $request->validate([
+            'submission_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'submission_note' => ['nullable', 'string', 'max:1000'],
+        ], [
+            'submission_url.url' => 'Tautan dokumen harus diawali dengan http:// atau https://.',
+        ]);
+
+        $url = isset($validated['submission_url']) && trim($validated['submission_url']) !== ''
+            ? trim($validated['submission_url'])
+            : null;
+
+        $note = isset($validated['submission_note']) && trim($validated['submission_note']) !== ''
+            ? trim($validated['submission_note'])
+            : null;
+
+        $hasAnySubmission = $url !== null || $note !== null;
+        $nextStatus = $jobdesk->status;
+        if ($url !== null && $jobdesk->status === JobdeskStatus::Pending) {
+            $nextStatus = JobdeskStatus::InProgress;
+        }
+
+        $jobdesk->update([
+            'submission_url' => $url,
+            'submission_note' => $note,
+            'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
+            'submitted_at' => $hasAnySubmission ? now() : null,
+            'status' => $nextStatus,
+        ]);
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => $jobdesk->proker_division_id,
+        ])->with([
+            'type' => 'success',
+            'message' => $hasAnySubmission
+                ? 'Tautan dokumen & catatan jobdesk berhasil disimpan.'
+                : 'Tautan & catatan jobdesk berhasil dikosongkan.',
+        ]);
+    }
+
+    public function destroy(Proker $proker, ProkerJobdesk $jobdesk): RedirectResponse
+    {
+        if ($jobdesk->proker_id !== $proker->id) {
+            abort(404);
+        }
+
+        Gate::authorize('manageJobdesk', [$proker, $jobdesk->proker_division_id]);
+
+        $divisionId = $jobdesk->proker_division_id;
+
+        if ($jobdesk->submission_file_path) {
+            Storage::disk('public')->delete($jobdesk->submission_file_path);
+        }
+
+        $jobdesk->delete();
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => $divisionId,
+        ])->with([
+            'type' => 'success',
+            'message' => 'Jobdesk berhasil dihapus.',
+        ]);
+    }
+
+    private function resolveGoogleSheetsCsvUrl(string $url): ?string
+    {
+        if (! preg_match('#docs\.google\.com/spreadsheets/d/([a-zA-Z0-9_-]+)#', $url, $m)) {
+            return null;
+        }
+
+        $gid = '0';
+        if (preg_match('/[#?&]gid=(\d+)/', $url, $g)) {
+            $gid = $g[1];
+        }
+
+        return "https://docs.google.com/spreadsheets/d/{$m[1]}/export?format=csv&gid={$gid}";
+    }
+
+    /**
+     * @return array<int, array<int, string>>
+     */
+    private function parseCsvRows(string $content): array
+    {
+        $content = preg_replace('/^\xEF\xBB\xBF/', '', $content) ?? $content;
+        $stream = fopen('php://temp', 'r+');
+        if ($stream === false) {
+            return [];
+        }
+
+        fwrite($stream, $content);
+        rewind($stream);
+
+        $firstLine = fgets($stream) ?: '';
+        $delimiter = substr_count($firstLine, ';') > substr_count($firstLine, ',') ? ';' : ',';
+        rewind($stream);
+
+        $rows = [];
+        while (($row = fgetcsv($stream, 0, $delimiter)) !== false) {
+            if ($row === [null]) {
+                continue;
+            }
+            $rows[] = array_map(fn ($v): string => (string) ($v ?? ''), $row);
+        }
+
+        fclose($stream);
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<int, string>  $headers
+     * @param  array<int, string>  $keywords
+     */
+    private function guessColumn(array $headers, array $keywords): ?int
+    {
+        foreach ($headers as $index => $header) {
+            $h = mb_strtolower($header);
+            foreach ($keywords as $kw) {
+                if (str_contains($h, $kw)) {
+                    return $index;
+                }
+            }
+        }
+
+        return null;
+    }
+}

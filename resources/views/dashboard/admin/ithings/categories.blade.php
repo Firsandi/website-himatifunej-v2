@@ -41,7 +41,7 @@
                                 <td class="dash-td text-right whitespace-nowrap space-x-1.5">
                                     <button type="button" @click="editing = !editing" class="dash-btn-sm dash-btn-outline">Edit</button>
                                     <form method="POST" action="{{ route('dashboard.admin.ithings-categories.destroy', $category) }}" class="inline"
-                                        onsubmit="return confirm('Hapus kategori ini?')">
+                                        data-confirm="Hapus kategori ini?">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>

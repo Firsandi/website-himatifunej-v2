@@ -26,7 +26,7 @@
                         <div class="flex items-center gap-2.5 shrink-0">
                             <span class="dash-badge dash-badge-info">{{ $category->posts_count }} berita</span>
                             <form action="{{ route('dashboard.admin.categories.destroy', $category) }}" method="POST"
-                                onsubmit="return confirm('Hapus kategori ini?')">
+                                data-confirm="Hapus kategori ini?">
                                 @csrf @method('DELETE')
                                 <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
                             </form>
