@@ -45,13 +45,7 @@
                         <div class="text-[#5F6368]">Email Kampus (UNEJ)</div>
                         <div class="font-bold text-[#0B2538] mt-0.5 text-sm break-all">{{ $user->campusEmail() ?? $user->email }}</div>
                     </div>
-                    @if ($user->personalEmail())
-                        <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5">
-                            <div class="text-[#5F6368]">Email Pribadi / Kontak</div>
-                            <div class="font-bold text-[#0B2538] mt-0.5 text-sm break-all">{{ $user->personalEmail() }}</div>
-                        </div>
-                    @endif
-                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 {{ $user->personalEmail() ? 'sm:col-span-2' : '' }}">
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5">
                         <div class="text-[#5F6368]">Divisi &amp; Jabatan Aktif</div>
                         <div class="font-bold text-[#0B2538] mt-0.5 text-sm">
                             @if ($activeAssignment)

@@ -5,6 +5,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HIMATIF | Login Dashboard</title>
+    <meta name="theme-color" content="#0B2538">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="HIMATIF">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="apple-touch-icon" href="{{ asset('img/pwa-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('img/favicon-32x32.png') }}" sizes="32x32" />
     @vite(['resources/css/dashboard.css', 'resources/js/dashboard.js'])
 </head>
@@ -49,6 +55,12 @@
             <form action="{{ route('login.attempt') }}" method="POST" class="space-y-5">
                 @csrf
 
+                @if (session('status'))
+                    <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800 font-semibold">
+                        {{ session('status') }}
+                    </div>
+                @endif
+
                 @if ($errors->any())
                     <div class="rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 px-4 py-3 text-sm text-[#8C2518] font-semibold">
                         {{ $errors->first() }}
@@ -89,8 +101,8 @@
                             class="rounded border-[#DDD4C0] text-[#8C2518] focus:ring-[#8C2518]">
                         <span>Ingat saya</span>
                     </label>
-                    <a href="{{ route('frontpage.homepage') }}" class="text-[#0B2538] font-semibold hover:underline">
-                        Kembali ke Beranda
+                    <a href="{{ route('password.request') }}" class="text-[#8C2518] font-semibold hover:underline">
+                        Lupa password?
                     </a>
                 </div>
 
@@ -120,6 +132,14 @@
             @endif
         </div>
     </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
+    </script>
 </body>
 
 </html>

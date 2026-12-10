@@ -15,9 +15,6 @@
             <div style="background:#FAF8F4; border:1px solid #DDD4C0; border-radius:16px; padding:16px 20px; margin:20px 0;">
                 <div style="font-size:12px; font-weight:700; color:#8C2518; text-transform:uppercase; margin-bottom:8px;">Informasi Login Alternatif</div>
                 <div><strong>Email Kampus (UNEJ):</strong> {{ $user->campusEmail() ?? $user->email }}</div>
-                @if ($user->personalEmail())
-                    <div><strong>Email Pribadi:</strong> {{ $user->personalEmail() }}</div>
-                @endif
                 @if ($user->nim)
                     <div><strong>NIM (Username):</strong> {{ $user->nim }}</div>
                 @endif

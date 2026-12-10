@@ -145,14 +145,21 @@ class User extends Authenticatable
             return true;
         }
 
-        $division = $this->activePeriodAssignment($period)?->division;
+        $assignment = $this->activePeriodAssignment($period);
+        $division = $assignment?->division;
         if (! $division) {
             return false;
         }
 
-        return $division->slug === 'pengembangan-teknologi'
+        if ($division->slug === 'pengembangan-teknologi'
             || strtoupper((string) $division->short_name) === 'PEMTEK'
-            || str_contains(strtolower((string) $division->name), 'pengembangan teknologi');
+            || str_contains(strtolower((string) $division->name), 'pengembangan teknologi')) {
+            return true;
+        }
+
+        // Kepala Divisi Media & Teknologi membawahi PEMTEK & Media Informasi
+        return $assignment?->position === DivisionPosition::KepalaDivisi
+            && ($division->slug === 'media-teknologi' || strtoupper((string) $division->short_name) === 'MEDIATEK');
     }
 
     public function canManageSystem(?Period $period = null): bool

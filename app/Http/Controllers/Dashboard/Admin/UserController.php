@@ -46,10 +46,14 @@ class UserController extends Controller
 
     public function create(): View
     {
+        $activePeriod = Period::query()->where('is_active', true)->first()
+            ?? Period::query()->orderByDesc('slug')->first();
+
         return view('dashboard.admin.users.form', [
             'user' => new User(['is_active' => true, 'role' => UserRole::Pengurus]),
-            'periods' => Period::query()->orderByDesc('slug')->get(),
-            'divisions' => Division::query()->orderBy('sort_order')->get(),
+            'activePeriod' => $activePeriod,
+            'currentAssignment' => null,
+            'divisions' => Division::query()->with('parent:id,name')->orderBy('sort_order')->get(),
             'positions' => DivisionPosition::cases(),
             'roles' => UserRole::cases(),
         ]);
@@ -95,12 +99,18 @@ class UserController extends Controller
             'is_active' => $request->boolean('is_active', true),
         ]);
 
-        if (! empty($validated['period_id'])) {
-            $position = DivisionPosition::tryFrom((string) ($validated['position'] ?? '')) ?? DivisionPosition::Anggota;
+        if (! empty($validated['period_id']) && ! empty($validated['division_id'])) {
+            $division = Division::query()->find((int) $validated['division_id']);
+            $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
+            $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
+            $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
+                ? $requestedPosition
+                : $allowed[0];
+
             PeriodUser::query()->updateOrCreate(
                 ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
                 [
-                    'division_id' => $validated['division_id'] ?? null,
+                    'division_id' => $division?->id,
                     'position' => $position,
                     'sort_order' => $position->priority(),
                 ]
@@ -116,11 +126,17 @@ class UserController extends Controller
     public function edit(User $user): View
     {
         $user->load('periodAssignments.period', 'periodAssignments.division');
+        $activePeriod = Period::query()->where('is_active', true)->first()
+            ?? Period::query()->orderByDesc('slug')->first();
+        $currentAssignment = $activePeriod
+            ? $user->periodAssignments->firstWhere('period_id', $activePeriod->id)
+            : null;
 
         return view('dashboard.admin.users.form', [
             'user' => $user,
-            'periods' => Period::query()->orderByDesc('slug')->get(),
-            'divisions' => Division::query()->orderBy('sort_order')->get(),
+            'activePeriod' => $activePeriod,
+            'currentAssignment' => $currentAssignment,
+            'divisions' => Division::query()->with('parent:id,name')->orderBy('sort_order')->get(),
             'positions' => DivisionPosition::cases(),
             'roles' => UserRole::cases(),
         ]);
@@ -183,12 +199,18 @@ class UserController extends Controller
 
         $user->update($data);
 
-        if (! empty($validated['period_id'])) {
-            $position = DivisionPosition::tryFrom((string) ($validated['position'] ?? '')) ?? DivisionPosition::Anggota;
+        if (! empty($validated['period_id']) && ! empty($validated['division_id'])) {
+            $division = Division::query()->find((int) $validated['division_id']);
+            $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
+            $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
+            $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
+                ? $requestedPosition
+                : $allowed[0];
+
             PeriodUser::query()->updateOrCreate(
                 ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
                 [
-                    'division_id' => $validated['division_id'] ?? null,
+                    'division_id' => $division?->id,
                     'position' => $position,
                     'sort_order' => $position->priority(),
                 ]

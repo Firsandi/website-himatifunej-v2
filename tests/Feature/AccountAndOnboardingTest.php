@@ -277,4 +277,49 @@ class AccountAndOnboardingTest extends TestCase
             ->assertSee('Plotting Proker')
             ->assertSee('Organisasi (PEMTEK)');
     }
+
+    public function test_forgot_password_with_nim_and_subdivision_position_constraints(): void
+    {
+        // Login page includes PWA manifest & forgot password link
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee('manifest.webmanifest')
+            ->assertSee('Lupa password?');
+
+        // Subdivision only allows Kepala Subdivisi & Anggota
+        $mediatek = Division::query()->create(['name' => 'Media & Teknologi', 'slug' => 'media-teknologi', 'short_name' => 'MEDIATEK']);
+        $subPemtek = Division::query()->create([
+            'parent_id' => $mediatek->id,
+            'name' => 'Pengembangan Teknologi',
+            'slug' => 'sub-pemtek',
+            'short_name' => 'PEMTEK',
+        ]);
+
+        $this->assertSame(
+            [DivisionPosition::KetuaUmum, DivisionPosition::Sekretaris, DivisionPosition::Bendahara],
+            $this->divBph->allowedPositions()
+        );
+        $this->assertSame(
+            [DivisionPosition::KepalaSubdivisi, DivisionPosition::Anggota],
+            $subPemtek->allowedPositions()
+        );
+        $this->assertSame(
+            [DivisionPosition::KepalaDivisi, DivisionPosition::Anggota],
+            $mediatek->allowedPositions()
+        );
+
+        // Forgot password flow via NIM
+        Mail::fake();
+        $user = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102077',
+            'email' => '242410102077@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $this->post(route('password.email'), ['identifier' => '242410102077'])
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
+    }
 }

@@ -55,11 +55,12 @@ class OnboardingController extends Controller
 
         $user->forceFill($updates)->save();
 
-        // Kirim email selamat datang berisi info login NIM + Email (non-blocking)
-        if (filled($user->email)) {
+        // Kirim email selamat datang ke email kampus UNEJ (non-blocking)
+        $targetEmail = $user->campusEmail() ?? $user->email;
+        if (filled($targetEmail)) {
             try {
                 $assignment = $user->activePeriodAssignment();
-                Mail::to($user->email)->send(new WelcomePengurusMail(
+                Mail::to($targetEmail)->send(new WelcomePengurusMail(
                     $user,
                     $assignment?->division?->name,
                     $assignment?->position?->label(),

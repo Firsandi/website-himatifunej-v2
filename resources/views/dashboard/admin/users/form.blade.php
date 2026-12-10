@@ -119,36 +119,68 @@
                 </div>
             </div>
 
-            <div class="border-t border-[#DDD4C0]/70 pt-4">
-                <h3 class="text-sm font-extrabold text-[#0B2538] mb-3">Penugasan Periode Kepengurusan</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            @php
+                $divisionPositionsMap = $divisions->mapWithKeys(fn ($d) => [
+                    (string) $d->id => collect($d->allowedPositions())->map(fn ($p) => $p->value)->values()->all(),
+                ]);
+                $selectedDivisionId = (string) old('division_id', $currentAssignment?->division_id ?? '');
+                $selectedPosition = (string) old('position', $currentAssignment?->position?->value ?? '');
+            @endphp
+
+            <div class="border-t border-[#DDD4C0]/70 pt-4"
+                x-data="{
+                    divMap: @js($divisionPositionsMap),
+                    divisionId: @js($selectedDivisionId),
+                    position: @js($selectedPosition),
+                    get allowedPositions() {
+                        if (!this.divisionId || !this.divMap[this.divisionId]) {
+                            return ['Anggota'];
+                        }
+                        return this.divMap[this.divisionId];
+                    },
+                    syncPosition() {
+                        const list = this.allowedPositions;
+                        if (!list.includes(this.position)) {
+                            this.position = list[list.length - 1] || '';
+                        }
+                    }
+                }"
+                x-init="syncPosition()">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <h3 class="text-sm font-extrabold text-[#0B2538]">Penugasan Periode Aktif</h3>
+                    @if ($activePeriod)
+                        <span class="px-3 py-1 rounded-full bg-[#0B2538] text-white text-xs font-bold">
+                            {{ $activePeriod->name }}
+                        </span>
+                        <input type="hidden" name="period_id" value="{{ $activePeriod->id }}">
+                    @endif
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                        <label class="block text-xs font-bold text-[#5F6368] mb-1">Periode</label>
-                        <select name="period_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                            <option value="">-- Tidak Diubah --</option>
-                            @foreach ($periods as $period)
-                                <option value="{{ $period->id }}">{{ $period->name }}</option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-[#5F6368] mb-1">Divisi</label>
-                        <select name="division_id" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                            <option value="">-- Pilih Divisi --</option>
+                        <label class="block text-xs font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
+                        <select name="division_id" x-model="divisionId" @change="syncPosition()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <option value="">-- Tidak Ditugaskan --</option>
                             @foreach ($divisions as $division)
-                                <option value="{{ $division->id }}">{{ $division->name }}</option>
+                                <option value="{{ $division->id }}">
+                                    {{ $division->isSubdivision() ? '↳ Subdivisi: ' . $division->name : $division->name }}
+                                </option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-[#5F6368] mb-1">Jabatan</label>
-                        <select name="position" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                            @foreach ($positions as $position)
-                                <option value="{{ $position->value }}">{{ $position->value }}</option>
-                            @endforeach
+                        <label class="block text-xs font-bold text-[#5F6368] mb-1">Jabatan (Otomatis sesuai Divisi/Subdivisi)</label>
+                        <select name="position" x-model="position" :disabled="!divisionId"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-400">
+                            <template x-for="pos in allowedPositions" :key="pos">
+                                <option :value="pos" x-text="pos" :selected="pos === position"></option>
+                            </template>
                         </select>
                     </div>
                 </div>
+                <p class="text-[11px] text-[#5F6368] mt-2">
+                    Subdivisi (PEMTEK, Media Informasi, Media Sosial, Hubungan Luar) otomatis hanya menampilkan pilihan <strong>Kepala Subdivisi</strong> &amp; <strong>Anggota</strong>.
+                </p>
             </div>
 
             <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
