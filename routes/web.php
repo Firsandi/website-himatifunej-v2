@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Dashboard\AccountController;
 use App\Http\Controllers\Dashboard\Admin\AlumniReviewController as AdminAlumniReviewController;
 use App\Http\Controllers\Dashboard\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Dashboard\Admin\CertificateController as AdminCertificateController;
@@ -22,6 +23,8 @@ use App\Http\Controllers\Dashboard\Admin\ShortUrlController as AdminShortUrlCont
 use App\Http\Controllers\Dashboard\Admin\SiteSettingController as AdminSiteSettingController;
 use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
+use App\Http\Controllers\Dashboard\AdoptionMonitorController;
+use App\Http\Controllers\Dashboard\OnboardingController;
 use App\Http\Controllers\Dashboard\Pengurus\DashboardController as PengurusDashboardController;
 use App\Http\Controllers\Dashboard\Pengurus\JobdeskController as PengurusJobdeskController;
 use App\Http\Controllers\Dashboard\Pengurus\PlottingController as PengurusPlottingController;
@@ -51,19 +54,26 @@ Route::middleware('guest')->group(function (): void {
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
-// Admin Dashboard Routes
+// Admin Overview Route
 Route::middleware(['auth', 'role:admin'])
     ->prefix('dashboard/admin')
     ->name('dashboard.admin.')
     ->group(function (): void {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
+    });
 
+// System & Organization Management Routes (Admin + Divisi PEMTEK: Kadiv, Kasubdiv, & Anggota)
+Route::middleware(['auth', 'can:manage-system'])
+    ->prefix('dashboard/admin')
+    ->name('dashboard.admin.')
+    ->group(function (): void {
         Route::resource('periods', AdminPeriodController::class)->only(['index', 'store', 'edit', 'update', 'destroy']);
         Route::post('periods/{period}/activate', [AdminPeriodController::class, 'activate'])->name('periods.activate');
 
         Route::resource('divisions', AdminDivisionController::class)->except(['show']);
 
         Route::get('users/export', [AdminUserController::class, 'exportCsv'])->name('users.export');
+        Route::post('users/bulk-import', [AdminUserController::class, 'bulkImport'])->name('users.bulk-import');
         Route::get('users/transfer', [AdminUserController::class, 'transferForm'])->name('users.transfer');
         Route::post('users/transfer', [AdminUserController::class, 'transferStore'])->name('users.transfer.store');
         Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
@@ -235,6 +245,25 @@ Route::middleware(['auth'])
         Route::post('{ticket}/review', [PublicationTicketController::class, 'review'])->name('review');
         Route::post('{ticket}/publish', [PublicationTicketController::class, 'publish'])->name('publish');
         Route::delete('{ticket}', [PublicationTicketController::class, 'destroy'])->name('destroy');
+    });
+
+// Akun Saya, Onboarding, Panduan & Pantauan Adopsi
+Route::middleware(['auth'])
+    ->prefix('dashboard')
+    ->name('dashboard.')
+    ->group(function (): void {
+        Route::get('akun', [AccountController::class, 'show'])->name('account.show');
+        Route::put('akun/profil', [AccountController::class, 'updateProfile'])->name('account.profile.update');
+        Route::put('akun/password', [AccountController::class, 'updatePassword'])->name('account.password.update');
+        Route::post('akun/reset-tour', [AccountController::class, 'resetTour'])->name('account.reset-tour');
+        Route::get('akun/{user}', [AccountController::class, 'showMember'])->name('account.member');
+
+        Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
+        Route::post('onboarding', [OnboardingController::class, 'complete'])->name('onboarding.complete');
+        Route::post('onboarding/tour-complete', [OnboardingController::class, 'completeTour'])->name('onboarding.tour-complete');
+
+        Route::get('panduan', [OnboardingController::class, 'guide'])->name('guide.index');
+        Route::get('adopsi', [AdoptionMonitorController::class, 'index'])->name('adoption.index');
     });
 
 // Pengurus Dashboard Routes

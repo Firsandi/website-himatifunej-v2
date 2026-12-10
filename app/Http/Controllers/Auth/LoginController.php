@@ -21,15 +21,15 @@ class LoginController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            'email' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
         ], [
-            'email.required' => 'Email wajib diisi.',
-            'email.email' => 'Format email tidak valid.',
+            'email.required' => 'Email atau NIM wajib diisi.',
             'password.required' => 'Password wajib diisi.',
         ]);
 
-        $throttleKey = Str::transliterate(Str::lower($credentials['email']).'|'.$request->ip());
+        $identifier = trim($credentials['email']);
+        $throttleKey = Str::transliterate(Str::lower($identifier).'|'.$request->ip());
 
         if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -39,15 +39,18 @@ class LoginController extends Controller
             ])->onlyInput('email');
         }
 
+        $loginField = str_contains($identifier, '@') ? 'email' : 'nim';
+        $loginValue = $loginField === 'email' ? Str::lower($identifier) : $identifier;
+
         if (! Auth::attempt([
-            'email' => $credentials['email'],
+            $loginField => $loginValue,
             'password' => $credentials['password'],
             'is_active' => true,
         ], $request->boolean('remember'))) {
             RateLimiter::hit($throttleKey, 60);
 
             return back()->withErrors([
-                'email' => 'Email atau password salah, atau akun tidak aktif.',
+                'email' => 'Email / NIM atau password salah, atau akun tidak aktif.',
             ])->onlyInput('email');
         }
 
@@ -65,6 +68,12 @@ class LoginController extends Controller
             return back()->withErrors([
                 'email' => 'Masa kepengurusan Anda (maksimal 3 periode) telah berakhir sehingga akun dinonaktifkan secara otomatis.',
             ])->onlyInput('email');
+        }
+
+        $user?->forceFill(['last_login_at' => now()])->save();
+
+        if ($user && $user->isPengurus() && $user->must_change_password) {
+            return redirect()->route('dashboard.onboarding.show');
         }
 
         $defaultRoute = $user?->role === UserRole::Admin

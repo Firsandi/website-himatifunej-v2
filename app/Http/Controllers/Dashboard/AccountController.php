@@ -1,0 +1,217 @@
+<?php
+
+namespace App\Http\Controllers\Dashboard;
+
+use App\Enums\JobdeskStatus;
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
+use App\Http\Controllers\Controller;
+use App\Models\ProkerJobdesk;
+use App\Models\PublicationTicket;
+use App\Models\PublicationTicketLog;
+use App\Models\User;
+use App\Services\ImageOptimizerService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
+
+class AccountController extends Controller
+{
+    public function show(Request $request): View
+    {
+        return $this->renderProfile($request->user(), $request->user());
+    }
+
+    public function showMember(Request $request, User $user): View
+    {
+        $actor = $request->user();
+        abort_unless(
+            $actor->isAdmin() || $actor->isBphUmum() || $actor->isPemtek() || (int) $actor->id === (int) $user->id,
+            403,
+            'Anda tidak memiliki akses untuk melihat profil pengurus lain.'
+        );
+
+        return $this->renderProfile($actor, $user);
+    }
+
+    public function updateProfile(Request $request, ImageOptimizerService $optimizer): RedirectResponse
+    {
+        $user = $request->user();
+
+        $validated = $request->validate([
+            'phone' => ['nullable', 'string', 'max:30'],
+            'instagram' => ['nullable', 'string', 'max:255'],
+            'linkedin' => ['nullable', 'string', 'max:255'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'remove_avatar' => ['nullable', 'boolean'],
+        ], [
+            'avatar.image' => 'File avatar harus berupa gambar (JPG, PNG, atau WebP).',
+            'avatar.max' => 'Ukuran avatar maksimal 4 MB.',
+        ]);
+
+        $data = [
+            'phone' => trim((string) ($validated['phone'] ?? '')) ?: null,
+            'instagram' => trim((string) ($validated['instagram'] ?? '')) ?: null,
+            'linkedin' => trim((string) ($validated['linkedin'] ?? '')) ?: null,
+        ];
+
+        if ($request->boolean('remove_avatar') && $user->avatar) {
+            Storage::disk('public')->delete($user->avatar);
+            $data['avatar'] = null;
+        }
+
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar) {
+                Storage::disk('public')->delete($user->avatar);
+            }
+            $data['avatar'] = $optimizer->storeOptimized($request->file('avatar'), 'photo/avatars', 512, 85);
+        }
+
+        $user->update($data);
+
+        return redirect()->route('dashboard.account.show')->with([
+            'type' => 'success',
+            'message' => 'Profil akun pribadi berhasil diperbarui (foto resmi website tetap terjaga).',
+        ]);
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $requireCurrent = ! $user->must_change_password && $user->password_set_at !== null;
+
+        $rules = [
+            'password' => ['required', 'confirmed', Password::min(6)],
+        ];
+
+        if ($requireCurrent) {
+            $rules['current_password'] = ['required', 'string'];
+        }
+
+        $validated = $request->validate($rules, [
+            'current_password.required' => 'Password saat ini wajib diisi.',
+            'password.required' => 'Password baru wajib diisi.',
+            'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+            'password.min' => 'Password baru minimal 6 karakter.',
+        ]);
+
+        if ($requireCurrent && ! Hash::check($validated['current_password'], (string) $user->password)) {
+            return redirect()->back()->withErrors([
+                'current_password' => 'Password saat ini tidak sesuai.',
+            ]);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+            'must_change_password' => false,
+            'password_set_at' => now(),
+        ])->save();
+
+        return redirect()->route('dashboard.account.show')->with([
+            'type' => 'success',
+            'message' => 'Password pribadi berhasil diperbarui. Kini Anda juga dapat login menggunakan NIM dan password tersebut.',
+        ]);
+    }
+
+    public function resetTour(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $user->forceFill(['tour_completed_at' => null])->save();
+
+        $target = $user->isAdmin()
+            ? route('dashboard.admin.index')
+            : route('dashboard.pengurus.index');
+
+        return redirect()->to($target)->with([
+            'type' => 'success',
+            'message' => 'Tur interaktif diaktifkan kembali.',
+        ]);
+    }
+
+    private function renderProfile(User $viewer, User $profileUser): View
+    {
+        $isSelf = (int) $viewer->id === (int) $profileUser->id;
+
+        $periodAssignments = $profileUser->periodAssignments()
+            ->with(['period', 'division'])
+            ->get()
+            ->sortByDesc(fn ($a): int => $a->period?->startYear() ?? 0)
+            ->values();
+
+        $prokerAssignments = $profileUser->prokerAssignments()
+            ->with(['proker.period', 'prokerDivision'])
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->latest('id')
+            ->get();
+
+        // Compute personal jobdesk summary across all assigned prokers
+        $bphProkerIds = $prokerAssignments
+            ->where('level', ProkerMemberLevel::BphProker)
+            ->pluck('proker_id')
+            ->unique()
+            ->values();
+
+        $memberScopes = $prokerAssignments
+            ->where('level', '!=', ProkerMemberLevel::BphProker)
+            ->filter(fn ($a): bool => (bool) $a->proker_division_id);
+
+        $jobdeskTotal = 0;
+        $jobdeskDone = 0;
+        $jobdeskOverdue = 0;
+        $jobdeskInProgress = 0;
+
+        if ($bphProkerIds->isNotEmpty() || $memberScopes->isNotEmpty()) {
+            $jobdeskQuery = ProkerJobdesk::query()->where(function ($query) use ($bphProkerIds, $memberScopes): void {
+                if ($bphProkerIds->isNotEmpty()) {
+                    $query->orWhereIn('proker_id', $bphProkerIds);
+                }
+                foreach ($memberScopes as $scope) {
+                    $query->orWhere(function ($q) use ($scope): void {
+                        $q->where('proker_id', $scope->proker_id)
+                            ->where('proker_division_id', $scope->proker_division_id);
+                    });
+                }
+            });
+
+            $jobdesks = $jobdeskQuery->get(['id', 'status', 'deadline_at']);
+            $jobdeskTotal = $jobdesks->count();
+            $jobdeskDone = $jobdesks->where('status', JobdeskStatus::Done)->count();
+            $jobdeskInProgress = $jobdesks->where('status', '!=', JobdeskStatus::Done)->count();
+            $jobdeskOverdue = $jobdesks->filter(
+                fn (ProkerJobdesk $j): bool => $j->status !== JobdeskStatus::Done
+                    && $j->deadline_at !== null
+                    && $j->deadline_at->isPast()
+            )->count();
+        }
+
+        $ticketsCreatedCount = PublicationTicket::query()
+            ->where('created_by', $profileUser->id)
+            ->count();
+
+        $ticketsActedCount = PublicationTicketLog::query()
+            ->where('user_id', $profileUser->id)
+            ->distinct('publication_ticket_id')
+            ->count('publication_ticket_id');
+
+        $activeAssignment = $profileUser->activePeriodAssignment();
+        $googleOauthConfigured = filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
+
+        return view('dashboard.account.show', compact(
+            'profileUser',
+            'isSelf',
+            'activeAssignment',
+            'periodAssignments',
+            'prokerAssignments',
+            'jobdeskTotal',
+            'jobdeskDone',
+            'jobdeskInProgress',
+            'jobdeskOverdue',
+            'ticketsCreatedCount',
+            'ticketsActedCount',
+            'googleOauthConfigured'
+        ));
+    }
+}

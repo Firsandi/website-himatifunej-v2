@@ -28,11 +28,17 @@ class User extends Authenticatable
         'password',
         'phone',
         'photo',
+        'avatar',
         'profile_video',
         'instagram',
         'linkedin',
         'year_entry',
         'is_active',
+        'must_change_password',
+        'onboarded_at',
+        'tour_completed_at',
+        'last_login_at',
+        'password_set_at',
     ];
 
     protected $hidden = [
@@ -47,6 +53,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'must_change_password' => 'boolean',
+            'onboarded_at' => 'datetime',
+            'tour_completed_at' => 'datetime',
+            'last_login_at' => 'datetime',
+            'password_set_at' => 'datetime',
         ];
     }
 
@@ -134,7 +145,32 @@ class User extends Authenticatable
             return true;
         }
 
-        return $this->activePeriodAssignment($period)?->division?->slug === 'pengembangan-teknologi';
+        $division = $this->activePeriodAssignment($period)?->division;
+        if (! $division) {
+            return false;
+        }
+
+        return $division->slug === 'pengembangan-teknologi'
+            || strtoupper((string) $division->short_name) === 'PEMTEK'
+            || str_contains(strtolower((string) $division->name), 'pengembangan teknologi');
+    }
+
+    public function canManageSystem(?Period $period = null): bool
+    {
+        return $this->isAdmin() || $this->isPemtek($period);
+    }
+
+    public function canParticipateInPlotting(?Period $period = null): bool
+    {
+        if (! $this->isPengurus() || ! $this->is_active) {
+            return false;
+        }
+
+        if ($this->isBphUmum($period)) {
+            return false;
+        }
+
+        return $this->tenureInPeriod($period) <= 2;
     }
 
     public function isMedsos(?Period $period = null): bool
@@ -261,7 +297,7 @@ class User extends Authenticatable
 
     public function canManagePublication(): bool
     {
-        return $this->isAdmin() || $this->isBphUmum() || $this->isMedfo() || $this->isMedsos();
+        return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek() || $this->isMedfo() || $this->isMedsos();
     }
 
     public function canManageShortUrls(): bool
@@ -391,5 +427,79 @@ class User extends Authenticatable
         return self::query()
             ->whereIn('id', $expiredIds)
             ->update(['is_active' => false]);
+    }
+
+    /**
+     * Dashboard-only personal avatar URL (separate from public website `photo`).
+     */
+    public function avatarUrl(): ?string
+    {
+        if (! filled($this->avatar)) {
+            return null;
+        }
+
+        return str_starts_with($this->avatar, 'http')
+            ? $this->avatar
+            : asset('storage/'.ltrim($this->avatar, '/'));
+    }
+
+    /**
+     * Official UNEJ student campus email derived from NIM (<NIM>@mail.unej.ac.id).
+     */
+    public function campusEmail(): ?string
+    {
+        $nim = preg_replace('/\s+/', '', (string) $this->nim);
+        if ($nim !== '' && ctype_digit($nim)) {
+            return strtolower($nim).'@mail.unej.ac.id';
+        }
+
+        $email = strtolower(trim((string) $this->email));
+        if (str_ends_with($email, '@mail.unej.ac.id')) {
+            return $email;
+        }
+
+        return null;
+    }
+
+    /**
+     * Personal email stored in users.email if distinct from campusEmail().
+     */
+    public function personalEmail(): ?string
+    {
+        $email = trim((string) $this->email);
+        if ($email === '') {
+            return null;
+        }
+
+        if ($this->campusEmail() !== null && strtolower($email) === strtolower($this->campusEmail())) {
+            return null;
+        }
+
+        return $email;
+    }
+
+    public function canViewAdoptionMonitor(): bool
+    {
+        return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek();
+    }
+
+    public function hasCompletedPersonalProfile(): bool
+    {
+        return filled($this->phone) && (filled($this->instagram) || filled($this->linkedin));
+    }
+
+    public function profileCompletionPercent(): int
+    {
+        $checks = [
+            filled($this->avatar),
+            filled($this->phone),
+            filled($this->instagram) || filled($this->linkedin),
+            $this->password_set_at !== null,
+            $this->onboarded_at !== null,
+        ];
+
+        $done = count(array_filter($checks));
+
+        return (int) round(($done / count($checks)) * 100);
     }
 }

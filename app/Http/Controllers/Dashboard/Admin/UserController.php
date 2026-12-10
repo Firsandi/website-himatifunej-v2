@@ -377,6 +377,149 @@ class UserController extends Controller
             ]);
     }
 
+    public function bulkImport(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'period_id' => ['required', 'exists:periods,id'],
+            'default_division_id' => ['nullable', 'exists:divisions,id'],
+            'raw_lines' => ['nullable', 'string', 'max:50000'],
+            'csv_file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
+        ]);
+
+        $rawText = (string) ($validated['raw_lines'] ?? '');
+        if ($request->hasFile('csv_file')) {
+            $rawText = (string) file_get_contents($request->file('csv_file')->getRealPath());
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', trim($rawText)) ?: [];
+        if ($lines === [] || (count($lines) === 1 && trim($lines[0]) === '')) {
+            return redirect()->back()->withErrors([
+                'bulk_import' => 'Tempel daftar anggota atau unggah file CSV terlebih dahulu.',
+            ]);
+        }
+
+        $period = Period::query()->findOrFail((int) $validated['period_id']);
+        $divisions = Division::query()->get();
+        $defaultDivisionId = isset($validated['default_division_id']) ? (int) $validated['default_division_id'] : null;
+
+        $created = 0;
+        $updated = 0;
+        $skipped = 0;
+
+        DB::transaction(function () use ($lines, $period, $divisions, $defaultDivisionId, &$created, &$updated, &$skipped): void {
+            foreach ($lines as $idx => $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+
+                $delimiter = str_contains($line, "\t") ? "\t" : (str_contains($line, ';') ? ';' : ',');
+                $cols = array_map(fn ($v): string => trim((string) $v, " \t\"'"), str_getcsv($line, $delimiter));
+
+                // Skip header row if detected
+                $firstLower = mb_strtolower($cols[0] ?? '');
+                if ($idx === 0 && (str_contains($firstLower, 'nama') || str_contains($firstLower, 'name'))) {
+                    continue;
+                }
+
+                $name = $cols[0] ?? '';
+                $nim = preg_replace('/\s+/', '', $cols[1] ?? '') ?? '';
+                $col2 = $cols[2] ?? '';
+
+                // Support both "Nama, NIM, Email, Divisi, Jabatan" and "Nama, NIM, Divisi, Jabatan"
+                if ($col2 !== '' && filter_var($col2, FILTER_VALIDATE_EMAIL)) {
+                    $email = mb_strtolower($col2);
+                    $divRaw = $cols[3] ?? '';
+                    $posRaw = $cols[4] ?? '';
+                } elseif ($col2 === '' && $nim !== '' && ctype_digit($nim)) {
+                    $email = mb_strtolower($nim.'@mail.unej.ac.id');
+                    $divRaw = $cols[3] ?? '';
+                    $posRaw = $cols[4] ?? '';
+                } elseif ($nim !== '' && ctype_digit($nim)) {
+                    $email = mb_strtolower($nim.'@mail.unej.ac.id');
+                    $divRaw = $col2;
+                    $posRaw = $cols[3] ?? '';
+                } else {
+                    $email = '';
+                    $divRaw = $cols[3] ?? '';
+                    $posRaw = $cols[4] ?? '';
+                }
+
+                if ($name === '' || $email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $user = User::query()
+                    ->whereRaw('LOWER(email) = ?', [$email])
+                    ->when($nim !== '', fn ($q) => $q->orWhere('nim', $nim))
+                    ->first();
+
+                if ($user) {
+                    $user->update([
+                        'name' => $name,
+                        'nim' => $nim !== '' ? $nim : $user->nim,
+                        'is_active' => true,
+                    ]);
+                    $updated++;
+                } else {
+                    $initialPassword = $nim !== '' ? $nim : 'himatif2026';
+                    $user = User::query()->create([
+                        'role' => UserRole::Pengurus,
+                        'name' => $name,
+                        'nim' => $nim !== '' ? $nim : null,
+                        'email' => $email,
+                        'password' => Hash::make($initialPassword),
+                        'is_active' => true,
+                        'must_change_password' => true,
+                    ]);
+                    $created++;
+                }
+
+                $divisionId = $defaultDivisionId;
+                if ($divRaw !== '') {
+                    $needle = mb_strtolower($divRaw);
+                    $matched = $divisions->first(function (Division $d) use ($needle): bool {
+                        return mb_strtolower($d->name) === $needle
+                            || mb_strtolower((string) $d->short_name) === $needle
+                            || mb_strtolower((string) $d->slug) === $needle
+                            || str_contains(mb_strtolower($d->name), $needle);
+                    });
+                    if ($matched) {
+                        $divisionId = $matched->id;
+                    }
+                }
+
+                $position = DivisionPosition::Anggota;
+                if ($posRaw !== '') {
+                    $posNeedle = mb_strtolower($posRaw);
+                    foreach (DivisionPosition::cases() as $case) {
+                        if (mb_strtolower($case->value) === $posNeedle || str_contains(mb_strtolower($case->value), $posNeedle)) {
+                            $position = $case;
+                            break;
+                        }
+                    }
+                }
+
+                PeriodUser::query()->updateOrCreate(
+                    ['period_id' => $period->id, 'user_id' => $user->id],
+                    [
+                        'division_id' => $divisionId,
+                        'position' => $position,
+                    ]
+                );
+            }
+        });
+
+        return redirect()
+            ->route('dashboard.admin.users.index', ['period_id' => $period->id])
+            ->with([
+                'type' => 'success',
+                'message' => "Import massal selesai: {$created} akun baru dibuat (password awal = NIM, wajib ganti saat login pertama), {$updated} diperbarui, {$skipped} dilewati.",
+            ]);
+    }
+
     public function exportCsv(): StreamedResponse
     {
         $users = User::query()->orderBy('name')->get();

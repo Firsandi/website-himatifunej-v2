@@ -347,7 +347,7 @@
 
         <!-- Bottom Sheet / Modal: Buat Tiket Publikasi Baru -->
         <div x-show="createModalOpen" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="createModalOpen = false" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] max-h-[90vh] overflow-y-auto space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1">
                     <span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span>
@@ -416,7 +416,7 @@
 
         <!-- Bottom Sheet / Modal: Kirim / Revisi Skrip -->
         <div x-show="scriptModal !== null" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="scriptModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
                 <div class="flex items-start justify-between gap-3">
@@ -451,7 +451,7 @@
 
         <!-- Bottom Sheet / Modal: Kirim Desain PDD -->
         <div x-show="designModal !== null" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="designModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
                 <div class="flex items-start justify-between gap-3">
@@ -483,7 +483,7 @@
 
         <!-- Bottom Sheet / Modal: Ajukan ke BPH Umum (Ketua Pelaksana) -->
         <div x-show="submitBphModal !== null" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="submitBphModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
                 <div class="flex items-start justify-between gap-3">
@@ -511,7 +511,7 @@
 
         <!-- Bottom Sheet / Modal: Review ACC / Revisi -->
         <div x-show="reviewModal !== null" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="reviewModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
                 <div class="flex items-start justify-between gap-3">
@@ -539,7 +539,7 @@
 
         <!-- Bottom Sheet / Modal: Tandai Sudah Tayang -->
         <div x-show="publishModal !== null" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="publishModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
                 <div class="flex items-start justify-between gap-3">
@@ -570,7 +570,7 @@
 
         <!-- Modal Pratinjau Dokumen -->
         <div x-show="previewModal !== null" x-cloak x-transition.opacity
-            class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-[#0B2538]/75 backdrop-blur-[3px] p-3 sm:p-6">
+            class="fixed inset-0 !m-0 z-50 flex items-center justify-center bg-[#0B2538]/75 backdrop-blur-[3px] p-3 sm:p-6">
             <div @click.away="previewModal = null" class="bg-white rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-5xl w-full h-[85vh] flex flex-col overflow-hidden">
                 <div class="px-5 py-4 border-b border-[#F2ECE0] flex items-center justify-between gap-3 bg-[#FAF8F4]">
                     <div class="min-w-0">

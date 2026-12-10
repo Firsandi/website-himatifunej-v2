@@ -556,7 +556,9 @@
                             @foreach ($activityRecap as $row)
                                 <tr class="dash-tr">
                                     <td class="dash-td">
-                                        <div class="font-bold text-[#0B2538]">{{ $row['user']->name }}</div>
+                                        <a href="{{ route('dashboard.account.member', $row['user']) }}" class="font-bold text-[#0B2538] hover:text-[#8C2518] hover:underline">
+                                            {{ $row['user']->name }}
+                                        </a>
                                         <div class="text-xs text-[#5F6368] font-mono">{{ $row['user']->nim ?: '-' }}</div>
                                     </td>
                                     <td class="dash-td text-center font-extrabold text-[#0B2538] whitespace-nowrap">

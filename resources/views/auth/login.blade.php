@@ -56,9 +56,9 @@
                 @endif
 
                 <div>
-                    <label for="email" class="block text-xs font-bold text-[#102332] mb-1.5">Email</label>
-                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
-                        placeholder="nama@himatif.id"
+                    <label for="email" class="block text-xs font-bold text-[#102332] mb-1.5">Email Kampus atau NIM</label>
+                    <input id="email" type="text" name="email" value="{{ old('email') }}" required autofocus autocomplete="username"
+                        placeholder="24241010xxxx atau 24241010xxxx@mail.unej.ac.id"
                         class="w-full rounded-2xl border border-[#DDD4C0] bg-[#F2ECE0]/60 focus:bg-white px-4 py-3 text-sm text-[#102332] placeholder:text-[#5F6368]/70 focus:border-[#0B2538] focus:ring-4 focus:ring-[#0B2538]/10 outline-none transition">
                 </div>
 

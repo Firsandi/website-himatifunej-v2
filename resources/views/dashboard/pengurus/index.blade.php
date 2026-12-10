@@ -1,4 +1,16 @@
 <x-dashboard.layout title="Dashboard Pengurus" header="Beranda">
+    @if ($user->onboarded_at === null)
+        <div class="mb-5 rounded-3xl bg-[#F9ECEA] border border-[#8C2518]/25 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="space-y-0.5">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-[#8C2518]">Aktivasi Akun Baru</div>
+                <p class="text-sm font-semibold text-[#102332]">Lengkapi aktivasi singkat untuk mengatur password login NIM &amp; kontak internal Anda.</p>
+            </div>
+            <a href="{{ route('dashboard.onboarding.show') }}" class="dash-btn-sm dash-btn-primary shrink-0">
+                Mulai Aktivasi &rarr;
+            </a>
+        </div>
+    @endif
+
     <!-- Hero Banner (Navy Native Card on Mobile, Light Bento Card on Desktop) -->
     <div class="rounded-[26px] sm:rounded-[32px] bg-[#0B2538] text-white sm:bg-white sm:text-[#102332] sm:dash-card p-5 sm:p-8 mb-5 sm:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md sm:shadow-none">
         <div class="space-y-1.5 sm:space-y-2">
@@ -43,12 +55,29 @@
             </div>
         </div>
         <div class="hidden sm:flex flex-wrap gap-2.5 shrink-0">
-            <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="dash-btn dash-btn-secondary">
-                Plotting Proker
-            </a>
-            <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-primary">
-                Proker Saya &rarr;
-            </a>
+            @if ($user->canParticipateInPlotting($activePeriod))
+                <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="dash-btn dash-btn-secondary">
+                    Plotting Proker
+                </a>
+                <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="dash-btn dash-btn-primary">
+                    Proker Saya &rarr;
+                </a>
+            @else
+                @if ($user->isPemtek($activePeriod))
+                    <a href="{{ route('dashboard.admin.users.index') }}" class="dash-btn dash-btn-secondary">
+                        Organisasi &amp; Anggota
+                    </a>
+                @endif
+                @if ($user->isBphUmum($activePeriod))
+                    <a href="{{ route('dashboard.plotting.index') }}" class="dash-btn dash-btn-primary">
+                        Panel Plotting BPH &rarr;
+                    </a>
+                @else
+                    <a href="{{ route('dashboard.publications.index') }}" class="dash-btn dash-btn-primary">
+                        Approval Publikasi &rarr;
+                    </a>
+                @endif
+            @endif
         </div>
     </div>
 

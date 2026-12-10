@@ -101,7 +101,7 @@ class Tahap0And1PlottingTest extends TestCase
         $okResponse = $this->withSession(['google_oauth_state' => 'valid-state-2'])
             ->get(route('auth.google.callback', ['state' => 'valid-state-2', 'code' => 'auth-code-2']));
 
-        $okResponse->assertRedirect(route('dashboard.pengurus.index'));
+        $okResponse->assertRedirect(route('dashboard.onboarding.show'));
         $this->assertAuthenticatedAs($pengurus);
     }
 

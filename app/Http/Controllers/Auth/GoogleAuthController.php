@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -26,6 +27,8 @@ class GoogleAuthController extends Controller
 
         $state = Str::random(40);
         $request->session()->put('google_oauth_state', $state);
+        $request->session()->save();
+        Cache::put('google_oauth_state:'.$state, $request->ip(), now()->addMinutes(10));
 
         $redirectUri = config('services.google.redirect') ?: route('auth.google.callback');
 
@@ -45,8 +48,12 @@ class GoogleAuthController extends Controller
     {
         $expectedState = (string) $request->session()->pull('google_oauth_state', '');
         $incomingState = (string) $request->query('state', '');
+        $cachedIp = $incomingState !== '' ? Cache::pull('google_oauth_state:'.$incomingState) : null;
 
-        if ($expectedState === '' || ! hash_equals($expectedState, $incomingState)) {
+        $sessionValid = $expectedState !== '' && hash_equals($expectedState, $incomingState);
+        $cacheValid = $incomingState !== '' && is_string($cachedIp) && $cachedIp === $request->ip();
+
+        if (! $sessionValid && ! $cacheValid) {
             return redirect()->route('login')->withErrors([
                 'email' => 'Sesi login Google tidak valid atau kedaluwarsa. Silakan coba lagi.',
             ]);
@@ -88,10 +95,20 @@ class GoogleAuthController extends Controller
             ]);
         }
 
-        // Validasi whitelist ketat: hanya email pengurus/admin terdaftar & aktif di tabel users
+        // Validasi whitelist ketat: cocokkan email terdaftar ATAU <NIM>@mail.unej.ac.id pada pengurus aktif
+        $nimFromCampusEmail = null;
+        if (preg_match('/^(\d{6,20})@mail\.unej\.ac\.id$/', $email, $matches)) {
+            $nimFromCampusEmail = $matches[1];
+        }
+
         $user = User::query()
-            ->whereRaw('LOWER(email) = ?', [$email])
             ->where('is_active', true)
+            ->where(function ($query) use ($email, $nimFromCampusEmail): void {
+                $query->whereRaw('LOWER(email) = ?', [$email]);
+                if ($nimFromCampusEmail !== null) {
+                    $query->orWhere('nim', $nimFromCampusEmail);
+                }
+            })
             ->first();
 
         if (! $user) {
@@ -110,6 +127,12 @@ class GoogleAuthController extends Controller
 
         Auth::login($user, remember: true);
         $request->session()->regenerate();
+
+        $user->forceFill(['last_login_at' => now()])->save();
+
+        if ($user->isPengurus() && ($user->onboarded_at === null || $user->must_change_password)) {
+            return redirect()->route('dashboard.onboarding.show');
+        }
 
         $defaultRoute = $user->role === UserRole::Admin
             ? route('dashboard.admin.index')

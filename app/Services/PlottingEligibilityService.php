@@ -81,30 +81,14 @@ class PlottingEligibilityService
         }
 
         $pengurus = $this->periodPengurus($period);
-        $latestCohorts = $pengurus
-            ->map(fn (User $user): ?int => $user->resolvedYearEntry())
-            ->filter()
-            ->unique()
-            ->sortDesc()
-            ->take(2)
-            ->values()
-            ->all();
 
         return $pengurus
-            ->filter(function (User $user) use ($period, $latestCohorts): bool {
+            ->filter(function (User $user) use ($period): bool {
                 if ($user->isBphUmum($period)) {
                     return false;
                 }
 
-                if ($user->tenureInPeriod($period) <= 2) {
-                    return true;
-                }
-
-                if ($latestCohorts !== [] && in_array($user->resolvedYearEntry(), $latestCohorts, true)) {
-                    return true;
-                }
-
-                return false;
+                return $user->tenureInPeriod($period) <= 2;
             })
             ->values();
     }
@@ -177,10 +161,8 @@ class PlottingEligibilityService
         }
 
         $tenure = $user->tenureInPeriod($period);
-        $latestCohorts = $this->latestTwoCohorts($period);
-        $userCohort = $user->resolvedYearEntry();
 
-        if ($tenure > 2 && ($latestCohorts === [] || ! in_array($userCohort, $latestCohorts, true))) {
+        if ($tenure > 2) {
             return [
                 'eligible' => false,
                 'reason' => 'Kepanitiaan proker hanya untuk pengurus aktif periode ke-1 dan ke-2 (bukan periode ke-3/hampir demisioner).',
