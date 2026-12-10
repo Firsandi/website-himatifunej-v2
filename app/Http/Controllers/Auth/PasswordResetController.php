@@ -57,6 +57,25 @@ class PasswordResetController extends Controller
         }
 
         $targetEmail = $user->campusEmail() ?? $user->email;
+
+        // Cegah spam: cooldown 60 detik per akun
+        $existing = DB::table('password_reset_tokens')
+            ->where('email', $user->email)
+            ->first();
+
+        if ($existing && $existing->created_at) {
+            $elapsed = (int) now()->diffInSeconds($existing->created_at, absolute: true);
+            if ($elapsed < 60) {
+                $remaining = max(1, 60 - $elapsed);
+
+                return back()->with([
+                    'status' => "Tautan reset sudah dikirim ke {$targetEmail}. Tunggu {$remaining} detik sebelum mengirim ulang.",
+                    'reset_sent_to' => $targetEmail,
+                    'cooldown' => $remaining,
+                ])->onlyInput('identifier');
+            }
+        }
+
         $plainToken = Str::random(64);
 
         DB::table('password_reset_tokens')->updateOrInsert(
@@ -88,7 +107,11 @@ class PasswordResetController extends Controller
             ]);
         }
 
-        return back()->with('status', "Tautan reset password telah dikirim ke {$targetEmail}. Cek kotak masuk atau folder spam Anda.");
+        return back()->with([
+            'status' => "Tautan reset password berhasil dikirim ke {$targetEmail}. Cek kotak masuk atau folder spam Anda.",
+            'reset_sent_to' => $targetEmail,
+            'cooldown' => 60,
+        ])->onlyInput('identifier');
     }
 
     public function showResetForm(Request $request, string $token): View
@@ -104,11 +127,13 @@ class PasswordResetController extends Controller
         $validated = $request->validate([
             'token' => ['required', 'string'],
             'email' => ['required', 'email'],
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
         ], [
             'password.required' => 'Password baru wajib diisi.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
-            'password.min' => 'Password baru minimal 6 karakter.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
 
         $record = DB::table('password_reset_tokens')

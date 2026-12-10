@@ -215,33 +215,15 @@
                         @csrf
                         @method('PUT')
 
-                        @if ($requireCurrentPassword)
-                            <div>
-                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Password Saat Ini *</label>
-                                <input type="password" name="current_password" required autocomplete="current-password"
-                                    class="w-full rounded-xl border border-[#DDD4C0] px-3.5 py-2.5 text-sm">
-                            </div>
-                        @else
+                        @if (! $requireCurrentPassword)
                             <div class="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
-                                Anda belum mengatur password pribadi. Buat password baru di bawah agar bisa login dengan NIM kapan saja.
+                                Atur password pribadi agar bisa login pakai NIM kapan saja.
                             </div>
                         @endif
 
-                        <div>
-                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Password Baru *</label>
-                            <input type="password" name="password" required minlength="6" autocomplete="new-password"
-                                placeholder="Minimal 6 karakter"
-                                class="w-full rounded-xl border border-[#DDD4C0] px-3.5 py-2.5 text-sm">
-                        </div>
+                        <x-dashboard.password-fields :require-current="$requireCurrentPassword" />
 
-                        <div>
-                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Konfirmasi Password Baru *</label>
-                            <input type="password" name="password_confirmation" required minlength="6" autocomplete="new-password"
-                                placeholder="Ulangi password baru"
-                                class="w-full rounded-xl border border-[#DDD4C0] px-3.5 py-2.5 text-sm">
-                        </div>
-
-                        <div class="pt-2">
+                        <div class="pt-1">
                             <button type="submit" class="dash-btn dash-btn-primary cursor-pointer">
                                 {{ $requireCurrentPassword ? 'Perbarui Password' : 'Simpan Password Pribadi' }}
                             </button>

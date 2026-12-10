@@ -95,11 +95,13 @@ class GoogleAuthController extends Controller
             ]);
         }
 
-        // Validasi whitelist ketat: cocokkan email terdaftar ATAU <NIM>@mail.unej.ac.id pada pengurus aktif
+        // Validasi whitelist ketat: pengurus wajib menggunakan Email Kampus UNEJ (@mail.unej.ac.id)
         $nimFromCampusEmail = null;
         if (preg_match('/^(\d{6,20})@mail\.unej\.ac\.id$/', $email, $matches)) {
             $nimFromCampusEmail = $matches[1];
         }
+
+        $isCampusEmail = str_ends_with($email, '@mail.unej.ac.id');
 
         $user = User::query()
             ->where('is_active', true)
@@ -113,7 +115,15 @@ class GoogleAuthController extends Controller
 
         if (! $user) {
             return redirect()->route('login')->withErrors([
-                'email' => 'Email kampus Anda tidak terdaftar sebagai pengurus HIMATIF aktif. Hubungi PEMTEK jika ini keliru.',
+                'email' => $isCampusEmail
+                    ? 'Email kampus Anda tidak terdaftar sebagai pengurus HIMATIF aktif. Hubungi PEMTEK jika ini keliru.'
+                    : 'Gunakan akun Google Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
+            ]);
+        }
+
+        if ($user->isPengurus() && ! $isCampusEmail) {
+            return redirect()->route('login')->withErrors([
+                'email' => 'Login pengurus hanya diperbolehkan menggunakan Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
             ]);
         }
 

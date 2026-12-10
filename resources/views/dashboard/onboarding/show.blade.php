@@ -1,16 +1,28 @@
 <x-dashboard.layout title="Selamat Datang di Portal HIMATIF" header="Aktivasi Akun Pengurus">
     <div class="max-w-2xl mx-auto space-y-6">
-        <!-- Banner Sambutan -->
-        <div class="rounded-[28px] bg-[#0B2538] text-white p-6 sm:p-8 space-y-3 shadow-[0_18px_36px_-22px_rgba(11,37,56,0.55)]">
-            <span class="inline-flex items-center px-3 py-1 rounded-full bg-[#8C2518] text-[10.5px] font-bold uppercase tracking-wider">
-                Langkah Awal Pengurus Baru
-            </span>
+        <!-- Banner Sambutan Ringkas -->
+        <div class="rounded-[28px] bg-[#0B2538] text-white p-6 sm:p-7 space-y-2 shadow-[0_18px_36px_-22px_rgba(11,37,56,0.55)]" x-data="{ showHint: false }">
+            <div class="flex items-center justify-between gap-2">
+                <span class="inline-flex items-center px-3 py-1 rounded-full bg-[#8C2518] text-[10.5px] font-bold uppercase tracking-wider">
+                    Aktivasi Akun
+                </span>
+                <button type="button" @click="showHint = !showHint"
+                    class="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-[#FAF5EB] cursor-pointer transition">
+                    <span x-text="showHint ? 'Tutup Petunjuk' : 'Lihat Petunjuk'"></span>
+                </button>
+            </div>
             <h1 class="font-display text-2xl sm:text-3xl font-extrabold leading-tight">
-                Selamat Datang, {{ $user->name }}!
+                Halo, {{ explode(' ', $user->name)[0] }}!
             </h1>
-            <p class="text-sm text-[#C7D4DF] leading-relaxed">
-                Selesaikan aktivasi singkat ini (±1 menit) untuk memastikan data resmi Anda benar, mengatur password login NIM, dan melengkapi kontak internal.
+            <p class="text-xs sm:text-sm text-[#C7D4DF]">
+                Cek data resmi, buat password NIM, lalu lengkapi kontak singkat di bawah.
             </p>
+            <div x-show="showHint" x-cloak x-transition
+                class="mt-2 rounded-2xl bg-white/10 border border-white/10 p-3.5 text-xs text-[#E6DEC8] space-y-1">
+                <p>&bull; Jika data Nama/NIM/Divisi keliru, hubungi Divisi PEMTEK.</p>
+                <p>&bull; Password baru digunakan untuk login via <strong>NIM + Password</strong> selain Google Kampus.</p>
+                <p>&bull; Ringkasan akun otomatis dikirim ke <strong>{{ $user->campusEmail() ?? $user->email }}</strong>.</p>
+            </div>
         </div>
 
         @if ($errors->any())
@@ -64,24 +76,11 @@
                     <span class="w-7 h-7 rounded-full bg-[#8C2518] text-white text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
                     <div>
                         <h2 class="font-display text-base font-bold text-[#0B2538]">Atur Password Pribadi</h2>
-                        <p class="text-xs text-[#5F6368]">Agar selain login Google, Anda juga bisa masuk kapan saja pakai <strong>NIM + Password</strong> ini.</p>
+                        <p class="text-xs text-[#5F6368]">Untuk login alternatif pakai <strong>NIM + Password</strong>.</p>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Password Baru *</label>
-                        <input type="password" name="password" required minlength="6" autocomplete="new-password"
-                            placeholder="Minimal 6 karakter"
-                            class="w-full rounded-xl border border-[#DDD4C0] px-3.5 py-2.5 text-sm">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Ulangi Password Baru *</label>
-                        <input type="password" name="password_confirmation" required minlength="6" autocomplete="new-password"
-                            placeholder="Ketik ulang password"
-                            class="w-full rounded-xl border border-[#DDD4C0] px-3.5 py-2.5 text-sm">
-                    </div>
-                </div>
+                <x-dashboard.password-fields :grid="true" />
             </div>
 
             <!-- Langkah 3: Kontak Internal (Opsional) -->

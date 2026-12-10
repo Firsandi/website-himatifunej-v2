@@ -318,8 +318,36 @@ class AccountAndOnboardingTest extends TestCase
         ]);
 
         $this->post(route('password.email'), ['identifier' => '242410102077'])
-            ->assertSessionHas('status');
+            ->assertSessionHas('status')
+            ->assertSessionHas('cooldown', 60);
 
         $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
+
+        // Immediate second request hits 60s cooldown (does not send duplicate email)
+        $this->post(route('password.email'), ['identifier' => '242410102077'])
+            ->assertSessionHas('cooldown');
+
+        // Personal Gmail login is rejected for Pengurus with campus email
+        $personalPengurus = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102088',
+            'email' => 'firsandian@gmail.com',
+            'password' => Hash::make('Password123'),
+            'is_active' => true,
+        ]);
+
+        $this->post(route('login.attempt'), [
+            'email' => 'firsandian@gmail.com',
+            'password' => 'Password123',
+        ])->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Weak password (< 8 chars or missing uppercase/number) is rejected on password update
+        $this->actingAs($user)
+            ->put(route('dashboard.account.password.update'), [
+                'password' => 'weakpw',
+                'password_confirmation' => 'weakpw',
+            ])
+            ->assertSessionHasErrors('password');
     }
 }

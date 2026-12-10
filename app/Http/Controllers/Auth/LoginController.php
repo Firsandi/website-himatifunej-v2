@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -41,6 +42,19 @@ class LoginController extends Controller
 
         $loginField = str_contains($identifier, '@') ? 'email' : 'nim';
         $loginValue = $loginField === 'email' ? Str::lower($identifier) : $identifier;
+
+        // Jika pengurus memasukkan email pribadi (bukan @mail.unej.ac.id), tolak dan arahkan pakai NIM / email kampus
+        if ($loginField === 'email' && ! str_ends_with($loginValue, '@mail.unej.ac.id')) {
+            $candidate = User::query()
+                ->whereRaw('LOWER(email) = ?', [$loginValue])
+                ->first();
+
+            if ($candidate && $candidate->isPengurus() && $candidate->campusEmail() !== null) {
+                return back()->withErrors([
+                    'email' => 'Login pengurus hanya menggunakan NIM atau Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
+                ])->onlyInput('email');
+            }
+        }
 
         if (! Auth::attempt([
             $loginField => $loginValue,

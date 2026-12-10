@@ -33,11 +33,13 @@ class OnboardingController extends Controller
             'phone' => ['nullable', 'string', 'max:30'],
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
-            'password' => [$passwordRequired ? 'required' : 'nullable', 'confirmed', Password::min(6)],
+            'password' => [$passwordRequired ? 'required' : 'nullable', 'confirmed', Password::min(8)->mixedCase()->numbers()],
         ], [
             'password.required' => 'Buat password pribadi terlebih dahulu agar Anda bisa login pakai NIM kapan saja.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
-            'password.min' => 'Password minimal 6 karakter.',
+            'password.min' => 'Password minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
 
         $updates = [

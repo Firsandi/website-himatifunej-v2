@@ -71,9 +71,9 @@ class Fase5DashboardTest extends TestCase
         $this->post('/logout')->assertRedirect(route('login'));
         $this->assertGuest();
 
-        // Pengurus logs in and redirects to /dashboard/pengurus, blocked from /dashboard/admin
+        // Pengurus logs in via NIM and redirects to /dashboard/pengurus, blocked from /dashboard/admin
         $this->post('/login', [
-            'email' => $pengurus->email,
+            'email' => $pengurus->nim,
             'password' => 'secret123',
         ])->assertRedirect(route('dashboard.pengurus.index'));
 

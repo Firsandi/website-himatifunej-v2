@@ -84,7 +84,7 @@ class AccountController extends Controller
         $requireCurrent = ! $user->must_change_password && $user->password_set_at !== null;
 
         $rules = [
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
         ];
 
         if ($requireCurrent) {
@@ -95,7 +95,9 @@ class AccountController extends Controller
             'current_password.required' => 'Password saat ini wajib diisi.',
             'password.required' => 'Password baru wajib diisi.',
             'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
-            'password.min' => 'Password baru minimal 6 karakter.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.mixed' => 'Password harus mengandung huruf besar dan huruf kecil.',
+            'password.numbers' => 'Password harus mengandung minimal 1 angka.',
         ]);
 
         if ($requireCurrent && ! Hash::check($validated['current_password'], (string) $user->password)) {
