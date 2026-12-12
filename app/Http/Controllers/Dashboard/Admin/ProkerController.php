@@ -11,6 +11,7 @@ use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\HtmlSanitizer;
 use App\Services\ImageOptimizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,11 +54,11 @@ class ProkerController extends Controller
             'division_id' => ['nullable', 'exists:divisions,id'],
             'description' => ['nullable', 'string'],
             'logo' => ['nullable', 'image', 'max:2048'],
-            'link_registration' => ['nullable', 'string', 'max:500'],
-            'link_instagram' => ['nullable', 'string', 'max:500'],
-            'link_storage_document' => ['nullable', 'string', 'max:500'],
-            'link_storage_certificate' => ['nullable', 'string', 'max:500'],
-            'link_storage_pdd_documentation' => ['nullable', 'string', 'max:500'],
+            'link_registration' => ['nullable', 'url:http,https', 'max:500'],
+            'link_instagram' => ['nullable', 'url:http,https', 'max:500'],
+            'link_storage_document' => ['nullable', 'url:http,https', 'max:500'],
+            'link_storage_certificate' => ['nullable', 'url:http,https', 'max:500'],
+            'link_storage_pdd_documentation' => ['nullable', 'url:http,https', 'max:500'],
             'link_contact_person' => ['nullable', 'string', 'max:64'],
         ]);
 
@@ -70,7 +71,7 @@ class ProkerController extends Controller
             'slug' => Str::slug($validated['name']).'-'.Str::lower(Str::random(4)),
             'period_id' => $validated['period_id'] ?? null,
             'division_id' => $validated['division_id'] ?? null,
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? app(HtmlSanitizer::class)->sanitize($validated['description']) : null,
             'logo' => $logoPath,
             'status' => $request->boolean('status', true),
             'is_registration_open' => $request->boolean('is_registration_open'),
@@ -129,11 +130,11 @@ class ProkerController extends Controller
             'division_id' => ['nullable', 'exists:divisions,id'],
             'description' => ['nullable', 'string'],
             'logo' => ['nullable', 'image', 'max:2048'],
-            'link_registration' => ['nullable', 'string', 'max:500'],
-            'link_instagram' => ['nullable', 'string', 'max:500'],
-            'link_storage_document' => ['nullable', 'string', 'max:500'],
-            'link_storage_certificate' => ['nullable', 'string', 'max:500'],
-            'link_storage_pdd_documentation' => ['nullable', 'string', 'max:500'],
+            'link_registration' => ['nullable', 'url:http,https', 'max:500'],
+            'link_instagram' => ['nullable', 'url:http,https', 'max:500'],
+            'link_storage_document' => ['nullable', 'url:http,https', 'max:500'],
+            'link_storage_certificate' => ['nullable', 'url:http,https', 'max:500'],
+            'link_storage_pdd_documentation' => ['nullable', 'url:http,https', 'max:500'],
             'link_contact_person' => ['nullable', 'string', 'max:64'],
             'timeline_titles' => ['nullable', 'array'],
             'timeline_starts' => ['nullable', 'array'],
@@ -186,7 +187,7 @@ class ProkerController extends Controller
             'name' => $validated['name'],
             'period_id' => $validated['period_id'] ?? null,
             'division_id' => $validated['division_id'] ?? null,
-            'description' => $validated['description'] ?? null,
+            'description' => isset($validated['description']) ? app(HtmlSanitizer::class)->sanitize($validated['description']) : null,
             'logo' => $logoPath,
             'status' => $request->boolean('status'),
             'is_registration_open' => $request->boolean('is_registration_open'),

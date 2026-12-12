@@ -89,7 +89,9 @@ class PostContentService
             $image->setAttribute('src', asset('storage/'.$path));
         }
 
-        return $dom->saveHTML() ?: $content;
+        $html = $dom->saveHTML() ?: $content;
+
+        return app(HtmlSanitizer::class)->sanitize($html);
     }
 
     /**

@@ -94,7 +94,10 @@ class ElectionController extends Controller
             'online' => $election->voters()->where('voting_mode', VotingMode::Online)->count(),
             'offline' => $election->voters()->where('voting_mode', VotingMode::Offline)->count(),
             'voted' => $election->voters()->where('has_voted', true)->count(),
-            'voted_online' => $election->voters()->where('has_voted', true)->where('vote_channel', '!=', 'kiosk')->count(),
+            'voted_online' => $election->voters()
+                ->where('has_voted', true)
+                ->where(fn ($q) => $q->whereNull('vote_channel')->orWhere('vote_channel', '!=', 'kiosk'))
+                ->count(),
             'voted_kiosk' => $election->voters()->where('has_voted', true)->where('vote_channel', 'kiosk')->count(),
             'pending_email' => $election->voters()->where('voting_mode', VotingMode::Online)->where('email_status', EmailStatus::Pending)->count(),
             'sent_email' => $election->voters()->where('email_status', EmailStatus::Sent)->count(),

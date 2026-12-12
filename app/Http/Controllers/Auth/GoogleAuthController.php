@@ -8,7 +8,6 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -28,7 +27,6 @@ class GoogleAuthController extends Controller
         $state = Str::random(40);
         $request->session()->put('google_oauth_state', $state);
         $request->session()->save();
-        Cache::put('google_oauth_state:'.$state, $request->ip(), now()->addMinutes(10));
 
         $redirectUri = config('services.google.redirect') ?: route('auth.google.callback');
 
@@ -48,12 +46,10 @@ class GoogleAuthController extends Controller
     {
         $expectedState = (string) $request->session()->pull('google_oauth_state', '');
         $incomingState = (string) $request->query('state', '');
-        $cachedIp = $incomingState !== '' ? Cache::pull('google_oauth_state:'.$incomingState) : null;
 
         $sessionValid = $expectedState !== '' && hash_equals($expectedState, $incomingState);
-        $cacheValid = $incomingState !== '' && is_string($cachedIp) && $cachedIp === $request->ip();
 
-        if (! $sessionValid && ! $cacheValid) {
+        if (! $sessionValid) {
             return redirect()->route('login')->withErrors([
                 'email' => 'Sesi login Google tidak valid atau kedaluwarsa. Silakan coba lagi.',
             ]);

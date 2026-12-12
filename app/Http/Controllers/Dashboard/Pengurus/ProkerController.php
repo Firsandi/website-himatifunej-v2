@@ -10,6 +10,7 @@ use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\HtmlSanitizer;
 use App\Services\PlottingEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -139,13 +140,15 @@ class ProkerController extends Controller
 
         $validated = $request->validate([
             'description' => ['nullable', 'string'],
-            'link_registration' => ['nullable', 'string', 'max:500', 'required_if:is_registration_open,1'],
-            'link_instagram' => ['nullable', 'string', 'max:500'],
+            'link_registration' => ['nullable', 'url:http,https', 'max:500', 'required_if:is_registration_open,1'],
+            'link_instagram' => ['nullable', 'url:http,https', 'max:500'],
             'link_contact_person' => ['nullable', 'string', 'max:64'],
         ]);
 
         $proker->update([
-            'description' => $validated['description'] ?? $proker->description,
+            'description' => array_key_exists('description', $validated) && $validated['description'] !== null
+                ? app(HtmlSanitizer::class)->sanitize($validated['description'])
+                : $proker->description,
             'is_registration_open' => $request->boolean('is_registration_open'),
             'link_registration' => $validated['link_registration'] ?? null,
             'link_instagram' => $validated['link_instagram'] ?? null,

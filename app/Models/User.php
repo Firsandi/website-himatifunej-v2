@@ -27,6 +27,14 @@ class User extends Authenticatable
      */
     protected array $resolvedPeriodAssignments = [];
 
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'is_active' => true,
+        'must_change_password' => false,
+    ];
+
     protected $fillable = [
         'role',
         'name',

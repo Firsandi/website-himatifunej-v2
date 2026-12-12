@@ -60,7 +60,9 @@ Route::middleware('guest')->group(function (): void {
         ->middleware('throttle:5,1')
         ->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'reset'])->name('password.update');
+    Route::post('/reset-password', [PasswordResetController::class, 'reset'])
+        ->middleware('throttle:10,1')
+        ->name('password.update');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 
@@ -208,7 +210,9 @@ Route::middleware(['auth', 'can:manage-pemilu'])
         Route::get('elections-kiosk', [AdminPemiluKioskController::class, 'index'])->name('elections.kiosk.index');
         Route::post('elections-kiosk/{kiosk}/heartbeat', [AdminPemiluKioskController::class, 'heartbeat'])->name('elections.kiosk.heartbeat');
         Route::post('elections-kiosk/{kiosk}/vote', [AdminPemiluKioskController::class, 'submitVote'])->name('elections.kiosk.vote');
-        Route::post('elections-kiosk/{kiosk}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPin'])->name('elections.kiosk.verify-pin');
+        Route::post('elections-kiosk/{kiosk}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPin'])
+            ->middleware('throttle:5,1')
+            ->name('elections.kiosk.verify-pin');
     });
 
 // iThings Management Routes (Admin + Official Committee/BPH Proker of iThings)

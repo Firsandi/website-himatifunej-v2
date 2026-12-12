@@ -22,7 +22,7 @@ class JobdeskController extends Controller
     public function store(Request $request, Proker $proker): RedirectResponse
     {
         $validated = $request->validate([
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => ['required', $this->divisionBelongsToProkerRule($proker)],
             'section' => ['nullable', 'string', 'max:120'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -59,7 +59,7 @@ class JobdeskController extends Controller
     public function bulkStore(Request $request, Proker $proker): RedirectResponse
     {
         $validated = $request->validate([
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => ['required', $this->divisionBelongsToProkerRule($proker)],
             'section' => ['nullable', 'string', 'max:120'],
             'deadline_at' => ['nullable', 'date'],
             'items_text' => ['required', 'string', 'max:20000'],
@@ -221,7 +221,7 @@ class JobdeskController extends Controller
     public function importCommit(Request $request, Proker $proker): RedirectResponse
     {
         $validated = $request->validate([
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => ['required', $this->divisionBelongsToProkerRule($proker)],
             'default_section' => ['nullable', 'string', 'max:120'],
             'title_col' => ['required', 'integer', 'min:0'],
             'section_col' => ['nullable', 'integer', 'min:0'],
@@ -593,6 +593,13 @@ class JobdeskController extends Controller
      * @param  array<int, string>  $headers
      * @param  array<int, string>  $keywords
      */
+    private function divisionBelongsToProkerRule(Proker $proker): \Illuminate\Validation\Rules\Exists
+    {
+        return Rule::exists('proker_divisions', 'id')->where(function ($query) use ($proker): void {
+            $query->whereNull('proker_id')->orWhere('proker_id', $proker->id);
+        });
+    }
+
     private function guessColumn(array $headers, array $keywords): ?int
     {
         foreach ($headers as $index => $header) {

@@ -61,10 +61,12 @@ class CustomFormController extends Controller
             ? (int) $request->query('proker_id')
             : ($scopedProkerIds !== null && count($scopedProkerIds) === 1 ? $scopedProkerIds[0] : null);
 
+        $canManagePemilu = (bool) $request->user()?->canManagePemilu();
+
         return view('dashboard.admin.forms.builder', [
             'form' => new CustomForm([
                 'proker_id' => $defaultProkerId,
-                'election_id' => $preset['election_id'] ?? null,
+                'election_id' => $canManagePemilu ? ($preset['election_id'] ?? null) : null,
                 'title' => $preset['title'],
                 'description' => $preset['description'],
                 'accent_color' => $preset['accent_color'],
@@ -77,7 +79,9 @@ class CustomFormController extends Controller
                 ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
                 ->orderBy('name')
                 ->get(['id', 'name']),
-            'elections' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active']),
+            'elections' => $canManagePemilu
+                ? Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active'])
+                : collect(),
             'initialFields' => $preset['fields'],
         ]);
     }
@@ -86,6 +90,7 @@ class CustomFormController extends Controller
     {
         $validated = $this->validateForm($request);
         $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
+        $this->authorizeElectionLink($request->user(), $validated['election_id'] ?? null);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -149,7 +154,9 @@ class CustomFormController extends Controller
                 ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
                 ->orderBy('name')
                 ->get(['id', 'name']),
-            'elections' => Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active']),
+            'elections' => $request->user()?->canManagePemilu()
+                ? Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active'])
+                : collect(),
             'initialFields' => $initialFields,
         ]);
     }
@@ -159,6 +166,7 @@ class CustomFormController extends Controller
         $this->authorizeFormAccess($request->user(), $customForm);
         $validated = $this->validateForm($request, $customForm);
         $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
+        $this->authorizeElectionLink($request->user(), $validated['election_id'] ?? null, $customForm->election_id);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -382,6 +390,16 @@ class CustomFormController extends Controller
     public function destroy(Request $request, CustomForm $customForm): RedirectResponse
     {
         $this->authorizeFormAccess($request->user(), $customForm);
+
+        $customForm->load('submissions.answers');
+        foreach ($customForm->submissions as $submission) {
+            foreach ($submission->answers as $answer) {
+                if ($answer->file_path) {
+                    Storage::disk('public')->delete($answer->file_path);
+                }
+            }
+        }
+
         if ($customForm->banner_image) {
             Storage::disk('public')->delete($customForm->banner_image);
         }
@@ -423,6 +441,20 @@ class CustomFormController extends Controller
     private function authorizeFormAccess(?User $user, CustomForm $customForm): void
     {
         $this->authorizeProkerScope($user, $customForm->proker_id);
+    }
+
+    private function authorizeElectionLink(?User $user, mixed $electionId, ?int $existingElectionId = null): void
+    {
+        $requestedId = $electionId !== null && $electionId !== '' ? (int) $electionId : null;
+        if ($requestedId === null || $requestedId === $existingElectionId) {
+            return;
+        }
+
+        abort_unless(
+            $user && $user->canManagePemilu(),
+            403,
+            'Hanya panitia Pemilu, BPH Umum, atau Admin yang dapat menautkan formulir ke Pemilu.'
+        );
     }
 
     private function templatePreset(string $template): array
@@ -487,6 +519,12 @@ class CustomFormController extends Controller
 
     private function validateForm(Request $request, ?CustomForm $existing = null): array
     {
+        if ($request->filled('slug')) {
+            $request->merge([
+                'slug' => Str::slug((string) $request->input('slug')),
+            ]);
+        }
+
         $slugRule = [
             'nullable',
             'string',

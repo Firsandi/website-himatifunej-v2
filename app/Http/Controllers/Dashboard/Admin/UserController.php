@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -28,6 +29,7 @@ class UserController extends Controller
         $periods = Period::query()->orderByDesc('slug')->get();
 
         $users = User::query()
+            ->where('role', '!=', UserRole::Admin)
             ->with(['periodAssignments.period', 'periodAssignments.division'])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
@@ -55,18 +57,20 @@ class UserController extends Controller
             'currentAssignment' => null,
             'divisions' => Division::query()->with('parent:id,name')->orderBy('sort_order')->get(),
             'positions' => DivisionPosition::cases(),
-            'roles' => UserRole::cases(),
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->input('role') === UserRole::Admin->value) {
+            abort(403, 'Akun Admin darurat tidak dapat dibuat melalui antarmuka web.');
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['nullable', 'string', 'max:32', 'unique:users,nim'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:6'],
-            'role' => ['required', 'in:admin,pengurus'],
+            'password' => ['required', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:32'],
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
@@ -90,7 +94,7 @@ class UserController extends Controller
             'nim' => $validated['nim'] ?: null,
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role' => UserRole::from($validated['role']),
+            'role' => UserRole::Pengurus,
             'phone' => $validated['phone'] ?? null,
             'instagram' => $validated['instagram'] ?? null,
             'linkedin' => $validated['linkedin'] ?? null,
@@ -125,6 +129,8 @@ class UserController extends Controller
 
     public function edit(User $user): View
     {
+        abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
+
         $user->load('periodAssignments.period', 'periodAssignments.division');
         $activePeriod = Period::query()->where('is_active', true)->first()
             ?? Period::query()->orderByDesc('slug')->first();
@@ -138,18 +144,21 @@ class UserController extends Controller
             'currentAssignment' => $currentAssignment,
             'divisions' => Division::query()->with('parent:id,name')->orderBy('sort_order')->get(),
             'positions' => DivisionPosition::cases(),
-            'roles' => UserRole::cases(),
         ]);
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
+        if ($request->input('role') === UserRole::Admin->value) {
+            abort(403, 'Akun pengurus tidak dapat dipromosikan menjadi Admin melalui antarmuka web.');
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['nullable', 'string', 'max:32', 'unique:users,nim,'.$user->id],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'password' => ['nullable', 'string', 'min:6'],
-            'role' => ['required', 'in:admin,pengurus'],
+            'password' => ['nullable', 'string', 'min:8'],
             'phone' => ['nullable', 'string', 'max:32'],
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
@@ -184,7 +193,7 @@ class UserController extends Controller
             'name' => $validated['name'],
             'nim' => $validated['nim'] ?: null,
             'email' => $validated['email'],
-            'role' => UserRole::from($validated['role']),
+            'role' => UserRole::Pengurus,
             'phone' => $validated['phone'] ?? null,
             'instagram' => $validated['instagram'] ?? null,
             'linkedin' => $validated['linkedin'] ?? null,
@@ -195,6 +204,7 @@ class UserController extends Controller
 
         if (! empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
+            $data['remember_token'] = Str::random(60);
         }
 
         $user->update($data);
@@ -223,8 +233,16 @@ class UserController extends Controller
         ]);
     }
 
-    public function toggleStatus(User $user): RedirectResponse
+    public function toggleStatus(Request $request, User $user): RedirectResponse
     {
+        abort_if($user->isAdmin(), 403, 'Status akun Admin darurat tidak dapat diubah melalui antarmuka web.');
+        if ((int) $request->user()?->id === (int) $user->id) {
+            return redirect()->back()->with([
+                'type' => 'error',
+                'message' => 'Anda tidak dapat menonaktifkan akun Anda sendiri.',
+            ]);
+        }
+
         $user->update(['is_active' => ! $user->is_active]);
 
         return redirect()->back()->with([
@@ -486,7 +504,7 @@ class UserController extends Controller
                     ]);
                     $updated++;
                 } else {
-                    $initialPassword = $nim !== '' ? $nim : 'himatif2026';
+                    $initialPassword = Str::random(20);
                     $user = User::query()->create([
                         'role' => UserRole::Pengurus,
                         'name' => $name,
@@ -538,13 +556,16 @@ class UserController extends Controller
             ->route('dashboard.admin.users.index', ['period_id' => $period->id])
             ->with([
                 'type' => 'success',
-                'message' => "Import massal selesai: {$created} akun baru dibuat (password awal = NIM, wajib ganti saat login pertama), {$updated} diperbarui, {$skipped} dilewati.",
+                'message' => "Import massal selesai: {$created} akun baru dibuat (pengurus masuk via Google Email Kampus / Reset Password untuk mengatur password pribadi), {$updated} diperbarui, {$skipped} dilewati.",
             ]);
     }
 
     public function exportCsv(): StreamedResponse
     {
-        $users = User::query()->orderBy('name')->get();
+        $users = User::query()
+            ->where('role', '!=', UserRole::Admin)
+            ->orderBy('name')
+            ->get();
 
         return response()->streamDownload(function () use ($users): void {
             $handle = fopen('php://output', 'w');
@@ -552,14 +573,23 @@ class UserController extends Controller
             foreach ($users as $user) {
                 fputcsv($handle, [
                     $user->id,
-                    $user->name,
-                    $user->nim,
-                    $user->email,
+                    $this->sanitizeSpreadsheetCell((string) $user->name),
+                    $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
+                    $this->sanitizeSpreadsheetCell((string) $user->email),
                     $user->role?->value,
                     $user->is_active ? 'Aktif' : 'Nonaktif',
                 ]);
             }
             fclose($handle);
         }, 'keanggotaan-himatif.csv');
+    }
+
+    private function sanitizeSpreadsheetCell(string $value): string
+    {
+        if ($value !== '' && preg_match('/^[=+\-@\t\r]/', $value)) {
+            return "'".$value;
+        }
+
+        return $value;
     }
 }

@@ -17,6 +17,8 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Gate::before(fn (User $user): ?bool => $user->is_active ? null : false);
+
         Gate::define('manage-system', fn (User $user): bool => $user->canManageSystem());
         Gate::define('manage-plotting', fn (User $user): bool => $user->isBphUmum());
         Gate::define('manage-ithings', fn (User $user): bool => $user->canManageIthings());

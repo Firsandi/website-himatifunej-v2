@@ -286,11 +286,9 @@ class ElectionService
                     return "NIM {$nim} sudah menggunakan hak pilihnya sehingga metode memilih tidak dapat diubah.";
                 }
 
-                $voter->update([
-                    'voting_mode' => $mode,
-                ]);
+                $currentModeLabel = $voter->voting_mode?->label() ?? 'terdaftar';
 
-                return null;
+                return "NIM {$nim} sudah terdaftar pada DPT Pemilu dengan mode {$currentModeLabel}. Jika Anda ingin mengubah metode memilih, silakan hubungi panitia Pemilu.";
             }
 
             $election->voters()->create([

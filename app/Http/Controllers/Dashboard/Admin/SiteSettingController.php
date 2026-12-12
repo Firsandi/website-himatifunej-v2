@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use App\Services\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,7 +21,7 @@ class SiteSettingController extends Controller
         return view('dashboard.admin.site-settings.index', compact('settings'));
     }
 
-    public function update(Request $request, SiteSetting $siteSetting): RedirectResponse
+    public function update(Request $request, SiteSetting $siteSetting, HtmlSanitizer $sanitizer): RedirectResponse
     {
         $validated = $request->validate([
             'label' => ['required', 'string', 'max:255'],
@@ -35,14 +36,33 @@ class SiteSettingController extends Controller
             ]);
         }
 
+        $sanitized = $this->sanitizeSettingData($decoded, $sanitizer);
+
         $siteSetting->update([
             'label' => $validated['label'],
-            'data' => $decoded,
+            'data' => $sanitized,
         ]);
 
         return redirect()->route('dashboard.admin.site-settings.index')->with([
             'type' => 'success',
             'message' => "Pengaturan \"{$siteSetting->label}\" berhasil disimpan.",
         ]);
+    }
+
+    /**
+     * @param  array<mixed>  $data
+     * @return array<mixed>
+     */
+    private function sanitizeSettingData(array $data, HtmlSanitizer $sanitizer): array
+    {
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $data[$key] = $this->sanitizeSettingData($value, $sanitizer);
+            } elseif (is_string($value) && str_contains($value, '<')) {
+                $data[$key] = $sanitizer->sanitize($value);
+            }
+        }
+
+        return $data;
     }
 }

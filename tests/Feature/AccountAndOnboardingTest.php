@@ -196,7 +196,7 @@ class AccountAndOnboardingTest extends TestCase
 
         $rizky = User::query()->where('nim', '252410102091')->firstOrFail();
         $this->assertTrue($rizky->must_change_password);
-        $this->assertTrue(Hash::check('252410102091', $rizky->password));
+        $this->assertFalse(Hash::check('252410102091', $rizky->password));
 
         // PEMTEK can access Pantauan Adopsi
         $this->actingAs($pemtek)

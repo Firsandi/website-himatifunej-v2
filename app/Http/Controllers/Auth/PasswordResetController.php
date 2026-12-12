@@ -146,7 +146,7 @@ class PasswordResetController extends Controller
             ])->onlyInput('email');
         }
 
-        if (now()->diffInMinutes($record->created_at) > 60) {
+        if (now()->diffInMinutes($record->created_at, absolute: true) > 60) {
             DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();
 
             return back()->withErrors([
@@ -169,6 +169,7 @@ class PasswordResetController extends Controller
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
             'password_set_at' => now(),
+            'remember_token' => Str::random(60),
         ])->save();
 
         DB::table('password_reset_tokens')->where('email', $validated['email'])->delete();

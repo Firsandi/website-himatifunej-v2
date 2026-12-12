@@ -353,7 +353,10 @@ class TpsOperatorController extends Controller
         return [
             'total' => $election->voters()->count(),
             'voted' => $election->voters()->where('has_voted', true)->count(),
-            'voted_online' => $election->voters()->where('has_voted', true)->where('vote_channel', '!=', 'kiosk')->count(),
+            'voted_online' => $election->voters()
+                ->where('has_voted', true)
+                ->where(fn ($q) => $q->whereNull('vote_channel')->orWhere('vote_channel', '!=', 'kiosk'))
+                ->count(),
             'voted_kiosk' => $election->voters()->where('has_voted', true)->where('vote_channel', 'kiosk')->count(),
             'offline_total' => $election->voters()->where('voting_mode', VotingMode::Offline)->count(),
             'offline_remaining' => $election->voters()->where('voting_mode', VotingMode::Offline)->where('has_voted', false)->count(),

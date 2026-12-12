@@ -48,16 +48,6 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-sm font-bold text-[#102332] mb-1.5">Role</label>
-                    <select name="role" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm">
-                        @foreach ($roles as $role)
-                            <option value="{{ $role->value }}" @selected(old('role', $user->role?->value) === $role->value)>
-                                {{ $role->label() }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
-                <div>
                     <label class="block text-sm font-bold text-[#102332] mb-1.5">No. HP</label>
                     <input type="text" name="phone" value="{{ old('phone', $user->phone) }}"
                         class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
