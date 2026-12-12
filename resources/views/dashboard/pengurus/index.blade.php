@@ -83,13 +83,20 @@
 
     <!-- Mobile 3-Col Compact Bento Stats (< md) -->
     <div class="grid grid-cols-3 gap-2.5 mb-5 md:hidden">
-        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
-            <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ $myProkerCount }}</div>
-            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">Proker</div>
-        </a>
-        <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="rounded-2xl bg-[#8C2518] text-white p-3.5 shadow-2xs">
-            <div class="font-display text-2xl font-extrabold leading-none">{{ $window ? ($plottingTakenCount . '/' . $window->max_prokers) : $plottingTakenCount }}</div>
-            <div class="text-[11px] font-semibold text-[#F9ECEA] mt-1">Plotting</div>
+        @if ($showPlottingMode ?? false)
+            <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="rounded-2xl bg-[#8C2518] text-white p-3.5 shadow-2xs">
+                <div class="font-display text-2xl font-extrabold leading-none">{{ $window ? ($plottingTakenCount . '/' . $window->max_prokers) : $plottingTakenCount }}</div>
+                <div class="text-[11px] font-semibold text-[#F9ECEA] mt-1">Plotting</div>
+            </a>
+        @else
+            <a href="{{ route('dashboard.publications.index', ['scope' => 'action']) }}" class="rounded-2xl {{ ($pendingPubCount ?? 0) > 0 ? 'bg-[#8C2518] text-white' : 'bg-white border border-[#DDD4C0] text-[#0B2538]' }} p-3.5 shadow-2xs">
+                <div class="font-display text-2xl font-extrabold leading-none">{{ $pendingPubCount ?? 0 }}</div>
+                <div class="text-[11px] font-semibold {{ ($pendingPubCount ?? 0) > 0 ? 'text-[#F9ECEA]' : 'text-[#5F6368]' }} mt-1">Aksi Pub</div>
+            </a>
+        @endif
+        <a href="{{ route('dashboard.meetings.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
+            <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ ($upcomingMeetings ?? collect())->count() }}</div>
+            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">Rapat</div>
         </a>
         <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
             <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ $activeJobdeskCount }}</div>
@@ -97,21 +104,30 @@
         </a>
     </div>
 
-    <!-- Desktop Ringkasan Statistik (md+) -->
+    <!-- Desktop Ringkasan Statistik Adaptif (md+) -->
     <div class="hidden md:grid grid-cols-3 gap-4 mb-6">
-        <x-dashboard.stat-card
-            label="Program Kerja Terkait"
-            :value="$myProkerCount"
-            accent="navy"
-            tag="PROKER"
-            hint="Proker di divisi Anda atau yang mencantumkan Anda sebagai panitia." />
+        @if ($showPlottingMode ?? false)
+            <x-dashboard.stat-card
+                label="Kuota Plotting Aktif"
+                :value="$window ? ($plottingTakenCount . ' / ' . $window->max_prokers) : $plottingTakenCount"
+                accent="maroon"
+                tag="DIBUKA"
+                :hint="'Minimal ' . $window->min_prokers . ' proker pada periode ' . ($activePeriod?->name ?? 'aktif') . '.'" />
+        @else
+            <x-dashboard.stat-card
+                label="Perlu Tindakan Publikasi"
+                :value="$pendingPubCount ?? 0"
+                :accent="($pendingPubCount ?? 0) > 0 ? 'maroon' : 'navy'"
+                tag="PUBLIKASI"
+                hint="Tiket publikasi yang saat ini menunggu giliran Anda." />
+        @endif
 
         <x-dashboard.stat-card
-            label="Kuota Plotting Aktif"
-            :value="$window ? ($plottingTakenCount . ' / ' . $window->max_prokers) : $plottingTakenCount"
-            accent="maroon"
-            :tag="$window?->isCurrentlyOpen() ? 'DIBUKA' : ($window?->is_finalized ? 'FINAL' : 'PLOTTING')"
-            :hint="$window ? 'Minimal ' . $window->min_prokers . ' proker pada periode ' . ($activePeriod?->name ?? 'aktif') . '.' : 'Jadwal plotting belum dibuka.'" />
+            label="Rapat Terdekat"
+            :value="($upcomingMeetings ?? collect())->count()"
+            accent="navy"
+            tag="AGENDA"
+            hint="Agenda rapat organisasi, divisi, dan proker mendatang." />
 
         <x-dashboard.stat-card
             label="Jobdesk Aktif Saya"
@@ -119,6 +135,91 @@
             accent="navy"
             tag="JOBDESK"
             :hint="$doneJobdeskCount . ' jobdesk sudah selesai dikerjakan.'" />
+    </div>
+
+    <!-- Rapat Terdekat & Perlu Tindakan Publikasi -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <div class="dash-card rounded-[28px] p-5 sm:p-6 space-y-3.5">
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#F2ECE0]">
+                <div>
+                    <h3 class="font-display text-base sm:text-lg font-bold text-[#0B2538]">Rapat Terdekat Anda</h3>
+                    <p class="text-xs text-[#5F6368]">Pengingat otomatis aktif H-1 dan 1 jam sebelum rapat.</p>
+                </div>
+                <a href="{{ route('dashboard.meetings.index') }}" class="text-xs font-bold text-[#8C2518] hover:underline shrink-0">
+                    Semua &rarr;
+                </a>
+            </div>
+            <div class="space-y-2.5">
+                @forelse (($upcomingMeetings ?? collect()) as $mtg)
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="text-[10.5px] font-bold uppercase text-[#8C2518]">{{ $mtg->scopeLabel() }}</div>
+                            <div class="font-bold text-sm text-[#0B2538] truncate">{{ $mtg->title }}</div>
+                            <div class="text-xs text-[#5F6368] mt-0.5">
+                                {{ $mtg->scheduled_at->translatedFormat('d M Y — H:i') }} WIB
+                                @if ($mtg->location) ({{ $mtg->location }}) @endif
+                            </div>
+                        </div>
+                        @if ($mtg->meeting_url)
+                            <a href="{{ $mtg->meeting_url }}" target="_blank" rel="noopener noreferrer"
+                                class="dash-btn-sm dash-btn-primary shrink-0">Gabung &nearr;</a>
+                        @else
+                            <a href="{{ route('dashboard.meetings.index') }}" class="dash-btn-sm dash-btn-soft shrink-0">Detail</a>
+                        @endif
+                    </div>
+                @empty
+                    <p class="text-xs text-[#5F6368] italic py-4 text-center">Belum ada jadwal rapat mendatang.</p>
+                @endforelse
+            </div>
+        </div>
+
+        <div class="dash-card rounded-[28px] p-5 sm:p-6 space-y-3.5">
+            <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-[#F2ECE0]">
+                <div>
+                    <h3 class="font-display text-base sm:text-lg font-bold text-[#0B2538]">
+                        {{ ($pendingPubCount ?? 0) > 0 ? 'Antrean Publikasi (Giliran Anda)' : ($isSupervisor ? 'Monitoring Proker Berlangsung' : 'Proker Berlangsung Anda') }}
+                    </h3>
+                    <p class="text-xs text-[#5F6368]">
+                        {{ ($pendingPubCount ?? 0) > 0 ? 'Segera ACC, revisi, atau lanjutkan konten berikut.' : 'Progress jobdesk dan kelengkapan 6 arsip utama.' }}
+                    </p>
+                </div>
+                <a href="{{ ($pendingPubCount ?? 0) > 0 ? route('dashboard.publications.index', ['scope' => 'action']) : route('dashboard.archives.bank.index') }}"
+                    class="text-xs font-bold text-[#8C2518] hover:underline shrink-0">
+                    Buka &rarr;
+                </a>
+            </div>
+            <div class="space-y-2.5">
+                @if (($pendingPubCount ?? 0) > 0)
+                    @foreach ($pendingPubTickets as $pt)
+                        <a href="{{ route('dashboard.publications.index', ['scope' => 'action', 'proker_id' => $pt->proker_id]) }}"
+                            class="flex items-center justify-between gap-3 rounded-2xl bg-[#FAF5EB] border border-[#8C2518]/25 hover:border-[#8C2518] p-3.5 transition">
+                            <div class="min-w-0">
+                                <div class="text-[10.5px] font-bold uppercase text-[#8C2518]">{{ $pt->proker?->name }}</div>
+                                <div class="font-bold text-sm text-[#0B2538] truncate">{{ $pt->title }}</div>
+                            </div>
+                            <span class="dash-badge dash-badge-warning shrink-0">{{ $pt->status->label() }}</span>
+                        </a>
+                    @endforeach
+                @else
+                    @forelse (($ongoingProkers ?? collect()) as $op)
+                        @php $pct = $op->jobdesks_count > 0 ? (int) round(($op->done_jobdesks_count / $op->jobdesks_count) * 100) : 0; @endphp
+                        <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-bold text-sm text-[#0B2538] truncate">{{ $op->name }}</span>
+                                <span class="text-[11px] font-bold text-[#5F6368] shrink-0">
+                                    Jobdesk {{ $op->done_jobdesks_count }}/{{ $op->jobdesks_count }} | Arsip {{ $op->core_archives_count }}/6
+                                </span>
+                            </div>
+                            <div class="h-1.5 rounded-full bg-[#E6DEC8] overflow-hidden">
+                                <div class="h-full rounded-full {{ $pct === 100 ? 'bg-emerald-600' : 'bg-[#0B2538]' }}" style="width: {{ $pct }}%"></div>
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-[#5F6368] italic py-4 text-center">Belum ada proker berlangsung saat ini.</p>
+                    @endforelse
+                @endif
+            </div>
+        </div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">

@@ -3,12 +3,16 @@
 namespace App\Services;
 
 use App\Enums\DivisionPosition;
+use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\PublicationTicketStatus;
 use App\Enums\UserRole;
+use App\Models\Meeting;
 use App\Models\Period;
+use App\Models\PlottingWindow;
 use App\Models\PortalNotification;
+use App\Models\ProkerJobdesk;
 use App\Models\PublicationTicket;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -175,6 +179,228 @@ class NotificationService
             'reminder_level' => $level,
             'last_reminded_at' => now(),
         ])->save();
+
+        return $sent;
+    }
+
+    /**
+     * Notify participants immediately when a meeting is scheduled.
+     */
+    public function notifyMeetingScheduled(Meeting $meeting, ?User $actor = null): int
+    {
+        $participants = $meeting->resolveParticipants()
+            ->reject(fn (User $u): bool => $actor !== null && (int) $u->id === (int) $actor->id)
+            ->values();
+
+        $when = $meeting->scheduled_at->translatedFormat('d M Y H:i').' WIB';
+        $where = $meeting->location ?: ($meeting->meeting_url ? 'Online Meeting' : 'Menyusul');
+        $url = route('dashboard.meetings.index');
+
+        foreach ($participants as $user) {
+            $this->notifyUser(
+                user: $user,
+                type: 'meeting_scheduled',
+                title: "Jadwal Rapat Baru: {$meeting->title}",
+                body: "{$meeting->scopeLabel()} — {$when} ({$where}).",
+                actionUrl: $url,
+                relatedType: 'meeting',
+                relatedId: $meeting->id,
+            );
+        }
+
+        return $participants->count();
+    }
+
+    /**
+     * Send meeting H-24h or H-1h reminders.
+     */
+    public function sendMeetingReminders(): int
+    {
+        $sent = 0;
+        $now = now();
+        $meetings = Meeting::query()
+            ->with(['division', 'proker'])
+            ->where('scheduled_at', '>', $now)
+            ->where('scheduled_at', '<=', $now->copy()->addHours(25))
+            ->get();
+
+        $url = route('dashboard.meetings.index');
+
+        foreach ($meetings as $meeting) {
+            $minutesUntil = (int) $now->diffInMinutes($meeting->scheduled_at, false);
+            $when = $meeting->scheduled_at->translatedFormat('d M Y H:i').' WIB';
+
+            if ($minutesUntil <= 75 && $meeting->reminded_1h_at === null) {
+                foreach ($meeting->resolveParticipants() as $user) {
+                    $this->notifyUser(
+                        user: $user,
+                        type: 'meeting_reminder',
+                        title: "Rapat 1 Jam Lagi: {$meeting->title}",
+                        body: "Dimulai pukul {$meeting->scheduled_at->format('H:i')} WIB".($meeting->location ? " di {$meeting->location}." : '.'),
+                        actionUrl: $meeting->meeting_url ?: $url,
+                        relatedType: 'meeting',
+                        relatedId: $meeting->id,
+                    );
+                    $sent++;
+                }
+                $meeting->forceFill(['reminded_1h_at' => $now])->save();
+            } elseif ($minutesUntil <= 1440 && $minutesUntil > 75 && $meeting->reminded_24h_at === null) {
+                foreach ($meeting->resolveParticipants() as $user) {
+                    $this->notifyUser(
+                        user: $user,
+                        type: 'meeting_reminder',
+                        title: "Pengingat Rapat Besok: {$meeting->title}",
+                        body: "{$meeting->scopeLabel()} — {$when}.",
+                        actionUrl: $url,
+                        relatedType: 'meeting',
+                        relatedId: $meeting->id,
+                    );
+                    $sent++;
+                }
+                $meeting->forceFill(['reminded_24h_at' => $now])->save();
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Send daily jobdesk deadline reminders (H-3, H-1, or overdue >2 days escalation to CO/Ketupel).
+     */
+    public function sendJobdeskDeadlineReminders(): int
+    {
+        $sent = 0;
+        $today = now()->startOfDay();
+        $horizon = $today->copy()->addDays(3)->endOfDay();
+
+        $jobdesks = ProkerJobdesk::query()
+            ->with(['proker', 'prokerDivision'])
+            ->where('status', '!=', JobdeskStatus::Done->value)
+            ->whereNotNull('deadline_at')
+            ->where('deadline_at', '<=', $horizon)
+            ->get();
+
+        foreach ($jobdesks as $job) {
+            if (! $job->proker || ! $job->proker->status) {
+                continue;
+            }
+
+            $alreadyToday = PortalNotification::query()
+                ->where('related_type', 'proker_jobdesk')
+                ->where('related_id', $job->id)
+                ->where('created_at', '>=', $today)
+                ->exists();
+
+            if ($alreadyToday) {
+                continue;
+            }
+
+            $daysDiff = (int) $today->diffInDays($job->deadline_at->copy()->startOfDay(), false);
+            $isOverdueEscalation = $daysDiff <= -2;
+
+            $recipients = $isOverdueEscalation
+                ? $job->proker->prokerUsers()
+                    ->with('user')
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->where(function ($q) use ($job): void {
+                        $q->where('level', ProkerMemberLevel::BphProker)
+                            ->orWhere(function ($sub) use ($job): void {
+                                $sub->where('level', ProkerMemberLevel::Co)
+                                    ->where('proker_division_id', $job->proker_division_id);
+                            });
+                    })
+                    ->get()
+                    ->map(fn ($pu): ?User => $pu->user)
+                    ->filter(fn (?User $u): bool => $u !== null && $u->is_active)
+                    ->unique('id')
+                : $job->proker->prokerUsers()
+                    ->with('user')
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->where('proker_division_id', $job->proker_division_id)
+                    ->get()
+                    ->map(fn ($pu): ?User => $pu->user)
+                    ->filter(fn (?User $u): bool => $u !== null && $u->is_active)
+                    ->unique('id');
+
+            $title = $isOverdueEscalation
+                ? "Jobdesk Terlambat: {$job->title}"
+                : ($daysDiff <= 1 ? "Deadline Besok / Hari Ini: {$job->title}" : "Pengingat H-{$daysDiff}: {$job->title}");
+
+            $body = "Proker {$job->proker->name} (".($job->prokerDivision?->shortName() ?? 'Panitia').") — tenggat {$job->deadline_at->format('d M Y')}.";
+            $url = route('dashboard.pengurus.prokers.edit', ['proker' => $job->proker_id, 'tab' => 'jobdesk']);
+
+            foreach ($recipients as $user) {
+                $this->notifyUser(
+                    user: $user,
+                    type: $isOverdueEscalation ? 'jobdesk_overdue' : 'jobdesk_reminder',
+                    title: $title,
+                    body: $body,
+                    actionUrl: $url,
+                    relatedType: 'proker_jobdesk',
+                    relatedId: $job->id,
+                );
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Send H-2 / H-1 plotting closing reminder for eligible pengurus below min_prokers.
+     */
+    public function sendPlottingClosingReminders(): int
+    {
+        $activePeriod = Period::query()->where('is_active', true)->first();
+        if (! $activePeriod) {
+            return 0;
+        }
+
+        $window = PlottingWindow::query()->where('period_id', $activePeriod->id)->first();
+        if (! $window || ! $window->isCurrentlyOpen() || ! $window->ends_at) {
+            return 0;
+        }
+
+        $hoursLeft = (int) now()->diffInHours($window->ends_at, false);
+        if ($hoursLeft < 0 || $hoursLeft > 48) {
+            return 0;
+        }
+
+        $today = now()->startOfDay();
+        $eligibleUsers = app(PlottingEligibilityService::class)->eligibleUsers($activePeriod);
+        $sent = 0;
+
+        foreach ($eligibleUsers as $user) {
+            $alreadyToday = PortalNotification::query()
+                ->where('user_id', $user->id)
+                ->where('type', 'plotting_reminder')
+                ->where('created_at', '>=', $today)
+                ->exists();
+
+            if ($alreadyToday) {
+                continue;
+            }
+
+            $taken = $user->prokerAssignments()
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan->value, ProkerAssignmentStatus::Ditetapkan->value])
+                ->whereHas('proker', fn ($q) => $q->where('period_id', $activePeriod->id))
+                ->count();
+
+            if ($taken >= $window->min_prokers) {
+                continue;
+            }
+
+            $this->notifyUser(
+                user: $user,
+                type: 'plotting_reminder',
+                title: 'Plotting Proker Segera Ditutup!',
+                body: "Anda baru memilih {$taken}/{$window->min_prokers} proker minimal. Batas akhir: {$window->ends_at->translatedFormat('d M Y H:i')} WIB.",
+                actionUrl: route('dashboard.pengurus.plotting.index'),
+                relatedType: 'plotting_window',
+                relatedId: $window->id,
+            );
+            $sent++;
+        }
 
         return $sent;
     }

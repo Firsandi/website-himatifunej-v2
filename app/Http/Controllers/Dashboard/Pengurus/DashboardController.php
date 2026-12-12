@@ -5,12 +5,15 @@ namespace App\Http\Controllers\Dashboard\Pengurus;
 use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
+use App\Enums\PublicationTicketStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Meeting;
 use App\Models\Period;
 use App\Models\PlottingWindow;
 use App\Models\Proker;
 use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
+use App\Models\PublicationTicket;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -101,16 +104,59 @@ class DashboardController extends Controller
             ->take(6)
             ->get();
 
+        $showPlottingMode = (bool) ($window?->isCurrentlyOpen() && $user->canParticipateInPlotting($activePeriod));
+
+        $upcomingMeetings = Meeting::query()
+            ->with(['division:id,name', 'proker:id,name'])
+            ->upcoming()
+            ->get()
+            ->filter(fn (Meeting $m): bool => $m->isVisibleTo($user))
+            ->take(3)
+            ->values();
+
+        $allActionTickets = PublicationTicket::query()
+            ->with(['proker:id,name'])
+            ->where('status', '!=', PublicationTicketStatus::Published->value)
+            ->latest('updated_at')
+            ->get()
+            ->filter(fn (PublicationTicket $t): bool => $t->needsActionFrom($user))
+            ->values();
+
+        $pendingPubCount = $allActionTickets->count();
+        $pendingPubTickets = $allActionTickets->take(4);
+
+        $isSupervisor = $user->isBphUmum($activePeriod) || $user->isPemtek($activePeriod);
+        $myOfficialProkerIds = $officialAssignments->pluck('proker_id')->unique()->values();
+
+        $ongoingProkers = Proker::query()
+            ->active()
+            ->when($activePeriod, fn ($q) => $q->where(fn ($sub) => $sub->where('period_id', $activePeriod->id)->orWhereNull('period_id')))
+            ->when(! $isSupervisor, fn ($q) => $q->whereIn('id', $myOfficialProkerIds))
+            ->withCount([
+                'jobdesks',
+                'jobdesks as done_jobdesks_count' => fn ($q) => $q->where('status', JobdeskStatus::Done->value),
+                'archives as core_archives_count' => fn ($q) => $q->whereNotNull('slot_key'),
+            ])
+            ->orderBy('name')
+            ->take(4)
+            ->get();
+
         return view('dashboard.pengurus.index', compact(
             'user',
             'activePeriod',
             'activeAssignment',
             'myProkerCount',
             'window',
+            'showPlottingMode',
             'plottingTakenCount',
             'activeJobdeskCount',
             'doneJobdeskCount',
-            'upcomingJobdesks'
+            'upcomingJobdesks',
+            'upcomingMeetings',
+            'pendingPubCount',
+            'pendingPubTickets',
+            'ongoingProkers',
+            'isSupervisor'
         ));
     }
 }

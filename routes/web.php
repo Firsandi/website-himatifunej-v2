@@ -25,6 +25,7 @@ use App\Http\Controllers\Dashboard\Admin\SiteSettingController as AdminSiteSetti
 use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Dashboard\AdoptionMonitorController;
+use App\Http\Controllers\Dashboard\MeetingController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\OnboardingController;
 use App\Http\Controllers\Dashboard\Pengurus\DashboardController as PengurusDashboardController;
@@ -281,6 +282,12 @@ Route::middleware(['auth'])
         // Bank Referensi Proker Lintas Periode (Read-Only)
         Route::get('arsip-proker', [ProkerArchiveController::class, 'bankIndex'])->name('archives.bank.index');
         Route::get('arsip-proker/{proker}', [ProkerArchiveController::class, 'bankShow'])->name('archives.bank.show');
+
+        // Jadwal Rapat & Notulensi
+        Route::get('rapat', [MeetingController::class, 'index'])->name('meetings.index');
+        Route::post('rapat', [MeetingController::class, 'store'])->name('meetings.store');
+        Route::patch('rapat/{meeting}/notulensi', [MeetingController::class, 'updateNotulensi'])->name('meetings.notulensi');
+        Route::delete('rapat/{meeting}', [MeetingController::class, 'destroy'])->name('meetings.destroy');
     });
 
 // Pengurus Dashboard Routes

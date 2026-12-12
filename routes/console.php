@@ -89,8 +89,13 @@ Artisan::command('notifications:send-reminders {--force : Abaikan jam tenang 22.
         }
     }
 
-    $this->info("Reminder & eskalasi selesai: {$remindedCount} notifikasi terkirim.");
-})->purpose('Kirim reminder berkala (6 jam / 24 jam) & eskalasi 48 jam untuk tiket publikasi yang belum diproses');
+    $meetingCount = $notifications->sendMeetingReminders();
+    $jobdeskCount = $notifications->sendJobdeskDeadlineReminders();
+    $plottingCount = $notifications->sendPlottingClosingReminders();
+
+    $total = $remindedCount + $meetingCount + $jobdeskCount + $plottingCount;
+    $this->info("Reminder terpadu selesai: {$total} notifikasi terkirim (Publikasi: {$remindedCount}, Rapat: {$meetingCount}, Jobdesk: {$jobdeskCount}, Plotting: {$plottingCount}).");
+})->purpose('Kirim semua reminder otomatis (Publikasi 6/24/48 jam, Rapat H-1 & 1 jam, Deadline Jobdesk, Penutupan Plotting)');
 
 Schedule::command('elections:dispatch-online-tokens')
     ->everyMinute()

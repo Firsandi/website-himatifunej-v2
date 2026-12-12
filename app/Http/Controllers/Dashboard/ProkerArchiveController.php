@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Enums\ProkerAssignmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Period;
 use App\Models\Proker;
@@ -15,18 +16,23 @@ use Illuminate\View\View;
 class ProkerArchiveController extends Controller
 {
     /**
-     * Bank Referensi Proker Lintas Periode (Read-Only untuk seluruh pengurus aktif).
+     * Bank Referensi Proker Lintas Periode (Opsi B: BPH Umum/PEMTEK/Admin lihat semua;
+     * panitia hanya lihat proker yang mereka ikuti beserta edisi periode sebelumnya).
      */
     public function bankIndex(Request $request): View
     {
+        $user = $request->user();
         $periodId = $request->query('period_id');
         $search = trim((string) $request->query('q', ''));
+        $canSeeAll = $this->canBrowseAllArchives($user);
+        $allowedProkerIds = $canSeeAll ? null : $this->accessibleArchiveProkerIds($user);
 
         $periods = Period::query()->orderByDesc('slug')->get(['id', 'name', 'slug', 'is_active']);
 
         $prokers = Proker::query()
             ->with(['period:id,name,slug', 'division:id,name'])
             ->withCount(['archives', 'jobdesks', 'officialMembers'])
+            ->when($allowedProkerIds !== null, fn ($q) => $q->whereIn('id', $allowedProkerIds))
             ->when($periodId, fn ($q) => $q->where('period_id', (int) $periodId))
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
@@ -39,14 +45,24 @@ class ProkerArchiveController extends Controller
             ->paginate(18)
             ->withQueryString();
 
-        return view('dashboard.archives.index', compact('prokers', 'periods', 'periodId', 'search'));
+        return view('dashboard.archives.index', compact('prokers', 'periods', 'periodId', 'search', 'canSeeAll'));
     }
 
     /**
      * Detail Referensi Proker Lintas Periode (Read-Only: Panitia, Jobdesk, & Seluruh Arsip).
      */
-    public function bankShow(Proker $proker): View
+    public function bankShow(Request $request, Proker $proker): View
     {
+        $user = $request->user();
+        if (! $this->canBrowseAllArchives($user)) {
+            $allowedIds = $this->accessibleArchiveProkerIds($user);
+            abort_unless(
+                in_array((int) $proker->id, $allowedIds, true),
+                403,
+                'Arsip proker ini hanya dapat diakses oleh panitia proker terkait, BPH Umum, atau PEMTEK.'
+            );
+        }
+
         $proker->load([
             'period',
             'division',
@@ -169,6 +185,50 @@ class ProkerArchiveController extends Controller
                 'type' => 'success',
                 'message' => 'Item arsip berhasil dihapus.',
             ]);
+    }
+
+    private function canBrowseAllArchives(User $user): bool
+    {
+        return $user->isAdmin() || $user->isBphUmum() || $user->isPemtek();
+    }
+
+    /**
+     * @return array<int, int>
+     */
+    private function accessibleArchiveProkerIds(User $user): array
+    {
+        $myProkers = Proker::query()
+            ->whereHas('prokerUsers', function ($q) use ($user): void {
+                $q->where('user_id', $user->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan);
+            })
+            ->get(['id', 'name']);
+
+        if ($myProkers->isEmpty()) {
+            return [];
+        }
+
+        $ids = $myProkers->pluck('id')->map(fn ($id): int => (int) $id);
+        $baseNames = $myProkers
+            ->map(fn (Proker $p): string => mb_strtolower(trim((string) preg_replace('/\s*(20\d{2}|19\d{2})(\s*\/\s*20\d{2})?\s*$/', '', $p->name))))
+            ->filter()
+            ->unique()
+            ->values();
+
+        if ($baseNames->isNotEmpty()) {
+            $relatedIds = Proker::query()
+                ->where(function ($q) use ($baseNames): void {
+                    foreach ($baseNames as $base) {
+                        $q->orWhereRaw('LOWER(name) LIKE ?', ['%'.$base.'%']);
+                    }
+                })
+                ->pluck('id')
+                ->map(fn ($id): int => (int) $id);
+
+            $ids = $ids->merge($relatedIds);
+        }
+
+        return $ids->unique()->values()->all();
     }
 
     private function canManageCoreArchives(User $user, Proker $proker): bool

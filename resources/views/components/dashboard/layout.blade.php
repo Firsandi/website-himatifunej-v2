@@ -394,6 +394,16 @@
                         </a>
                     @endif
 
+                    <a href="{{ route('dashboard.meetings.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.meetings.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.meetings.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Jadwal Rapat</span>
+                    </a>
+
                     <a href="{{ route('dashboard.archives.bank.index') }}"
                         class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.archives.*')) }}">
                         <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.archives.*')) }}">
@@ -775,6 +785,9 @@
                             Master Proker
                         </a>
                     @endif
+                    <a href="{{ route('dashboard.meetings.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                        Jadwal Rapat
+                    </a>
                     <a href="{{ route('dashboard.archives.bank.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                         Bank Arsip Proker
                     </a>

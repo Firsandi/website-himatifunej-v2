@@ -83,6 +83,7 @@ class DashboardViewsAuditTest extends TestCase
             ->assertOk()
             ->assertSee('Dashboard Pengurus')
             ->assertSee('Pengurus Audit')
-            ->assertSee('Program Kerja Terkait');
+            ->assertSee('Rapat Terdekat')
+            ->assertSee('Jobdesk Aktif Saya');
     }
 }

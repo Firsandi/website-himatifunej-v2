@@ -208,13 +208,18 @@ class ProkerArchiveAndTransferTest extends TestCase
             ->assertSee('DIESGREET 2025')
             ->assertSee('https://docs.google.com/document/d/1OldRundown2025/edit');
 
-        // Any active pengurus can browse Bank Referensi Proker read-only
+        // Opsi B: Outsider NOT in DIESGREET is blocked from DIESGREET 2025 archive (403)
         $this->actingAs($this->outsider)
+            ->get(route('dashboard.archives.bank.show', $this->proker2025))
+            ->assertForbidden();
+
+        // Ketupel of DIESGREET 2026 CAN browse DIESGREET 2025 archive read-only
+        $this->actingAs($this->ketupel)
             ->get(route('dashboard.archives.bank.index'))
             ->assertOk()
             ->assertSee('DIESGREET 2025');
 
-        $this->actingAs($this->outsider)
+        $this->actingAs($this->ketupel)
             ->get(route('dashboard.archives.bank.show', $this->proker2025))
             ->assertOk()
             ->assertSee('Menyusun Rundown &amp; Skrip MC', false)
