@@ -8,6 +8,7 @@ use App\Services\NotificationService;
 use Database\Seeders\QaDummyAccountsSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -32,6 +33,27 @@ Artisan::command('qa:cleanup-dummies', function () {
 
     $this->info("Berhasil menghapus bersih {$users->count()} akun dummy QA.");
 })->purpose('Hapus bersih akun dummy QA hasil QaDummyAccountsSeeder');
+
+Artisan::command('mail:test {email : Alamat email tujuan pengujian SMTP}', function (string $email) {
+    $this->info("Mengirim email uji SMTP ke {$email} ...");
+
+    try {
+        Mail::raw(
+            'Halo! Ini adalah email uji koneksi SMTP dari Portal HIMATIF UNEJ ('.config('app.url').') pada '.now()->format('d M Y H:i:s').'.',
+            function ($message) use ($email): void {
+                $message->to($email)->subject('[HIMATIF] Uji Koneksi SMTP Berhasil');
+            }
+        );
+
+        $this->info("SUKSES: Email uji berhasil dikirim ke {$email}. Cek inbox / folder spam.");
+    } catch (Throwable $e) {
+        $this->error('GAGAL mengirim email SMTP: '.$e->getMessage());
+
+        return 1;
+    }
+
+    return 0;
+})->purpose('Uji pengiriman email SMTP pada server produksi/lokal');
 
 Artisan::command('notifications:send-reminders {--force : Abaikan jam tenang 22.00-07.00 WIB}', function (NotificationService $notifications) {
     if (! $this->option('force') && $notifications->isQuietHours()) {

@@ -20,6 +20,13 @@ class User extends Authenticatable
 
     public const int MAX_ACTIVE_PERIODS = 3;
 
+    /**
+     * In-memory per-request cache of resolved PeriodUser assignments keyed by period_id.
+     *
+     * @var array<int, PeriodUser>
+     */
+    protected array $resolvedPeriodAssignments = [];
+
     protected $fillable = [
         'role',
         'name',
@@ -98,6 +105,13 @@ class User extends Authenticatable
         return $this->role === UserRole::Pengurus;
     }
 
+    public function refresh(): static
+    {
+        $this->resolvedPeriodAssignments = [];
+
+        return parent::refresh();
+    }
+
     public function activePeriodAssignment(?Period $period = null): ?PeriodUser
     {
         $periodId = $period?->id ?? Period::query()->where('is_active', true)->value('id');
@@ -106,14 +120,29 @@ class User extends Authenticatable
             return null;
         }
 
-        if ($this->relationLoaded('periodAssignments')) {
-            return $this->periodAssignments->firstWhere('period_id', $periodId);
+        if (isset($this->resolvedPeriodAssignments[$periodId])) {
+            return $this->resolvedPeriodAssignments[$periodId];
         }
 
-        return $this->periodAssignments()
+        if ($this->relationLoaded('periodAssignments')) {
+            $found = $this->periodAssignments->firstWhere('period_id', $periodId);
+            if ($found) {
+                $this->resolvedPeriodAssignments[$periodId] = $found;
+            }
+
+            return $found;
+        }
+
+        $found = $this->periodAssignments()
             ->with('division')
             ->where('period_id', $periodId)
             ->first();
+
+        if ($found) {
+            $this->resolvedPeriodAssignments[$periodId] = $found;
+        }
+
+        return $found;
     }
 
     public function isBphInti(?Period $period = null): bool
