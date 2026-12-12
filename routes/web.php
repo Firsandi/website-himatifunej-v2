@@ -32,6 +32,7 @@ use App\Http\Controllers\Dashboard\Pengurus\JobdeskController as PengurusJobdesk
 use App\Http\Controllers\Dashboard\Pengurus\PlottingController as PengurusPlottingController;
 use App\Http\Controllers\Dashboard\Pengurus\ProkerController as PengurusProkerController;
 use App\Http\Controllers\Dashboard\PlottingController as BphPlottingController;
+use App\Http\Controllers\Dashboard\ProkerArchiveController;
 use App\Http\Controllers\Dashboard\PublicationTicketController;
 use App\Http\Controllers\Frontpage\BeritaController;
 use App\Http\Controllers\Frontpage\CertificateController as FrontpageCertificateController;
@@ -276,6 +277,10 @@ Route::middleware(['auth'])
         Route::get('notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
         Route::post('notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+
+        // Bank Referensi Proker Lintas Periode (Read-Only)
+        Route::get('arsip-proker', [ProkerArchiveController::class, 'bankIndex'])->name('archives.bank.index');
+        Route::get('arsip-proker/{proker}', [ProkerArchiveController::class, 'bankShow'])->name('archives.bank.show');
     });
 
 // Pengurus Dashboard Routes
@@ -297,6 +302,10 @@ Route::middleware(['auth', 'role:pengurus'])
         Route::post('prokers/{proker}/jobdesks/bulk', [PengurusJobdeskController::class, 'bulkStore'])->name('prokers.jobdesks.bulk');
         Route::post('prokers/{proker}/jobdesks/import-preview', [PengurusJobdeskController::class, 'importPreview'])->name('prokers.jobdesks.import-preview');
         Route::post('prokers/{proker}/jobdesks/import-commit', [PengurusJobdeskController::class, 'importCommit'])->name('prokers.jobdesks.import-commit');
+        Route::post('prokers/{proker}/jobdesks/transfer', [PengurusJobdeskController::class, 'transferFromPrevious'])->name('prokers.jobdesks.transfer');
+        Route::post('prokers/{proker}/archives/core', [ProkerArchiveController::class, 'saveCoreSlots'])->name('prokers.archives.core');
+        Route::post('prokers/{proker}/archives', [ProkerArchiveController::class, 'store'])->name('prokers.archives.store');
+        Route::delete('prokers/{proker}/archives/{archive}', [ProkerArchiveController::class, 'destroy'])->name('prokers.archives.destroy');
         Route::patch('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'update'])->name('prokers.jobdesks.update');
         Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [PengurusJobdeskController::class, 'submit'])->name('prokers.jobdesks.submit');
         Route::delete('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'destroy'])->name('prokers.jobdesks.destroy');

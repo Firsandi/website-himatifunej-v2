@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Pengurus;
 use App\Enums\JobdeskStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Proker;
+use App\Models\ProkerDivision;
 use App\Models\ProkerJobdesk;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -488,6 +489,104 @@ class JobdeskController extends Controller
         fclose($stream);
 
         return $rows;
+    }
+
+    /**
+     * Transfer / salin daftar jobdesk (divisi, tahap, judul) dari proker periode sebelumnya.
+     * Reset status ke Pending, tanpa deadline/link lama, dan anti-duplikat.
+     */
+    public function transferFromPrevious(Request $request, Proker $proker): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless(
+            $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isBphProker($proker),
+            403,
+            'Hanya BPH Proker, BPH Umum, PEMTEK, atau Admin yang dapat menyalin jobdesk dari periode lalu.'
+        );
+
+        $validated = $request->validate([
+            'source_proker_id' => ['required', 'integer', 'exists:prokers,id', 'different:target_proker_id'],
+            'only_division_id' => ['nullable', 'integer', 'exists:proker_divisions,id'],
+        ]);
+
+        $sourceProker = Proker::query()
+            ->with(['period', 'jobdesks.prokerDivision'])
+            ->findOrFail((int) $validated['source_proker_id']);
+
+        abort_if((int) $sourceProker->id === (int) $proker->id, 422, 'Proker sumber harus berbeda dari proker tujuan.');
+
+        $targetDivisions = ProkerDivision::query()
+            ->forProker($proker->id)
+            ->where('is_active', true)
+            ->get();
+
+        $existingKeys = $proker->jobdesks()
+            ->get(['proker_division_id', 'title'])
+            ->map(fn (ProkerJobdesk $j): string => $j->proker_division_id.'|'.mb_strtolower(trim($j->title)))
+            ->flip();
+
+        $copied = 0;
+        $skipped = 0;
+
+        foreach ($sourceProker->jobdesks as $srcJob) {
+            $srcDiv = $srcJob->prokerDivision;
+            if (! $srcDiv) {
+                continue;
+            }
+
+            if (! empty($validated['only_division_id']) && (int) $srcDiv->id !== (int) $validated['only_division_id']) {
+                continue;
+            }
+
+            // Map division by exact ID (for shared divisions) or slug/name
+            $mappedDiv = $targetDivisions->firstWhere('id', $srcDiv->id)
+                ?? $targetDivisions->first(fn (ProkerDivision $d): bool => mb_strtolower($d->slug) === mb_strtolower($srcDiv->slug)
+                    || mb_strtolower($d->name) === mb_strtolower($srcDiv->name));
+
+            if (! $mappedDiv) {
+                $mappedDiv = ProkerDivision::query()->create([
+                    'proker_id' => $proker->id,
+                    'slug' => $srcDiv->slug.'-p'.$proker->id,
+                    'name' => $srcDiv->name,
+                    'is_bph_proker' => $srcDiv->is_bph_proker,
+                    'is_active' => true,
+                    'sort_order' => $srcDiv->sort_order,
+                ]);
+                $targetDivisions->push($mappedDiv);
+            }
+
+            $dedupeKey = $mappedDiv->id.'|'.mb_strtolower(trim($srcJob->title));
+            if ($existingKeys->has($dedupeKey)) {
+                $skipped++;
+
+                continue;
+            }
+
+            ProkerJobdesk::query()->create([
+                'proker_id' => $proker->id,
+                'proker_division_id' => $mappedDiv->id,
+                'section' => $srcJob->section,
+                'title' => $srcJob->title,
+                'status' => JobdeskStatus::Pending,
+                'deadline_at' => null,
+                'submission_url' => null,
+                'submission_note' => null,
+            ]);
+
+            $existingKeys->put($dedupeKey, true);
+            $copied++;
+        }
+
+        $sourceLabel = $sourceProker->name.($sourceProker->period ? ' ('.$sourceProker->period->name.')' : '');
+
+        return redirect()
+            ->route('dashboard.pengurus.prokers.edit', ['proker' => $proker->id, 'tab' => 'jobdesk'])
+            ->with([
+                'type' => $copied > 0 ? 'success' : 'warning',
+                'message' => $copied > 0
+                    ? "Berhasil menyalin {$copied} jobdesk dari {$sourceLabel}".($skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.')
+                    : "Tidak ada jobdesk baru yang disalin dari {$sourceLabel} ({$skipped} sudah ada).",
+            ]);
     }
 
     /**

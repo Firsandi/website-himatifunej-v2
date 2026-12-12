@@ -1,5 +1,9 @@
 @php
-    $initialTab = in_array(request('tab'), ['info', 'committee', 'jobdesk'], true) ? request('tab') : 'info';
+    $initialTab = in_array(request('tab'), ['info', 'committee', 'jobdesk', 'archive'], true) ? request('tab') : 'info';
+    $coreArchives = ($proker->archives ?? collect())->whereNotNull('slot_key')->keyBy('slot_key');
+    $customArchives = ($proker->archives ?? collect())->whereNull('slot_key')->values();
+    $coreDoneCount = $coreArchives->count();
+    $totalArchivesCount = ($proker->archives ?? collect())->count();
     $totalJobdesks = $proker->jobdesks->count();
     $doneJobdesks = $proker->jobdesks->where('status', \App\Enums\JobdeskStatus::Done)->count();
     $inProgressJobdesks = $proker->jobdesks->where('status', \App\Enums\JobdeskStatus::InProgress)->count();
@@ -47,6 +51,8 @@
         addJobdeskDivisionId: @js($initialDivision !== 'overview' ? $initialDivision : (string) (($manageableDivisions ?? collect())->first()?->id ?? '')),
         addJobdeskSection: '',
         importModalOpen: false,
+        transferModalOpen: false,
+        showAddArchive: false,
         importMode: 'spreadsheet',
         importLoading: false,
         importError: '',
@@ -148,9 +154,21 @@
                         {{ $doneJobdesks }}/{{ $totalJobdesks }}
                     </span>
                 </button>
+                <button type="button" @click="activeTab = 'archive'"
+                    class="inline-flex items-center gap-1.5 h-9 px-4 rounded-full text-xs sm:text-sm whitespace-nowrap transition cursor-pointer"
+                    :class="activeTab === 'archive' ? 'bg-white text-[#102332] font-bold shadow-xs' : 'text-[#5F6368] hover:text-[#102332] font-medium'">
+                    <span>Arsip &amp; Dokumen</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold {{ $coreDoneCount >= 6 ? 'bg-emerald-100 text-emerald-700' : 'bg-[#0B2538]/10 text-[#0B2538]' }}">
+                        {{ $coreDoneCount }}/6
+                    </span>
+                </button>
             </nav>
 
-            <div class="flex flex-wrap items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <a href="{{ route('dashboard.archives.bank.index', ['q' => trim((string) preg_replace('/\s*20\d{2}.*$/', '', $proker->name))]) }}"
+                    class="dash-btn-sm dash-btn-soft">
+                    Referensi Periode Lalu &rarr;
+                </a>
                 <a href="{{ route('dashboard.publications.index', ['proker_id' => $proker->id]) }}"
                     class="dash-btn-sm dash-btn-secondary">
                     Approval Publikasi &rarr;
@@ -479,6 +497,12 @@
                         </div>
                         @if (($manageableDivisions ?? collect())->isNotEmpty())
                             <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                @if (($canManageAllJobdesks ?? false) && ($transferableProkers ?? collect())->isNotEmpty())
+                                    <button type="button" @click="transferModalOpen = true"
+                                        class="dash-btn-sm dash-btn-soft cursor-pointer">
+                                        Salin Periode Lalu
+                                    </button>
+                                @endif
                                 <button type="button" @click="openImportModal(activeDivision)"
                                     class="dash-btn-sm dash-btn-secondary cursor-pointer">
                                     Impor Jobdesk
@@ -838,6 +862,210 @@
             @endforeach
         </div>
 
+        <!-- TAB 4: ARSIP & DOKUMEN PROKER (6 Slot Utama + Arsip Kebutuhan Fleksibel) -->
+        <div x-show="activeTab === 'archive'" x-cloak class="space-y-6">
+            <!-- 6 Slot Arsip Utama -->
+            <div class="dash-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-[#0B2538]">6 Arsip Utama Proker</h2>
+                        <p class="text-xs text-[#5F6368] mt-0.5">Kelengkapan dokumen wajib (Google Docs / Sheets / Drive) agar mudah diakses &amp; jadi referensi periode berikutnya.</p>
+                    </div>
+                    <span class="px-3 py-1 rounded-full text-xs font-extrabold {{ $coreDoneCount >= 6 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-[#FAF5EB] text-[#0B2538] border border-[#DDD4C0]' }} self-start sm:self-auto">
+                        {{ $coreDoneCount }}/6 Terarsip
+                    </span>
+                </div>
+
+                @if ($canManageCoreArchives ?? false)
+                    <form action="{{ route('dashboard.pengurus.prokers.archives.core', $proker) }}" method="POST" class="space-y-4">
+                        @csrf
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                            @foreach (\App\Models\ProkerArchive::CORE_SLOTS as $slotKey => $meta)
+                                @php
+                                    $item = $coreArchives->get($slotKey);
+                                    $platform = $item?->platform();
+                                @endphp
+                                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <label class="text-xs font-bold text-[#0B2538]">{{ $meta['label'] }}</label>
+                                        @if ($platform)
+                                            @if ($platform['embed_url'])
+                                                <button type="button"
+                                                    @click="previewModal = {{ \Illuminate\Support\Js::from(['title' => $meta['label'], 'label' => $platform['label'], 'embed_url' => $platform['embed_url'], 'open_url' => $platform['url'], 'is_image' => false]) }}"
+                                                    class="px-2 py-0.5 rounded-lg border text-[10.5px] font-bold cursor-pointer {{ $platform['badge_class'] }}">
+                                                    {{ $platform['label'] }} (Pratinjau)
+                                                </button>
+                                            @else
+                                                <a href="{{ $platform['url'] }}" target="_blank" rel="noopener noreferrer"
+                                                    class="px-2 py-0.5 rounded-lg border text-[10.5px] font-bold {{ $platform['badge_class'] }}">
+                                                    {{ $platform['label'] }} &nearr;
+                                                </a>
+                                            @endif
+                                        @endif
+                                    </div>
+                                    <input type="url" name="slots[{{ $slotKey }}]" value="{{ old('slots.' . $slotKey, $item?->url) }}"
+                                        placeholder="{{ $meta['hint'] }} (https://...)"
+                                        class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-xs">
+                                </div>
+                            @endforeach
+                        </div>
+                        <div class="flex justify-end">
+                            <button type="submit" class="dash-btn dash-btn-primary cursor-pointer">
+                                Simpan 6 Arsip Utama
+                            </button>
+                        </div>
+                    </form>
+                @else
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        @foreach (\App\Models\ProkerArchive::CORE_SLOTS as $slotKey => $meta)
+                            @php
+                                $item = $coreArchives->get($slotKey);
+                                $platform = $item?->platform();
+                            @endphp
+                            <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 flex items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-xs font-bold text-[#0B2538]">{{ $meta['label'] }}</div>
+                                    <div class="text-[11px] text-[#5F6368]">{{ $item ? 'Tersedia' : 'Belum diarsipkan' }}</div>
+                                </div>
+                                @if ($platform)
+                                    <a href="{{ $platform['url'] }}" target="_blank" rel="noopener noreferrer"
+                                        class="px-2.5 py-1 rounded-xl border text-xs font-bold shrink-0 {{ $platform['badge_class'] }}">
+                                        Buka &nearr;
+                                    </a>
+                                @endif
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+
+            <!-- Arsip Kebutuhan Proker Fleksibel (Skrip MC, Rundown, Surat, ToR, MoU, dll.) -->
+            <div class="dash-card rounded-3xl p-5 sm:p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-[#0B2538]">Arsip Kebutuhan Proker Lainnya</h2>
+                        <p class="text-xs text-[#5F6368] mt-0.5">Simpan seluruh tautan kebutuhan proker: Skrip MC, Rundown, Surat Peminjaman, ToR, MoU, Desain, dll.</p>
+                    </div>
+                    @if ($canManageAnyArchive ?? false)
+                        <button type="button" @click="showAddArchive = !showAddArchive"
+                            class="dash-btn-sm dash-btn-primary cursor-pointer self-start sm:self-auto">
+                            <span x-text="showAddArchive ? 'Tutup Form' : '+ Tambah Dokumen'"></span>
+                        </button>
+                    @endif
+                </div>
+
+                @if ($canManageAnyArchive ?? false)
+                    <form x-show="showAddArchive" x-cloak action="{{ route('dashboard.pengurus.prokers.archives.store', $proker) }}" method="POST"
+                        class="grid grid-cols-1 sm:grid-cols-12 gap-3 rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-4">
+                        @csrf
+                        <div class="sm:col-span-4">
+                            <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">Judul Dokumen *</label>
+                            <input type="text" name="title" required placeholder="Mis. Skrip MC & Rundown Hari-H"
+                                class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-3">
+                            <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">Kategori / Divisi *</label>
+                            <select name="category" required class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                                @foreach (\App\Models\ProkerArchive::CATEGORIES as $cat)
+                                    <option value="{{ $cat }}">{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="sm:col-span-5">
+                            <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">Tautan Dokumen (Docs/Drive/Canva) *</label>
+                            <input type="url" name="url" required placeholder="https://docs.google.com/..."
+                                class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                        </div>
+                        <div class="sm:col-span-9">
+                            <input type="text" name="note" placeholder="Catatan singkat (opsional)"
+                                class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-xs">
+                        </div>
+                        <div class="sm:col-span-3 flex justify-end">
+                            <button type="submit" class="w-full dash-btn-sm dash-btn-primary cursor-pointer">Simpan Arsip</button>
+                        </div>
+                    </form>
+                @endif
+
+                <div class="space-y-2.5">
+                    @forelse ($customArchives as $arc)
+                        @php $arcPlatform = $arc->platform(); @endphp
+                        <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="px-2 py-0.5 rounded-full bg-[#0B2538]/10 text-[#0B2538] text-[10.5px] font-bold">{{ $arc->category }}</span>
+                                    <span class="font-bold text-sm text-[#0B2538]">{{ $arc->title }}</span>
+                                </div>
+                                @if ($arc->note)
+                                    <p class="text-xs text-[#5F6368]">{{ $arc->note }}</p>
+                                @endif
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0">
+                                @if ($arcPlatform && $arcPlatform['embed_url'])
+                                    <button type="button"
+                                        @click="previewModal = {{ \Illuminate\Support\Js::from(['title' => $arc->title, 'label' => $arcPlatform['label'], 'embed_url' => $arcPlatform['embed_url'], 'open_url' => $arcPlatform['url'], 'is_image' => false]) }}"
+                                        class="px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer {{ $arcPlatform['badge_class'] }}">
+                                        {{ $arcPlatform['label'] }} (Pratinjau)
+                                    </button>
+                                @elseif ($arcPlatform)
+                                    <a href="{{ $arcPlatform['url'] }}" target="_blank" rel="noopener noreferrer"
+                                        class="px-3 py-1.5 rounded-xl border text-xs font-bold {{ $arcPlatform['badge_class'] }}">
+                                        {{ $arcPlatform['label'] }} &nearr;
+                                    </a>
+                                @endif
+                                @if (($canManageCoreArchives ?? false) || (int) $arc->created_by === (int) auth()->id())
+                                    <form action="{{ route('dashboard.pengurus.prokers.archives.destroy', [$proker, $arc]) }}" method="POST"
+                                        data-confirm="Hapus dokumen arsip ini?">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-white border border-[#DDD4C0] hover:border-[#8C2518] text-xs font-bold text-[#8C2518] cursor-pointer">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+                    @empty
+                        <p class="text-xs text-[#5F6368] italic py-4 text-center">Belum ada arsip kebutuhan proker tambahan.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal Transfer / Salin Jobdesk dari Proker Periode Lalu -->
+        @if (($canManageAllJobdesks ?? false) && ($transferableProkers ?? collect())->isNotEmpty())
+            <div x-show="transferModalOpen" x-cloak x-transition.opacity
+                class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+                <div @click.away="transferModalOpen = false" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+                    <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#8C2518]">Replikasi Cepat</div>
+                            <h3 class="font-display text-lg font-bold text-[#102332]">Salin Jobdesk dari Periode Lalu</h3>
+                        </div>
+                        <button type="button" @click="transferModalOpen = false" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
+                    </div>
+                    <form action="{{ route('dashboard.pengurus.prokers.jobdesks.transfer', $proker) }}" method="POST" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Pilih Proker Sumber *</label>
+                            <select name="source_proker_id" required class="w-full rounded-xl border border-[#DDD4C0] px-3 py-2.5 text-sm">
+                                @foreach ($transferableProkers as $src)
+                                    <option value="{{ $src->id }}">
+                                        {{ $src->name }} {{ $src->period ? '(' . $src->period->name . ')' : '' }} — {{ $src->jobdesks_count }} jobdesk
+                                    </option>
+                                @endforeach
+                            </select>
+                            <p class="text-[11px] text-[#5F6368] mt-1.5">Seluruh divisi, tahap, dan judul jobdesk akan disalin dengan status bersih (<strong>Pending</strong>, tanpa deadline/link lama, anti-duplikat).</p>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
+                            <button type="button" @click="transferModalOpen = false" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
+                            <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Salin Jobdesk &rarr;</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        @endif
+
         <!-- Modal Impor Jobdesk (2 Mode: Google Sheets/CSV + Tempel Cepat) -->
         @if (($manageableDivisions ?? collect())->isNotEmpty())
             <div x-show="importModalOpen" x-cloak x-transition.opacity
@@ -1072,6 +1300,42 @@
                             placeholder="Contoh: Draft final revisi ke-2 sudah masuk Drive HIMATIF, siap dicek BPH Proker"
                             class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3.5 py-2 text-sm"></textarea>
                     </div>
+
+                    @if (($previousProkers ?? collect())->isNotEmpty())
+                        <div class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#8C2518]">Referensi 1–2 Tahun Terakhir</span>
+                                <a href="{{ route('dashboard.archives.bank.index', ['q' => trim((string) preg_replace('/\s*20\d{2}.*$/', '', $proker->name))]) }}"
+                                    target="_blank" class="text-[11px] font-bold text-[#0B2538] hover:underline">
+                                    Buka Bank Arsip &nearr;
+                                </a>
+                            </div>
+                            <div class="space-y-1.5 max-h-36 overflow-y-auto">
+                                @foreach ($previousProkers as $prev)
+                                    <div class="rounded-xl bg-white border border-[#F2ECE0] p-2.5 space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2 text-xs">
+                                            <span class="font-bold text-[#0B2538]">{{ $prev->name }}</span>
+                                            <span class="px-2 py-0.5 rounded-full bg-[#0B2538]/10 text-[#0B2538] text-[10px] font-bold">{{ $prev->period?->name ?? 'Periode Lalu' }}</span>
+                                        </div>
+                                        <div class="flex flex-wrap gap-1.5">
+                                            @foreach ($prev->archives->take(4) as $prevArc)
+                                                <a href="{{ $prevArc->url }}" target="_blank" rel="noopener noreferrer"
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FAF8F4] border border-[#DDD4C0] text-[10.5px] font-semibold text-[#0B2538] hover:border-[#8C2518]">
+                                                    <span>{{ $prevArc->title }} &nearr;</span>
+                                                </a>
+                                            @endforeach
+                                            @foreach ($prev->jobdesks->take(3) as $prevJob)
+                                                <a href="{{ $prevJob->submission_url }}" target="_blank" rel="noopener noreferrer"
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 border border-blue-200 text-[10.5px] font-semibold text-blue-700 hover:bg-blue-100">
+                                                    <span>{{ \Illuminate\Support\Str::limit($prevJob->title, 28) }} &nearr;</span>
+                                                </a>
+                                            @endforeach
+                                        </div>
+                                    </div>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endif
 
                     <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
                         <button type="button" @click="submitModal = null" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>

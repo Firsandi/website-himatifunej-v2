@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Proker extends Model
 {
@@ -79,6 +80,50 @@ class Proker extends Model
     public function publicationTickets(): HasMany
     {
         return $this->hasMany(PublicationTicket::class);
+    }
+
+    public function archives(): HasMany
+    {
+        return $this->hasMany(ProkerArchive::class)->orderBy('id');
+    }
+
+    /**
+     * Find matching prokers from the last 1-2 previous periods (same base name without trailing year)
+     * to surface previous-year archive & jobdesk references right while submitting tasks.
+     *
+     * @return Collection<int, self>
+     */
+    public function previousPeriodMatches(int $limit = 2): Collection
+    {
+        $baseName = trim((string) preg_replace('/\s*(20\d{2}|19\d{2})(\s*\/\s*20\d{2})?\s*$/', '', $this->name));
+        if ($baseName === '') {
+            return collect();
+        }
+
+        $currentStartYear = $this->period?->startYear();
+
+        return self::query()
+            ->with([
+                'period:id,name,slug',
+                'archives',
+                'jobdesks' => fn ($q) => $q->with('prokerDivision:id,name,slug')
+                    ->whereNotNull('submission_url')
+                    ->where('submission_url', '!=', ''),
+            ])
+            ->where('id', '!=', $this->id)
+            ->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($baseName).'%'])
+            ->get()
+            ->filter(function (self $candidate) use ($currentStartYear): bool {
+                $candYear = $candidate->period?->startYear();
+                if ($currentStartYear !== null && $candYear !== null) {
+                    return $candYear < $currentStartYear;
+                }
+
+                return true;
+            })
+            ->sortByDesc(fn (self $candidate): int => $candidate->period?->startYear() ?? 0)
+            ->take($limit)
+            ->values();
     }
 
     public function forms(): HasMany

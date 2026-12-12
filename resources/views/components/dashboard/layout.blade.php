@@ -394,6 +394,16 @@
                         </a>
                     @endif
 
+                    <a href="{{ route('dashboard.archives.bank.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.archives.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.archives.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Bank Arsip Proker</span>
+                    </a>
+
                     <a href="{{ route('dashboard.account.show') }}"
                         class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.account.*')) }}">
                         <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.account.*')) }}">
@@ -765,6 +775,9 @@
                             Master Proker
                         </a>
                     @endif
+                    <a href="{{ route('dashboard.archives.bank.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                        Bank Arsip Proker
+                    </a>
                     <a href="{{ route('dashboard.account.show') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                         Akun Saya
                     </a>

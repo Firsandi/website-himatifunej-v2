@@ -73,6 +73,7 @@ class ProkerController extends Controller
                 ->orderBy('status')
                 ->orderBy('level'),
             'jobdesks' => fn ($q) => $q->with(['prokerDivision', 'submitter:id,name'])->orderBy('deadline_at')->orderBy('id'),
+            'archives.creator:id,name',
         ]);
 
         $prokerDivisions = ProkerDivision::query()
@@ -84,7 +85,9 @@ class ProkerController extends Controller
 
         $myMembership = $user->officialProkerMembership($proker);
         $canEditProker = Gate::allows('update', $proker);
-        $canManageAllJobdesks = $user->isAdmin() || $user->isBphUmum() || $user->isBphProker($proker);
+        $canManageAllJobdesks = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isBphProker($proker);
+        $canManageCoreArchives = $canManageAllJobdesks;
+        $canManageAnyArchive = $canManageCoreArchives || $user->isCoInProker($proker);
 
         $period = $proker->period ?? Period::query()->where('is_active', true)->first();
         $eligibleUsers = $canAssignCommittee
@@ -98,6 +101,17 @@ class ProkerController extends Controller
             ->values();
 
         $activeRegistrationForm = $proker->activeRegistrationForm();
+        $previousProkers = $proker->previousPeriodMatches(2);
+        $transferableProkers = $canManageAllJobdesks
+            ? Proker::query()
+                ->with('period:id,name,slug')
+                ->withCount('jobdesks')
+                ->where('id', '!=', $proker->id)
+                ->has('jobdesks')
+                ->orderByDesc('period_id')
+                ->orderBy('name')
+                ->get(['id', 'period_id', 'name'])
+            : collect();
 
         return view('dashboard.pengurus.prokers.edit', compact(
             'proker',
@@ -106,12 +120,16 @@ class ProkerController extends Controller
             'myMembership',
             'canEditProker',
             'canManageAllJobdesks',
+            'canManageCoreArchives',
+            'canManageAnyArchive',
             'canAssignCommittee',
             'eligibleUsers',
             'latestCohorts',
             'secondYearCohort',
             'manageableDivisions',
             'activeRegistrationForm',
+            'previousProkers',
+            'transferableProkers',
         ));
     }
 
