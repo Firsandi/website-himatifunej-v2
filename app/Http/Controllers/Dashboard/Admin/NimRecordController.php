@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 use App\Enums\StudentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\NimRecord;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -124,7 +125,7 @@ class NimRecordController extends Controller
         ]);
     }
 
-    public function updateStatus(Request $request, NimRecord $nimRecord): RedirectResponse
+    public function updateStatus(Request $request, NimRecord $nimRecord): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'status' => ['required', Rule::enum(StudentStatus::class)],
@@ -134,9 +135,20 @@ class NimRecordController extends Controller
             'status' => $validated['status'],
         ]);
 
+        $message = "Status {$nimRecord->name} ({$nimRecord->nim}) diubah menjadi {$validated['status']}.";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'id' => $nimRecord->id,
+                'status' => $validated['status'],
+                'message' => $message,
+            ]);
+        }
+
         return back()->with([
             'type' => 'success',
-            'message' => "Status {$nimRecord->name} ({$nimRecord->nim}) diubah menjadi {$validated['status']}.",
+            'message' => $message,
         ]);
     }
 

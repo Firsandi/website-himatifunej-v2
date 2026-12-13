@@ -93,13 +93,30 @@ class NimCheckerAndPaginationTest extends TestCase
             'status' => StudentStatus::Aktif,
         ]);
 
-        // Filter by angkatan
+        // Filter by angkatan + PDDikti quick link rendered
         $this->actingAs($this->pemtek)
             ->get(route('dashboard.admin.nim-records.index', ['angkatan' => '2021', 'per_page' => 50]))
             ->assertOk()
             ->assertSee('Andi 2021')
             ->assertSee('Budi 2021')
+            ->assertSee('https://pddikti.kemdiktisaintek.go.id/search/212410102001')
             ->assertDontSee('Citra 2024');
+
+        // AJAX single status update without page reload
+        $this->actingAs($this->pemtek)
+            ->patchJson(route('dashboard.admin.nim-records.update-status', $r3), [
+                'status' => StudentStatus::Cuti->value,
+            ])
+            ->assertOk()
+            ->assertJson([
+                'ok' => true,
+                'id' => $r3->id,
+                'status' => StudentStatus::Cuti->value,
+            ]);
+        $this->assertSame(StudentStatus::Cuti, $r3->fresh()->status);
+
+        // Reset r3 back to Aktif for bulk test assertion below
+        $r3->refresh()->update(['status' => StudentStatus::Aktif]);
 
         // Bulk status update -> Lulus
         $this->actingAs($this->pemtek)

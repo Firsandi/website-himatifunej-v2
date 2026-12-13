@@ -12,6 +12,35 @@
         x-data="{
             pageIds: @js($pageRecordIds),
             selected: [],
+            rowStates: {},
+            statusClasses(status) {
+                if (status === 'Aktif') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                if (status === 'Cuti') return 'bg-amber-50 text-amber-800 border-amber-200';
+                if (status === 'Lulus') return 'bg-[#E6DEC8] text-[#102332] border-[#DDD4C0]';
+                return 'bg-[#F2ECE0] text-[#5F6368] border-[#DDD4C0]';
+            },
+            async updateRowStatus(id, url, status, selectEl) {
+                this.rowStates[id] = 'saving';
+                try {
+                    const res = await fetch(url, {
+                        method: 'PATCH',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                        },
+                        body: JSON.stringify({ status })
+                    });
+                    if (!res.ok) throw new Error('Gagal');
+                    selectEl.className = 'rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition ' + this.statusClasses(status);
+                    this.rowStates[id] = 'saved';
+                    setTimeout(() => {
+                        if (this.rowStates[id] === 'saved') this.rowStates[id] = '';
+                    }, 1800);
+                } catch (e) {
+                    this.rowStates[id] = 'error';
+                }
+            },
             get allSelected() {
                 return this.pageIds.length > 0 && this.pageIds.every(id => this.selected.includes(id));
             },
@@ -176,10 +205,10 @@
                                 <td class="dash-td font-semibold text-[#102332]">{{ $record->name }}</td>
                                 <td class="dash-td text-[#5F6368]">{{ $record->angkatan }}</td>
                                 <td class="dash-td">
-                                    <form method="POST" action="{{ route('dashboard.admin.nim-records.update-status', $record) }}">
-                                        @csrf
-                                        @method('PATCH')
-                                        <select name="status" onchange="this.form.submit()" aria-label="Ubah status {{ $record->name }}"
+                                    <div class="inline-flex items-center gap-2">
+                                        <select name="status"
+                                            @change="updateRowStatus({{ $record->id }}, '{{ route('dashboard.admin.nim-records.update-status', $record) }}', $event.target.value, $event.target)"
+                                            aria-label="Ubah status {{ $record->name }}"
                                             class="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition {{ $statusSelectClass }}">
                                             @foreach ($statuses as $st)
                                                 <option value="{{ $st->value }}" @selected($record->status?->value === $st->value) class="bg-white text-[#102332]">
@@ -187,15 +216,26 @@
                                                 </option>
                                             @endforeach
                                         </select>
-                                    </form>
+                                        <span x-show="rowStates[{{ $record->id }}] === 'saving'" x-cloak class="text-[11px] text-[#5F6368]">...</span>
+                                        <span x-show="rowStates[{{ $record->id }}] === 'saved'" x-cloak class="text-[11px] font-bold text-emerald-700">✓</span>
+                                        <span x-show="rowStates[{{ $record->id }}] === 'error'" x-cloak class="text-[11px] font-bold text-red-600">Gagal</span>
+                                    </div>
                                 </td>
-                                <td class="dash-td text-right">
-                                    <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
-                                        data-confirm="Hapus data NIM ini?">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                                    </form>
+                                <td class="dash-td text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        <a href="https://pddikti.kemdiktisaintek.go.id/search/{{ urlencode($record->nim) }}"
+                                            target="_blank" rel="noopener noreferrer"
+                                            title="Cek NIM {{ $record->nim }} di PDDikti"
+                                            class="dash-btn-sm dash-btn-soft !px-2.5">
+                                            PDDikti ↗
+                                        </a>
+                                        <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
+                                            data-confirm="Hapus data NIM ini?" class="inline">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
