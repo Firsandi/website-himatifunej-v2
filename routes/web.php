@@ -105,6 +105,8 @@ Route::middleware(['auth', 'can:manage-system'])
         Route::get('nim-records', [AdminNimRecordController::class, 'index'])->name('nim-records.index');
         Route::post('nim-records', [AdminNimRecordController::class, 'store'])->name('nim-records.store');
         Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
+        Route::patch('nim-records/bulk-status', [AdminNimRecordController::class, 'bulkUpdateStatus'])->name('nim-records.bulk-status');
+        Route::delete('nim-records/bulk-destroy', [AdminNimRecordController::class, 'bulkDestroy'])->name('nim-records.bulk-destroy');
         Route::patch('nim-records/{nimRecord}/status', [AdminNimRecordController::class, 'updateStatus'])->name('nim-records.update-status');
         Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
     });

@@ -15,7 +15,12 @@ class NimRecordController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
-        $statusFilter = $request->query('status');
+        $statusFilter = (string) $request->query('status', '');
+        $angkatanFilter = trim((string) $request->query('angkatan', ''));
+        $perPage = (int) $request->query('per_page', 25);
+        if (! in_array($perPage, [25, 50, 100], true)) {
+            $perPage = 25;
+        }
 
         $records = NimRecord::query()
             ->when($search !== '', fn ($q) => $q->where(function ($sub) use ($search): void {
@@ -23,14 +28,29 @@ class NimRecordController extends Controller
                     ->orWhere('name', 'like', "%{$search}%")
                     ->orWhere('angkatan', 'like', "%{$search}%");
             }))
-            ->when($statusFilter !== null && $statusFilter !== '', fn ($q) => $q->where('status', $statusFilter))
+            ->when($statusFilter !== '', fn ($q) => $q->where('status', $statusFilter))
+            ->when($angkatanFilter !== '', fn ($q) => $q->where('angkatan', $angkatanFilter))
             ->orderBy('nim')
-            ->paginate(25)
+            ->paginate($perPage)
             ->withQueryString();
 
         $statuses = StudentStatus::cases();
+        $angkatans = NimRecord::query()
+            ->whereNotNull('angkatan')
+            ->where('angkatan', '!=', '')
+            ->distinct()
+            ->orderByDesc('angkatan')
+            ->pluck('angkatan');
 
-        return view('dashboard.admin.nim-records.index', compact('records', 'statuses', 'search', 'statusFilter'));
+        return view('dashboard.admin.nim-records.index', compact(
+            'records',
+            'statuses',
+            'angkatans',
+            'search',
+            'statusFilter',
+            'angkatanFilter',
+            'perPage'
+        ));
     }
 
     public function store(Request $request): RedirectResponse
@@ -120,11 +140,54 @@ class NimRecordController extends Controller
         ]);
     }
 
+    public function bulkUpdateStatus(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:nim_records,id'],
+            'status' => ['required', Rule::enum(StudentStatus::class)],
+        ], [
+            'ids.required' => 'Pilih minimal 1 data NIM terlebih dahulu.',
+            'ids.min' => 'Pilih minimal 1 data NIM terlebih dahulu.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $updated = NimRecord::query()
+            ->whereIn('id', $ids)
+            ->update(['status' => $validated['status']]);
+
+        return back()->with([
+            'type' => 'success',
+            'message' => "{$updated} data NIM berhasil diubah statusnya menjadi {$validated['status']}.",
+        ]);
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'exists:nim_records,id'],
+        ], [
+            'ids.required' => 'Pilih minimal 1 data NIM terlebih dahulu.',
+            'ids.min' => 'Pilih minimal 1 data NIM terlebih dahulu.',
+        ]);
+
+        $ids = array_values(array_unique(array_map('intval', $validated['ids'])));
+        $deleted = NimRecord::query()
+            ->whereIn('id', $ids)
+            ->delete();
+
+        return back()->with([
+            'type' => 'success',
+            'message' => "{$deleted} data NIM berhasil dihapus.",
+        ]);
+    }
+
     public function destroy(NimRecord $nimRecord): RedirectResponse
     {
         $nimRecord->delete();
 
-        return redirect()->route('dashboard.admin.nim-records.index')->with([
+        return back()->with([
             'type' => 'success',
             'message' => 'Data NIM berhasil dihapus.',
         ]);
