@@ -78,7 +78,7 @@
                         @else
                             Terjadwal H-1 Jam
                         @endif
-                        &bull; PIN <span class="font-mono font-bold text-[#0B2538]">{{ $election->kiosk_pin ?? '1234' }}</span>
+                        | PIN <span class="font-mono font-bold text-[#0B2538]">{{ $election->kiosk_pin ?? '1234' }}</span>
                     </div>
                 </div>
             </div>

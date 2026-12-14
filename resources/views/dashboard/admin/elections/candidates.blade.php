@@ -1,4 +1,4 @@
-<x-dashboard.layout :title="'Kandidat Pemilu '.$election->year" :header="'Kandidat · Pemilu HIMATIF '.$election->year">
+<x-dashboard.layout :title="'Kandidat Pemilu '.$election->year" :header="'Kandidat Pemilu HIMATIF '.$election->year">
     <div x-data="{ addModalOpen: {{ $errors->any() ? 'true' : 'false' }}, editCandidate: null }" class="space-y-7">
         <x-dashboard.election-tabs :election="$election" active="candidates">
             <x-slot:actions>

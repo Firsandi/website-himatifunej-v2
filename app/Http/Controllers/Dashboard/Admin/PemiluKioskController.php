@@ -68,6 +68,14 @@ class PemiluKioskController extends Controller
 
         $phase = $election ? $this->electionService->getPhase($election) : 'notstarted';
 
+        if ($phase !== 'voting' && $kiosk->active_voter_id !== null) {
+            $kiosk->update([
+                'active_voter_id' => null,
+                'unlocked_at' => null,
+                'expires_at' => null,
+            ]);
+        }
+
         if ($phase === 'voting' && $kiosk->hasActiveSession()) {
             $voter = $kiosk->activeVoter;
             if ($voter && ! $voter->has_voted) {

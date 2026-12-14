@@ -1,4 +1,4 @@
-<x-dashboard.layout :title="'Operator TPS · Pemilu '.$election->year" :header="'Operator TPS & Bilik Suara · Pemilu '.$election->year">
+<x-dashboard.layout :title="'Operator TPS - Pemilu '.$election->year" :header="'Operator TPS & Bilik Suara - Pemilu '.$election->year">
     <div x-data="tpsOperator({
         electionId: {{ $election->id }},
         statusUrl: '{{ route('dashboard.admin.elections.tps.status', $election) }}',
@@ -26,18 +26,20 @@
         <x-dashboard.election-tabs :election="$election" active="tps">
             <x-slot:actions>
                 <span class="inline-flex items-center gap-2 h-10 px-4 rounded-full text-xs font-semibold"
-                    :class="phase === 'voting' ? 'bg-emerald-50 text-emerald-700' : 'bg-[#FFF1CC] text-[#6B4200]'">
-                    <span class="w-2 h-2 rounded-full" :class="phase === 'voting' ? 'bg-emerald-500' : 'bg-[#D99100]'"></span>
-                    <span x-text="phase === 'voting' ? 'Voting Sedang Berlangsung' : 'Jadwal Voting Belum Aktif (' + phase + ')'"></span>
+                    :class="phase === 'voting' ? 'bg-emerald-50 text-emerald-700' : (phase === 'ended' ? 'bg-red-50 text-red-700' : 'bg-[#FFF1CC] text-[#6B4200]')">
+                    <span class="w-2 h-2 rounded-full" :class="phase === 'voting' ? 'bg-emerald-500' : (phase === 'ended' ? 'bg-red-500' : 'bg-[#D99100]')"></span>
+                    <span x-text="phase === 'voting' ? 'Voting Sedang Berlangsung' : (phase === 'ended' ? 'Masa Voting Telah Berakhir' : 'Jadwal Voting Belum Aktif')"></span>
                 </span>
-                <a href="{{ route('dashboard.admin.elections.kiosk.index', ['election_id' => $election->id]) }}"
-                    target="_blank" rel="noopener noreferrer"
-                    class="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-[#0B2538] hover:bg-[#132f4f] text-white text-xs font-semibold transition">
-                    <span>Buka Halaman Desktop Kiosk</span>
-                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10v10M7 17 17 7" />
-                    </svg>
-                </a>
+                <template x-if="phase === 'voting'">
+                    <a href="{{ route('dashboard.admin.elections.kiosk.index', ['election_id' => $election->id]) }}"
+                        target="_blank" rel="noopener noreferrer"
+                        class="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-[#0B2538] hover:bg-[#132f4f] text-white text-xs font-semibold transition">
+                        <span>Buka Halaman Desktop Kiosk</span>
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10v10M7 17 17 7" />
+                        </svg>
+                    </a>
+                </template>
             </x-slot:actions>
         </x-dashboard.election-tabs>
 
@@ -68,8 +70,9 @@
                 <div class="space-y-1">
                     <div class="text-4xl font-extrabold tracking-tight leading-none" x-text="stats.voted"></div>
                     <div class="text-sm font-semibold">Suara Masuk</div>
-                    <div class="text-xs text-[#AEBBCB]">
-                        Online: <strong x-text="stats.voted_online"></strong> &bull; TPS Kiosk: <strong x-text="stats.voted_kiosk"></strong>
+                    <div class="text-xs text-[#AEBBCB] flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                        <span>Online: <strong x-text="stats.voted_online"></strong></span>
+                        <span>TPS Kiosk: <strong x-text="stats.voted_kiosk"></strong></span>
                     </div>
                 </div>
             </div>
@@ -137,17 +140,25 @@
                         </div>
                     </div>
 
-                    <div class="space-y-3">
+                    <div x-show="phase !== 'voting'" x-cloak
+                        class="rounded-2xl border p-4 text-sm font-semibold"
+                        :class="phase === 'ended' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-amber-50 border-amber-200 text-amber-900'">
+                        <span x-text="phase === 'ended'
+                            ? 'Masa pemungutan suara telah berakhir. Cek NIM, pembukaan bilik TPS, dan QR Fast-Lane otomatis dinonaktifkan.'
+                            : 'Pemungutan suara belum dimulai. Fitur TPS & bilik suara baru dapat digunakan saat jadwal voting berlangsung.'"></span>
+                    </div>
+
+                    <div class="space-y-3" :class="phase !== 'voting' ? 'opacity-50 pointer-events-none select-none' : ''">
                         <form @submit.prevent="lookupVoter()"
                             class="flex items-center gap-2 p-2 pl-5 rounded-[22px] bg-[#F2ECE0] border-[1.5px] border-[#DDD4C0] focus-within:border-[#0B2538] focus-within:ring-4 focus-within:ring-[#0B2538]/10 transition">
                             <svg class="w-5 h-5 text-[#5F6368] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                                 <circle cx="11" cy="11" r="8" />
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-4.3-4.3" />
                             </svg>
-                            <input type="text" x-model="searchNim" x-ref="nimInput" autofocus
+                            <input type="text" x-model="searchNim" x-ref="nimInput" :disabled="phase !== 'voting'" autofocus
                                 placeholder="Masukkan 12 digit NIM"
                                 class="flex-1 min-w-0 h-12 bg-transparent border-0 text-lg sm:text-xl font-mono tracking-wider text-[#0B2538] focus:outline-none">
-                            <button type="submit" :disabled="lookingUp"
+                            <button type="submit" :disabled="lookingUp || phase !== 'voting'"
                                 class="h-12 px-6 rounded-[16px] bg-[#8C2518] hover:bg-[#821528] disabled:opacity-60 text-white text-sm font-bold cursor-pointer transition shrink-0">
                                 <span x-show="!lookingUp">Cek NIM</span>
                                 <span x-show="lookingUp" x-cloak>Mencari...</span>
@@ -201,9 +212,9 @@
                                 <div>
                                     <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Identitas Mahasiswa</div>
                                     <div class="text-lg font-extrabold text-[#0B2538] mt-0.5" x-text="lookupResult.student?.name"></div>
-                                    <div class="text-xs font-mono font-bold text-[#5F6368] mt-0.5">
-                                        NIM: <span x-text="lookupResult.student?.nim"></span>
-                                        &bull; Angkatan <span x-text="lookupResult.student?.angkatan"></span>
+                                    <div class="flex flex-wrap items-center gap-2 text-xs font-mono font-bold text-[#5F6368] mt-1">
+                                        <span class="px-2 py-0.5 rounded-md bg-white border border-[#E6E9EE] text-[#0B2538]" x-text="'NIM ' + (lookupResult.student?.nim || '-')"></span>
+                                        <span class="px-2 py-0.5 rounded-md bg-white border border-[#E6E9EE]" x-text="'Angkatan ' + (lookupResult.student?.angkatan || '-')"></span>
                                     </div>
                                 </div>
 
@@ -224,7 +235,7 @@
                             <!-- Case 1: Already Voted -->
                             <template x-if="lookupResult.voter?.has_voted">
                                 <div class="rounded-2xl bg-red-600 text-white p-4 text-center space-y-1">
-                                    <div class="text-sm font-extrabold tracking-wide">DITOLAK · SUDAH MEMILIH</div>
+                                    <div class="text-sm font-extrabold tracking-wide">DITOLAK - SUDAH MEMILIH</div>
                                     <div class="text-xs opacity-95">
                                         NIM ini sudah menggunakan hak pilihnya pada
                                         <strong x-text="lookupResult.voter.voted_at"></strong>
@@ -270,7 +281,7 @@
                                     </div>
 
                                     <!-- Fast-Lane QR Fallback when registered -->
-                                    <template x-if="lookupResult.voter?.fast_lane_url">
+                                    <template x-if="lookupResult.voter?.fast_lane_url && phase === 'voting'">
                                         <div class="pt-3 border-t border-[#E3E7ED] flex flex-wrap items-center justify-between gap-3">
                                             <div>
                                                 <div class="text-xs font-bold text-[#0B2538]">2B. Jalur Cepat HP (Saat Antrian Penuh)</div>
@@ -336,13 +347,15 @@
                                                 class="h-8 px-3 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-bold cursor-pointer">
                                                 Kunci Paksa
                                             </button>
-                                            <a :href="kioskBaseUrl + '&kiosk=' + kiosk.id" target="_blank" rel="noopener noreferrer"
-                                                class="inline-flex items-center gap-1 h-8 px-3.5 rounded-full bg-white border-[1.5px] border-[#DDD4C0] hover:border-[#0B2538] text-xs font-semibold text-[#0B2538]">
-                                                <span>Buka Layar</span>
-                                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10v10M7 17 17 7" />
-                                                </svg>
-                                            </a>
+                                            <template x-if="phase === 'voting'">
+                                                <a :href="kioskBaseUrl + '&kiosk=' + kiosk.id" target="_blank" rel="noopener noreferrer"
+                                                    class="inline-flex items-center gap-1 h-8 px-3.5 rounded-full bg-white border-[1.5px] border-[#DDD4C0] hover:border-[#0B2538] text-xs font-semibold text-[#0B2538]">
+                                                    <span>Buka Layar</span>
+                                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h10v10M7 17 17 7" />
+                                                    </svg>
+                                                </a>
+                                            </template>
                                             <form x-show="kiosks.length > 1 && !kiosk.has_active_session" x-cloak
                                                 :action="lockBaseUrl + '/' + kiosk.id" method="POST"
                                                 data-confirm="Hapus bilik ini?">
@@ -393,11 +406,11 @@
                     <h4 class="font-display text-xl font-bold text-[#102332]" x-text="lookupResult?.student?.name"></h4>
                     <p class="text-xs font-mono font-semibold text-[#5F6368] mt-0.5" x-text="'NIM: ' + (lookupResult?.voter?.nim || '')"></p>
                 </div>
-                <div class="flex justify-center p-4 bg-[#FAF5EB] rounded-2xl border border-[#DDD4C0]/70">
-                    <canvas x-ref="qrCanvas" class="rounded-lg"></canvas>
-                    <div x-show="qrFallbackText" x-cloak class="text-xs text-[#5F6368] space-y-2">
-                        <p class="font-bold">QR library offline · gunakan token langsung:</p>
-                        <div class="text-xl font-mono font-black text-[#8C2518]" x-text="lookupResult?.voter?.token"></div>
+                <div class="flex flex-col items-center justify-center p-4 bg-[#FAF5EB] rounded-2xl border border-[#DDD4C0]/70 min-h-[240px]">
+                    <canvas x-ref="qrCanvas" x-show="!qrFallbackText" class="rounded-lg max-w-full"></canvas>
+                    <div x-show="qrFallbackText" x-cloak class="text-xs text-[#5F6368] space-y-2 text-center px-2">
+                        <p class="font-bold">QR tidak dapat dirender, gunakan token langsung:</p>
+                        <div class="text-2xl font-mono font-black tracking-widest text-[#8C2518]" x-text="lookupResult?.voter?.token"></div>
                     </div>
                 </div>
                 <p class="text-xs text-[#5F6368] leading-relaxed">
@@ -416,7 +429,6 @@
     </div>
 
     @push('scripts')
-        <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
         <script>
             function tpsOperator(config) {
                 return {

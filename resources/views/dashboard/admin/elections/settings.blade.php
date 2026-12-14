@@ -1,4 +1,4 @@
-<x-dashboard.layout :title="'Pengaturan Vote Pemilu '.$election->year" :header="'Pengaturan Vote · Pemilu HIMATIF '.$election->year">
+<x-dashboard.layout :title="'Pengaturan Vote Pemilu '.$election->year" :header="'Pengaturan Vote Pemilu HIMATIF '.$election->year">
     <div class="space-y-7">
         <x-dashboard.election-tabs :election="$election" active="settings" />
 

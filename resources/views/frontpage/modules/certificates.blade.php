@@ -59,9 +59,9 @@
                                 <h3 class="text-base font-extrabold text-[#002F49]">{{ $cert->title }}</h3>
                                 <p class="text-xs text-slate-600">
                                     <strong>{{ $cert->recipient_name }}</strong>
-                                    @if ($cert->nim) &middot; <span class="font-mono">{{ $cert->nim }}</span> @endif
-                                    @if ($cert->institution) &middot; <span>{{ $cert->institution }}</span> @endif
-                                    @if ($cert->issued_at) &middot; {{ $cert->issued_at->format('d M Y') }} @endif
+                                    @if ($cert->nim) <span class="px-2 py-0.5 rounded-md bg-slate-100 font-mono text-slate-700">NIM {{ $cert->nim }}</span> @endif
+                                    @if ($cert->institution) <span class="text-slate-500">{{ $cert->institution }}</span> @endif
+                                    @if ($cert->issued_at) <span class="text-slate-500">{{ $cert->issued_at->format('d M Y') }}</span> @endif
                                 </p>
                             </div>
 

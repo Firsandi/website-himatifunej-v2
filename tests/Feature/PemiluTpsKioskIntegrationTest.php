@@ -291,4 +291,45 @@ class PemiluTpsKioskIntegrationTest extends TestCase
             ->get(route('dashboard.admin.elections.kiosk.index'))
             ->assertForbidden();
     }
+
+    public function test_tps_lookup_unlock_and_kiosk_are_locked_when_voting_has_ended(): void
+    {
+        $admin = $this->createAdmin();
+        $election = $this->createActiveElection([
+            'voting_start_at' => now()->subHours(5),
+            'voting_end_at' => now()->subHour(),
+        ]);
+
+        NimRecord::query()->create([
+            'nim' => '242410102099',
+            'name' => 'Pemilih Telat',
+            'angkatan' => '2024',
+            'status' => StudentStatus::Aktif,
+        ]);
+
+        $kiosk = $election->kiosks()->create([
+            'name' => 'Bilik 1',
+            'code' => 'BILIK-1',
+            'pairing_pin' => '9999',
+            'is_enabled' => true,
+        ]);
+
+        $this->actingAs($admin);
+
+        // Lookup must be blocked when voting ended
+        $this->getJson(route('dashboard.admin.elections.tps.lookup', ['election' => $election, 'nim' => '242410102099']))
+            ->assertStatus(422)
+            ->assertJsonPath('ok', false);
+
+        // Unlock must be blocked when voting ended
+        $this->postJson(route('dashboard.admin.elections.tps.unlock', $election), [
+            'kiosk_id' => $kiosk->id,
+            'nim' => '242410102099',
+        ])->assertStatus(422)->assertJsonPath('ok', false);
+
+        // Kiosk page must render closed state with frontpage theme
+        $this->get(route('dashboard.admin.elections.kiosk.index', ['election_id' => $election->id]))
+            ->assertOk()
+            ->assertSee('Masa Pemungutan Suara Telah Berakhir');
+    }
 }

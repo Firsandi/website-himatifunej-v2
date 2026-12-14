@@ -74,6 +74,16 @@ class TpsOperatorController extends Controller
 
     public function lookupVoter(Request $request, Election $election): JsonResponse
     {
+        $phase = $this->electionService->getPhase($election);
+        if ($phase !== 'voting') {
+            return response()->json([
+                'ok' => false,
+                'message' => $phase === 'ended'
+                    ? 'Masa pemungutan suara telah berakhir. Fitur TPS & pengecekan NIM sudah ditutup.'
+                    : 'Pemungutan suara belum dibuka. Fitur TPS hanya aktif saat jadwal voting berlangsung.',
+            ], 422);
+        }
+
         $nim = trim((string) $request->query('nim', ''));
         if ($nim === '') {
             return response()->json([
@@ -149,10 +159,13 @@ class TpsOperatorController extends Controller
 
     public function unlockKiosk(Request $request, Election $election): JsonResponse
     {
-        if ($this->electionService->getPhase($election) !== 'voting') {
+        $phase = $this->electionService->getPhase($election);
+        if ($phase !== 'voting') {
             return response()->json([
                 'ok' => false,
-                'message' => 'Bilik hanya dapat dibuka saat jadwal pemungutan suara sedang berlangsung.',
+                'message' => $phase === 'ended'
+                    ? 'Masa pemungutan suara telah berakhir. Bilik TPS sudah ditutup.'
+                    : 'Bilik hanya dapat dibuka saat jadwal pemungutan suara sedang berlangsung.',
             ], 422);
         }
 

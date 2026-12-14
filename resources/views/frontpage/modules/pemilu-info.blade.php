@@ -11,7 +11,7 @@
                     <h2 class="font-extrabold text-3xl md:text-5xl text-[#013049] mb-6">Periode Voting Belum Dimulai</h2>
                     @if ($election?->voting_start_at)
                         <div class="inline-block rounded-full bg-[#013049]/10 text-[#013049] px-5 py-2 text-sm font-bold mb-4">
-                            Voting dibuka: {{ $election->voting_start_at->copy()->locale('id')->translatedFormat('l, d F Y • H.i') }} WIB
+                            Voting dibuka: {{ $election->voting_start_at->copy()->locale('id')->translatedFormat('l, d F Y, \p\u\k\u\l H.i') }} WIB
                         </div>
                     @endif
                     <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"
@@ -54,7 +54,7 @@
                             <div class="text-xs uppercase tracking-widest text-[#FEF9F1]/75 font-bold">Pengumuman Pemenang Dalam</div>
                             <div class="text-4xl font-extrabold font-mono mt-2 tracking-wider" x-text="display"></div>
                             <div class="text-xs text-[#FEF9F1]/80 mt-2">
-                                {{ $announcementStart->copy()->locale('id')->translatedFormat('l, d F Y • H.i') }} WIB
+                                {{ $announcementStart->copy()->locale('id')->translatedFormat('l, d F Y, \p\u\k\u\l H.i') }} WIB
                             </div>
                         </div>
                     @elseif ($announcementState === 'active')
@@ -130,7 +130,7 @@
                     <h2 class="font-extrabold text-3xl md:text-5xl text-[#013049] mb-6">Periode Pemilu Belum Dimulai</h2>
                     @if ($election?->campaign_start_at)
                         <div class="inline-block rounded-full bg-[#013049]/10 text-[#013049] px-5 py-2 text-sm font-bold mb-4">
-                            Kampanye dimulai: {{ $election->campaign_start_at->copy()->locale('id')->translatedFormat('l, d F Y • H.i') }} WIB
+                            Kampanye dimulai: {{ $election->campaign_start_at->copy()->locale('id')->translatedFormat('l, d F Y, \p\u\k\u\l H.i') }} WIB
                         </div>
                     @endif
                     <img loading="lazy" decoding="async" src="{{ asset('img/illustration/vote-info.svg') }}" alt="Info Pemilu"

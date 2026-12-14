@@ -1,4 +1,4 @@
-<x-dashboard.layout :title="'Pemilih (DPT) & Token Pemilu '.$election->year" :header="'Pemilih (DPT) & Token · Pemilu '.$election->year">
+<x-dashboard.layout :title="'Pemilih (DPT) & Token Pemilu '.$election->year" :header="'Pemilih (DPT) & Token Pemilu '.$election->year">
     <div x-data="{
         copiedId: null,
         selectedIds: [],

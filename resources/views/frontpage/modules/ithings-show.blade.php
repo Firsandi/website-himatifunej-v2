@@ -10,7 +10,7 @@
             <div class="product-meta">
                 <span class="product-category">{{ $product->category?->name ?? 'Umum' }}</span>
                 @if ($product->size)
-                    <span class="product-size-meta">• {{ $product->size }}</span>
+                    <span class="product-size-meta">Ukuran {{ $product->size }}</span>
                 @endif
             </div>
         </div>
