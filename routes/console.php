@@ -5,6 +5,7 @@ use App\Models\Period;
 use App\Models\PublicationTicket;
 use App\Models\User;
 use App\Services\NotificationService;
+use App\Services\WebPushService;
 use Database\Seeders\QaDummyAccountsSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -96,6 +97,15 @@ Artisan::command('notifications:send-reminders {--force : Abaikan jam tenang 22.
     $total = $remindedCount + $meetingCount + $jobdeskCount + $plottingCount;
     $this->info("Reminder terpadu selesai: {$total} notifikasi terkirim (Publikasi: {$remindedCount}, Rapat: {$meetingCount}, Jobdesk: {$jobdeskCount}, Plotting: {$plottingCount}).");
 })->purpose('Kirim semua reminder otomatis (Publikasi 6/24/48 jam, Rapat H-1 & 1 jam, Deadline Jobdesk, Penutupan Plotting)');
+
+Artisan::command('webpush:vapid', function (WebPushService $webPush) {
+    $pair = $webPush->generateVapidKeyPair();
+    $this->info('Salin nilai berikut ke .env jika ingin mengunci VAPID keys secara manual:');
+    $this->line('VAPID_PUBLIC_KEY='.$pair['public_key']);
+    $this->line('VAPID_PRIVATE_KEY='.$pair['private_key']);
+    $this->line('VAPID_SUBJECT=mailto:himatif@himatifunej.my.id');
+    $this->info('Catatan: Tanpa mengisi .env, sistem tetap otomatis membuat & menyimpan VAPID keys terenkripsi di database.');
+})->purpose('Generate pasangan VAPID keys untuk Web Push PWA');
 
 Schedule::command('elections:dispatch-online-tokens')
     ->everyMinute()

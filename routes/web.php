@@ -321,6 +321,11 @@ Route::middleware(['auth'])
         Route::get('notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
         Route::post('notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+        Route::post('notifikasi/push/subscribe', [NotificationController::class, 'subscribePush'])->name('notifications.push.subscribe');
+        Route::delete('notifikasi/push/unsubscribe', [NotificationController::class, 'unsubscribePush'])->name('notifications.push.unsubscribe');
+        Route::post('notifikasi/push/test', [NotificationController::class, 'testPush'])
+            ->middleware('throttle:5,1')
+            ->name('notifications.push.test');
 
         // Bank Referensi Proker Lintas Periode (Read-Only)
         Route::get('arsip-proker', [ProkerArchiveController::class, 'bankIndex'])->middleware('role:admin,pengurus')->name('archives.bank.index');

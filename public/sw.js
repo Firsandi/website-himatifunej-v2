@@ -1,4 +1,4 @@
-const CACHE_NAME = 'himatif-pwa-v1';
+const CACHE_NAME = 'himatif-pwa-v2';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/img/logo.png',
@@ -57,4 +57,58 @@ self.addEventListener('fetch', (event) => {
       )
     );
   }
+});
+
+self.addEventListener('push', (event) => {
+  let payload = {
+    title: 'Notifikasi HIMATIF',
+    body: 'Ada pembaruan baru di dashboard.',
+    url: '/dashboard/notifikasi',
+    icon: '/img/pwa-192.png',
+    badge: '/img/pwa-192.png',
+    tag: 'himatif-notif',
+  };
+
+  if (event.data) {
+    try {
+      const parsed = event.data.json();
+      payload = { ...payload, ...parsed };
+    } catch (e) {
+      payload.body = event.data.text();
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title, {
+      body: payload.body,
+      icon: payload.icon || '/img/pwa-192.png',
+      badge: payload.badge || '/img/pwa-192.png',
+      tag: payload.tag || 'himatif-notif',
+      data: { url: payload.url || '/dashboard/notifikasi' },
+      renotify: true,
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard/notifikasi';
+
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windowClients) => {
+      for (const client of windowClients) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) {
+            return client.navigate(targetUrl);
+          }
+          return client;
+        }
+      }
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
+  );
 });

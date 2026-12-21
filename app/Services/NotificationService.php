@@ -50,7 +50,7 @@ class NotificationService
         ?string $relatedType = null,
         ?int $relatedId = null,
     ): PortalNotification {
-        return PortalNotification::query()->create([
+        $notification = PortalNotification::query()->create([
             'user_id' => $user->id,
             'type' => $type,
             'title' => $title,
@@ -59,6 +59,20 @@ class NotificationService
             'related_type' => $relatedType,
             'related_id' => $relatedId,
         ]);
+
+        if ($user->pushSubscriptions()->exists()) {
+            try {
+                app(WebPushService::class)->sendToUser($user, $title, $body, $actionUrl, $type);
+            } catch (Throwable $e) {
+                Log::warning('Web Push dispatch skipped due to error.', [
+                    'user_id' => $user->id,
+                    'notification_id' => $notification->id,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+
+        return $notification;
     }
 
     /**

@@ -103,6 +103,11 @@ class User extends Authenticatable
         return $this->hasMany(PortalNotification::class)->latest('id');
     }
 
+    public function pushSubscriptions(): HasMany
+    {
+        return $this->hasMany(PushSubscription::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === UserRole::Admin;

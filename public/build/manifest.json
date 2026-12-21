@@ -4,7 +4,7 @@
     "name": "certificate-renderer"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Cjan19wp.css",
+    "file": "assets/app-BXHKpbdk.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-Ch0ieJES.css",
+    "file": "assets/dashboard-CjkN0uT2.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-Brh9hAaA.css",
+    "file": "assets/frontpage-Ch1cFzd-.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"

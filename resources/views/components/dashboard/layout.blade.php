@@ -622,7 +622,11 @@
                             </div>
                             <a href="{{ route('dashboard.notifications.index') }}"
                                 class="block text-center py-2.5 text-xs font-bold text-[#0B2538] bg-[#FAF8F4] hover:bg-[#F2ECE0] border-t border-[#F2ECE0]">
-                                Lihat Semua Notifikasi &rarr;
+                                @if ($user && $user->pushSubscriptions()->count() === 0)
+                                    Atur Notif Push HP &rarr;
+                                @else
+                                    Lihat Semua Notifikasi &rarr;
+                                @endif
                             </a>
                         </div>
                     </div>
@@ -668,6 +672,119 @@
                 @endif
 
                 <x-dashboard.alert />
+
+                @if ($user && ! request()->routeIs('dashboard.notifications.*') && Route::has('dashboard.notifications.push.subscribe'))
+                    @php
+                        $bannerVapidKey = app(\App\Services\WebPushService::class)->getPublicKey();
+                    @endphp
+                    <div x-data="{
+                            show: false,
+                            busy: false,
+                            msg: '',
+                            isError: false,
+                            vapidKey: @js($bannerVapidKey),
+                            urlBase64ToUint8Array(base64String) {
+                                const padding = '='.repeat((4 - base64String.length % 4) % 4);
+                                const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+                                const rawData = window.atob(base64);
+                                const outputArray = new Uint8Array(rawData.length);
+                                for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+                                return outputArray;
+                            },
+                            async init() {
+                                if (!('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window)) return;
+                                if (Notification.permission === 'denied') return;
+                                try {
+                                    if (sessionStorage.getItem('himatif_push_banner_dismissed') === '1') return;
+                                } catch (e) {}
+                                try {
+                                    const reg = await navigator.serviceWorker.ready;
+                                    const sub = await reg.pushManager.getSubscription();
+                                    if (!sub) this.show = true;
+                                } catch (e) {}
+                            },
+                            dismiss() {
+                                this.show = false;
+                                try { sessionStorage.setItem('himatif_push_banner_dismissed', '1'); } catch (e) {}
+                            },
+                            async activate() {
+                                this.busy = true;
+                                this.msg = '';
+                                this.isError = false;
+                                try {
+                                    const perm = await Notification.requestPermission();
+                                    if (perm !== 'granted') {
+                                        this.msg = 'Izin notifikasi ditolak di perangkat ini.';
+                                        this.isError = true;
+                                        return;
+                                    }
+                                    const reg = await navigator.serviceWorker.register('/sw.js');
+                                    await navigator.serviceWorker.ready;
+                                    let sub = await reg.pushManager.getSubscription();
+                                    if (!sub) {
+                                        sub = await reg.pushManager.subscribe({
+                                            userVisibleOnly: true,
+                                            applicationServerKey: this.urlBase64ToUint8Array(this.vapidKey),
+                                        });
+                                    }
+                                    const json = sub.toJSON();
+                                    const res = await fetch('{{ route('dashboard.notifications.push.subscribe') }}', {
+                                        method: 'POST',
+                                        headers: {
+                                            'Content-Type': 'application/json',
+                                            'Accept': 'application/json',
+                                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                                        },
+                                        body: JSON.stringify({
+                                            endpoint: json.endpoint,
+                                            keys: json.keys,
+                                            content_encoding: (PushManager.supportedContentEncodings && PushManager.supportedContentEncodings[0]) || 'aes128gcm',
+                                        }),
+                                    });
+                                    if (res.ok) {
+                                        this.show = false;
+                                    } else {
+                                        this.msg = 'Gagal menyimpan langganan notifikasi.';
+                                        this.isError = true;
+                                    }
+                                } catch (e) {
+                                    this.msg = 'Gagal mengaktifkan notifikasi. Pastikan menggunakan HTTPS.';
+                                    this.isError = true;
+                                } finally {
+                                    this.busy = false;
+                                }
+                            }
+                        }"
+                        x-show="show" x-cloak x-transition
+                        class="mb-5 rounded-2xl bg-[#0B2538] text-[#FAF5EB] border border-[#0B2538] px-4 py-3.5 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="flex items-start gap-3 min-w-0">
+                                <span class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center shrink-0">
+                                    <svg class="w-4 h-4 text-[#FAF5EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-sm font-bold leading-snug">Aktifkan Notifikasi HP di Perangkat Ini</div>
+                                    <p class="text-xs text-[#C9D6E2] mt-0.5 leading-relaxed">
+                                        Dapatkan peringatan instan saat ada pesanan iThings baru, bukti bayar, revisi, atau giliran ACC meski aplikasi sedang ditutup.
+                                    </p>
+                                    <p x-show="msg" x-cloak x-text="msg" :class="isError ? 'text-amber-300' : 'text-emerald-300'" class="text-[11px] font-semibold mt-1"></p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 shrink-0 pl-12 sm:pl-0">
+                                <button type="button" @click="activate()" :disabled="busy"
+                                    class="px-4 py-2 rounded-full bg-[#8C2518] hover:bg-[#a62d1e] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 whitespace-nowrap">
+                                    <span x-text="busy ? 'Memproses...' : 'Aktifkan'"></span>
+                                </button>
+                                <button type="button" @click="dismiss()"
+                                    class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF5EB] text-xs font-semibold transition cursor-pointer whitespace-nowrap">
+                                    Nanti
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                @endif
 
                 {{ $slot }}
             </main>
