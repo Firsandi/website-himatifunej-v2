@@ -281,6 +281,14 @@ class User extends Authenticatable
     }
 
     /**
+     * Only Admin, PEMTEK (superadmin), and BPH Umum can create, edit, or disable iThings promo codes.
+     */
+    public function canManageIthingsPromos(): bool
+    {
+        return $this->canManageSystem() || $this->isBphUmum();
+    }
+
+    /**
      * Admin, PEMTEK (superadmin), BPH Umum, or any official (Ditetapkan) committee member
      * on an active iThings proker automatically unlocks the iThings management module.
      */

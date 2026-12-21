@@ -63,9 +63,21 @@
                         </div>
                     @endforeach
                 </div>
-                <div class="flex justify-between items-center pt-4 mt-2 border-t-2 border-[#013049]/15 text-base font-black">
-                    <span>Estimasi Total Produk</span>
-                    <span class="text-[#910E19] text-xl">{{ $order->formatted_subtotal }}</span>
+                <div class="pt-4 mt-2 border-t-2 border-[#013049]/15 space-y-1.5 text-sm">
+                    <div class="flex justify-between font-bold text-[#013049]/75">
+                        <span>Subtotal Produk</span>
+                        <span>{{ $order->formatted_subtotal }}</span>
+                    </div>
+                    @if ((float) $order->discount_amount > 0)
+                        <div class="flex justify-between font-bold text-emerald-700">
+                            <span>Diskon Promo {{ $order->promo_code ? '(' . $order->promo_code . ')' : '' }}</span>
+                            <span>- {{ $order->formatted_discount_amount }}</span>
+                        </div>
+                    @endif
+                    <div class="flex justify-between items-center text-base font-black pt-1">
+                        <span>Estimasi Total Produk</span>
+                        <span class="text-[#910E19] text-xl">{{ $order->formatted_total_amount }}</span>
+                    </div>
                 </div>
                 @if ($order->delivery_method === 'shipping')
                     <p class="text-xs font-semibold text-[#013049]/70 mt-1">

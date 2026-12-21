@@ -13,6 +13,7 @@ use App\Models\IthingsBatch;
 use App\Models\IthingsCategory;
 use App\Models\IthingsOrder;
 use App\Models\IthingsProduct;
+use App\Models\IthingsPromo;
 use App\Models\Period;
 use App\Models\PortalNotification;
 use App\Models\Proker;
@@ -408,5 +409,192 @@ class IthingsMarketplaceTest extends TestCase
         $this->get(route('frontpage.ithings.checkout'))->assertOk()->assertSee('Form Pemesanan');
         $this->get(route('frontpage.ithings.track'))->assertOk()->assertSee('Status Pesanan iThings');
         $this->get(route('frontpage.ithings.show', $product->slug))->assertOk()->assertSee('Pesan Produk Ini');
+    }
+
+    public function test_variant_options_expand_clothing_size_ranges(): void
+    {
+        $rangeProduct = $this->createSampleProduct(['name' => 'Jacket Range', 'size' => 'S - XXL']);
+        $this->assertSame(['S', 'M', 'L', 'XL', 'XXL'], $rangeProduct->variant_options);
+
+        $aliasProduct = $this->createSampleProduct(['name' => 'Kaos 3XL', 'size' => 'M - 3XL']);
+        $this->assertSame(['M', 'L', 'XL', 'XXL', 'XXXL'], $aliasProduct->variant_options);
+
+        $nonSizeProduct = $this->createSampleProduct(['name' => 'Stiker', 'size' => '10 - 20 cm, Hitam']);
+        $this->assertSame(['10 - 20 cm', 'Hitam'], $nonSizeProduct->variant_options);
+    }
+
+    public function test_promo_management_permissions_and_checkout_security(): void
+    {
+        $env = $this->createPeriodWithDivisions();
+        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::Anggota);
+        $bph = $this->createUserInDivision($env['period'], $env['bph'], DivisionPosition::KetuaUmum);
+        $committee = $this->createUserInDivision($env['period'], $env['humas'], DivisionPosition::Anggota);
+
+        $ithingsProker = Proker::query()->create([
+            'period_id' => $env['period']->id,
+            'name' => 'iThings Merch',
+            'slug' => 'ithings-merch',
+            'status' => true,
+        ]);
+        $prokerDiv = ProkerDivision::query()->create([
+            'proker_id' => $ithingsProker->id,
+            'name' => 'Operasional',
+            'slug' => 'operasional',
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $ithingsProker->id,
+            'user_id' => $committee->id,
+            'name' => $committee->name,
+            'nim' => $committee->nim ?? '242410102088',
+            'proker_division_id' => $prokerDiv->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        // Regular committee member CANNOT manage promos (only Admin, PEMTEK, BPH Umum)
+        $this->actingAs($committee)->get(route('dashboard.admin.ithings-promos.index'))->assertForbidden();
+        $this->actingAs($pemtek)->get(route('dashboard.admin.ithings-promos.index'))->assertOk();
+        $this->actingAs($bph)->get(route('dashboard.admin.ithings-promos.index'))->assertOk();
+
+        // Create TI-only percentage promo capped at Rp 25.000, global quota 2, max 1 per buyer
+        $this->actingAs($bph)->post(route('dashboard.admin.ithings-promos.store'), [
+            'code' => 'earlyti',
+            'name' => 'Early Bird TI',
+            'discount_type' => 'percent',
+            'discount_value' => 20,
+            'max_discount' => 25000,
+            'min_subtotal' => 50000,
+            'max_uses' => 2,
+            'max_uses_per_buyer' => 1,
+            'buyer_type_restriction' => 'ti',
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        $promo = IthingsPromo::query()->where('code', 'EARLYTI')->firstOrFail();
+        $product = $this->createSampleProduct(['name' => 'Jacket Promo', 'price' => 200000, 'order_type' => 'po']);
+
+        // Non-existent promo returns generic message (anti-enumeration)
+        $this->postJson(route('frontpage.ithings.promo.check'), [
+            'promo_code' => 'TIDAKADA',
+            'buyer_type' => 'ti',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertStatus(422)->assertJson(['valid' => false, 'message' => 'Kode promo tidak valid atau tidak memenuhi syarat.']);
+
+        // Umum buyer rejected on TI-only promo
+        $this->postJson(route('frontpage.ithings.promo.check'), [
+            'promo_code' => 'EARLYTI',
+            'buyer_type' => 'umum',
+            'items' => [['product_id' => $product->id, 'quantity' => 1]],
+        ])->assertStatus(422)->assertJson(['valid' => false]);
+
+        // Valid TI buyer gets capped discount of 25000 (not 20% of 200000 = 40000)
+        $this->postJson(route('frontpage.ithings.promo.check'), [
+            'promo_code' => 'EARLYTI',
+            'buyer_type' => 'ti',
+            'buyer_nim' => '242410102001',
+            'buyer_whatsapp' => '081234567890',
+            'items' => [['product_id' => $product->id, 'quantity' => 1, 'price' => 999999]],
+        ])->assertOk()->assertJson([
+            'valid' => true,
+            'subtotal' => 200000,
+            'discount' => 25000,
+            'net_total' => 175000,
+        ]);
+
+        // Checkout applies discount atomically & increments used_count
+        $this->post(route('frontpage.ithings.checkout.store'), [
+            'buyer_type' => 'ti',
+            'buyer_name' => 'Mahasiswa TI',
+            'buyer_nim' => '242410102001',
+            'buyer_whatsapp' => '081234567890',
+            'delivery_method' => 'pickup',
+            'promo_code' => 'EARLYTI',
+            'items' => [['product_id' => $product->id, 'variant' => 'L', 'quantity' => 1]],
+        ])->assertRedirect();
+
+        $order = IthingsOrder::query()->firstOrFail();
+        $this->assertEquals(25000.0, (float) $order->discount_amount);
+        $this->assertEquals(175000.0, (float) $order->total_amount);
+        $this->assertEquals(1, $promo->fresh()->used_count);
+
+        // Same buyer trying again with 628... format is blocked by max_uses_per_buyer
+        $this->post(route('frontpage.ithings.checkout.store'), [
+            'buyer_type' => 'ti',
+            'buyer_name' => 'Mahasiswa TI',
+            'buyer_nim' => '242410102099',
+            'buyer_whatsapp' => '6281234567890',
+            'delivery_method' => 'pickup',
+            'promo_code' => 'EARLYTI',
+            'items' => [['product_id' => $product->id, 'variant' => 'M', 'quantity' => 1]],
+        ])->assertSessionHasErrors('promo_code');
+
+        // Admin updating shipping cost preserves discount_amount
+        $this->actingAs($bph)->put(route('dashboard.admin.ithings-orders.update', $order), [
+            'status' => IthingsOrderStatus::Confirmed->value,
+            'payment_status' => IthingsPaymentStatus::Unpaid->value,
+            'shipping_cost' => 15000,
+        ])->assertRedirect();
+        $this->assertEquals(190000.0, (float) $order->fresh()->total_amount);
+
+        // Cancelling order restores promo used_count
+        $this->actingAs($bph)->put(route('dashboard.admin.ithings-orders.update', $order), [
+            'status' => IthingsOrderStatus::Cancelled->value,
+            'payment_status' => IthingsPaymentStatus::Unpaid->value,
+            'shipping_cost' => 15000,
+        ])->assertRedirect();
+        $this->assertEquals(0, $promo->fresh()->used_count);
+    }
+
+    public function test_catalog_sorting_compare_price_sold_count_and_og_meta(): void
+    {
+        $cheap = $this->createSampleProduct([
+            'name' => 'Stiker Pack',
+            'slug' => 'stiker-pack',
+            'price' => 15000,
+            'compare_price' => 25000,
+            'badge_label' => 'Terlaris',
+            'order_type' => 'ready',
+        ]);
+        $expensive = $this->createSampleProduct([
+            'name' => 'Hoodie HIMATIF',
+            'slug' => 'hoodie-himatif',
+            'price' => 250000,
+            'order_type' => 'po',
+        ]);
+
+        $order = IthingsOrder::query()->create([
+            'order_code' => 'ITH-SOLD-0001',
+            'buyer_name' => 'Pembeli',
+            'buyer_whatsapp' => '6281234567890',
+            'delivery_method' => 'pickup',
+            'subtotal' => 75000,
+            'total_amount' => 75000,
+            'status' => IthingsOrderStatus::Confirmed,
+            'payment_status' => IthingsPaymentStatus::Paid,
+        ]);
+        $order->items()->create([
+            'product_id' => $cheap->id,
+            'product_name' => $cheap->name,
+            'unit_price' => 15000,
+            'quantity' => 5,
+            'subtotal' => 75000,
+        ]);
+
+        $this->assertSame(40, $cheap->discount_percent);
+
+        $this->get(route('frontpage.ithings.index', ['sort' => 'price_asc', 'order_type' => 'ready']))
+            ->assertOk()
+            ->assertSee('Stiker Pack')
+            ->assertSee('Terlaris')
+            ->assertSee('Sudah dipesan 5 pcs')
+            ->assertViewHas('products', fn ($p) => $p->pluck('name')->all() === ['Stiker Pack']);
+
+        $this->get(route('frontpage.ithings.show', $cheap->slug))
+            ->assertOk()
+            ->assertSee('property="og:title"', false)
+            ->assertSee('Hemat 40%')
+            ->assertSee('Sudah dipesan 5 pcs');
+
+        $this->assertNotNull($expensive);
     }
 }

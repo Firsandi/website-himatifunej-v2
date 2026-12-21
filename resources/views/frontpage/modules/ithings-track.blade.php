@@ -108,6 +108,12 @@
                                 <span>Subtotal</span>
                                 <span>{{ $order->formatted_subtotal }}</span>
                             </div>
+                            @if ((float) $order->discount_amount > 0)
+                                <div class="flex justify-between font-bold text-emerald-700">
+                                    <span>Diskon Promo {{ $order->promo_code ? '(' . $order->promo_code . ')' : '' }}</span>
+                                    <span>- {{ $order->formatted_discount_amount }}</span>
+                                </div>
+                            @endif
                             <div class="flex justify-between font-bold text-[#013049]/75">
                                 <span>Ongkos Kirim</span>
                                 <span>{{ $order->formatted_shipping_cost }}</span>

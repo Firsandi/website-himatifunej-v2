@@ -23,7 +23,7 @@
     $isOrg = request()->routeIs('dashboard.admin.periods.*', 'dashboard.admin.divisions.*', 'dashboard.admin.users.*', 'dashboard.admin.prokers.*', 'dashboard.plotting.*');
     $isPub = request()->routeIs('dashboard.admin.posts.*', 'dashboard.admin.categories.*', 'dashboard.admin.review-alumni.*', 'dashboard.admin.site-settings.*', 'dashboard.publications.*');
     $isPemilu = request()->routeIs('dashboard.admin.elections.*');
-    $isIthings = request()->routeIs('dashboard.admin.ithings-orders.*', 'dashboard.admin.ithings-batches.*', 'dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*', 'dashboard.admin.ithings-settings.*');
+    $isIthings = request()->routeIs('dashboard.admin.ithings-orders.*', 'dashboard.admin.ithings-batches.*', 'dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*', 'dashboard.admin.ithings-promos.*', 'dashboard.admin.ithings-settings.*');
     $isLayanan = request()->routeIs('dashboard.admin.nim-records.*', 'dashboard.admin.short-urls.*', 'dashboard.admin.certificates.*', 'dashboard.admin.forms.*');
 
     $sectionLabel = null;
@@ -61,6 +61,7 @@
                 ['label' => 'Batch PO', 'href' => route('dashboard.admin.ithings-batches.index'), 'active' => request()->routeIs('dashboard.admin.ithings-batches.*')],
                 ['label' => 'Produk', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
                 ['label' => 'Kategori', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
+                ['label' => 'Kode Promo', 'href' => route('dashboard.admin.ithings-promos.index'), 'active' => request()->routeIs('dashboard.admin.ithings-promos.*')],
                 ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')],
             ];
         } elseif ($isLayanan && Route::has('dashboard.admin.nim-records.index')) {
@@ -84,8 +85,11 @@
                 ['label' => 'Batch PO', 'href' => route('dashboard.admin.ithings-batches.index'), 'active' => request()->routeIs('dashboard.admin.ithings-batches.*')],
                 ['label' => 'Produk', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
                 ['label' => 'Kategori', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
-                ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')],
             ];
+            if ($user?->canManageIthingsPromos() && Route::has('dashboard.admin.ithings-promos.index')) {
+                $sectionTabs[] = ['label' => 'Kode Promo', 'href' => route('dashboard.admin.ithings-promos.index'), 'active' => request()->routeIs('dashboard.admin.ithings-promos.*')];
+            }
+            $sectionTabs[] = ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')];
         } elseif ($isPemilu && $user?->canManagePemilu()) {
             $sectionLabel = 'Pemilu';
         } elseif ($isPub && $user?->canManagePublication()) {

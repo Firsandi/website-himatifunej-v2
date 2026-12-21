@@ -9,6 +9,7 @@ use App\Models\IthingsBatch;
 use App\Models\IthingsOrder;
 use App\Models\IthingsOrderItem;
 use App\Models\IthingsProduct;
+use App\Models\IthingsPromo;
 use App\Services\IthingsSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -153,6 +154,12 @@ class IthingsOrderController extends Controller
                         $product->increment('stock', $item->quantity);
                     }
                 }
+                if ($order->promo_id) {
+                    $promo = IthingsPromo::query()->lockForUpdate()->find($order->promo_id);
+                    if ($promo && $promo->used_count > 0) {
+                        $promo->decrement('used_count');
+                    }
+                }
             } elseif ($previousStatus === IthingsOrderStatus::Cancelled && $newStatus !== IthingsOrderStatus::Cancelled) {
                 foreach ($order->items as $item) {
                     if (! $item->product_id) {
@@ -163,10 +170,16 @@ class IthingsOrderController extends Controller
                         $product->decrement('stock', min($product->stock, $item->quantity));
                     }
                 }
+                if ($order->promo_id) {
+                    $promo = IthingsPromo::query()->lockForUpdate()->find($order->promo_id);
+                    if ($promo) {
+                        $promo->increment('used_count');
+                    }
+                }
             }
 
             $shippingCost = (float) ($validated['shipping_cost'] ?? 0);
-            $totalAmount = (float) $order->subtotal + $shippingCost;
+            $totalAmount = max(0.0, (float) $order->subtotal - (float) $order->discount_amount) + $shippingCost;
 
             $contactedAt = $order->contacted_at;
             if (! $contactedAt && in_array($newStatus, [

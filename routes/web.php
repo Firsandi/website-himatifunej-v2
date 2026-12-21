@@ -17,6 +17,7 @@ use App\Http\Controllers\Dashboard\Admin\IthingsBatchController as AdminIthingsB
 use App\Http\Controllers\Dashboard\Admin\IthingsCategoryController as AdminIthingsCategoryController;
 use App\Http\Controllers\Dashboard\Admin\IthingsOrderController as AdminIthingsOrderController;
 use App\Http\Controllers\Dashboard\Admin\IthingsProductController as AdminIthingsProductController;
+use App\Http\Controllers\Dashboard\Admin\IthingsPromoController as AdminIthingsPromoController;
 use App\Http\Controllers\Dashboard\Admin\IthingsSettingsController as AdminIthingsSettingsController;
 use App\Http\Controllers\Dashboard\Admin\NimRecordController as AdminNimRecordController;
 use App\Http\Controllers\Dashboard\Admin\PemiluKioskController as AdminPemiluKioskController;
@@ -258,6 +259,12 @@ Route::middleware(['auth', 'can:manage-ithings'])
 
         Route::get('ithings-settings', [AdminIthingsSettingsController::class, 'edit'])->name('ithings-settings.edit');
         Route::put('ithings-settings', [AdminIthingsSettingsController::class, 'update'])->name('ithings-settings.update');
+
+        Route::get('ithings-promos', [AdminIthingsPromoController::class, 'index'])->name('ithings-promos.index');
+        Route::post('ithings-promos', [AdminIthingsPromoController::class, 'store'])->name('ithings-promos.store');
+        Route::put('ithings-promos/{ithingsPromo}', [AdminIthingsPromoController::class, 'update'])->name('ithings-promos.update');
+        Route::patch('ithings-promos/{ithingsPromo}/toggle', [AdminIthingsPromoController::class, 'toggle'])->name('ithings-promos.toggle');
+        Route::delete('ithings-promos/{ithingsPromo}', [AdminIthingsPromoController::class, 'destroy'])->name('ithings-promos.destroy');
     });
 
 // BPH Umum & Admin Plotting Routes
@@ -383,6 +390,9 @@ Route::name('frontpage.')->group(function (): void {
 
     Route::get('/ithings', [IthingsController::class, 'index'])->name('ithings.index');
     Route::get('/ithings/checkout', [IthingsController::class, 'checkout'])->name('ithings.checkout');
+    Route::post('/ithings/promo/check', [IthingsController::class, 'checkPromo'])
+        ->middleware('throttle:10,1')
+        ->name('ithings.promo.check');
     Route::post('/ithings/checkout', [IthingsController::class, 'storeOrder'])
         ->middleware('throttle:10,1')
         ->name('ithings.checkout.store');

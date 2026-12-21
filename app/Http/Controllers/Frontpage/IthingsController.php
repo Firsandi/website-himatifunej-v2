@@ -9,8 +9,10 @@ use App\Models\IthingsBatch;
 use App\Models\IthingsCategory;
 use App\Models\IthingsOrder;
 use App\Models\IthingsProduct;
+use App\Services\IthingsPromoService;
 use App\Services\IthingsSettingsService;
 use App\Services\NotificationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,19 +27,33 @@ class IthingsController extends Controller
     {
         $search = trim((string) $request->query('q', ''));
         $categoryId = $request->query('category');
+        $orderType = in_array($request->query('order_type'), ['po', 'ready'], true) ? (string) $request->query('order_type') : '';
+        $sort = in_array($request->query('sort'), ['latest', 'popular', 'price_asc', 'price_desc'], true)
+            ? (string) $request->query('sort')
+            : 'latest';
 
         $categories = IthingsCategory::query()->orderBy('name')->get();
         $carouselProducts = IthingsProduct::query()->available()->latest('id')->take(20)->get();
         $activeBatch = IthingsBatch::query()->active()->latest('id')->first();
         $storeSettings = $settingsService->get();
 
-        $products = IthingsProduct::query()
+        $productsQuery = IthingsProduct::query()
             ->with('category')
+            ->withSum([
+                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('status', '!=', IthingsOrderStatus::Cancelled->value)),
+            ], 'quantity')
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
             ->when($categoryId, fn ($q) => $q->where('category_id', (int) $categoryId))
-            ->latest('id')
-            ->paginate(9)
-            ->withQueryString();
+            ->when($orderType !== '', fn ($q) => $q->where('order_type', $orderType));
+
+        match ($sort) {
+            'price_asc' => $productsQuery->orderBy('price')->orderByDesc('id'),
+            'price_desc' => $productsQuery->orderByDesc('price')->orderByDesc('id'),
+            'popular' => $productsQuery->orderByDesc('sold_count')->orderByDesc('id'),
+            default => $productsQuery->latest('id'),
+        };
+
+        $products = $productsQuery->paginate(9)->withQueryString();
 
         return view('frontpage.modules.ithings-index', compact(
             'products',
@@ -45,6 +61,8 @@ class IthingsController extends Controller
             'carouselProducts',
             'search',
             'categoryId',
+            'orderType',
+            'sort',
             'activeBatch',
             'storeSettings'
         ));
@@ -54,6 +72,9 @@ class IthingsController extends Controller
     {
         $product = IthingsProduct::query()
             ->with('category')
+            ->withSum([
+                'orderItems as sold_count' => fn ($q) => $q->whereHas('order', fn ($oq) => $oq->where('status', '!=', IthingsOrderStatus::Cancelled->value)),
+            ], 'quantity')
             ->where('slug', $slug)
             ->firstOrFail();
 
@@ -95,6 +116,7 @@ class IthingsController extends Controller
                     ? asset('storage/'.$product->photo)
                     : asset('img/placeholder/product-image-default.svg'),
                 'available' => $product->isAvailableForOrder(),
+                'variant_options' => $product->variant_options,
             ]);
 
         return view('frontpage.modules.ithings-checkout', compact(
@@ -104,9 +126,59 @@ class IthingsController extends Controller
         ));
     }
 
+    public function checkPromo(
+        Request $request,
+        IthingsPromoService $promoService,
+        IthingsSettingsService $settingsService
+    ): JsonResponse {
+        $validated = $request->validate([
+            'promo_code' => ['required', 'string', 'max:40'],
+            'buyer_type' => ['nullable', 'in:ti,umum'],
+            'buyer_whatsapp' => ['nullable', 'string', 'max:30'],
+            'buyer_nim' => ['nullable', 'string', 'max:30'],
+            'items' => ['required', 'array', 'min:1'],
+            'items.*.product_id' => ['required', 'integer', 'exists:ithings_products,id'],
+            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        // Compute subtotal strictly from database prices
+        $subtotal = 0.0;
+        foreach ($validated['items'] as $rawItem) {
+            $product = IthingsProduct::query()->find((int) $rawItem['product_id']);
+            if ($product && $product->status) {
+                $subtotal += (float) $product->price * (int) $rawItem['quantity'];
+            }
+        }
+
+        $normalizedWa = filled($validated['buyer_whatsapp'] ?? null)
+            ? $settingsService->normalizeWhatsapp((string) $validated['buyer_whatsapp'])
+            : null;
+
+        $result = $promoService->evaluate(
+            rawCode: $validated['promo_code'],
+            subtotal: $subtotal,
+            buyerType: $validated['buyer_type'] ?? 'ti',
+            normalizedWhatsapp: $normalizedWa ?: null,
+            buyerNim: $validated['buyer_nim'] ?? null,
+        );
+
+        return response()->json([
+            'valid' => $result['valid'],
+            'code' => $result['promo']?->code,
+            'promo_name' => $result['promo']?->name,
+            'subtotal' => $subtotal,
+            'discount' => $result['discount'],
+            'discount_formatted' => 'Rp '.number_format($result['discount'], 0, ',', '.'),
+            'net_total' => max(0.0, $subtotal - $result['discount']),
+            'net_total_formatted' => 'Rp '.number_format(max(0.0, $subtotal - $result['discount']), 0, ',', '.'),
+            'message' => $result['message'],
+        ], $result['valid'] ? 200 : 422);
+    }
+
     public function storeOrder(
         Request $request,
         IthingsSettingsService $settingsService,
+        IthingsPromoService $promoService,
         NotificationService $notificationService
     ): RedirectResponse {
         // Simple anti-spam honeypot
@@ -134,6 +206,7 @@ class IthingsController extends Controller
             'shipping_city' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:150'],
             'shipping_postal_code' => ['nullable', 'string', 'max:20'],
             'courier_preference' => ['nullable', 'string', 'max:50'],
+            'promo_code' => ['nullable', 'string', 'max:40'],
             'buyer_notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:ithings_products,id'],
@@ -151,7 +224,7 @@ class IthingsController extends Controller
 
         $activeBatch = IthingsBatch::query()->active()->latest('id')->first();
 
-        $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch): IthingsOrder {
+        $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService): IthingsOrder {
             $subtotal = 0.0;
             $preparedItems = [];
 
@@ -190,9 +263,34 @@ class IthingsController extends Controller
                 ];
             }
 
+            $promo = null;
+            $discountAmount = 0.0;
+            if (filled($validated['promo_code'] ?? null)) {
+                $eval = $promoService->evaluate(
+                    rawCode: (string) $validated['promo_code'],
+                    subtotal: $subtotal,
+                    buyerType: $validated['buyer_type'],
+                    normalizedWhatsapp: $normalizedWa,
+                    buyerNim: $validated['buyer_type'] === 'ti' ? ($validated['buyer_nim'] ?? null) : null,
+                    forUpdate: true,
+                );
+
+                if (! $eval['valid'] || ! $eval['promo']) {
+                    throw ValidationException::withMessages([
+                        'promo_code' => $eval['message'],
+                    ]);
+                }
+
+                $promo = $eval['promo'];
+                $discountAmount = $eval['discount'];
+                $promo->increment('used_count');
+            }
+
             $order = IthingsOrder::query()->create([
                 'order_code' => IthingsOrder::generateUniqueCode(),
                 'batch_id' => $activeBatch?->id,
+                'promo_id' => $promo?->id,
+                'promo_code' => $promo?->code,
                 'buyer_type' => $validated['buyer_type'],
                 'buyer_name' => trim($validated['buyer_name']),
                 'buyer_whatsapp' => $normalizedWa,
@@ -208,7 +306,8 @@ class IthingsController extends Controller
                 'shipping_cost' => 0,
                 'buyer_notes' => filled($validated['buyer_notes'] ?? null) ? trim((string) $validated['buyer_notes']) : null,
                 'subtotal' => $subtotal,
-                'total_amount' => $subtotal,
+                'discount_amount' => $discountAmount,
+                'total_amount' => max(0.0, $subtotal - $discountAmount),
                 'status' => IthingsOrderStatus::Pending,
                 'payment_status' => IthingsPaymentStatus::Unpaid,
             ]);

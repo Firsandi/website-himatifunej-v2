@@ -1,4 +1,16 @@
 <x-frontpage.layout :title="$product->name . ' - iThings'" page-class="ithings-detail">
+    @php
+        $allPhotos = $product->all_photos;
+        $ogImage = $allPhotos[0] ?? asset('img/placeholder/product-image-default.svg');
+        $ogDescription = \Illuminate\Support\Str::limit(strip_tags((string) ($product->description ?: 'Produk resmi iThings HIMATIF UNEJ - ' . $product->formatted_price)), 150);
+    @endphp
+    @push('meta')
+        <meta property="og:type" content="product">
+        <meta property="og:title" content="{{ $product->name }} - {{ $product->formatted_price }} | iThings HIMATIF">
+        <meta property="og:description" content="{{ $ogDescription }}">
+        <meta property="og:image" content="{{ $ogImage }}">
+        <meta property="og:url" content="{{ url()->current() }}">
+    @endpush
     <div class="ithings-header">
         <div class="header-title-section opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
             <span class="ithings-title">iThings</span>
@@ -20,22 +32,87 @@
         <div class="product-content-section">
             <div class="product-content-grid">
                 <div class="product-main-content">
-                    <div class="product-detail-card opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+                    <div class="product-detail-card opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate
+                        x-data="{
+                            photos: @js($allPhotos),
+                            activePhoto: @js($allPhotos[0]),
+                            showSizeChart: false,
+                            copiedShare: false,
+                            copyShareLink() {
+                                navigator.clipboard?.writeText(window.location.href);
+                                this.copiedShare = true;
+                                setTimeout(() => this.copiedShare = false, 2000);
+                            }
+                        }">
                         <div class="product-featured-image">
-                            @if ($product->photo)
-                                <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" class="detail-image">
-                            @else
-                                <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $product->name }}" class="detail-image">
-                            @endif
+                            <img loading="lazy" decoding="async" :src="activePhoto" alt="{{ $product->name }}" class="detail-image">
                             <div class="product-status-badge-detail {{ $product->isAvailableForOrder() ? 'status-available' : 'status-unavailable' }}">
                                 {{ $product->isAvailableForOrder() ? $product->order_type_label : 'Habis / Belum Tersedia' }}
                             </div>
+                            @if ($product->badge_label)
+                                <div class="absolute top-[25px] left-[25px] rounded-full bg-[#013049] text-[#FEF9F1] px-4 py-2 text-xs font-extrabold uppercase shadow-lg">
+                                    {{ $product->badge_label }}
+                                </div>
+                            @endif
                         </div>
+
+                        <template x-if="photos.length > 1">
+                            <div class="flex gap-2.5 px-6 pt-5 overflow-x-auto">
+                                <template x-for="(photo, idx) in photos" :key="idx">
+                                    <button type="button" @click="activePhoto = photo"
+                                        :class="activePhoto === photo ? 'border-[#910E19] ring-2 ring-[#910E19]/30' : 'border-[#013049]/15 opacity-75 hover:opacity-100'"
+                                        class="w-16 h-16 rounded-xl overflow-hidden border-2 shrink-0 bg-white cursor-pointer transition">
+                                        <img :src="photo" alt="{{ $product->name }}" class="w-full h-full object-cover">
+                                    </button>
+                                </template>
+                            </div>
+                        </template>
 
                         <div class="product-detail-content opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200" data-animate>
                             <div class="product-price-section">
+                                @if ($product->formatted_compare_price)
+                                    <div class="flex items-center gap-2.5 mb-1">
+                                        <span class="text-lg font-bold text-slate-400 line-through">{{ $product->formatted_compare_price }}</span>
+                                        <span class="rounded-full bg-[#910E19] text-[#FEF9F1] px-2.5 py-0.5 text-xs font-black">Hemat {{ $product->discount_percent }}%</span>
+                                    </div>
+                                @endif
                                 <h2 class="product-price-large">{{ $product->formatted_price }}</h2>
+                                <div class="flex flex-wrap items-center gap-2 mt-3">
+                                    @if (($product->sold_count ?? 0) > 0)
+                                        <span class="inline-flex items-center rounded-full bg-[#013049]/10 text-[#013049] px-3 py-1 text-xs font-extrabold">
+                                            Sudah dipesan {{ (int) $product->sold_count }} pcs
+                                        </span>
+                                    @endif
+                                    @if ($product->size_chart_photo)
+                                        <button type="button" @click="showSizeChart = true"
+                                            class="inline-flex items-center rounded-full border-2 border-[#013049] text-[#013049] hover:bg-[#013049] hover:text-[#FEF9F1] px-3.5 py-1 text-xs font-extrabold transition cursor-pointer">
+                                            Lihat Panduan Ukuran
+                                        </button>
+                                    @endif
+                                    <button type="button" @click="copyShareLink()"
+                                        class="inline-flex items-center rounded-full bg-white border border-[#013049]/25 text-[#013049] px-3.5 py-1 text-xs font-extrabold cursor-pointer">
+                                        <span x-text="copiedShare ? 'Link Disalin!' : 'Salin Link Produk'"></span>
+                                    </button>
+                                    <a href="https://wa.me/?text={{ rawurlencode($product->name . ' (' . $product->formatted_price . ') - ' . url()->current()) }}"
+                                        target="_blank" rel="noopener noreferrer"
+                                        class="inline-flex items-center rounded-full bg-[#25d366] text-white px-3.5 py-1 text-xs font-extrabold">
+                                        Bagikan ke WA
+                                    </a>
+                                </div>
                             </div>
+
+                            @if ($product->size_chart_photo)
+                                <div x-show="showSizeChart" x-cloak @click.self="showSizeChart = false" @keydown.escape.window="showSizeChart = false"
+                                    class="fixed inset-0 z-[10000] bg-[#013049]/75 flex items-center justify-center p-4">
+                                    <div class="bg-[#FEF9F1] rounded-3xl max-w-2xl w-full p-5 shadow-2xl">
+                                        <div class="flex items-center justify-between mb-3">
+                                            <h3 class="text-lg font-black text-[#013049] m-0">Panduan Ukuran</h3>
+                                            <button type="button" @click="showSizeChart = false" class="rounded-full bg-[#013049] text-[#FEF9F1] px-3 py-1 text-xs font-bold cursor-pointer">Tutup</button>
+                                        </div>
+                                        <img src="{{ asset('storage/'.$product->size_chart_photo) }}" alt="Panduan ukuran {{ $product->name }}" class="w-full max-h-[75vh] object-contain rounded-xl bg-white">
+                                    </div>
+                                </div>
+                            @endif
 
                             @if ($product->description)
                                 <div class="product-description">

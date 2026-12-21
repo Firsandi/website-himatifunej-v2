@@ -14,6 +14,8 @@ class IthingsOrder extends Model
     protected $fillable = [
         'order_code',
         'batch_id',
+        'promo_id',
+        'promo_code',
         'buyer_type',
         'buyer_name',
         'buyer_whatsapp',
@@ -31,6 +33,7 @@ class IthingsOrder extends Model
         'buyer_notes',
         'admin_notes',
         'subtotal',
+        'discount_amount',
         'total_amount',
         'status',
         'payment_status',
@@ -47,6 +50,7 @@ class IthingsOrder extends Model
             'status' => IthingsOrderStatus::class,
             'payment_status' => IthingsPaymentStatus::class,
             'subtotal' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
             'shipping_cost' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'payment_proof_uploaded_at' => 'datetime',
@@ -58,6 +62,11 @@ class IthingsOrder extends Model
     public function batch(): BelongsTo
     {
         return $this->belongsTo(IthingsBatch::class, 'batch_id');
+    }
+
+    public function promo(): BelongsTo
+    {
+        return $this->belongsTo(IthingsPromo::class, 'promo_id');
     }
 
     public function items(): HasMany
@@ -75,6 +84,11 @@ class IthingsOrder extends Model
     public function getFormattedSubtotalAttribute(): string
     {
         return 'Rp '.number_format((float) $this->subtotal, 0, ',', '.');
+    }
+
+    public function getFormattedDiscountAmountAttribute(): string
+    {
+        return 'Rp '.number_format((float) $this->discount_amount, 0, ',', '.');
     }
 
     public function getFormattedShippingCostAttribute(): string

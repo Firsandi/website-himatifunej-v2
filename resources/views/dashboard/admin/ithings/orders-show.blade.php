@@ -124,6 +124,14 @@
                                 <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-[#5F6368]">Subtotal Produk</td>
                                 <td class="px-5 py-2.5 text-right font-bold text-[#0B2538]">{{ $order->formatted_subtotal }}</td>
                             </tr>
+                            @if ((float) $order->discount_amount > 0)
+                                <tr>
+                                    <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-emerald-700">
+                                        Diskon Promo {{ $order->promo_code ? '(' . $order->promo_code . ')' : '' }}
+                                    </td>
+                                    <td class="px-5 py-2.5 text-right font-bold text-emerald-700">- {{ $order->formatted_discount_amount }}</td>
+                                </tr>
+                            @endif
                             <tr>
                                 <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-[#5F6368]">Ongkos Kirim</td>
                                 <td class="px-5 py-2.5 text-right font-bold text-[#0B2538]">{{ $order->formatted_shipping_cost }}</td>

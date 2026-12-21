@@ -42,17 +42,34 @@ class IthingsProductController extends Controller
             'category_id' => ['required', 'exists:ithings_categories,id'],
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
+            'compare_price' => ['nullable', 'numeric', 'min:0', 'gt:price'],
             'size' => ['nullable', 'string', 'max:255'],
             'order_type' => ['nullable', 'in:po,ready'],
             'stock' => ['nullable', 'integer', 'min:0'],
+            'badge_label' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string'],
             'photo' => ['nullable', 'image', 'max:2048'],
+            'gallery_photos' => ['nullable', 'array', 'max:5'],
+            'gallery_photos.*' => ['image', 'max:2048'],
+            'size_chart_photo' => ['nullable', 'image', 'max:2048'],
             'status' => ['nullable', 'boolean'],
         ]);
 
+        $optimizer = app(ImageOptimizerService::class);
         $orderType = $validated['order_type'] ?? 'po';
         $photoPath = $request->hasFile('photo')
-            ? app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'ithings', 1200)
+            ? $optimizer->storeOptimized($request->file('photo'), 'ithings', 1200)
+            : null;
+
+        $galleryPaths = [];
+        if ($request->hasFile('gallery_photos')) {
+            foreach ($request->file('gallery_photos') as $file) {
+                $galleryPaths[] = $optimizer->storeOptimized($file, 'ithings/gallery', 1200);
+            }
+        }
+
+        $sizeChartPath = $request->hasFile('size_chart_photo')
+            ? $optimizer->storeOptimized($request->file('size_chart_photo'), 'ithings/size-charts', 1400)
             : null;
 
         IthingsProduct::query()->create([
@@ -60,10 +77,14 @@ class IthingsProductController extends Controller
             'name' => $validated['name'],
             'slug' => Str::slug($validated['name']).'-'.Str::lower(Str::random(4)),
             'photo' => $photoPath,
+            'gallery_photos' => ! empty($galleryPaths) ? $galleryPaths : null,
+            'size_chart_photo' => $sizeChartPath,
             'price' => $validated['price'],
+            'compare_price' => filled($validated['compare_price'] ?? null) ? $validated['compare_price'] : null,
             'size' => $validated['size'] ?? null,
             'order_type' => $orderType,
             'stock' => $orderType === 'ready' && isset($validated['stock']) ? (int) $validated['stock'] : null,
+            'badge_label' => filled($validated['badge_label'] ?? null) ? trim((string) $validated['badge_label']) : null,
             'description' => $validated['description'] ?? null,
             'status' => $request->boolean('status', true),
         ]);
@@ -88,31 +109,78 @@ class IthingsProductController extends Controller
             'category_id' => ['required', 'exists:ithings_categories,id'],
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
+            'compare_price' => ['nullable', 'numeric', 'min:0', 'gt:price'],
             'size' => ['nullable', 'string', 'max:255'],
             'order_type' => ['nullable', 'in:po,ready'],
             'stock' => ['nullable', 'integer', 'min:0'],
+            'badge_label' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string'],
             'photo' => ['nullable', 'image', 'max:2048'],
+            'gallery_photos' => ['nullable', 'array', 'max:5'],
+            'gallery_photos.*' => ['image', 'max:2048'],
+            'remove_gallery_photos' => ['nullable', 'array'],
+            'remove_gallery_photos.*' => ['string'],
+            'size_chart_photo' => ['nullable', 'image', 'max:2048'],
+            'remove_size_chart' => ['nullable', 'boolean'],
             'status' => ['nullable', 'boolean'],
         ]);
 
+        $optimizer = app(ImageOptimizerService::class);
         $orderType = $validated['order_type'] ?? $ithingsProduct->order_type ?? 'po';
         $photoPath = $ithingsProduct->photo;
         if ($request->hasFile('photo')) {
             if ($photoPath) {
                 Storage::disk('public')->delete($photoPath);
             }
-            $photoPath = app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'ithings', 1200);
+            $photoPath = $optimizer->storeOptimized($request->file('photo'), 'ithings', 1200);
+        }
+
+        $existingGallery = is_array($ithingsProduct->gallery_photos) ? $ithingsProduct->gallery_photos : [];
+        $toRemove = $validated['remove_gallery_photos'] ?? [];
+        if (! empty($toRemove)) {
+            $remaining = [];
+            foreach ($existingGallery as $path) {
+                if (in_array($path, $toRemove, true)) {
+                    Storage::disk('public')->delete($path);
+                } else {
+                    $remaining[] = $path;
+                }
+            }
+            $existingGallery = $remaining;
+        }
+        if ($request->hasFile('gallery_photos')) {
+            foreach ($request->file('gallery_photos') as $file) {
+                if (count($existingGallery) >= 5) {
+                    break;
+                }
+                $existingGallery[] = $optimizer->storeOptimized($file, 'ithings/gallery', 1200);
+            }
+        }
+
+        $sizeChartPath = $ithingsProduct->size_chart_photo;
+        if ($request->boolean('remove_size_chart') && $sizeChartPath) {
+            Storage::disk('public')->delete($sizeChartPath);
+            $sizeChartPath = null;
+        }
+        if ($request->hasFile('size_chart_photo')) {
+            if ($sizeChartPath) {
+                Storage::disk('public')->delete($sizeChartPath);
+            }
+            $sizeChartPath = $optimizer->storeOptimized($request->file('size_chart_photo'), 'ithings/size-charts', 1400);
         }
 
         $ithingsProduct->update([
             'category_id' => (int) $validated['category_id'],
             'name' => $validated['name'],
             'photo' => $photoPath,
+            'gallery_photos' => ! empty($existingGallery) ? array_values($existingGallery) : null,
+            'size_chart_photo' => $sizeChartPath,
             'price' => $validated['price'],
+            'compare_price' => filled($validated['compare_price'] ?? null) ? $validated['compare_price'] : null,
             'size' => $validated['size'] ?? null,
             'order_type' => $orderType,
             'stock' => $orderType === 'ready' && isset($validated['stock']) ? (int) $validated['stock'] : null,
+            'badge_label' => filled($validated['badge_label'] ?? null) ? trim((string) $validated['badge_label']) : null,
             'description' => $validated['description'] ?? null,
             'status' => $request->boolean('status'),
         ]);
@@ -127,6 +195,16 @@ class IthingsProductController extends Controller
     {
         if ($ithingsProduct->photo) {
             Storage::disk('public')->delete($ithingsProduct->photo);
+        }
+        if (is_array($ithingsProduct->gallery_photos)) {
+            foreach ($ithingsProduct->gallery_photos as $path) {
+                if (filled($path)) {
+                    Storage::disk('public')->delete($path);
+                }
+            }
+        }
+        if ($ithingsProduct->size_chart_photo) {
+            Storage::disk('public')->delete($ithingsProduct->size_chart_photo);
         }
 
         $ithingsProduct->delete();

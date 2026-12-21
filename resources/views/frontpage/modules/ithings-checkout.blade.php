@@ -24,6 +24,12 @@
                 items: [],
                 buyerType: '{{ old('buyer_type', 'ti') }}',
                 deliveryMethod: '{{ old('delivery_method', 'pickup') }}',
+                promoInput: '{{ old('promo_code', '') }}',
+                appliedPromo: null,
+                promoDiscount: 0,
+                promoMessage: '',
+                promoError: false,
+                checkingPromo: false,
                 init() {
                     let stored = [];
                     try {
@@ -33,17 +39,86 @@
 
                     this.items = stored.map((row) => {
                         const live = this.products[row.product_id];
+                        const variantOptions = live && Array.isArray(live.variant_options) ? live.variant_options : [];
+                        const resolvedVariant = variantOptions.length > 0 && !variantOptions.includes(row.variant)
+                            ? variantOptions[0]
+                            : (row.variant || '');
+
                         return {
                             ...row,
                             name: live ? live.name : row.name,
                             price: live ? Number(live.price) : Number(row.price),
                             photo_url: live ? live.photo_url : row.photo_url,
                             available: live ? live.available : false,
+                            variant_options: variantOptions,
+                            variant: resolvedVariant,
                         };
                     });
                 },
+                saveCart() {
+                    localStorage.setItem('himatif_ithings_cart_v1', JSON.stringify(this.items));
+                },
                 get subtotal() {
                     return this.items.reduce((sum, i) => sum + (Number(i.price) || 0) * (parseInt(i.quantity, 10) || 0), 0);
+                },
+                get netTotal() {
+                    return Math.max(0, this.subtotal - (Number(this.promoDiscount) || 0));
+                },
+                async applyPromo() {
+                    this.promoMessage = '';
+                    this.promoError = false;
+                    const code = (this.promoInput || '').trim();
+                    if (!code) {
+                        this.appliedPromo = null;
+                        this.promoDiscount = 0;
+                        return;
+                    }
+                    this.checkingPromo = true;
+                    try {
+                        const waEl = document.querySelector('input[name=&quot;buyer_whatsapp&quot;]') || document.querySelector('input[name=\'buyer_whatsapp\']');
+                        const nimEl = document.querySelector('input[name=\'buyer_nim\']');
+                        const res = await fetch('{{ route('frontpage.ithings.promo.check') }}', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                            },
+                            body: JSON.stringify({
+                                promo_code: code,
+                                buyer_type: this.buyerType,
+                                buyer_whatsapp: waEl ? waEl.value : '',
+                                buyer_nim: nimEl ? nimEl.value : '',
+                                items: this.items.map((i) => ({ product_id: i.product_id, quantity: i.quantity })),
+                            }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.valid) {
+                            this.appliedPromo = data.code;
+                            this.promoDiscount = Number(data.discount) || 0;
+                            this.promoMessage = data.message || 'Kode promo berhasil diterapkan.';
+                            this.promoError = false;
+                        } else {
+                            this.appliedPromo = null;
+                            this.promoDiscount = 0;
+                            this.promoMessage = data.message || 'Kode promo tidak valid atau tidak memenuhi syarat.';
+                            this.promoError = true;
+                        }
+                    } catch (e) {
+                        this.appliedPromo = null;
+                        this.promoDiscount = 0;
+                        this.promoMessage = 'Gagal memeriksa kode promo. Coba lagi.';
+                        this.promoError = true;
+                    } finally {
+                        this.checkingPromo = false;
+                    }
+                },
+                removePromo() {
+                    this.appliedPromo = null;
+                    this.promoInput = '';
+                    this.promoDiscount = 0;
+                    this.promoMessage = '';
+                    this.promoError = false;
                 },
                 formatRupiah(n) {
                     return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
@@ -84,8 +159,7 @@
                     </div>
                 </template>
 
-                <form x-show="items.length > 0" x-cloak method="POST" action="{{ route('frontpage.ithings.checkout.store') }}"
-                    class="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                <form x-show="items.length > 0" x-cloak method="POST" action="{{ route('frontpage.ithings.checkout.store') }}">
                     @csrf
 
                     <!-- Honeypot anti-spam -->
@@ -94,15 +168,18 @@
                     </div>
 
                     <!-- Hidden cart item inputs -->
-                    <template x-for="(item, idx) in items" :key="item.key">
-                        <div>
-                            <input type="hidden" :name="`items[${idx}][product_id]`" :value="item.product_id">
-                            <input type="hidden" :name="`items[${idx}][variant]`" :value="item.variant || ''">
-                            <input type="hidden" :name="`items[${idx}][quantity]`" :value="item.quantity">
-                            <input type="hidden" :name="`items[${idx}][item_notes]`" :value="item.item_notes || ''">
-                        </div>
-                    </template>
+                    <div class="hidden">
+                        <template x-for="(item, idx) in items" :key="item.key">
+                            <div>
+                                <input type="hidden" :name="`items[${idx}][product_id]`" :value="item.product_id">
+                                <input type="hidden" :name="`items[${idx}][variant]`" :value="item.variant || ''">
+                                <input type="hidden" :name="`items[${idx}][quantity]`" :value="item.quantity">
+                                <input type="hidden" :name="`items[${idx}][item_notes]`" :value="item.item_notes || ''">
+                            </div>
+                        </template>
+                    </div>
 
+                    <div class="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
                     <!-- Left: Buyer & Delivery Form -->
                     <div class="lg:col-span-3 bg-[#FEF9F1] rounded-3xl p-6 md:p-8 shadow-xl space-y-6 text-[#013049]">
                         <div>
@@ -240,10 +317,24 @@
                                         <img :src="item.photo_url" :alt="item.name" class="w-12 h-12 rounded-xl object-cover bg-slate-100 shrink-0">
                                         <div class="flex-1 min-w-0">
                                             <div class="text-sm font-extrabold truncate" x-text="item.name"></div>
-                                            <div class="text-xs text-[#013049]/70">
-                                                <span x-show="item.variant" x-text="item.variant + ' | '"></span>
-                                                <span x-text="item.quantity + ' pcs'"></span>
-                                            </div>
+                                            <template x-if="item.variant_options && item.variant_options.length > 1">
+                                                <div class="mt-1 flex items-center gap-2">
+                                                    <label class="text-[11px] font-bold text-[#013049]/70">Ukuran:</label>
+                                                    <select x-model="item.variant" @change="saveCart()"
+                                                        class="rounded-lg border border-[#013049]/25 bg-white px-2 py-0.5 text-xs font-extrabold text-[#013049] focus:border-[#910E19] focus:outline-none">
+                                                        <template x-for="opt in item.variant_options" :key="opt">
+                                                            <option :value="opt" :selected="item.variant === opt" x-text="opt"></option>
+                                                        </template>
+                                                    </select>
+                                                    <span class="text-xs text-[#013049]/70" x-text="item.quantity + ' pcs'"></span>
+                                                </div>
+                                            </template>
+                                            <template x-if="!item.variant_options || item.variant_options.length <= 1">
+                                                <div class="text-xs text-[#013049]/70">
+                                                    <span x-show="item.variant" x-text="item.variant + ' | '"></span>
+                                                    <span x-text="item.quantity + ' pcs'"></span>
+                                                </div>
+                                            </template>
                                             <div class="text-xs text-[#910E19] font-bold" x-show="!item.available">Produk sedang tidak tersedia</div>
                                             <div class="text-sm font-black text-[#910E19] mt-0.5" x-text="formatRupiah(item.price * item.quantity)"></div>
                                         </div>
@@ -252,10 +343,35 @@
                                 </template>
                             </div>
 
-                            <div class="border-t-2 border-[#013049]/15 pt-4 mt-3 space-y-2 text-sm">
-                                <div class="flex justify-between font-bold text-[#013049]/75">
+                            <input type="hidden" name="promo_code" :value="appliedPromo || ''">
+
+                            <div class="border-t-2 border-[#013049]/15 pt-4 mt-3 space-y-2.5 text-sm">
+                                <div class="space-y-1.5">
+                                    <label class="block text-xs font-extrabold uppercase text-[#013049]/75">Kode Promo (Opsional)</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" x-model="promoInput" placeholder="Masukkan kode"
+                                            class="flex-1 min-w-0 rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 text-xs font-bold uppercase focus:border-[#910E19] focus:outline-none">
+                                        <button type="button" @click="applyPromo()" :disabled="checkingPromo"
+                                            class="rounded-xl bg-[#013049] hover:bg-[#02314A] text-[#FEF9F1] px-4 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-50">
+                                            <span x-text="checkingPromo ? '...' : 'Pakai'"></span>
+                                        </button>
+                                    </div>
+                                    <template x-if="promoMessage">
+                                        <div class="flex items-center justify-between gap-2 text-xs font-bold"
+                                            :class="promoError ? 'text-[#910E19]' : 'text-emerald-700'">
+                                            <span x-text="promoMessage"></span>
+                                            <button type="button" x-show="appliedPromo" @click="removePromo()" class="underline cursor-pointer shrink-0">Hapus</button>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <div class="flex justify-between font-bold text-[#013049]/75 pt-2 border-t border-[#013049]/10">
                                     <span>Subtotal Produk</span>
                                     <span x-text="formatRupiah(subtotal)"></span>
+                                </div>
+                                <div class="flex justify-between font-bold text-emerald-700" x-show="promoDiscount > 0" x-cloak>
+                                    <span>Diskon Promo</span>
+                                    <span x-text="'- ' + formatRupiah(promoDiscount)"></span>
                                 </div>
                                 <div class="flex justify-between font-bold text-[#013049]/75">
                                     <span>Ongkos Kirim</span>
@@ -263,7 +379,7 @@
                                 </div>
                                 <div class="flex justify-between text-lg font-black text-[#910E19] pt-2 border-t border-[#013049]/10">
                                     <span>Estimasi Total</span>
-                                    <span x-text="formatRupiah(subtotal)"></span>
+                                    <span x-text="formatRupiah(netTotal)"></span>
                                 </div>
                             </div>
 
@@ -279,6 +395,7 @@
                                 Kembali ke Katalog
                             </a>
                         </div>
+                    </div>
                     </div>
                 </form>
             @endif

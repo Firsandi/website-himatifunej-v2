@@ -16,10 +16,24 @@
             </p>
             <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
                 @if ($activeBatch)
+                    @php
+                        $daysLeft = null;
+                        if ($activeBatch->close_date) {
+                            $daysLeft = (int) now()->setTimezone('Asia/Jakarta')->startOfDay()->diffInDays($activeBatch->close_date->copy()->startOfDay(), false);
+                        }
+                    @endphp
                     <div class="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#013049] text-[#FEF9F1] px-5 py-2.5 text-sm font-bold shadow-md">
                         <span>Batch Aktif: {{ $activeBatch->name }}</span>
                         @if ($activeBatch->close_date)
-                            <span class="rounded-full bg-[#910E19] px-2.5 py-0.5 text-xs">Tutup PO: {{ $activeBatch->close_date->format('d M Y') }}</span>
+                            <span class="rounded-full bg-[#910E19] px-2.5 py-0.5 text-xs">
+                                @if ($daysLeft > 0)
+                                    Sisa {{ $daysLeft }} hari PO
+                                @elseif ($daysLeft === 0)
+                                    Hari terakhir PO
+                                @else
+                                    Tutup PO: {{ $activeBatch->close_date->format('d M Y') }}
+                                @endif
+                            </span>
                         @endif
                         @if ($activeBatch->pickup_schedule)
                             <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Ambil Serentak: {{ $activeBatch->pickup_schedule }}</span>
@@ -85,20 +99,42 @@
             </form>
         </div>
 
-        <!-- Category Filter -->
+        <!-- Category Filter & Sorting -->
         <div class="category-section">
             <div class="category-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
-                <a href="{{ route('frontpage.ithings.index', ['q' => $search ?: null]) }}"
+                <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
                     class="category-pill {{ ! $categoryId ? 'active' : '' }}">
                     Semua Produk
                 </a>
                 @foreach ($categories as $category)
-                    <a href="{{ route('frontpage.ithings.index', ['q' => $search ?: null, 'category' => $category->id]) }}"
+                    <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'category' => $category->id, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
                         class="category-pill {{ (string) $categoryId === (string) $category->id ? 'active' : '' }}">
                         {{ $category->name }}
                     </a>
                 @endforeach
             </div>
+
+            <form action="{{ route('frontpage.ithings.index') }}" method="GET" class="mt-5 flex flex-wrap items-center justify-center gap-3 max-w-2xl mx-auto">
+                @if ($search !== '')
+                    <input type="hidden" name="q" value="{{ $search }}">
+                @endif
+                @if ($categoryId)
+                    <input type="hidden" name="category" value="{{ $categoryId }}">
+                @endif
+                <select name="order_type" onchange="this.form.submit()"
+                    class="rounded-full border-2 border-[#FEF9F1]/40 bg-[#01243a] text-[#FEF9F1] px-4 py-2 text-xs font-bold focus:outline-none">
+                    <option value="" {{ $orderType === '' ? 'selected' : '' }}>Semua Tipe</option>
+                    <option value="po" {{ $orderType === 'po' ? 'selected' : '' }}>Pre-Order</option>
+                    <option value="ready" {{ $orderType === 'ready' ? 'selected' : '' }}>Ready Stock</option>
+                </select>
+                <select name="sort" onchange="this.form.submit()"
+                    class="rounded-full border-2 border-[#FEF9F1]/40 bg-[#01243a] text-[#FEF9F1] px-4 py-2 text-xs font-bold focus:outline-none">
+                    <option value="latest" {{ $sort === 'latest' ? 'selected' : '' }}>Urutkan: Terbaru</option>
+                    <option value="popular" {{ $sort === 'popular' ? 'selected' : '' }}>Urutkan: Terlaris</option>
+                    <option value="price_asc" {{ $sort === 'price_asc' ? 'selected' : '' }}>Urutkan: Harga Terendah</option>
+                    <option value="price_desc" {{ $sort === 'price_desc' ? 'selected' : '' }}>Urutkan: Harga Tertinggi</option>
+                </select>
+            </form>
         </div>
 
         <!-- Products Cards Grid -->
@@ -118,13 +154,27 @@
                                 <div class="product-status-badge {{ $product->isAvailableForOrder() ? 'status-available' : 'status-unavailable' }}">
                                     {{ $product->isAvailableForOrder() ? $product->order_type_label : 'Habis / Tutup' }}
                                 </div>
+                                @if ($product->badge_label)
+                                    <div class="absolute top-[15px] left-[15px] rounded-full bg-[#013049] text-[#FEF9F1] px-3 py-1 text-xs font-extrabold uppercase shadow">
+                                        {{ $product->badge_label }}
+                                    </div>
+                                @endif
                             </div>
                             <div class="product-card-content">
                                 <h3 class="product-card-title">{{ $product->name }}</h3>
                                 @if ($product->size)
                                     <p class="product-size">Ukuran: {{ $product->size }}</p>
                                 @endif
+                                @if (($product->sold_count ?? 0) > 0)
+                                    <p class="text-xs font-bold text-[#FEF9F1]/85 mb-2">Sudah dipesan {{ (int) $product->sold_count }} pcs</p>
+                                @endif
                                 <div class="product-price-section">
+                                    @if ($product->formatted_compare_price)
+                                        <div class="flex items-center gap-2 mb-1">
+                                            <span class="text-sm font-semibold text-[#FEF9F1]/65 line-through">{{ $product->formatted_compare_price }}</span>
+                                            <span class="rounded-full bg-[#FEF9F1] text-[#910E19] px-2 py-0.5 text-[11px] font-black">-{{ $product->discount_percent }}%</span>
+                                        </div>
+                                    @endif
                                     <span class="product-price">{{ $product->formatted_price }}</span>
                                 </div>
                                 <div class="view-detail-btn">
