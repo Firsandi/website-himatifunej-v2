@@ -39,8 +39,24 @@
 
             <div>
                 <label class="block text-sm font-semibold text-[#102332] mb-1.5">Ukuran / Varian</label>
-                <input type="text" name="size" value="{{ old('size', $product->size) }}" placeholder="S, M, L, XL"
+                <input type="text" name="size" value="{{ old('size', $product->size) }}" placeholder="S, M, L, XL (pisahkan dengan koma)"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                <p class="text-xs text-[#5F6368] mt-1">Pisahkan dengan koma agar otomatis menjadi tombol pilihan varian di halaman produk.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" x-data="{ orderType: '{{ old('order_type', $product->order_type ?? 'po') }}' }">
+                <div>
+                    <label class="block text-sm font-semibold text-[#102332] mb-1.5">Tipe Pemesanan</label>
+                    <select name="order_type" x-model="orderType" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                        <option value="po">Pre-Order (PO)</option>
+                        <option value="ready">Ready Stock</option>
+                    </select>
+                </div>
+                <div x-show="orderType === 'ready'" x-cloak>
+                    <label class="block text-sm font-semibold text-[#102332] mb-1.5">Sisa Stok (Opsional)</label>
+                    <input type="number" name="stock" min="0" value="{{ old('stock', $product->stock) }}" placeholder="Kosongkan jika tak terbatas"
+                        class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                </div>
             </div>
 
             <div>

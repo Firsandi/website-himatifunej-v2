@@ -281,12 +281,12 @@ class User extends Authenticatable
     }
 
     /**
-     * Admin or any official (Ditetapkan) committee member / BPH Proker on an active iThings proker
-     * automatically unlocks the iThings management module.
+     * Admin, PEMTEK (superadmin), BPH Umum, or any official (Ditetapkan) committee member
+     * on an active iThings proker automatically unlocks the iThings management module.
      */
     public function canManageIthings(): bool
     {
-        if ($this->isAdmin()) {
+        if ($this->canManageSystem() || $this->isBphUmum()) {
             return true;
         }
 

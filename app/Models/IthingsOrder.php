@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\IthingsOrderStatus;
+use App\Enums\IthingsPaymentStatus;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
+
+class IthingsOrder extends Model
+{
+    protected $fillable = [
+        'order_code',
+        'batch_id',
+        'buyer_type',
+        'buyer_name',
+        'buyer_whatsapp',
+        'buyer_email',
+        'buyer_nim',
+        'buyer_angkatan',
+        'buyer_affiliation',
+        'delivery_method',
+        'shipping_address',
+        'shipping_city',
+        'shipping_postal_code',
+        'courier_preference',
+        'shipping_cost',
+        'tracking_number',
+        'buyer_notes',
+        'admin_notes',
+        'subtotal',
+        'total_amount',
+        'status',
+        'payment_status',
+        'payment_method',
+        'payment_proof_path',
+        'payment_proof_uploaded_at',
+        'contacted_at',
+        'picked_up_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => IthingsOrderStatus::class,
+            'payment_status' => IthingsPaymentStatus::class,
+            'subtotal' => 'decimal:2',
+            'shipping_cost' => 'decimal:2',
+            'total_amount' => 'decimal:2',
+            'payment_proof_uploaded_at' => 'datetime',
+            'contacted_at' => 'datetime',
+            'picked_up_at' => 'datetime',
+        ];
+    }
+
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(IthingsBatch::class, 'batch_id');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(IthingsOrderItem::class, 'order_id');
+    }
+
+    public function whatsappLast4(): string
+    {
+        $digits = preg_replace('/\D+/', '', (string) $this->buyer_whatsapp) ?? '';
+
+        return substr($digits, -4);
+    }
+
+    public function getFormattedSubtotalAttribute(): string
+    {
+        return 'Rp '.number_format((float) $this->subtotal, 0, ',', '.');
+    }
+
+    public function getFormattedShippingCostAttribute(): string
+    {
+        return 'Rp '.number_format((float) $this->shipping_cost, 0, ',', '.');
+    }
+
+    public function getFormattedTotalAmountAttribute(): string
+    {
+        return 'Rp '.number_format((float) $this->total_amount, 0, ',', '.');
+    }
+
+    public function deliveryMethodLabel(): string
+    {
+        return $this->delivery_method === 'shipping'
+            ? 'Kirim Ekspedisi'
+            : 'Ambil Serentak di Sekretariat';
+    }
+
+    public function buyerTypeLabel(): string
+    {
+        return $this->buyer_type === 'umum'
+            ? 'Umum / Luar TI'
+            : 'Mahasiswa TI UNEJ';
+    }
+
+    public static function generateUniqueCode(): string
+    {
+        $prefix = 'ITH-'.now()->setTimezone('Asia/Jakarta')->format('ymd').'-';
+
+        do {
+            $code = $prefix.Str::upper(Str::random(4));
+        } while (static::query()->where('order_code', $code)->exists());
+
+        return $code;
+    }
+}

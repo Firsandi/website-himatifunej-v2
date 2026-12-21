@@ -28,6 +28,7 @@
                     <tr>
                         <th class="dash-th">Produk</th>
                         <th class="dash-th">Kategori</th>
+                        <th class="dash-th">Tipe / Stok</th>
                         <th class="dash-th">Harga</th>
                         <th class="dash-th">Status</th>
                         <th class="dash-th text-right">Aksi</th>
@@ -55,6 +56,14 @@
                                 </div>
                             </td>
                             <td class="dash-td text-[#5F6368]">{{ $product->category?->name ?? '-' }}</td>
+                            <td class="dash-td">
+                                <span class="dash-badge {{ $product->order_type === 'ready' ? 'dash-badge-info' : 'dash-badge-warning' }}">
+                                    {{ $product->order_type_label }}
+                                </span>
+                                @if ($product->order_type === 'ready' && $product->stock !== null)
+                                    <div class="text-xs text-[#5F6368] mt-1">Stok: {{ $product->stock }}</div>
+                                @endif
+                            </td>
                             <td class="dash-td font-bold text-[#0B2538]">{{ $product->formatted_price }}</td>
                             <td class="dash-td">
                                 <span class="dash-badge {{ $product->status ? 'dash-badge-success' : 'dash-badge-neutral' }}">
@@ -73,7 +82,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-5 py-10 text-center text-[#5F6368]">Belum ada produk iThings.</td>
+                            <td colspan="6" class="px-5 py-10 text-center text-[#5F6368]">Belum ada produk iThings.</td>
                         </tr>
                     @endforelse
                 </tbody>

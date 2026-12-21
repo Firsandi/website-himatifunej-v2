@@ -12,8 +12,30 @@
             PRODUK HIMATIF</p>
         <div class="theme-card opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400" data-animate>
             <p style="font-size: 1.2rem; line-height: 1.6; font-weight: 600;">
-                Temukan berbagai produk eksklusif dari Himpunan Mahasiswa Teknologi Informasi
+                {{ $storeSettings['store_notice'] ?? 'Temukan berbagai produk eksklusif dari Himpunan Mahasiswa Teknologi Informasi' }}
             </p>
+            <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+                @if ($activeBatch)
+                    <div class="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#013049] text-[#FEF9F1] px-5 py-2.5 text-sm font-bold shadow-md">
+                        <span>Batch Aktif: {{ $activeBatch->name }}</span>
+                        @if ($activeBatch->close_date)
+                            <span class="rounded-full bg-[#910E19] px-2.5 py-0.5 text-xs">Tutup PO: {{ $activeBatch->close_date->format('d M Y') }}</span>
+                        @endif
+                        @if ($activeBatch->pickup_schedule)
+                            <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Ambil Serentak: {{ $activeBatch->pickup_schedule }}</span>
+                        @endif
+                    </div>
+                @endif
+                @if (! ($storeSettings['is_open'] ?? true))
+                    <span class="inline-flex items-center rounded-full bg-[#910E19] text-[#FEF9F1] px-4 py-2 text-xs font-extrabold uppercase tracking-wider">
+                        Pemesanan Ditutup Sementara
+                    </span>
+                @endif
+                <a href="{{ route('frontpage.ithings.track') }}"
+                    class="inline-flex items-center rounded-full border-2 border-[#013049] bg-white text-[#013049] hover:bg-[#013049] hover:text-[#FEF9F1] px-5 py-2 text-xs font-extrabold transition">
+                    Lacak Pesanan
+                </a>
+            </div>
         </div>
     </div>
 
@@ -93,8 +115,8 @@
                                     <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                         alt="{{ $product->name }}" />
                                 @endif
-                                <div class="product-status-badge {{ $product->status ? 'status-available' : 'status-unavailable' }}">
-                                    {{ $product->status ? 'Tersedia' : 'Belum Tersedia' }}
+                                <div class="product-status-badge {{ $product->isAvailableForOrder() ? 'status-available' : 'status-unavailable' }}">
+                                    {{ $product->isAvailableForOrder() ? $product->order_type_label : 'Habis / Tutup' }}
                                 </div>
                             </div>
                             <div class="product-card-content">
@@ -153,11 +175,7 @@
         </div>
     </div>
 
-    <!-- Floating WhatsApp Button -->
-    <a href="https://wa.me/6289503739107?text=Halo,%20kak%20mau%20beli%20produk%20iThings" class="whatsapp-float"
-        target="_blank" rel="noopener noreferrer">
-        <span>Pesan Sekarang</span>
-    </a>
+    @include('frontpage.modules._ithings-cart-drawer')
 
     @push('styles')
         <style>

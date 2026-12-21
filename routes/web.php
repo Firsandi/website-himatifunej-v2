@@ -13,8 +13,11 @@ use App\Http\Controllers\Dashboard\Admin\DivisionController as AdminDivisionCont
 use App\Http\Controllers\Dashboard\Admin\ElectionCandidateController as AdminElectionCandidateController;
 use App\Http\Controllers\Dashboard\Admin\ElectionController as AdminElectionController;
 use App\Http\Controllers\Dashboard\Admin\ElectionVoterController as AdminElectionVoterController;
+use App\Http\Controllers\Dashboard\Admin\IthingsBatchController as AdminIthingsBatchController;
 use App\Http\Controllers\Dashboard\Admin\IthingsCategoryController as AdminIthingsCategoryController;
+use App\Http\Controllers\Dashboard\Admin\IthingsOrderController as AdminIthingsOrderController;
 use App\Http\Controllers\Dashboard\Admin\IthingsProductController as AdminIthingsProductController;
+use App\Http\Controllers\Dashboard\Admin\IthingsSettingsController as AdminIthingsSettingsController;
 use App\Http\Controllers\Dashboard\Admin\NimRecordController as AdminNimRecordController;
 use App\Http\Controllers\Dashboard\Admin\PemiluKioskController as AdminPemiluKioskController;
 use App\Http\Controllers\Dashboard\Admin\PeriodController as AdminPeriodController;
@@ -226,7 +229,7 @@ Route::middleware(['auth', 'can:manage-pemilu'])
             ->name('elections.kiosk.verify-pin');
     });
 
-// iThings Management Routes (Admin + Official Committee/BPH Proker of iThings)
+// iThings Management Routes (Admin, PEMTEK, BPH Umum + Official Committee of active iThings proker)
 Route::middleware(['auth', 'can:manage-ithings'])
     ->prefix('dashboard/admin')
     ->name('dashboard.admin.')
@@ -237,6 +240,24 @@ Route::middleware(['auth', 'can:manage-ithings'])
         Route::resource('ithings-products', AdminIthingsProductController::class)
             ->except(['show'])
             ->parameters(['ithings-products' => 'ithingsProduct']);
+
+        Route::get('ithings-orders', [AdminIthingsOrderController::class, 'index'])->name('ithings-orders.index');
+        Route::get('ithings-orders/export', [AdminIthingsOrderController::class, 'exportCsv'])->name('ithings-orders.export');
+        Route::get('ithings-orders/export-recap', [AdminIthingsOrderController::class, 'exportProductionRecapCsv'])->name('ithings-orders.export-recap');
+        Route::get('ithings-orders/{ithingsOrder}', [AdminIthingsOrderController::class, 'show'])->name('ithings-orders.show');
+        Route::put('ithings-orders/{ithingsOrder}', [AdminIthingsOrderController::class, 'update'])->name('ithings-orders.update');
+        Route::patch('ithings-orders/{ithingsOrder}/complete', [AdminIthingsOrderController::class, 'quickComplete'])->name('ithings-orders.complete');
+        Route::get('ithings-orders/{ithingsOrder}/payment-proof', [AdminIthingsOrderController::class, 'paymentProof'])->name('ithings-orders.payment-proof');
+        Route::delete('ithings-orders/{ithingsOrder}', [AdminIthingsOrderController::class, 'destroy'])->name('ithings-orders.destroy');
+
+        Route::get('ithings-batches', [AdminIthingsBatchController::class, 'index'])->name('ithings-batches.index');
+        Route::post('ithings-batches', [AdminIthingsBatchController::class, 'store'])->name('ithings-batches.store');
+        Route::put('ithings-batches/{ithingsBatch}', [AdminIthingsBatchController::class, 'update'])->name('ithings-batches.update');
+        Route::patch('ithings-batches/{ithingsBatch}/activate', [AdminIthingsBatchController::class, 'activate'])->name('ithings-batches.activate');
+        Route::delete('ithings-batches/{ithingsBatch}', [AdminIthingsBatchController::class, 'destroy'])->name('ithings-batches.destroy');
+
+        Route::get('ithings-settings', [AdminIthingsSettingsController::class, 'edit'])->name('ithings-settings.edit');
+        Route::put('ithings-settings', [AdminIthingsSettingsController::class, 'update'])->name('ithings-settings.update');
     });
 
 // BPH Umum & Admin Plotting Routes
@@ -361,6 +382,18 @@ Route::name('frontpage.')->group(function (): void {
     Route::get('/berita/{slug}', [BeritaController::class, 'show'])->name('berita.show');
 
     Route::get('/ithings', [IthingsController::class, 'index'])->name('ithings.index');
+    Route::get('/ithings/checkout', [IthingsController::class, 'checkout'])->name('ithings.checkout');
+    Route::post('/ithings/checkout', [IthingsController::class, 'storeOrder'])
+        ->middleware('throttle:10,1')
+        ->name('ithings.checkout.store');
+    Route::get('/ithings/pesanan/{orderCode}', [IthingsController::class, 'orderSuccess'])->name('ithings.order.success');
+    Route::get('/ithings/lacak', [IthingsController::class, 'track'])->name('ithings.track');
+    Route::post('/ithings/lacak', [IthingsController::class, 'trackLookup'])
+        ->middleware('throttle:15,1')
+        ->name('ithings.track.lookup');
+    Route::post('/ithings/lacak/{orderCode}/bukti-bayar', [IthingsController::class, 'uploadPaymentProof'])
+        ->middleware('throttle:10,1')
+        ->name('ithings.track.payment-proof');
     Route::get('/ithings/{slug}', [IthingsController::class, 'show'])->name('ithings.show');
 
     Route::get('/nim-checker', [NimCheckerController::class, 'index'])->name('nim-checker');

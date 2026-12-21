@@ -8,6 +8,7 @@ use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\PublicationTicketStatus;
 use App\Enums\UserRole;
+use App\Models\IthingsOrder;
 use App\Models\Meeting;
 use App\Models\Period;
 use App\Models\PlottingWindow;
@@ -627,6 +628,81 @@ class NotificationService
                 return false;
             })
             ->map(fn ($pu): User => $pu->user)
+            ->unique('id')
+            ->values();
+    }
+
+    /**
+     * Notify all active iThings managers (Admin, PEMTEK, BPH Umum, active iThings committee)
+     * when a new order is placed on the marketplace.
+     */
+    public function notifyIthingsOrderCreated(IthingsOrder $order): int
+    {
+        $recipients = $this->resolveIthingsManagers();
+
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $url = route('dashboard.admin.ithings-orders.show', $order);
+        $title = "Pesanan iThings Baru: {$order->order_code}";
+        $body = "{$order->buyer_name} ({$order->buyerTypeLabel()}) memesan {$order->deliveryMethodLabel()} sebesar {$order->formatted_subtotal}.";
+
+        foreach ($recipients as $recipient) {
+            $this->notifyUser(
+                user: $recipient,
+                type: 'ithings_order_created',
+                title: $title,
+                body: $body,
+                actionUrl: $url,
+                relatedType: 'ithings_order',
+                relatedId: $order->id,
+            );
+        }
+
+        return $recipients->count();
+    }
+
+    /**
+     * Notify all active iThings managers when a buyer uploads a manual payment proof.
+     */
+    public function notifyIthingsPaymentProofUploaded(IthingsOrder $order): int
+    {
+        $recipients = $this->resolveIthingsManagers();
+
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $url = route('dashboard.admin.ithings-orders.show', $order);
+        $title = "Bukti Bayar Diunggah: {$order->order_code}";
+        $body = "{$order->buyer_name} mengunggah bukti pembayaran untuk pesanan {$order->order_code}. Silakan verifikasi.";
+
+        foreach ($recipients as $recipient) {
+            $this->notifyUser(
+                user: $recipient,
+                type: 'ithings_payment_proof_uploaded',
+                title: $title,
+                body: $body,
+                actionUrl: $url,
+                relatedType: 'ithings_order',
+                relatedId: $order->id,
+            );
+        }
+
+        return $recipients->count();
+    }
+
+    /**
+     * @return Collection<int, User>
+     */
+    private function resolveIthingsManagers(): Collection
+    {
+        return User::query()
+            ->where('is_active', true)
+            ->whereIn('role', [UserRole::Admin, UserRole::Pengurus])
+            ->get()
+            ->filter(fn (User $user): bool => $user->canManageIthings())
             ->unique('id')
             ->values();
     }

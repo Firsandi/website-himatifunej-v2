@@ -535,14 +535,15 @@ class Tahap0And1PlottingTest extends TestCase
 
         $bphDiv = Division::query()->create(['name' => 'BPH', 'slug' => 'badan-pengurus-harian']);
         $pemtekDiv = Division::query()->create(['name' => 'PEMTEK', 'slug' => 'pengembangan-teknologi']);
+        $humasDiv = Division::query()->create(['name' => 'HUMAS', 'slug' => 'humas']);
 
         $bphUmum = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '242410102001']);
         $ketupelIthings = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '252410102010']);
         $otherPengurus = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '252410102011']);
 
         PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $bphUmum->id, 'division_id' => $bphDiv->id, 'position' => DivisionPosition::KetuaUmum]);
-        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $ketupelIthings->id, 'division_id' => $pemtekDiv->id, 'position' => DivisionPosition::Anggota]);
-        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $otherPengurus->id, 'division_id' => $pemtekDiv->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $ketupelIthings->id, 'division_id' => $humasDiv->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $otherPengurus->id, 'division_id' => $humasDiv->id, 'position' => DivisionPosition::Anggota]);
 
         $ithingsProker = Proker::query()->create([
             'period_id' => $period->id,

@@ -27,8 +27,8 @@
                             @else
                                 <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}" alt="{{ $product->name }}" class="detail-image">
                             @endif
-                            <div class="product-status-badge-detail {{ $product->status ? 'status-available' : 'status-unavailable' }}">
-                                {{ $product->status ? 'Tersedia' : 'Belum Tersedia' }}
+                            <div class="product-status-badge-detail {{ $product->isAvailableForOrder() ? 'status-available' : 'status-unavailable' }}">
+                                {{ $product->isAvailableForOrder() ? $product->order_type_label : 'Habis / Belum Tersedia' }}
                             </div>
                         </div>
 
@@ -66,11 +66,124 @@
                                         </tr>
                                     @endif
                                     <tr>
+                                        <td class="spec-label">Tipe Pemesanan</td>
+                                        <td class="spec-value">{{ $product->order_type_label }}</td>
+                                    </tr>
+                                    @if ($product->order_type === 'ready' && $product->stock !== null)
+                                        <tr>
+                                            <td class="spec-label">Sisa Stok</td>
+                                            <td class="spec-value">{{ $product->stock }} pcs</td>
+                                        </tr>
+                                    @endif
+                                    <tr>
                                         <td class="spec-label">Harga</td>
                                         <td class="spec-value">{{ $product->formatted_price }}</td>
                                     </tr>
                                 </table>
                             </div>
+
+                            @if ($activeBatch)
+                                <div class="mt-6 rounded-2xl bg-[#013049] text-[#FEF9F1] p-4 text-sm">
+                                    <div class="font-extrabold">Batch Aktif: {{ $activeBatch->name }}</div>
+                                    <div class="text-xs text-[#FEF9F1]/80 mt-1">
+                                        @if ($activeBatch->pickup_schedule)
+                                            Pengambilan serentak: <strong>{{ $activeBatch->pickup_schedule }}</strong>
+                                        @else
+                                            Pengambilan di Sekretariat dilakukan serentak sesuai jadwal batch.
+                                        @endif
+                                        @if ($activeBatch->pickup_location)
+                                            | {{ $activeBatch->pickup_location }}
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($product->isAvailableForOrder() && ($storeSettings['is_open'] ?? true))
+                                @php
+                                    $variantOptions = $product->variant_options;
+                                    $photoUrl = $product->photo
+                                        ? asset('storage/' . $product->photo)
+                                        : asset('img/placeholder/product-image-default.svg');
+                                @endphp
+                                <div class="mt-7 p-5 rounded-2xl bg-white border-2 border-[#013049]/15 space-y-4"
+                                    x-data="{
+                                        variants: @js($variantOptions),
+                                        selectedVariant: @js($variantOptions[0] ?? ''),
+                                        qty: 1,
+                                        notes: '',
+                                        added: false,
+                                        maxStock: {{ $product->order_type === 'ready' && $product->stock !== null ? (int) $product->stock : 100 }},
+                                        add(goCheckout = false) {
+                                            window.ithingsAddToCart({
+                                                product_id: {{ $product->id }},
+                                                name: @js($product->name),
+                                                variant: this.selectedVariant,
+                                                price: {{ (float) $product->price }},
+                                                quantity: this.qty,
+                                                item_notes: this.notes,
+                                                photo_url: @js($photoUrl),
+                                                order_type: @js($product->order_type),
+                                            }, !goCheckout);
+                                            if (goCheckout) {
+                                                window.location.href = '{{ route('frontpage.ithings.checkout') }}';
+                                            } else {
+                                                this.added = true;
+                                                setTimeout(() => this.added = false, 2000);
+                                            }
+                                        }
+                                    }">
+                                    <h3 class="text-lg font-black text-[#013049] m-0">Pesan Produk Ini</h3>
+
+                                    <template x-if="variants.length > 0">
+                                        <div>
+                                            <div class="text-xs font-extrabold uppercase text-[#013049]/70 mb-2">Pilih Ukuran / Varian</div>
+                                            <div class="flex flex-wrap gap-2">
+                                                <template x-for="opt in variants" :key="opt">
+                                                    <button type="button" @click="selectedVariant = opt"
+                                                        :class="selectedVariant === opt ? 'bg-[#910E19] text-[#FEF9F1] border-[#910E19]' : 'bg-[#FEF9F1] text-[#013049] border-[#013049]/25'"
+                                                        class="px-4 py-2 rounded-full border-2 text-xs font-extrabold transition cursor-pointer"
+                                                        x-text="opt"></button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                                        <div>
+                                            <div class="text-xs font-extrabold uppercase text-[#013049]/70 mb-1.5">Jumlah</div>
+                                            <div class="inline-flex items-center rounded-full border-2 border-[#013049]/20 bg-[#FEF9F1]">
+                                                <button type="button" @click="qty = Math.max(1, qty - 1)" class="w-10 h-10 font-black text-[#013049] cursor-pointer">-</button>
+                                                <input type="number" x-model.number="qty" min="1" :max="maxStock"
+                                                    class="w-12 text-center bg-transparent font-extrabold text-sm text-[#013049] focus:outline-none">
+                                                <button type="button" @click="qty = Math.min(maxStock, qty + 1)" class="w-10 h-10 font-black text-[#013049] cursor-pointer">+</button>
+                                            </div>
+                                        </div>
+                                        <div class="sm:col-span-2">
+                                            <div class="text-xs font-extrabold uppercase text-[#013049]/70 mb-1.5">Catatan Item (Opsional)</div>
+                                            <input type="text" x-model="notes" placeholder="Contoh: request lengan panjang / custom nama"
+                                                class="w-full rounded-xl border-2 border-[#013049]/20 bg-[#FEF9F1] px-3.5 py-2 text-sm font-semibold text-[#013049] focus:border-[#910E19] focus:outline-none">
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-col sm:flex-row gap-3 pt-2">
+                                        <button type="button" @click="add(false)"
+                                            class="flex-1 rounded-full border-2 border-[#910E19] bg-[#FEF9F1] hover:bg-[#910E19] text-[#910E19] hover:text-[#FEF9F1] font-extrabold py-3 px-5 text-sm transition cursor-pointer">
+                                            <span x-text="added ? 'Ditambahkan ke Keranjang!' : '+ Tambah ke Keranjang'"></span>
+                                        </button>
+                                        <button type="button" @click="add(true)"
+                                            class="flex-1 rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] font-extrabold py-3 px-5 text-sm shadow-md transition cursor-pointer">
+                                            Pesan Langsung
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] font-semibold text-[#013049]/65 m-0">
+                                        Tanpa payment gateway. Setelah Anda membuat pesanan, tim iThings akan menghubungi nomor WhatsApp Anda untuk konfirmasi.
+                                    </p>
+                                </div>
+                            @elseif (! ($storeSettings['is_open'] ?? true))
+                                <div class="mt-6 rounded-2xl bg-[#910E19]/10 border border-[#910E19]/30 p-4 text-sm font-bold text-[#910E19]">
+                                    Pemesanan iThings sedang ditutup sementara.
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -119,10 +232,7 @@
         </div>
     </div>
 
-    <a href="https://wa.me/6289503739107?text=Halo,%20kak%20mau%20beli%20ini%20dungs%20{{ urlencode($product->name) }}"
-        class="whatsapp-float" target="_blank" rel="noopener noreferrer">
-        <span>Pesan Sekarang</span>
-    </a>
+    @include('frontpage.modules._ithings-cart-drawer')
 
     @push('styles')
         <style>

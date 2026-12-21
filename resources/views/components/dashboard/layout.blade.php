@@ -23,7 +23,7 @@
     $isOrg = request()->routeIs('dashboard.admin.periods.*', 'dashboard.admin.divisions.*', 'dashboard.admin.users.*', 'dashboard.admin.prokers.*', 'dashboard.plotting.*');
     $isPub = request()->routeIs('dashboard.admin.posts.*', 'dashboard.admin.categories.*', 'dashboard.admin.review-alumni.*', 'dashboard.admin.site-settings.*', 'dashboard.publications.*');
     $isPemilu = request()->routeIs('dashboard.admin.elections.*');
-    $isIthings = request()->routeIs('dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*');
+    $isIthings = request()->routeIs('dashboard.admin.ithings-orders.*', 'dashboard.admin.ithings-batches.*', 'dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*', 'dashboard.admin.ithings-settings.*');
     $isLayanan = request()->routeIs('dashboard.admin.nim-records.*', 'dashboard.admin.short-urls.*', 'dashboard.admin.certificates.*', 'dashboard.admin.forms.*');
 
     $sectionLabel = null;
@@ -54,11 +54,14 @@
             }
         } elseif ($isPemilu) {
             $sectionLabel = 'Pemilu';
-        } elseif ($isIthings && Route::has('dashboard.admin.ithings-products.index')) {
+        } elseif ($isIthings && Route::has('dashboard.admin.ithings-orders.index')) {
             $sectionLabel = 'iThings';
             $sectionTabs = [
-                ['label' => 'Produk iThings', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
-                ['label' => 'Kategori iThings', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
+                ['label' => 'Pesanan', 'href' => route('dashboard.admin.ithings-orders.index'), 'active' => request()->routeIs('dashboard.admin.ithings-orders.*')],
+                ['label' => 'Batch PO', 'href' => route('dashboard.admin.ithings-batches.index'), 'active' => request()->routeIs('dashboard.admin.ithings-batches.*')],
+                ['label' => 'Produk', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
+                ['label' => 'Kategori', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
+                ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')],
             ];
         } elseif ($isLayanan && Route::has('dashboard.admin.nim-records.index')) {
             $sectionLabel = 'Layanan';
@@ -74,11 +77,14 @@
     } elseif ($user?->isExternal()) {
         $sectionLabel = 'Panitia Eksternal';
     } else {
-        if ($isIthings && $user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index')) {
+        if ($isIthings && $user?->canManageIthings() && Route::has('dashboard.admin.ithings-orders.index')) {
             $sectionLabel = 'iThings';
             $sectionTabs = [
-                ['label' => 'Produk iThings', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
-                ['label' => 'Kategori iThings', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
+                ['label' => 'Pesanan', 'href' => route('dashboard.admin.ithings-orders.index'), 'active' => request()->routeIs('dashboard.admin.ithings-orders.*')],
+                ['label' => 'Batch PO', 'href' => route('dashboard.admin.ithings-batches.index'), 'active' => request()->routeIs('dashboard.admin.ithings-batches.*')],
+                ['label' => 'Produk', 'href' => route('dashboard.admin.ithings-products.index'), 'active' => request()->routeIs('dashboard.admin.ithings-products.*')],
+                ['label' => 'Kategori', 'href' => route('dashboard.admin.ithings-categories.index'), 'active' => request()->routeIs('dashboard.admin.ithings-categories.*')],
+                ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')],
             ];
         } elseif ($isPemilu && $user?->canManagePemilu()) {
             $sectionLabel = 'Pemilu';
@@ -233,7 +239,7 @@
                             <span class="flex-1">Pemilu</span>
                         </a>
 
-                        <a href="{{ route('dashboard.admin.ithings-products.index') }}"
+                        <a href="{{ route('dashboard.admin.ithings-orders.index') }}"
                             class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isIthings) }}">
                             <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isIthings) }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
@@ -388,8 +394,8 @@
                         </a>
                     @endif
 
-                    @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index'))
-                        <a href="{{ route('dashboard.admin.ithings-products.index') }}"
+                    @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-orders.index'))
+                        <a href="{{ route('dashboard.admin.ithings-orders.index') }}"
                             class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isIthings) }}">
                             <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isIthings) }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
@@ -862,8 +868,8 @@
                             Kelola Pemilu
                         </a>
                     @endif
-                    @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index'))
-                        <a href="{{ route('dashboard.admin.ithings-products.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                    @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-orders.index'))
+                        <a href="{{ route('dashboard.admin.ithings-orders.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                             Kelola iThings
                         </a>
                     @endif

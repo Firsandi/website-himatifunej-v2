@@ -31,7 +31,7 @@ class IthingsProductController extends Controller
     public function create(): View
     {
         return view('dashboard.admin.ithings.products-form', [
-            'product' => new IthingsProduct(['status' => true]),
+            'product' => new IthingsProduct(['status' => true, 'order_type' => 'po']),
             'categories' => IthingsCategory::query()->orderBy('name')->get(),
         ]);
     }
@@ -43,11 +43,14 @@ class IthingsProductController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
             'size' => ['nullable', 'string', 'max:255'],
+            'order_type' => ['nullable', 'in:po,ready'],
+            'stock' => ['nullable', 'integer', 'min:0'],
             'description' => ['nullable', 'string'],
             'photo' => ['nullable', 'image', 'max:2048'],
             'status' => ['nullable', 'boolean'],
         ]);
 
+        $orderType = $validated['order_type'] ?? 'po';
         $photoPath = $request->hasFile('photo')
             ? app(ImageOptimizerService::class)->storeOptimized($request->file('photo'), 'ithings', 1200)
             : null;
@@ -59,6 +62,8 @@ class IthingsProductController extends Controller
             'photo' => $photoPath,
             'price' => $validated['price'],
             'size' => $validated['size'] ?? null,
+            'order_type' => $orderType,
+            'stock' => $orderType === 'ready' && isset($validated['stock']) ? (int) $validated['stock'] : null,
             'description' => $validated['description'] ?? null,
             'status' => $request->boolean('status', true),
         ]);
@@ -84,11 +89,14 @@ class IthingsProductController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'price' => ['required', 'numeric', 'min:0'],
             'size' => ['nullable', 'string', 'max:255'],
+            'order_type' => ['nullable', 'in:po,ready'],
+            'stock' => ['nullable', 'integer', 'min:0'],
             'description' => ['nullable', 'string'],
             'photo' => ['nullable', 'image', 'max:2048'],
             'status' => ['nullable', 'boolean'],
         ]);
 
+        $orderType = $validated['order_type'] ?? $ithingsProduct->order_type ?? 'po';
         $photoPath = $ithingsProduct->photo;
         if ($request->hasFile('photo')) {
             if ($photoPath) {
@@ -103,6 +111,8 @@ class IthingsProductController extends Controller
             'photo' => $photoPath,
             'price' => $validated['price'],
             'size' => $validated['size'] ?? null,
+            'order_type' => $orderType,
+            'stock' => $orderType === 'ready' && isset($validated['stock']) ? (int) $validated['stock'] : null,
             'description' => $validated['description'] ?? null,
             'status' => $request->boolean('status'),
         ]);
