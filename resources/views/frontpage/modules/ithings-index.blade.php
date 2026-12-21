@@ -36,7 +36,7 @@
                             </span>
                         @endif
                         @if ($activeBatch->pickup_schedule)
-                            <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Ambil Serentak: {{ $activeBatch->pickup_schedule }}</span>
+                            <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Ambil Sendiri: {{ $activeBatch->pickup_schedule }}</span>
                         @endif
                     </div>
                 @endif

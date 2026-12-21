@@ -11,7 +11,7 @@
             <div class="inline-flex flex-wrap items-center justify-center gap-2 mt-4 px-5 py-2.5 rounded-2xl bg-[#013049] text-[#FEF9F1] text-xs md:text-sm font-bold">
                 <span>Batch Aktif: {{ $activeBatch->name }}</span>
                 @if ($activeBatch->pickup_schedule)
-                    <span class="px-2 py-0.5 rounded-full bg-[#910E19]">Ambil Serentak: {{ $activeBatch->pickup_schedule }}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#910E19]">Ambil Sendiri: {{ $activeBatch->pickup_schedule }}</span>
                 @endif
             </div>
         @endif
@@ -212,10 +212,11 @@
                                         class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-4 py-2.5 text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-xs font-extrabold uppercase tracking-wide mb-1">Email (Opsional)</label>
-                                    <input type="email" name="buyer_email" value="{{ old('buyer_email') }}"
+                                    <label class="block text-xs font-extrabold uppercase tracking-wide mb-1">Email Aktif *</label>
+                                    <input type="email" name="buyer_email" value="{{ old('buyer_email') }}" required
                                         placeholder="nama@email.com"
                                         class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-4 py-2.5 text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                    <p class="text-[11px] font-semibold text-[#013049]/65 mt-1">Kode pesanan &amp; ringkasan akan dikirim ke email ini.</p>
                                 </div>
 
                                 <template x-if="buyerType === 'ti'">
@@ -249,8 +250,8 @@
                                 <button type="button" @click="deliveryMethod = 'pickup'"
                                     :class="deliveryMethod === 'pickup' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"
                                     class="rounded-2xl border-2 py-3 px-4 text-left transition cursor-pointer">
-                                    <div class="text-sm font-extrabold">Ambil Serentak di Sekre</div>
-                                    <div class="text-[11px] opacity-80">Gratis tanpa ongkir</div>
+                                    <div class="text-sm font-extrabold">Ambil Sendiri</div>
+                                    <div class="text-[11px] opacity-80">COD / Area Kampus UNEJ (tanpa ongkir)</div>
                                 </button>
                                 <button type="button" @click="deliveryMethod = 'shipping'"
                                     :class="deliveryMethod === 'shipping' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"
@@ -262,12 +263,12 @@
                             <input type="hidden" name="delivery_method" :value="deliveryMethod">
 
                             <div x-show="deliveryMethod === 'pickup'" class="mt-4 rounded-2xl bg-white border border-[#013049]/15 p-4 text-xs font-semibold text-[#013049]/85">
-                                <div class="font-extrabold text-[#013049]">Informasi Pengambilan Serentak:</div>
+                                <div class="font-extrabold text-[#013049]">Informasi Ambil Sendiri:</div>
                                 @if ($activeBatch)
                                     <p class="mt-1">Jadwal: <strong>{{ $activeBatch->pickup_schedule ?: 'Akan diumumkan panitia setelah produksi selesai' }}</strong></p>
-                                    <p>Lokasi: <strong>{{ $activeBatch->pickup_location ?: 'Sekretariat HIMATIF UNEJ' }}</strong></p>
+                                    <p>Lokasi: <strong>{{ $activeBatch->pickup_location ?: 'Area Kampus UNEJ / sesuai kesepakatan WA' }}</strong></p>
                                 @else
-                                    <p class="mt-1">Pengambilan dilakukan serentak di Sekretariat HIMATIF UNEJ sesuai jadwal yang diumumkan melalui WhatsApp.</p>
+                                    <p class="mt-1">Lokasi &amp; jadwal pengambilan akan dikoordinasikan bersama tim iThings melalui WhatsApp.</p>
                                 @endif
                             </div>
 

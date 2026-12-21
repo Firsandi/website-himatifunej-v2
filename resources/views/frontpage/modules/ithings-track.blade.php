@@ -69,7 +69,7 @@
 
                     @if ($order->delivery_method === 'pickup')
                         <div class="rounded-2xl bg-white border border-[#013049]/15 p-4 text-sm">
-                            <div class="font-extrabold text-[#013049]">Pengambilan Serentak di Sekretariat</div>
+                            <div class="font-extrabold text-[#013049]">Ambil Sendiri</div>
                             <p class="text-[#013049]/80 mt-1">
                                 Jadwal: <strong>{{ $order->batch?->pickup_schedule ?: 'Akan diumumkan via WhatsApp' }}</strong>
                                 | Lokasi: <strong>{{ $order->batch?->pickup_location ?: 'Sekretariat HIMATIF UNEJ' }}</strong>

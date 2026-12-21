@@ -8,6 +8,7 @@ use App\Enums\IthingsPaymentStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
+use App\Mail\IthingsOrderConfirmationMail;
 use App\Models\Division;
 use App\Models\IthingsBatch;
 use App\Models\IthingsCategory;
@@ -23,6 +24,7 @@ use App\Models\User;
 use App\Services\IthingsSettingsService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -169,6 +171,8 @@ class IthingsMarketplaceTest extends TestCase
 
     public function test_public_checkout_trusts_server_price_decrements_ready_stock_and_notifies_managers(): void
     {
+        Mail::fake();
+
         $env = $this->createPeriodWithDivisions();
         $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::Anggota);
         $bph = $this->createUserInDivision($env['period'], $env['bph'], DivisionPosition::KetuaUmum);
@@ -193,6 +197,7 @@ class IthingsMarketplaceTest extends TestCase
             'buyer_type' => 'ti',
             'buyer_name' => 'Siti Aminah',
             'buyer_whatsapp' => '081234567890',
+            'buyer_email' => 'siti@example.com',
             'buyer_nim' => '242410102001',
             'buyer_angkatan' => '2024',
             'delivery_method' => 'pickup',
@@ -208,6 +213,7 @@ class IthingsMarketplaceTest extends TestCase
 
         $order = IthingsOrder::query()->firstOrFail();
         $response->assertRedirect(route('frontpage.ithings.order.success', $order->order_code));
+        Mail::assertSent(IthingsOrderConfirmationMail::class, fn ($mail) => $mail->hasTo('siti@example.com'));
 
         $this->assertEquals($batch->id, $order->batch_id);
         $this->assertEquals('6281234567890', $order->buyer_whatsapp);
@@ -218,11 +224,23 @@ class IthingsMarketplaceTest extends TestCase
         $this->assertTrue(PortalNotification::query()->where('user_id', $pemtek->id)->where('type', 'ithings_order_created')->exists());
         $this->assertTrue(PortalNotification::query()->where('user_id', $bph->id)->where('type', 'ithings_order_created')->exists());
 
+        // Missing buyer_email rejected
+        $this->post(route('frontpage.ithings.checkout.store'), [
+            'buyer_type' => 'umum',
+            'buyer_name' => 'Tanpa Email',
+            'buyer_whatsapp' => '089876543211',
+            'delivery_method' => 'pickup',
+            'items' => [
+                ['product_id' => $product->id, 'quantity' => 1],
+            ],
+        ])->assertSessionHasErrors('buyer_email');
+
         // Over-stock purchase rejected
         $this->post(route('frontpage.ithings.checkout.store'), [
             'buyer_type' => 'umum',
             'buyer_name' => 'Andi Luar',
             'buyer_whatsapp' => '089876543210',
+            'buyer_email' => 'andi@example.com',
             'delivery_method' => 'shipping',
             'shipping_address' => 'Jl. Diponegoro No. 1',
             'shipping_city' => 'Surabaya',
@@ -502,11 +520,13 @@ class IthingsMarketplaceTest extends TestCase
         ]);
 
         // Checkout applies discount atomically & increments used_count
+        Mail::fake();
         $this->post(route('frontpage.ithings.checkout.store'), [
             'buyer_type' => 'ti',
             'buyer_name' => 'Mahasiswa TI',
             'buyer_nim' => '242410102001',
             'buyer_whatsapp' => '081234567890',
+            'buyer_email' => 'mhs@example.com',
             'delivery_method' => 'pickup',
             'promo_code' => 'EARLYTI',
             'items' => [['product_id' => $product->id, 'variant' => 'L', 'quantity' => 1]],
@@ -523,6 +543,7 @@ class IthingsMarketplaceTest extends TestCase
             'buyer_name' => 'Mahasiswa TI',
             'buyer_nim' => '242410102099',
             'buyer_whatsapp' => '6281234567890',
+            'buyer_email' => 'mhs2@example.com',
             'delivery_method' => 'pickup',
             'promo_code' => 'EARLYTI',
             'items' => [['product_id' => $product->id, 'variant' => 'M', 'quantity' => 1]],

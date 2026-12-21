@@ -105,7 +105,7 @@ class IthingsOrder extends Model
     {
         return $this->delivery_method === 'shipping'
             ? 'Kirim Ekspedisi'
-            : 'Ambil Serentak di Sekretariat';
+            : 'Ambil Sendiri';
     }
 
     public function buyerTypeLabel(): string

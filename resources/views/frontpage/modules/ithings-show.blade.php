@@ -164,9 +164,9 @@
                                     <div class="font-extrabold">Batch Aktif: {{ $activeBatch->name }}</div>
                                     <div class="text-xs text-[#FEF9F1]/80 mt-1">
                                         @if ($activeBatch->pickup_schedule)
-                                            Pengambilan serentak: <strong>{{ $activeBatch->pickup_schedule }}</strong>
+                                            Ambil sendiri: <strong>{{ $activeBatch->pickup_schedule }}</strong>
                                         @else
-                                            Pengambilan di Sekretariat dilakukan serentak sesuai jadwal batch.
+                                            Ambil sendiri sesuai jadwal batch atau kirim ekspedisi.
                                         @endif
                                         @if ($activeBatch->pickup_location)
                                             | {{ $activeBatch->pickup_location }}

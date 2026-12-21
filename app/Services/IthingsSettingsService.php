@@ -25,7 +25,7 @@ class IthingsSettingsService
             'is_open' => true,
             'whatsapp_number' => '6289503739107',
             'cp_name' => 'Admin iThings HIMATIF',
-            'store_notice' => 'Pengambilan di Sekretariat HIMATIF dilakukan serentak sesuai jadwal batch PO. Tersedia juga pengiriman ekspedisi ke seluruh Indonesia.',
+            'store_notice' => 'Tersedia opsi Ambil Sendiri (COD / area kampus UNEJ) maupun kirim ekspedisi ke seluruh Indonesia.',
             'wa_template_confirm' => "Halo {nama},\nTerima kasih sudah memesan di iThings HIMATIF.\n\nKode Pesanan: {kode}\nRincian:\n{rincian}\n\nSubtotal: {subtotal}\nOngkir: {ongkir}\nTotal: {total}\n\nMetode: {info_pengiriman}\n\nMohon konfirmasi pesanan di atas agar kami dapat mengirimkan detail pembayaran. Terima kasih!",
             'wa_template_ready' => "Halo {nama},\nUpdate pesanan iThings HIMATIF Anda:\n\nKode Pesanan: {kode}\n{info_ambil_atau_resi}\n\nRincian:\n{rincian}\n\nTerima kasih telah berbelanja di iThings HIMATIF!",
         ];
@@ -150,7 +150,7 @@ class IthingsSettingsService
 
         $shippingInfo = $order->delivery_method === 'shipping'
             ? 'Kirim Ekspedisi ke '.trim(implode(', ', array_filter([$order->shipping_city, $order->courier_preference])))
-            : 'Ambil Serentak di Sekretariat HIMATIF'
+            : 'Ambil Sendiri'
                 .($order->batch?->pickup_schedule ? ' ('.$order->batch->pickup_schedule.')' : '');
 
         if ($order->delivery_method === 'shipping') {

@@ -43,7 +43,7 @@
         </a>
         <a href="{{ route('dashboard.admin.ithings-orders.index', array_merge(request()->except('page'), ['view' => 'pickup'])) }}"
             class="px-4 py-2 rounded-full text-xs font-bold border transition {{ $viewMode === 'pickup' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:bg-[#FAF5EB]' }}">
-            Checklist Pengambilan Serentak
+            Checklist Ambil Sendiri
         </a>
         <a href="{{ route('dashboard.admin.ithings-orders.index', array_merge(request()->except('page'), ['view' => 'recap'])) }}"
             class="px-4 py-2 rounded-full text-xs font-bold border transition {{ $viewMode === 'recap' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:bg-[#FAF5EB]' }}">

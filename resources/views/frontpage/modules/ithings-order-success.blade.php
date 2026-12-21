@@ -6,6 +6,9 @@
         <h1 class="text-3xl md:text-5xl font-black text-[#013049] mt-4">Terima Kasih, {{ $order->buyer_name }}!</h1>
         <p class="text-sm md:text-base font-semibold text-[#013049]/80 max-w-2xl mx-auto mt-3">
             Pesanan Anda sudah tercatat di sistem. Tim iThings akan segera menghubungi Anda melalui WhatsApp untuk konfirmasi dan instruksi pembayaran.
+            @if ($order->buyer_email)
+                Salinan kode pesanan juga telah kami kirim ke <strong>{{ $order->buyer_email }}</strong>.
+            @endif
         </p>
     </div>
 
@@ -38,7 +41,7 @@
 
             @if ($order->delivery_method === 'pickup' && $order->batch)
                 <div class="mt-4 rounded-2xl bg-white p-4 border border-[#013049]/10 text-sm">
-                    <div class="font-extrabold text-[#013049]">Jadwal Pengambilan Serentak ({{ $order->batch->name }})</div>
+                    <div class="font-extrabold text-[#013049]">Jadwal Ambil Sendiri ({{ $order->batch->name }})</div>
                     <p class="text-[#013049]/80 mt-1">
                         Jadwal: <strong>{{ $order->batch->pickup_schedule ?: 'Akan diumumkan via WhatsApp' }}</strong>
                         | Lokasi: <strong>{{ $order->batch->pickup_location ?: 'Sekretariat HIMATIF UNEJ' }}</strong>

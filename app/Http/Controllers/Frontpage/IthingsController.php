@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontpage;
 use App\Enums\IthingsOrderStatus;
 use App\Enums\IthingsPaymentStatus;
 use App\Http\Controllers\Controller;
+use App\Mail\IthingsOrderConfirmationMail;
 use App\Models\IthingsBatch;
 use App\Models\IthingsCategory;
 use App\Models\IthingsOrder;
@@ -16,6 +17,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -197,7 +200,7 @@ class IthingsController extends Controller
             'buyer_type' => ['required', 'in:ti,umum'],
             'buyer_name' => ['required', 'string', 'max:150'],
             'buyer_whatsapp' => ['required', 'string', 'max:30'],
-            'buyer_email' => ['nullable', 'email', 'max:150'],
+            'buyer_email' => ['required', 'email', 'max:150'],
             'buyer_nim' => ['nullable', 'string', 'max:30'],
             'buyer_angkatan' => ['nullable', 'string', 'max:10'],
             'buyer_affiliation' => ['nullable', 'string', 'max:150'],
@@ -325,6 +328,17 @@ class IthingsController extends Controller
         session()->put('ithings_recent_orders', array_slice(array_unique($recent), -20));
 
         $notificationService->notifyIthingsOrderCreated($order);
+
+        try {
+            $order->loadMissing(['items', 'batch']);
+            Mail::to($order->buyer_email)->send(new IthingsOrderConfirmationMail($order));
+        } catch (\Throwable $e) {
+            Log::warning('Failed to send iThings order confirmation email.', [
+                'order_code' => $order->order_code,
+                'email' => $order->buyer_email,
+                'error' => $e->getMessage(),
+            ]);
+        }
 
         return redirect()
             ->route('frontpage.ithings.order.success', $order->order_code)
