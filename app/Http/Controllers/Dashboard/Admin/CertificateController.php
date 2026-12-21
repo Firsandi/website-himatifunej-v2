@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Dashboard\Admin;
 
+use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
+use App\Models\Division;
+use App\Models\Period;
+use App\Models\PeriodUser;
 use App\Models\Proker;
 use App\Models\ProkerUser;
 use App\Models\User;
@@ -60,6 +64,22 @@ class CertificateController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $canManageAllCertificates = $user !== null && $user->canManageAllFormsAndCertificates();
+        $periods = $canManageAllCertificates
+            ? Period::query()
+                ->withCount('assignments')
+                ->orderByDesc('is_active')
+                ->orderByDesc('slug')
+                ->get(['id', 'name', 'cabinet_name', 'slug', 'is_active'])
+            : collect();
+        $divisions = $canManageAllCertificates
+            ? Division::query()
+                ->where('is_active', true)
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'name', 'short_name', 'parent_id'])
+            : collect();
+
         $users = User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'nim']);
         $categories = Certificate::CATEGORIES;
         $fontOptions = CertificateTemplate::FONT_OPTIONS;
@@ -72,6 +92,9 @@ class CertificateController extends Controller
             'prokerId',
             'category',
             'prokers',
+            'canManageAllCertificates',
+            'periods',
+            'divisions',
             'users',
             'categories',
             'fontOptions',
@@ -368,6 +391,134 @@ class CertificateController extends Controller
             'message' => $created > 0
                 ? "Berhasil menerbitkan {$created} E-Sertifikat panitia {$proker->name} dari template \"{$template->name}\"".($skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.')
                 : "Semua panitia {$proker->name} sudah memiliki sertifikat untuk template ini ({$skipped} dilewati).",
+        ]);
+    }
+
+    public function syncFromPeriod(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        if (! $user || ! $user->canManageAllFormsAndCertificates()) {
+            abort(403, 'Hanya pengelola E-Sertifikat utama yang dapat menarik sertifikat pengurus periode.');
+        }
+
+        $validated = $request->validate([
+            'period_id' => ['required', 'exists:periods,id'],
+            'division_id' => ['nullable', 'exists:divisions,id'],
+            'certificate_template_id' => ['required', 'exists:certificate_templates,id'],
+            'title' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:50'],
+            'number_prefix' => ['nullable', 'string', 'max:80'],
+            'issued_at' => ['nullable', 'date'],
+        ]);
+
+        $period = Period::query()->findOrFail((int) $validated['period_id']);
+        $template = CertificateTemplate::query()->findOrFail((int) $validated['certificate_template_id']);
+        $this->authorizeTemplateScope($user, $template);
+
+        $divisionIds = null;
+        $selectedDivision = null;
+        if (! empty($validated['division_id'])) {
+            $selectedDivision = Division::query()->with('children:id,parent_id')->findOrFail((int) $validated['division_id']);
+            $divisionIds = $selectedDivision->children->pluck('id')->push($selectedDivision->id)->unique()->all();
+        }
+
+        $assignments = PeriodUser::query()
+            ->with(['user:id,name,nim,email', 'division:id,name,short_name,sort_order'])
+            ->where('period_id', $period->id)
+            ->when($divisionIds !== null, fn ($q) => $q->whereIn('division_id', $divisionIds))
+            ->get()
+            ->filter(fn (PeriodUser $assignment): bool => $assignment->user !== null)
+            ->sortBy([
+                fn (PeriodUser $a): int => (int) ($a->division?->sort_order ?? 999),
+                fn (PeriodUser $a): int => $a->position instanceof DivisionPosition ? $a->position->priority() : 99,
+                fn (PeriodUser $a): string => mb_strtolower((string) ($a->user?->name ?? '')),
+            ])
+            ->values();
+
+        if ($assignments->isEmpty()) {
+            $scopeLabel = $selectedDivision ? "divisi {$selectedDivision->name} pada {$period->name}" : $period->name;
+
+            return redirect()->back()->withErrors([
+                'certificate' => "Belum ada data pengurus terdaftar untuk {$scopeLabel}.",
+            ]);
+        }
+
+        $prefix = trim((string) ($validated['number_prefix'] ?? ''));
+        $existingKeys = Certificate::query()
+            ->whereNull('proker_id')
+            ->where('certificate_template_id', $template->id)
+            ->get(['recipient_name', 'nim'])
+            ->map(fn (Certificate $c): string => mb_strtolower(trim($c->recipient_name)).'|'.trim((string) $c->nim))
+            ->flip();
+
+        $created = 0;
+        $skipped = 0;
+        $seq = Certificate::query()
+            ->whereNull('proker_id')
+            ->where('certificate_template_id', $template->id)
+            ->count();
+
+        foreach ($assignments as $assignment) {
+            $name = trim((string) ($assignment->user?->name ?? ''));
+            $nim = trim((string) ($assignment->user?->nim ?? ''));
+            if ($nim === '-') {
+                $nim = '';
+            }
+
+            $dedupeKey = mb_strtolower($name).'|'.$nim;
+            if ($name === '' || $existingKeys->has($dedupeKey)) {
+                $skipped++;
+
+                continue;
+            }
+
+            $positionLabel = $assignment->position instanceof DivisionPosition
+                ? $assignment->position->label()
+                : trim((string) $assignment->position);
+            $divisionName = trim((string) ($assignment->division?->name ?? ''));
+
+            if ($positionLabel !== '' && $divisionName !== '') {
+                $roleLabel = "{$positionLabel} - {$divisionName}";
+            } elseif ($positionLabel !== '') {
+                $roleLabel = $positionLabel;
+            } elseif ($divisionName !== '') {
+                $roleLabel = $divisionName;
+            } else {
+                $roleLabel = 'Pengurus HIMATIF';
+            }
+
+            $seq++;
+            $certNumber = $prefix !== ''
+                ? str_pad((string) $seq, 3, '0', STR_PAD_LEFT).'/'.ltrim($prefix, '/')
+                : null;
+
+            Certificate::query()->create([
+                'proker_id' => null,
+                'certificate_template_id' => $template->id,
+                'title' => trim($validated['title']),
+                'category' => $validated['category'],
+                'recipient_name' => $name,
+                'recipient_role' => $roleLabel,
+                'nim' => $nim !== '' ? $nim : null,
+                'institution' => 'Universitas Jember',
+                'recipient_email' => $assignment->user?->email,
+                'certificate_number' => $certNumber,
+                'file_path' => null,
+                'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
+                'created_by' => $user->id,
+            ]);
+
+            $existingKeys->put($dedupeKey, true);
+            $created++;
+        }
+
+        $scopeText = $selectedDivision ? "{$selectedDivision->name} ({$period->name})" : $period->name;
+
+        return redirect()->route('dashboard.admin.certificates.index', ['category' => $validated['category']])->with([
+            'type' => $created > 0 ? 'success' : 'warning',
+            'message' => $created > 0
+                ? "Berhasil menerbitkan {$created} E-Sertifikat pengurus {$scopeText} dari template \"{$template->name}\"".($skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.')
+                : "Semua pengurus {$scopeText} sudah memiliki sertifikat untuk template ini ({$skipped} dilewati).",
         ]);
     }
 

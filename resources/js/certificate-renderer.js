@@ -85,9 +85,117 @@ function drawFittedText(ctx, text, slotCfg, canvasWidth, canvasHeight) {
 }
 
 /**
+ * Draw dashed safe-area and text slot guides on top of a certificate canvas.
+ */
+function drawLayoutGuides(ctx, layout, canvasWidth, canvasHeight, { includeInstructions = false } = {}) {
+    ctx.save();
+
+    const marginX = canvasWidth * 0.06;
+    const marginY = canvasHeight * 0.06;
+    const scale = canvasWidth / 2000;
+
+    // Outer safe margin
+    ctx.strokeStyle = 'rgba(11, 37, 56, 0.35)';
+    ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+    ctx.setLineDash([12 * scale, 8 * scale]);
+    ctx.strokeRect(marginX, marginY, canvasWidth - marginX * 2, canvasHeight - marginY * 2);
+
+    // Center vertical axis (X = 50%)
+    ctx.strokeStyle = 'rgba(140, 37, 24, 0.35)';
+    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.setLineDash([10 * scale, 10 * scale]);
+    ctx.beginPath();
+    ctx.moveTo(canvasWidth * 0.5, marginY);
+    ctx.lineTo(canvasWidth * 0.5, canvasHeight - marginY);
+    ctx.stroke();
+
+    const slotMeta = [
+        { key: 'number', label: 'AREA NO. SERTIFIKAT', color: '#475569', bg: 'rgba(71, 85, 105, 0.10)', heightFactor: 1.9 },
+        { key: 'name', label: 'AREA NAMA PENERIMA', color: '#0B2538', bg: 'rgba(11, 37, 56, 0.10)', heightFactor: 1.65 },
+        { key: 'role', label: 'AREA JABATAN / DIVISI', color: '#8C2518', bg: 'rgba(140, 37, 24, 0.10)', heightFactor: 1.9 },
+    ];
+
+    for (const meta of slotMeta) {
+        const cfg = layout?.[meta.key];
+        if (!cfg || (!includeInstructions && !cfg.enabled)) {
+            continue;
+        }
+
+        const fontScale = canvasWidth / 1600;
+        const fontSizePx = Math.max(14, Number(cfg.font_size || 48) * fontScale);
+        const boxW = (Math.max(15, Math.min(95, Number(cfg.max_width || 70))) / 100) * canvasWidth;
+        const boxH = Math.max(fontSizePx * meta.heightFactor, 54 * scale);
+        const xCenter = (Math.max(0, Math.min(100, Number(cfg.x ?? 50))) / 100) * canvasWidth;
+        const yCenter = (Math.max(0, Math.min(100, Number(cfg.y ?? 50))) / 100) * canvasHeight;
+
+        const align = cfg.align || 'center';
+        let boxX = xCenter - boxW / 2;
+        if (align === 'left') {
+            boxX = xCenter;
+        } else if (align === 'right') {
+            boxX = xCenter - boxW;
+        }
+        const boxY = yCenter - boxH / 2;
+
+        ctx.fillStyle = meta.bg;
+        ctx.fillRect(boxX, boxY, boxW, boxH);
+
+        ctx.strokeStyle = meta.color;
+        ctx.lineWidth = Math.max(1.5, 2.5 * scale);
+        ctx.setLineDash([10 * scale, 6 * scale]);
+        ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+        // Badge label on top-left of box
+        const statusNote = !cfg.enabled ? ' (OPSIONAL)' : '';
+        const badgeText = `${meta.label}${statusNote} | X:${cfg.x}% Y:${cfg.y}% | Maks:${cfg.max_width}%`;
+        const badgeFont = Math.max(11, 20 * scale);
+        ctx.font = `700 ${badgeFont}px "Instrument Sans", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const padX = 12 * scale;
+        const badgeW = ctx.measureText(badgeText).width + padX * 2;
+        const badgeH = Math.max(20, 32 * scale);
+        const badgeY = Math.max(marginY + 4 * scale, boxY - badgeH - 6 * scale);
+
+        ctx.setLineDash([]);
+        ctx.fillStyle = meta.color;
+        ctx.fillRect(boxX, badgeY, badgeW, badgeH);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(badgeText, boxX + padX, badgeY + badgeH / 2);
+
+        if (includeInstructions) {
+            ctx.fillStyle = meta.color;
+            ctx.font = `600 ${Math.max(14, 24 * scale)}px "Instrument Sans", sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('KOSONGKAN AREA INI - Diisi otomatis oleh sistem', boxX + boxW / 2, yCenter);
+        }
+    }
+
+    if (includeInstructions) {
+        ctx.setLineDash([]);
+        const headerFont = Math.max(16, 26 * scale);
+        ctx.fillStyle = '#0B2538';
+        ctx.font = `700 ${headerFont}px "Instrument Sans", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText('PATOKAN DESAIN E-SERTIFIKAT HIMATIF (2000 x 1414 px | Rasio A4 Landscape)', marginX + 16 * scale, marginY + 14 * scale);
+
+        ctx.fillStyle = '#8C2518';
+        ctx.font = `700 ${Math.max(14, 22 * scale)}px "Instrument Sans", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText('Taruh layer ini di paling atas Figma / Canva saat mendesain, lalu HIDE / HAPUS layer ini sebelum export PNG/JPG!', canvasWidth / 2, canvasHeight - marginY - 14 * scale);
+    }
+
+    ctx.restore();
+}
+
+/**
  * Render a certificate payload onto a target HTMLCanvasElement at native template resolution.
  */
-export async function renderCertificateToCanvas(canvas, payload) {
+export async function renderCertificateToCanvas(canvas, payload, options = {}) {
     if (!canvas || !payload || !payload.template_url) {
         return null;
     }
@@ -107,7 +215,46 @@ export async function renderCertificateToCanvas(canvas, payload) {
     drawFittedText(ctx, (payload.recipient_role || '').trim(), layout.role, canvas.width, canvas.height);
     drawFittedText(ctx, (payload.certificate_number || '').trim(), layout.number, canvas.width, canvas.height);
 
+    if (options && options.showGuides) {
+        drawLayoutGuides(ctx, layout, canvas.width, canvas.height, { includeInstructions: false });
+    }
+
     return canvas;
+}
+
+/**
+ * Generate and download a transparent 2000x1414 PNG safe-area guide overlay for PDD designers.
+ */
+export async function downloadPddGuideOverlay(layoutConfig = null, filename = 'patokan-desain-sertifikat-himatif-2000x1414.png') {
+    const defaultLayout = {
+        number: { enabled: false, x: 50, y: 31, max_width: 55, font_size: 22, align: 'center' },
+        name: { enabled: true, x: 50, y: 48, max_width: 76, font_size: 72, align: 'center' },
+        role: { enabled: true, x: 50, y: 58, max_width: 68, font_size: 30, align: 'center' },
+    };
+
+    const layout = layoutConfig || defaultLayout;
+    const canvas = document.createElement('canvas');
+    canvas.width = 2000;
+    canvas.height = 1414;
+
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Outer 2px canvas boundary
+    ctx.strokeStyle = 'rgba(11, 37, 56, 0.55)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+
+    drawLayoutGuides(ctx, layout, canvas.width, canvas.height, { includeInstructions: true });
+
+    await new Promise((resolve) => {
+        canvas.toBlob((blob) => {
+            if (blob) {
+                triggerBlobDownload(blob, filename);
+            }
+            resolve();
+        }, 'image/png');
+    });
 }
 
 /**
@@ -222,4 +369,5 @@ window.HimatifCert = {
     renderCertificateToCanvas,
     downloadCertificatePng,
     downloadCertificatePdf,
+    downloadPddGuideOverlay,
 };

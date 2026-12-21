@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use App\Mail\CertificateMail;
 use App\Models\Certificate;
 use App\Models\CertificateTemplate;
+use App\Models\Division;
+use App\Models\Period;
+use App\Models\PeriodUser;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\User;
@@ -228,5 +232,107 @@ class DynamicCertificateTest extends TestCase
                 && $mail->certificate->id === $cert->id
                 && $mail->attachments() === [];
         });
+    }
+
+    public function test_sync_from_period_issues_pengurus_certificates_with_role_division_and_dedupe(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
+        $period = Period::query()->create([
+            'name' => 'HIMATIF PERIODE 2025 / 2026',
+            'slug' => '2025',
+            'cabinet_name' => 'Periode 2025/2026',
+            'is_active' => true,
+        ]);
+
+        $mediatek = Division::query()->create([
+            'name' => 'Media dan Teknologi',
+            'slug' => 'mediatek-cert-test',
+            'short_name' => 'MEDIATEK',
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        $pemtek = Division::query()->create([
+            'parent_id' => $mediatek->id,
+            'name' => 'Pengembangan Media dan Teknologi',
+            'slug' => 'pemtek-cert-test',
+            'short_name' => 'PEMTEK',
+            'sort_order' => 2,
+            'is_active' => true,
+        ]);
+        $humas = Division::query()->create([
+            'name' => 'Hubungan Masyarakat',
+            'slug' => 'humas-cert-test',
+            'short_name' => 'HUMAS',
+            'sort_order' => 3,
+            'is_active' => true,
+        ]);
+
+        $pengurusA = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'name' => 'Firsandi Pratama',
+            'nim' => '242410102001',
+            'email' => '242410102001@mail.unej.ac.id',
+        ]);
+        $pengurusB = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'name' => 'Nadia Humas',
+            'nim' => '242410102002',
+            'email' => '242410102002@mail.unej.ac.id',
+        ]);
+
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $pengurusA->id,
+            'division_id' => $pemtek->id,
+            'position' => DivisionPosition::KepalaSubdivisi,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $pengurusB->id,
+            'division_id' => $humas->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $template = CertificateTemplate::query()->create([
+            'name' => 'Template Pengurus 2025/2026',
+            'category' => 'Pengurus',
+            'image_path' => 'certificates/templates/pengurus.png',
+            'layout_config' => CertificateTemplate::defaultLayoutConfig(),
+        ]);
+
+        // Filter by parent division MEDIATEK includes child PEMTEK, excludes HUMAS
+        $this->actingAs($admin)->post(route('dashboard.admin.certificates.sync-pengurus'), [
+            'period_id' => $period->id,
+            'division_id' => $mediatek->id,
+            'certificate_template_id' => $template->id,
+            'title' => 'Sertifikat Pengurus HIMATIF 2025/2026',
+            'category' => 'Pengurus',
+            'number_prefix' => 'PENGURUS/HIMATIF/2026',
+        ])->assertRedirect();
+
+        $this->assertSame(1, Certificate::query()->where('certificate_template_id', $template->id)->count());
+        $this->assertDatabaseHas('certificates', [
+            'recipient_name' => 'Firsandi Pratama',
+            'recipient_role' => 'Kepala Subdivisi - Pengembangan Media dan Teknologi',
+            'category' => 'Pengurus',
+            'certificate_number' => '001/PENGURUS/HIMATIF/2026',
+        ]);
+
+        // Syncing whole period adds Nadia Humas and skips Firsandi (dedupe)
+        $this->actingAs($admin)->post(route('dashboard.admin.certificates.sync-pengurus'), [
+            'period_id' => $period->id,
+            'certificate_template_id' => $template->id,
+            'title' => 'Sertifikat Pengurus HIMATIF 2025/2026',
+            'category' => 'Pengurus',
+            'number_prefix' => 'PENGURUS/HIMATIF/2026',
+        ])->assertRedirect();
+
+        $this->assertSame(2, Certificate::query()->where('certificate_template_id', $template->id)->count());
+        $this->assertDatabaseHas('certificates', [
+            'recipient_name' => 'Nadia Humas',
+            'recipient_role' => 'Anggota - Hubungan Masyarakat',
+            'category' => 'Pengurus',
+            'certificate_number' => '002/PENGURUS/HIMATIF/2026',
+        ]);
     }
 }

@@ -28,8 +28,10 @@
             templates: @js($templateList),
             editingTemplate: null,
             editorSlot: 'name',
+            showPddGuide: false,
+            showEditorGuides: true,
             sampleName: 'Budi Utomo',
-            sampleRole: 'Anggota SIE PDD',
+            sampleRole: 'Anggota - Pengembangan Media dan Teknologi',
             sampleNumber: '001/TIC/HIMATIF/2026',
 
             previewPayload: null,
@@ -55,7 +57,12 @@
                     recipient_name: this.sampleName,
                     recipient_role: this.sampleRole,
                     certificate_number: this.sampleNumber,
-                });
+                }, { showGuides: this.showEditorGuides });
+            },
+            async downloadPddGuide(customLayout = null) {
+                if (window.HimatifCert && window.HimatifCert.downloadPddGuideOverlay) {
+                    await window.HimatifCert.downloadPddGuideOverlay(customLayout);
+                }
             },
             async openCertPreview(payload) {
                 this.previewPayload = payload;
@@ -79,7 +86,7 @@
         <x-dashboard.page-header
             eyebrow="Layanan Internal"
             title="E-Sertifikat Dinamis"
-            description="Unggah 1 template kosong per kegiatan, atur posisi teks dengan live preview, lalu terbitkan sertifikat massal atau tarik 1 klik dari panitia proker.">
+            description="Unggah 1 template kosong per kegiatan, atur posisi teks dengan live preview, lalu terbitkan sertifikat massal atau tarik 1 klik dari panitia proker maupun pengurus periode.">
             <x-slot:actions>
                 <a href="{{ route('frontpage.certificates.index') }}" target="_blank" rel="noopener noreferrer"
                     class="dash-btn dash-btn-outline dash-btn-sm">
@@ -152,6 +159,51 @@
                         </button>
                     </div>
                 </form>
+
+                <!-- Panduan & Patokan Desain PDD -->
+                <div class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-4 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="space-y-0.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-display text-sm font-bold text-[#0B2538]">Patokan Desain Template untuk PDD</span>
+                                <span class="dash-badge dash-badge-info">2000 x 1414 px (A4 Landscape)</span>
+                                <span class="dash-badge dash-badge-neutral">PNG / JPG Maks 8 MB</span>
+                            </div>
+                            <p class="text-xs text-[#5F6368]">
+                                Bagikan file patokan PNG transparan ini ke PDD agar area Nama, Jabatan/Divisi, dan Nomor Sertifikat pas saat ditempel sistem.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" @click="downloadPddGuide()"
+                                class="dash-btn-sm dash-btn-secondary">
+                                Unduh Patokan PNG Transparan
+                            </button>
+                            <button type="button" @click="showPddGuide = !showPddGuide"
+                                class="dash-btn-sm dash-btn-outline"
+                                x-text="showPddGuide ? 'Tutup Panduan' : 'Lihat Aturan Desain'">
+                            </button>
+                        </div>
+                    </div>
+
+                    <div x-show="showPddGuide" x-cloak class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 pt-2 border-t border-[#DDD4C0]/70 text-xs text-[#102332]">
+                        <div class="rounded-xl bg-white border border-[#DDD4C0]/80 p-3 space-y-1">
+                            <p class="font-bold text-[#0B2538]">1. Ukuran Kanvas Standar</p>
+                            <p class="text-[#5F6368]">Gunakan <strong>2000 x 1414 px</strong> (rasio A4 Landscape 1.414 : 1) agar hasil cetak PDF dan PNG tajam.</p>
+                        </div>
+                        <div class="rounded-xl bg-white border border-[#DDD4C0]/80 p-3 space-y-1">
+                            <p class="font-bold text-[#0B2538]">2. Kosongkan Area Dinamis</p>
+                            <p class="text-[#5F6368]">Jangan tulis contoh Nama, Jabatan/Divisi, atau Nomor Sertifikat pada gambar final. Biarkan kosong sesuai kotak panduan.</p>
+                        </div>
+                        <div class="rounded-xl bg-white border border-[#DDD4C0]/80 p-3 space-y-1">
+                            <p class="font-bold text-[#0B2538]">3. Ruang Nama Panjang</p>
+                            <p class="text-[#5F6368]">Sisakan ruang horizontal minimal <strong>70% lebar kanvas</strong> di area Nama (Y: 48%) dan Jabatan (Y: 58%). Sistem otomatis mengecilkan font jika nama panjang.</p>
+                        </div>
+                        <div class="rounded-xl bg-white border border-[#DDD4C0]/80 p-3 space-y-1">
+                            <p class="font-bold text-[#0B2538]">4. Cara Pakai PNG Patokan</p>
+                            <p class="text-[#5F6368]">Taruh file PNG transparan di <strong>layer paling atas</strong> Figma atau Canva saat mendesain, lalu <strong>sembunyikan (hide)</strong> layer tersebut sebelum export.</p>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Saved Templates Grid -->
@@ -229,9 +281,20 @@
                                     <input type="text" x-model="sampleNumber" @input="redrawEditor()" class="w-full rounded-xl border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-xs font-mono">
                                 </div>
                             </div>
-                            <div class="flex flex-wrap gap-2 text-xs">
-                                <button type="button" @click="sampleName = 'Budi Utomo'; redrawEditor()" class="dash-btn-sm dash-btn-outline">Contoh Nama Pendek</button>
-                                <button type="button" @click="sampleName = 'Muhammad Raditya Pradipta Kusuma Wijaya'; redrawEditor()" class="dash-btn-sm dash-btn-outline">Uji Auto-Shrink Nama Panjang</button>
+                            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" @click="sampleName = 'Budi Utomo'; redrawEditor()" class="dash-btn-sm dash-btn-outline">Contoh Nama Pendek</button>
+                                    <button type="button" @click="sampleName = 'Muhammad Raditya Pradipta Kusuma Wijaya'; redrawEditor()" class="dash-btn-sm dash-btn-outline">Uji Auto-Shrink Nama Panjang</button>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <label class="inline-flex items-center gap-1.5 font-semibold text-[#0B2538] cursor-pointer">
+                                        <input type="checkbox" x-model="showEditorGuides" @change="redrawEditor()" class="rounded">
+                                        <span>Garis Bantu Safe Area</span>
+                                    </label>
+                                    <button type="button" @click="downloadPddGuide(editingTemplate.layout)" class="dash-btn-sm dash-btn-soft">
+                                        Unduh Patokan Layout Ini
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -341,6 +404,13 @@
                     class="px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition">
                     1-Klik Tarik Panitia Proker
                 </button>
+                @if ($canManageAllCertificates)
+                    <button type="button" @click="issueMode = 'pengurus'"
+                        :class="issueMode === 'pengurus' ? 'bg-[#0B2538] text-white' : 'bg-[#FAF5EB] text-[#102332] border border-[#DDD4C0]'"
+                        class="px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition">
+                        1-Klik Tarik Pengurus Periode
+                    </button>
+                @endif
                 <button type="button" @click="issueMode = 'bulk'"
                     :class="issueMode === 'bulk' ? 'bg-[#0B2538] text-white' : 'bg-[#FAF5EB] text-[#102332] border border-[#DDD4C0]'"
                     class="px-4 py-2 rounded-full text-xs font-bold cursor-pointer transition">
@@ -405,6 +475,72 @@
                     <button type="submit" class="dash-btn dash-btn-primary">Tarik &amp; Terbitkan Sertifikat Panitia</button>
                 </div>
             </form>
+
+            @if ($canManageAllCertificates)
+                <!-- Mode A2: 1-Klik Tarik Pengurus Periode -->
+                <form x-show="issueMode === 'pengurus'" x-cloak action="{{ route('dashboard.admin.certificates.sync-pengurus') }}" method="POST" class="space-y-4">
+                    @csrf
+                    <p class="text-xs text-[#5F6368]">
+                        Otomatis menerbitkan E-Sertifikat untuk seluruh pengurus pada periode yang dipilih lengkap dengan nama, NIM, email, dan format peran <strong>Jabatan - Divisi</strong>. Duplikat otomatis dilewati.
+                    </p>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="dash-label">Pilih Periode *</label>
+                            <select name="period_id" required class="dash-select w-full">
+                                <option value="">Pilih Periode...</option>
+                                @foreach ($periods as $period)
+                                    <option value="{{ $period->id }}" @selected($period->is_active)>
+                                        {{ $period->cabinet_name ?: $period->name }} ({{ $period->assignments_count }} pengurus){{ $period->is_active ? ' - Aktif' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="dash-label">Filter Divisi (Opsional)</label>
+                            <select name="division_id" class="dash-select w-full">
+                                <option value="">Semua Divisi &amp; BPH</option>
+                                @foreach ($divisions as $div)
+                                    <option value="{{ $div->id }}">{{ $div->parent_id ? '- ' : '' }}{{ $div->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="dash-label">Template Sertifikat *</label>
+                            <select name="certificate_template_id" required class="dash-select w-full">
+                                <option value="">Pilih Template...</option>
+                                @foreach ($templates as $tpl)
+                                    <option value="{{ $tpl->id }}">{{ $tpl->name }} ({{ $tpl->category }})</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="dash-label">Kategori *</label>
+                            <select name="category" required class="dash-select w-full">
+                                @foreach ($categories as $cat)
+                                    <option value="{{ $cat }}" @selected($cat === 'Pengurus')>{{ $cat }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="dash-label">Judul Sertifikat *</label>
+                            <input type="text" name="title" required placeholder="Contoh: Sertifikat Pengurus HIMATIF 2025/2026" class="dash-input">
+                        </div>
+                        <div>
+                            <label class="dash-label">Format Suffix Nomor (Opsional)</label>
+                            <input type="text" name="number_prefix" placeholder="Contoh: PENGURUS/HIMATIF/2026" class="dash-input font-mono">
+                        </div>
+                        <div>
+                            <label class="dash-label">Tanggal Terbit</label>
+                            <input type="date" name="issued_at" value="{{ now()->toDateString() }}" class="dash-input">
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="dash-btn dash-btn-primary">Tarik &amp; Terbitkan Sertifikat Pengurus</button>
+                    </div>
+                </form>
+            @endif
 
             <!-- Mode B: Impor Massal CSV / Teks -->
             <form x-show="issueMode === 'bulk'" x-cloak action="{{ route('dashboard.admin.certificates.bulk-import') }}" method="POST" enctype="multipart/form-data" class="space-y-4">

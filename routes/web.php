@@ -164,6 +164,7 @@ Route::middleware(['auth', 'can:manage-certificates'])
         Route::put('certificates/templates/{template}', [AdminCertificateController::class, 'updateTemplate'])->name('certificates.templates.update');
         Route::delete('certificates/templates/{template}', [AdminCertificateController::class, 'destroyTemplate'])->name('certificates.templates.destroy');
         Route::post('certificates/sync-proker', [AdminCertificateController::class, 'syncFromProker'])->name('certificates.sync-proker');
+        Route::post('certificates/sync-pengurus', [AdminCertificateController::class, 'syncFromPeriod'])->name('certificates.sync-pengurus');
         Route::post('certificates/bulk-import', [AdminCertificateController::class, 'bulkImport'])->name('certificates.bulk-import');
         Route::resource('certificates', AdminCertificateController::class)
             ->only(['index', 'store', 'update', 'destroy']);

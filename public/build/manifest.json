@@ -1,6 +1,6 @@
 {
-  "_certificate-renderer-DDuotGmx.js": {
-    "file": "assets/certificate-renderer-DDuotGmx.js",
+  "_certificate-renderer-D9aNiw98.js": {
+    "file": "assets/certificate-renderer-D9aNiw98.js",
     "name": "certificate-renderer"
   },
   "resources/css/app.css": {
@@ -46,21 +46,21 @@
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-DKyeM9zW.js",
+    "file": "assets/dashboard-CWUyTe0S.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
     "imports": [
-      "_certificate-renderer-DDuotGmx.js"
+      "_certificate-renderer-D9aNiw98.js"
     ]
   },
   "resources/js/frontpage.js": {
-    "file": "assets/frontpage-DPRtC8jU.js",
+    "file": "assets/frontpage-B-TWq_Kw.js",
     "name": "frontpage",
     "src": "resources/js/frontpage.js",
     "isEntry": true,
     "imports": [
-      "_certificate-renderer-DDuotGmx.js"
+      "_certificate-renderer-D9aNiw98.js"
     ]
   }
 }
