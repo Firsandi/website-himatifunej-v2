@@ -104,7 +104,7 @@
                 @if ($errors->any())
                     <div class="mb-5 rounded-2xl border border-[#8C2518]/25 bg-[#F9ECEA] px-4 py-3 text-xs text-[#8C2518] space-y-1 font-medium">
                         @foreach ($errors->all() as $error)
-                            <div>&bull; {{ $error }}</div>
+                            <div>- {{ $error }}</div>
                         @endforeach
                     </div>
                 @endif

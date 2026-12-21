@@ -85,6 +85,20 @@ class CertificateController extends Controller
         $fontOptions = CertificateTemplate::FONT_OPTIONS;
         $defaultLayout = CertificateTemplate::defaultLayoutConfig();
 
+        $flashedTab = (string) $request->session()->get('certificates_tab', '');
+        $requestedTab = (string) $request->query('tab', '');
+        if (in_array($flashedTab, ['templates', 'issue', 'list'], true)) {
+            $initialTab = $flashedTab;
+        } elseif (in_array($requestedTab, ['templates', 'issue', 'list'], true)) {
+            $initialTab = $requestedTab;
+        } elseif ($search !== '' || $prokerId || $category !== '' || $request->has('page')) {
+            $initialTab = 'list';
+        } elseif ($templates->isEmpty()) {
+            $initialTab = 'templates';
+        } else {
+            $initialTab = 'issue';
+        }
+
         return view('dashboard.admin.certificates.index', compact(
             'certificates',
             'templates',
@@ -99,6 +113,7 @@ class CertificateController extends Controller
             'categories',
             'fontOptions',
             'defaultLayout',
+            'initialTab',
         ));
     }
 
@@ -259,6 +274,7 @@ class CertificateController extends Controller
         return redirect()->route('dashboard.admin.certificates.index')->with([
             'type' => 'success',
             'message' => 'E-Sertifikat berhasil ditambahkan.',
+            'certificates_tab' => 'list',
         ]);
     }
 
@@ -391,6 +407,7 @@ class CertificateController extends Controller
             'message' => $created > 0
                 ? "Berhasil menerbitkan {$created} E-Sertifikat panitia {$proker->name} dari template \"{$template->name}\"".($skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.')
                 : "Semua panitia {$proker->name} sudah memiliki sertifikat untuk template ini ({$skipped} dilewati).",
+            'certificates_tab' => 'list',
         ]);
     }
 
@@ -519,6 +536,7 @@ class CertificateController extends Controller
             'message' => $created > 0
                 ? "Berhasil menerbitkan {$created} E-Sertifikat pengurus {$scopeText} dari template \"{$template->name}\"".($skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.')
                 : "Semua pengurus {$scopeText} sudah memiliki sertifikat untuk template ini ({$skipped} dilewati).",
+            'certificates_tab' => 'list',
         ]);
     }
 
@@ -612,6 +630,39 @@ class CertificateController extends Controller
         return redirect()->route('dashboard.admin.certificates.index')->with([
             'type' => 'success',
             'message' => "Berhasil menerbitkan {$created} E-Sertifikat massal menggunakan template \"{$template->name}\"".($skipped > 0 ? " ({$skipped} baris kosong dilewati)." : '.'),
+            'certificates_tab' => 'list',
+        ]);
+    }
+
+    public function bulkDestroy(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'certificate_ids' => ['required', 'array', 'min:1'],
+            'certificate_ids.*' => ['integer', 'exists:certificates,id'],
+        ], [
+            'certificate_ids.required' => 'Pilih minimal satu sertifikat yang akan dihapus.',
+        ]);
+
+        $certificates = Certificate::query()
+            ->whereIn('id', $validated['certificate_ids'])
+            ->get();
+
+        $deleted = 0;
+        foreach ($certificates as $certificate) {
+            $this->authorizeCertificateScope($request->user(), $certificate);
+
+            if ($certificate->file_path) {
+                Storage::disk('public')->delete($certificate->file_path);
+            }
+
+            $certificate->delete();
+            $deleted++;
+        }
+
+        return redirect()->route('dashboard.admin.certificates.index', ['tab' => 'list'])->with([
+            'type' => 'success',
+            'message' => "Berhasil menghapus {$deleted} E-Sertifikat terpilih.",
+            'certificates_tab' => 'list',
         ]);
     }
 
@@ -628,6 +679,7 @@ class CertificateController extends Controller
         return redirect()->route('dashboard.admin.certificates.index')->with([
             'type' => 'success',
             'message' => 'E-Sertifikat berhasil dihapus.',
+            'certificates_tab' => 'list',
         ]);
     }
 

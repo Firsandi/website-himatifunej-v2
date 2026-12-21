@@ -101,7 +101,7 @@
                 <div class="flex flex-wrap items-center gap-3">
                     <span class="text-xs font-semibold text-[#5F6368]">
                         Lanjut: <strong class="text-emerald-700" x-text="selectedIds.length"></strong>
-                        &middot;
+                        |
                         Tidak Lanjut (Nonaktif): <strong class="text-[#8C2518]" x-text="eligibleIds.length - selectedIds.length"></strong>
                     </span>
                     <button type="submit"

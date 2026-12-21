@@ -89,7 +89,7 @@
                             <div class="flex items-start justify-between gap-2">
                                 <div>
                                     <h4 class="text-sm font-extrabold text-[#102332]">{{ $chart['label'] }}</h4>
-                                    <p class="text-xs text-[#5F6368]">{{ $chart['type'] }} &middot; {{ $chart['answered'] }} jawaban</p>
+                                    <p class="text-xs text-[#5F6368]">{{ $chart['type'] }} | {{ $chart['answered'] }} jawaban</p>
                                 </div>
                             </div>
                             <div class="space-y-2.5 pt-1">

@@ -7,6 +7,7 @@ use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
+use App\Models\Certificate;
 use App\Models\Division;
 use App\Models\Meeting;
 use App\Models\Period;
@@ -453,5 +454,61 @@ class ExternalCommitteeTest extends TestCase
         ]);
 
         $this->assertSame(1, User::query()->where('nim', '242410103333')->count());
+    }
+
+    public function test_external_portal_shows_revision_badge_and_my_certificates(): void
+    {
+        $env = $this->seedBaseEnvironment();
+        $proker = $env['proker'];
+        $pddDiv = $env['pddDiv'];
+
+        $external = User::factory()->create([
+            'role' => UserRole::External,
+            'name' => 'Salsa Panitia Luar',
+            'nim' => '252410104444',
+            'email' => '252410104444@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $proker->prokerUsers()->create([
+            'proker_division_id' => $pddDiv->id,
+            'user_id' => $external->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+            'name' => $external->name,
+            'nim' => $external->nim,
+        ]);
+
+        ProkerJobdesk::query()->create([
+            'proker_id' => $proker->id,
+            'proker_division_id' => $pddDiv->id,
+            'title' => 'Poster Utama TIC',
+            'status' => JobdeskStatus::InProgress,
+            'submission_note' => '[Revisi CO]: Perbaiki ukuran font judul',
+        ]);
+
+        Certificate::query()->create([
+            'proker_id' => $proker->id,
+            'title' => 'Panitia TIC 2026',
+            'category' => 'Kepanitiaan',
+            'recipient_name' => $external->name,
+            'recipient_role' => 'Anggota SIE PDD',
+            'nim' => $external->nim,
+            'certificate_number' => '009/TIC/HIMATIF/2026',
+        ]);
+
+        $this->actingAs($external)
+            ->get(route('dashboard.external.index'))
+            ->assertOk()
+            ->assertSee('Perlu Revisi CO')
+            ->assertSee('E-Sertifikat Saya')
+            ->assertSee('Panitia TIC 2026')
+            ->assertSee('009/TIC/HIMATIF/2026');
+
+        $this->actingAs($external)
+            ->get(route('dashboard.external.prokers.show', $proker))
+            ->assertOk()
+            ->assertSee('Perlu Revisi CO');
     }
 }

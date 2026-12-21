@@ -4,7 +4,7 @@
     $isSameDay = $start && $end && $start->isSameDay($end);
     $scheduleText = $start && $end
         ? ($isSameDay
-            ? $start->translatedFormat('l, d F Y').' • Pukul '.$start->format('H.i').' – '.$end->format('H.i').' WIB'
+            ? $start->translatedFormat('l, d F Y').' | Pukul '.$start->format('H.i').' – '.$end->format('H.i').' WIB'
             : $start->translatedFormat('d F Y H.i').' WIB s/d '.$end->translatedFormat('d F Y H.i').' WIB')
         : 'Segera Diumumkan';
 @endphp

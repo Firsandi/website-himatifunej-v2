@@ -5,10 +5,13 @@ namespace Tests\Feature;
 use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
+use App\Enums\PublicationTicketStatus;
 use App\Enums\StudentStatus;
 use App\Enums\UserRole;
 use App\Enums\VotingMode;
+use App\Mail\CertificateMail;
 use App\Models\Category;
+use App\Models\Certificate;
 use App\Models\CustomForm;
 use App\Models\Division;
 use App\Models\Election;
@@ -19,12 +22,14 @@ use App\Models\Post;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
+use App\Models\PublicationTicket;
 use App\Models\SiteSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -488,5 +493,269 @@ class SecurityHardeningTest extends TestCase
             'proker_division_id' => $divOfProkerB->id,
             'title' => 'Jobdesk Lintas Proker',
         ])->assertSessionHasErrors('proker_division_id');
+    }
+
+    public function test_editing_external_user_in_admin_users_preserves_external_role_and_separates_tabs(): void
+    {
+        $pemtek = $this->createPemtekUser();
+        $external = User::factory()->create([
+            'role' => UserRole::External,
+            'name' => 'Raka Eksternal',
+            'nim' => '252410103001',
+            'email' => '252410103001@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        // Default tab (pengurus) hides external accounts
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index'))
+            ->assertOk()
+            ->assertDontSee('Raka Eksternal');
+
+        // External tab displays external accounts
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index', ['role' => 'external']))
+            ->assertOk()
+            ->assertSee('Raka Eksternal')
+            ->assertSee('Panitia Eksternal');
+
+        // Editing external user preserves External role and ignores period assignment
+        $this->actingAs($pemtek)
+            ->put(route('dashboard.admin.users.update', $external), [
+                'name' => 'Raka Eksternal Updated',
+                'nim' => $external->nim,
+                'email' => $external->email,
+                'phone' => '081234567890',
+                'period_id' => $this->activePeriod->id,
+                'division_id' => $this->divPsdm->id,
+                'position' => DivisionPosition::Anggota->value,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('dashboard.admin.users.edit', $external));
+
+        $external->refresh();
+        $this->assertSame(UserRole::External, $external->role);
+        $this->assertSame('Raka Eksternal Updated', $external->name);
+        $this->assertSame('081234567890', $external->phone);
+        $this->assertDatabaseMissing('period_user', ['user_id' => $external->id]);
+    }
+
+    public function test_regular_non_co_member_cannot_access_or_create_publication_tickets(): void
+    {
+        $proker = Proker::query()->create([
+            'name' => 'Event Publikasi Test',
+            'slug' => 'event-publikasi-test',
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPsdm->id,
+            'status' => true,
+        ]);
+        $sieHumas = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'humas'],
+            ['name' => 'SIE Humas', 'is_bph_proker' => false, 'is_active' => true]
+        );
+        $sieAcara = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'acara'],
+            ['name' => 'SIE Acara', 'is_bph_proker' => false, 'is_active' => true]
+        );
+
+        $regularHumas = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true]);
+        $regularAcara = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true]);
+        $coHumas = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true]);
+
+        foreach ([$regularHumas, $regularAcara, $coHumas] as $member) {
+            PeriodUser::query()->create([
+                'period_id' => $this->activePeriod->id,
+                'user_id' => $member->id,
+                'division_id' => $this->divPsdm->id,
+                'position' => DivisionPosition::Anggota,
+            ]);
+        }
+
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $regularHumas->id,
+            'name' => $regularHumas->name,
+            'nim' => '252410103010',
+            'proker_division_id' => $sieHumas->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $regularAcara->id,
+            'name' => $regularAcara->name,
+            'nim' => '252410103011',
+            'proker_division_id' => $sieAcara->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $coHumas->id,
+            'name' => $coHumas->name,
+            'nim' => '252410103012',
+            'proker_division_id' => $sieHumas->id,
+            'level' => ProkerMemberLevel::Co,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        $ticket = PublicationTicket::query()->create([
+            'proker_id' => $proker->id,
+            'created_by' => $coHumas->id,
+            'title' => 'Poster Ready',
+            'content_type' => 'Feed IG',
+            'status' => PublicationTicketStatus::ReadyToPublish,
+        ]);
+
+        // Regular non-CO members are blocked from index, store, and publish
+        foreach ([$regularHumas, $regularAcara] as $member) {
+            $this->actingAs($member)->get(route('dashboard.publications.index'))->assertForbidden();
+            $this->actingAs($member)->post(route('dashboard.publications.store'), [
+                'proker_id' => $proker->id,
+                'title' => 'Unauthorized Ticket',
+                'content_type' => 'Feed IG',
+                'script_content' => 'Test caption',
+                'submit_now' => '1',
+            ])->assertForbidden();
+            $this->actingAs($member)->post(route('dashboard.publications.publish', $ticket), [
+                'published_url' => 'https://instagram.com/p/test',
+            ])->assertForbidden();
+        }
+
+        // CO Humas can access index and create tickets
+        $this->actingAs($coHumas)->get(route('dashboard.publications.index'))->assertOk();
+        $this->actingAs($coHumas)->post(route('dashboard.publications.store'), [
+            'proker_id' => $proker->id,
+            'title' => 'Tiket Sah CO Humas',
+            'content_type' => 'Feed IG',
+            'script_content' => 'Draft sah',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('publication_tickets', ['title' => 'Tiket Sah CO Humas']);
+    }
+
+    public function test_public_certificate_hides_raw_email_blocks_numeric_id_download_and_validates_recipient_email(): void
+    {
+        Mail::fake();
+
+        $cert = Certificate::query()->create([
+            'title' => 'Webinar Nasional Keamanan',
+            'category' => 'Peserta',
+            'recipient_name' => 'Peserta Rahasia',
+            'recipient_email' => 'rahasia.peserta@gmail.com',
+            'institution' => 'Universitas Jember',
+        ]);
+
+        // Public search hides raw email and shows masked hint
+        $this->get('/sertifikat?q=Peserta+Rahasia')
+            ->assertOk()
+            ->assertDontSee('rahasia.peserta@gmail.com')
+            ->assertSee('ra***@gmail.com');
+
+        // Numeric ID download is blocked (404), public_token works (200)
+        $this->get(route('frontpage.certificates.download', (string) $cert->id))->assertNotFound();
+        $this->get(route('frontpage.certificates.download', $cert->public_token))->assertOk();
+
+        // Wrong recipient email rejected without sending mail
+        $this->post(route('frontpage.certificates.send-email', $cert), [
+            'email' => 'spam@attacker.com',
+        ])->assertRedirect()
+            ->assertSessionHas('error');
+        Mail::assertNothingSent();
+
+        // Matching recipient email succeeds
+        $this->post(route('frontpage.certificates.send-email', $cert), [
+            'email' => 'rahasia.peserta@gmail.com',
+        ])->assertRedirect()
+            ->assertSessionHas('success');
+        Mail::assertSent(CertificateMail::class, fn (CertificateMail $mail) => $mail->hasTo('rahasia.peserta@gmail.com'));
+    }
+
+    public function test_external_user_blocked_from_onboarding_bph_proker_and_co_promotion(): void
+    {
+        $pemtek = $this->createPemtekUser();
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
+
+        $proker = Proker::query()->create([
+            'name' => 'Proker Eksternal Guard',
+            'slug' => 'proker-eksternal-guard',
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPemtek->id,
+            'status' => true,
+            'allows_external_committee' => true,
+        ]);
+
+        $bphDiv = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'ketua-panitia'],
+            ['name' => 'Ketua Panitia', 'is_bph_proker' => true, 'is_active' => true]
+        );
+        $sieDiv = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'perlengkapan'],
+            ['name' => 'SIE Perlengkapan', 'is_bph_proker' => false, 'is_active' => true]
+        );
+
+        $external = User::factory()->create([
+            'role' => UserRole::External,
+            'name' => 'Panitia Luar Guard',
+            'nim' => '252410103099',
+            'email' => '252410103099@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $assignment = ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $external->id,
+            'proker_division_id' => $sieDiv->id,
+            'name' => $external->name,
+            'nim' => $external->nim,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+        ]);
+
+        // External blocked from onboarding GET & POST
+        $this->actingAs($external)->get(route('dashboard.onboarding.show'))->assertForbidden();
+        $this->actingAs($external)->post(route('dashboard.onboarding.complete'), [
+            'password' => 'StrongPass123',
+            'password_confirmation' => 'StrongPass123',
+        ])->assertForbidden();
+
+        // Admin cannot assign external committee member into a BPH Proker division
+        $this->actingAs($admin)->post(route('dashboard.admin.prokers.committee.store', $proker), [
+            'proker_division_id' => $bphDiv->id,
+            'name' => 'Salah Divisi',
+            'nim' => '252410103088',
+        ])->assertSessionHasErrors('committee');
+
+        // BPH Umum cannot promote an external committee member to CO
+        $divBph = Division::query()->firstOrCreate(
+            ['slug' => 'badan-pengurus-harian'],
+            ['name' => 'Badan Pengurus Harian', 'short_name' => 'BPH', 'sort_order' => 0]
+        );
+        $bphUmum = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true]);
+        PeriodUser::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'user_id' => $bphUmum->id,
+            'division_id' => $divBph->id,
+            'position' => DivisionPosition::KetuaUmum,
+        ]);
+
+        $this->actingAs($bphUmum)->patch(route('dashboard.pengurus.prokers.committee.update', [$proker, $assignment]), [
+            'proker_division_id' => $sieDiv->id,
+            'level' => ProkerMemberLevel::Co->value,
+            'status' => ProkerAssignmentStatus::Ditetapkan->value,
+        ])->assertSessionHasErrors('committee');
+        $this->assertSame(ProkerMemberLevel::Anggota, $assignment->fresh()->level);
+
+        // Unauthorized pengurus / admin role check on pengurus route
+        $this->actingAs($pemtek)->patch(route('dashboard.pengurus.prokers.committee.update', [$proker, $assignment]), [
+            'proker_division_id' => $sieDiv->id,
+            'level' => ProkerMemberLevel::Co->value,
+            'status' => ProkerAssignmentStatus::Ditetapkan->value,
+        ])->assertForbidden();
+        $this->actingAs($admin)->patch(route('dashboard.pengurus.prokers.committee.update', [$proker, $assignment]), [
+            'proker_division_id' => $sieDiv->id,
+            'level' => ProkerMemberLevel::Co->value,
+            'status' => ProkerAssignmentStatus::Ditetapkan->value,
+        ])->assertForbidden();
     }
 }

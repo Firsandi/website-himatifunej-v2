@@ -83,9 +83,40 @@ class Certificate extends Model
         return filled($this->file_path) && str_ends_with(strtolower((string) $this->file_path), '.pdf');
     }
 
+    public function expectedRecipientEmail(): ?string
+    {
+        if (filled($this->recipient_email)) {
+            return strtolower(trim((string) $this->recipient_email));
+        }
+
+        $nim = trim((string) $this->nim);
+        if ($nim !== '' && preg_match('/^\d{2}241010\d{4}$/', $nim)) {
+            return strtolower($nim).'@mail.unej.ac.id';
+        }
+
+        return null;
+    }
+
+    public function maskedRecipientEmail(): ?string
+    {
+        $email = $this->expectedRecipientEmail();
+        if ($email === null || ! str_contains($email, '@')) {
+            return null;
+        }
+
+        [$local, $domain] = explode('@', $email, 2);
+        $prefix = mb_substr($local, 0, mb_strlen($local) > 2 ? 2 : 1);
+
+        return "{$prefix}***@{$domain}";
+    }
+
     public function downloadPageUrl(): string
     {
-        return route('frontpage.certificates.download', $this->public_token ?: (string) $this->id);
+        if (! filled($this->public_token)) {
+            $this->forceFill(['public_token' => Str::random(24)])->saveQuietly();
+        }
+
+        return route('frontpage.certificates.download', $this->public_token);
     }
 
     /**

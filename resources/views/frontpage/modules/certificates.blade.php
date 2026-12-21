@@ -79,8 +79,7 @@
                     @forelse ($certificates as $cert)
                         @php
                             $payload = $cert->renderPayload();
-                            $defaultEmail = $cert->recipient_email
-                                ?: ($cert->nim && preg_match('/^\d{2}241010\d{4}$/', $cert->nim) ? $cert->nim . '@mail.unej.ac.id' : '');
+                            $maskedEmail = $cert->maskedRecipientEmail();
                         @endphp
                         <div class="bg-white rounded-2xl shadow-md p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                             <div class="space-y-1">
@@ -139,9 +138,9 @@
                                     @click="emailCert = @js([
                                         'title' => $cert->title,
                                         'action' => route('frontpage.certificates.send-email', $cert),
-                                        'defaultEmail' => $defaultEmail,
+                                        'maskedEmail' => $maskedEmail,
                                         'usesTemplate' => $cert->usesTemplate(),
-                                    ]); targetEmail = emailCert.defaultEmail"
+                                    ]); targetEmail = ''"
                                     class="px-3.5 py-2 rounded-xl border border-[#910E19]/30 bg-[#FEF9F1] hover:bg-[#910E19] hover:text-white text-[#910E19] text-xs font-bold cursor-pointer transition">
                                     Kirim ke Email
                                 </button>
@@ -216,6 +215,9 @@
                             <input type="email" name="email" x-model="targetEmail" required
                                 placeholder="nama@email.com"
                                 class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
+                            <p class="mt-1.5 text-[11px] text-slate-500" x-show="emailCert?.maskedEmail">
+                                Email terdaftar: <span class="font-mono font-bold text-slate-700" x-text="emailCert?.maskedEmail"></span> (ketik lengkap untuk konfirmasi).
+                            </p>
                         </div>
                         <div class="flex justify-end gap-2">
                             <button type="button" @click="emailCert = null"

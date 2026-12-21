@@ -24,7 +24,7 @@
                                 <p class="text-xs text-[#5F6368] truncate">
                                     {{ $review->angkatan ? 'Angkatan ' . $review->angkatan : 'Alumni TI' }}
                                     @if ($review->tempat_kerja)
-                                        &middot; {{ $review->tempat_kerja }}
+                                        | {{ $review->tempat_kerja }}
                                     @endif
                                 </p>
                             </div>

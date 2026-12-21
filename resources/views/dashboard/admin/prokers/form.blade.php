@@ -65,7 +65,7 @@
                             class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-sm font-bold text-[#102332] mb-1.5">Link Pendaftaran Eksternal (Opsional · Otomatis pakai HIMATIF Forms jika terhubung)</label>
+                        <label class="block text-sm font-bold text-[#102332] mb-1.5">Link Pendaftaran Eksternal (Opsional - Otomatis pakai HIMATIF Forms jika terhubung)</label>
                         <input type="text" name="link_registration" value="{{ old('link_registration', $proker->link_registration) }}"
                             placeholder="Kosongkan jika menggunakan Formulir HIMATIF di bawah"
                             class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">

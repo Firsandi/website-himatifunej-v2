@@ -13,7 +13,7 @@
             @if ($errors->any())
                 <div class="mb-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700 space-y-1">
                     @foreach ($errors->all() as $error)
-                        <div>&bull; {{ $error }}</div>
+                        <div>- {{ $error }}</div>
                     @endforeach
                 </div>
             @endif

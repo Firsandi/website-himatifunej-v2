@@ -221,6 +221,12 @@ class ProkerController extends Controller
 
         $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
 
+        if ($division->is_bph_proker) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Panitia eksternal hanya dapat ditempatkan pada divisi SIE, bukan BPH Proker.',
+            ]);
+        }
+
         if (! $proker->allows_external_committee) {
             $proker->update(['allows_external_committee' => true]);
         }

@@ -335,4 +335,48 @@ class DynamicCertificateTest extends TestCase
             'certificate_number' => '002/PENGURUS/HIMATIF/2026',
         ]);
     }
+
+    public function test_bulk_destroy_certificates_and_auto_list_tab(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
+
+        $certA = Certificate::query()->create([
+            'title' => 'Sertifikat A',
+            'category' => 'Peserta',
+            'recipient_name' => 'Penerima Satu',
+        ]);
+        $certB = Certificate::query()->create([
+            'title' => 'Sertifikat B',
+            'category' => 'Peserta',
+            'recipient_name' => 'Penerima Dua',
+        ]);
+        $certC = Certificate::query()->create([
+            'title' => 'Sertifikat C',
+            'category' => 'Peserta',
+            'recipient_name' => 'Penerima Tiga',
+        ]);
+
+        // Auto list tab on query param
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.certificates.index', ['tab' => 'list']))
+            ->assertOk()
+            ->assertSee('Salin Link')
+            ->assertSee('Penerima Satu');
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.certificates.index', ['q' => 'Penerima Dua']))
+            ->assertOk()
+            ->assertSee('Penerima Dua');
+
+        // Bulk destroy removes selected certs and keeps unselected
+        $this->actingAs($admin)
+            ->delete(route('dashboard.admin.certificates.bulk-destroy'), [
+                'certificate_ids' => [$certA->id, $certB->id],
+            ])
+            ->assertRedirect(route('dashboard.admin.certificates.index', ['tab' => 'list']));
+
+        $this->assertDatabaseMissing('certificates', ['id' => $certA->id]);
+        $this->assertDatabaseMissing('certificates', ['id' => $certB->id]);
+        $this->assertDatabaseHas('certificates', ['id' => $certC->id]);
+    }
 }

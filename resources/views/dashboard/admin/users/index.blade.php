@@ -14,7 +14,7 @@
             <a href="{{ route('dashboard.admin.users.transfer') }}" class="dash-btn dash-btn-secondary">
                 Transfer Pengurus
             </a>
-            <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id'])) }}" class="dash-btn dash-btn-outline">
+            <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id', 'role'])) }}" class="dash-btn dash-btn-outline">
                 Export CSV
             </a>
             <a href="{{ route('dashboard.admin.users.create') }}" class="dash-btn dash-btn-primary">
@@ -23,8 +23,24 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
+    <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8] mb-4">
+        <a href="{{ route('dashboard.admin.users.index', ['role' => 'pengurus']) }}"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'pengurus' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+            Pengurus ({{ $pengurusCount }})
+        </a>
+        <a href="{{ route('dashboard.admin.users.index', ['role' => 'external']) }}"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'external' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+            Panitia Eksternal ({{ $externalCount }})
+        </a>
+        <a href="{{ route('dashboard.admin.users.index', ['role' => 'all']) }}"
+            class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'all' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+            Semua ({{ $pengurusCount + $externalCount }})
+        </a>
+    </div>
+
     <div class="dash-card p-4 mb-5">
         <form action="{{ route('dashboard.admin.users.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5">
+            <input type="hidden" name="role" value="{{ $roleFilter }}">
             <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIM, atau email..."
                 class="flex-1 min-w-[220px] dash-input py-2">
             <select name="period_id" class="dash-select py-2">
@@ -37,7 +53,7 @@
             </select>
             <button type="submit" class="dash-btn dash-btn-secondary py-2">Filter</button>
             @if ($search !== '' || $periodId)
-                <a href="{{ route('dashboard.admin.users.index') }}" class="dash-btn dash-btn-soft py-2">Reset</a>
+                <a href="{{ route('dashboard.admin.users.index', ['role' => $roleFilter]) }}" class="dash-btn dash-btn-soft py-2">Reset</a>
             @endif
         </form>
     </div>
@@ -77,8 +93,8 @@
                             </td>
                             <td class="dash-td !px-3 whitespace-nowrap">
                                 <div class="flex flex-wrap items-center gap-1">
-                                    <span class="dash-badge {{ $user->role?->value === 'admin' ? 'dash-badge-warning' : 'dash-badge-info' }}">
-                                        {{ ucfirst($user->role?->value ?? 'pengurus') }}
+                                    <span class="dash-badge {{ $user->isExternal() ? 'dash-badge-warning' : 'dash-badge-info' }}">
+                                        {{ $user->isExternal() ? 'Panitia Eksternal' : 'Pengurus' }}
                                     </span>
                                     <span class="dash-badge {{ $user->is_active ? 'dash-badge-success' : 'dash-badge-neutral' }}">
                                         {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}

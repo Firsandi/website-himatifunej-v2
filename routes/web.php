@@ -166,6 +166,7 @@ Route::middleware(['auth', 'can:manage-certificates'])
         Route::post('certificates/sync-proker', [AdminCertificateController::class, 'syncFromProker'])->name('certificates.sync-proker');
         Route::post('certificates/sync-pengurus', [AdminCertificateController::class, 'syncFromPeriod'])->name('certificates.sync-pengurus');
         Route::post('certificates/bulk-import', [AdminCertificateController::class, 'bulkImport'])->name('certificates.bulk-import');
+        Route::delete('certificates/bulk-destroy', [AdminCertificateController::class, 'bulkDestroy'])->name('certificates.bulk-destroy');
         Route::resource('certificates', AdminCertificateController::class)
             ->only(['index', 'store', 'update', 'destroy']);
     });
@@ -282,8 +283,8 @@ Route::middleware(['auth'])
         Route::post('akun/reset-tour', [AccountController::class, 'resetTour'])->name('account.reset-tour');
         Route::get('akun/{user}', [AccountController::class, 'showMember'])->name('account.member');
 
-        Route::get('onboarding', [OnboardingController::class, 'show'])->name('onboarding.show');
-        Route::post('onboarding', [OnboardingController::class, 'complete'])->name('onboarding.complete');
+        Route::get('onboarding', [OnboardingController::class, 'show'])->middleware('role:pengurus')->name('onboarding.show');
+        Route::post('onboarding', [OnboardingController::class, 'complete'])->middleware('role:pengurus')->name('onboarding.complete');
         Route::post('onboarding/tour-complete', [OnboardingController::class, 'completeTour'])->name('onboarding.tour-complete');
 
         Route::get('panduan', [OnboardingController::class, 'guide'])->middleware('role:admin,pengurus')->name('guide.index');

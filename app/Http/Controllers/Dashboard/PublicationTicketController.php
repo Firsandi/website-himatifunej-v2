@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Enums\PublicationTicketStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Proker;
@@ -19,11 +20,17 @@ class PublicationTicketController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        abort_unless(
+            $user->canAccessPublicationTickets(),
+            403,
+            'Hanya Admin, BPH, Medsos, Medfo, BPH Proker, dan CO Humas/PDD yang dapat mengakses Approval Publikasi.'
+        );
+
         $prokerId = $request->query('proker_id');
         $statusFilter = (string) $request->query('status', '');
         $scope = (string) $request->query('scope', 'all');
 
-        $canSeeAll = $user->isAdmin() || $user->isBphUmum() || $user->isMedsos() || $user->isMedfo();
+        $canSeeAll = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isMedsos() || $user->isMedfo();
         $myProkerIds = $this->accessibleProkerIds($user);
 
         $baseQuery = PublicationTicket::query()
@@ -59,9 +66,14 @@ class PublicationTicketController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
+        $creatableProkers = ($user->isAdmin() || $user->isBphUmum())
+            ? $prokers
+            : $prokers->filter(fn (Proker $p): bool => PublicationTicket::userCanCreateForProker($user, $p))->values();
+
         return view('dashboard.publications.index', compact(
             'tickets',
             'prokers',
+            'creatableProkers',
             'prokerId',
             'statusFilter',
             'scope',
@@ -89,12 +101,11 @@ class PublicationTicketController extends Controller
         ]);
 
         $proker = Proker::query()->findOrFail((int) $validated['proker_id']);
-        $canCreate = $user->isAdmin()
-            || $user->isBphUmum()
-            || $user->isBphProker($proker)
-            || in_array($proker->id, $this->accessibleProkerIds($user), true);
-
-        abort_unless($canCreate, 403, 'Anda tidak terdaftar pada program kerja tersebut.');
+        abort_unless(
+            PublicationTicket::userCanCreateForProker($user, $proker),
+            403,
+            'Hanya Admin, BPH Umum, BPH Proker, atau Koordinator Humas proker terkait yang dapat membuat tiket publikasi.'
+        );
 
         $submitNow = $request->boolean('submit_now');
         if ($submitNow && empty(trim((string) ($validated['script_content'] ?? ''))) && empty(trim((string) ($validated['script_url'] ?? '')))) {
@@ -357,6 +368,20 @@ class PublicationTicketController extends Controller
     {
         return $user->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->where(function ($query): void {
+                $query->where('level', ProkerMemberLevel::BphProker)
+                    ->orWhere(function ($coQuery): void {
+                        $coQuery->where('level', ProkerMemberLevel::Co)
+                            ->whereHas('prokerDivision', function ($divQuery): void {
+                                $divQuery->where(function ($sub): void {
+                                    foreach (['humas', 'hubungan', 'pdd', 'publikasi', 'dekorasi', 'dokumentasi', 'media'] as $keyword) {
+                                        $sub->orWhereRaw('LOWER(slug) LIKE ?', ["%{$keyword}%"])
+                                            ->orWhereRaw('LOWER(name) LIKE ?', ["%{$keyword}%"]);
+                                    }
+                                });
+                            });
+                    });
+            })
             ->pluck('proker_id')
             ->map(fn ($id): int => (int) $id)
             ->unique()

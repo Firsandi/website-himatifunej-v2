@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\External;
 use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Certificate;
 use App\Models\Meeting;
 use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
@@ -82,6 +83,28 @@ class DashboardController extends Controller
             ->take(2)
             ->values();
 
+        $myCertificates = Certificate::query()
+            ->with(['proker:id,name', 'template'])
+            ->where(function ($q) use ($user): void {
+                $hasCondition = false;
+                if (filled($user->nim)) {
+                    $q->where('nim', trim((string) $user->nim));
+                    $hasCondition = true;
+                }
+                if (filled($user->email)) {
+                    $method = $hasCondition ? 'orWhereRaw' : 'whereRaw';
+                    $q->{$method}('LOWER(recipient_email) = ?', [strtolower(trim((string) $user->email))]);
+                    $hasCondition = true;
+                }
+                if (! $hasCondition) {
+                    $q->whereRaw('1 = 0');
+                }
+            })
+            ->latest('issued_at')
+            ->latest('id')
+            ->take(10)
+            ->get();
+
         return view('dashboard.external.index', compact(
             'user',
             'assignments',
@@ -91,6 +114,7 @@ class DashboardController extends Controller
             'urgentJobdesks',
             'upcomingMeetings',
             'pastMeetings',
+            'myCertificates',
         ));
     }
 }

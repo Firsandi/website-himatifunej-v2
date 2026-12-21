@@ -16,7 +16,7 @@
 
     <div class="space-y-6"
         x-data="{
-            activeTab: @js($templates->isEmpty() ? 'templates' : 'issue'),
+            activeTab: @js($initialTab),
             issueMode: @js($templates->isNotEmpty() ? 'sync' : 'single'),
             selectedUserId: '',
             recipientName: @js(old('recipient_name', '')),
@@ -36,6 +36,9 @@
 
             previewPayload: null,
             editCertModal: null,
+            selectedCertIds: [],
+            pageCertIds: @js($certificates->pluck('id')->values()),
+            copiedCertId: null,
 
             pickPengurus() {
                 const found = this.pengurusList.find(u => String(u.id) === String(this.selectedUserId));
@@ -48,6 +51,36 @@
                 this.editingTemplate = JSON.parse(JSON.stringify(tpl));
                 this.editorSlot = 'name';
                 this.$nextTick(() => this.redrawEditor());
+            },
+            pickCanvasPosition(event) {
+                if (!this.editingTemplate || !this.$refs.editorCanvas) return;
+                const rect = this.$refs.editorCanvas.getBoundingClientRect();
+                if (!rect.width || !rect.height) return;
+                const xPct = Math.round((((event.clientX - rect.left) / rect.width) * 100) * 2) / 2;
+                const yPct = Math.round((((event.clientY - rect.top) / rect.height) * 100) * 2) / 2;
+                this.editingTemplate.layout[this.editorSlot].x = Math.max(5, Math.min(95, xPct));
+                this.editingTemplate.layout[this.editorSlot].y = Math.max(5, Math.min(95, yPct));
+                this.redrawEditor();
+            },
+            previewReplacementImage(event) {
+                const file = event.target.files?.[0];
+                if (!file || !this.editingTemplate) return;
+                this.editingTemplate.image_url = URL.createObjectURL(file);
+                this.redrawEditor();
+            },
+            toggleAllCerts() {
+                if (this.selectedCertIds.length === this.pageCertIds.length) {
+                    this.selectedCertIds = [];
+                } else {
+                    this.selectedCertIds = [...this.pageCertIds];
+                }
+            },
+            async copyLink(id, url) {
+                try {
+                    await navigator.clipboard.writeText(url);
+                    this.copiedCertId = id;
+                    setTimeout(() => { if (this.copiedCertId === id) this.copiedCertId = null; }, 2000);
+                } catch (_) {}
             },
             async redrawEditor() {
                 if (!this.editingTemplate || !this.$refs.editorCanvas || !window.HimatifCert) return;
@@ -264,8 +297,13 @@
 
                         <!-- Left: Live Canvas -->
                         <div class="lg:col-span-7 space-y-3">
-                            <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB] p-3 overflow-hidden">
-                                <canvas x-ref="editorCanvas" class="w-full h-auto rounded-xl shadow-xs bg-white"></canvas>
+                            <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB] p-3 overflow-hidden space-y-2">
+                                <canvas x-ref="editorCanvas" @click="pickCanvasPosition($event)"
+                                    title="Klik langsung pada gambar untuk memindahkan posisi teks aktif"
+                                    class="w-full h-auto rounded-xl shadow-xs bg-white cursor-crosshair"></canvas>
+                                <p class="text-[11px] text-[#5F6368] text-center">
+                                    Tip: Klik langsung di area gambar untuk memindahkan posisi teks slot aktif secara instan, atau haluskan lewat slider di samping.
+                                </p>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 bg-[#FAF5EB] rounded-2xl p-3 border border-[#DDD4C0]/70">
                                 <div>
@@ -384,6 +422,13 @@
                                             class="w-full h-9 rounded-xl border border-[#DDD4C0] bg-white px-1 cursor-pointer">
                                     </div>
                                 </div>
+                            </div>
+
+                            <div class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-4 space-y-2">
+                                <label class="block text-[11px] font-bold text-[#0B2538]">Ganti Gambar Background Template (Opsional)</label>
+                                <input type="file" name="template_image" accept="image/png,image/jpeg,image/webp" @change="previewReplacementImage($event)"
+                                    class="block w-full text-xs text-[#5F6368] rounded-xl border border-[#DDD4C0] bg-white p-2">
+                                <p class="text-[11px] text-[#5F6368]">Berguna jika PDD mengirim revisi desain tanpa perlu menghapus sertifikat yang sudah terbit.</p>
                             </div>
 
                             <div class="flex justify-end gap-2">
@@ -708,32 +753,52 @@
 
         <!-- TAB 3: DAFTAR SERTIFIKAT -->
         <div x-show="activeTab === 'list'" x-cloak class="space-y-4">
-            <form action="{{ route('dashboard.admin.certificates.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
-                <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIM, atau kegiatan..."
-                    class="w-full sm:w-64 rounded-xl border border-[#DDD4C0] bg-white px-4 py-2 text-sm">
-                <select name="category" class="rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
-                    <option value="">Semua Kategori</option>
-                    @foreach ($categories as $cat)
-                        <option value="{{ $cat }}" @selected($category === $cat)>{{ $cat }}</option>
-                    @endforeach
-                </select>
-                <select name="proker_id" class="rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
-                    <option value="">Semua Proker</option>
-                    @foreach ($prokers as $p)
-                        <option value="{{ $p->id }}" @selected((string) $prokerId === (string) $p->id)>{{ $p->name }}</option>
-                    @endforeach
-                </select>
-                <button type="submit" class="dash-btn-sm dash-btn-secondary">Filter</button>
-                @if ($search !== '' || $prokerId || $category !== '')
-                    <a href="{{ route('dashboard.admin.certificates.index') }}" class="dash-btn-sm dash-btn-soft">Reset</a>
-                @endif
-            </form>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <form action="{{ route('dashboard.admin.certificates.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
+                    <input type="hidden" name="tab" value="list">
+                    <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIM, atau kegiatan..."
+                        class="w-full sm:w-64 rounded-xl border border-[#DDD4C0] bg-white px-4 py-2 text-sm">
+                    <select name="category" class="rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                        <option value="">Semua Kategori</option>
+                        @foreach ($categories as $cat)
+                            <option value="{{ $cat }}" @selected($category === $cat)>{{ $cat }}</option>
+                        @endforeach
+                    </select>
+                    <select name="proker_id" class="rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                        <option value="">Semua Proker</option>
+                        @foreach ($prokers as $p)
+                            <option value="{{ $p->id }}" @selected((string) $prokerId === (string) $p->id)>{{ $p->name }}</option>
+                        @endforeach
+                    </select>
+                    <button type="submit" class="dash-btn-sm dash-btn-secondary">Filter</button>
+                    @if ($search !== '' || $prokerId || $category !== '')
+                        <a href="{{ route('dashboard.admin.certificates.index', ['tab' => 'list']) }}" class="dash-btn-sm dash-btn-soft">Reset</a>
+                    @endif
+                </form>
+
+                <form x-show="selectedCertIds.length > 0" x-cloak action="{{ route('dashboard.admin.certificates.bulk-destroy') }}" method="POST"
+                    data-confirm="Hapus seluruh E-Sertifikat yang dipilih? Tindakan ini tidak dapat dibatalkan."
+                    class="flex items-center gap-2">
+                    @csrf
+                    @method('DELETE')
+                    <template x-for="id in selectedCertIds" :key="id">
+                        <input type="hidden" name="certificate_ids[]" :value="id">
+                    </template>
+                    <span class="text-xs font-bold text-[#0B2538]" x-text="selectedCertIds.length + ' dipilih'"></span>
+                    <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus Terpilih</button>
+                </form>
+            </div>
 
             <div class="dash-table-wrap">
                 <div class="overflow-x-auto">
                     <table class="dash-table">
                         <thead class="dash-thead">
                             <tr>
+                                <th class="dash-th w-10">
+                                    <input type="checkbox" @click="toggleAllCerts()"
+                                        :checked="pageCertIds.length > 0 && selectedCertIds.length === pageCertIds.length"
+                                        class="rounded border-[#DDD4C0] cursor-pointer" title="Pilih semua di halaman ini">
+                                </th>
                                 <th class="dash-th">Penerima</th>
                                 <th class="dash-th">Kegiatan / Sertifikat</th>
                                 <th class="dash-th">Mode</th>
@@ -743,6 +808,10 @@
                         <tbody class="divide-y divide-[#F2ECE0]">
                             @forelse ($certificates as $cert)
                                 <tr class="dash-tr">
+                                    <td class="dash-td">
+                                        <input type="checkbox" :value="{{ $cert->id }}" x-model.number="selectedCertIds"
+                                            class="rounded border-[#DDD4C0] cursor-pointer">
+                                    </td>
                                     <td class="dash-td">
                                         <div class="font-bold text-[#102332]">{{ $cert->recipient_name }}</div>
                                         <div class="text-xs text-[#5F6368]">
@@ -783,6 +852,9 @@
                                         <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
                                             <button type="button" @click="openCertPreview(@js($cert->renderPayload()))"
                                                 class="dash-btn-sm dash-btn-secondary">Preview</button>
+                                            <button type="button" @click="copyLink({{ $cert->id }}, @js($cert->downloadPageUrl()))"
+                                                class="dash-btn-sm dash-btn-soft"
+                                                x-text="copiedCertId === {{ $cert->id }} ? 'Tersalin!' : 'Salin Link'"></button>
                                             <button type="button"
                                                 @click="editCertModal = @js([
                                                     'action' => route('dashboard.admin.certificates.update', $cert),
@@ -803,7 +875,7 @@
                                 </tr>
                             @empty
                                 <tr>
-                                    <td colspan="4" class="px-6 py-10 text-center text-[#5F6368]">Belum ada data E-Sertifikat.</td>
+                                    <td colspan="5" class="px-6 py-10 text-center text-[#5F6368]">Belum ada data E-Sertifikat.</td>
                                 </tr>
                             @endforelse
                         </tbody>

@@ -12,6 +12,25 @@
         modalUrl: '',
         modalNote: '',
         detectedLabel: '',
+        busyCertId: null,
+        async downloadCertPng(payload) {
+            if (!window.HimatifCert) return;
+            this.busyCertId = payload.id + '-png';
+            try {
+                await window.HimatifCert.downloadCertificatePng(payload);
+            } finally {
+                this.busyCertId = null;
+            }
+        },
+        async downloadCertPdf(payload) {
+            if (!window.HimatifCert) return;
+            this.busyCertId = payload.id + '-pdf';
+            try {
+                await window.HimatifCert.downloadCertificatePdf(payload);
+            } finally {
+                this.busyCertId = null;
+            }
+        },
         openSubmit(payload) {
             this.modalAction = payload.action;
             this.modalTitle = payload.title;
@@ -123,6 +142,7 @@
                         @php
                             $isDone = $job->status === \App\Enums\JobdeskStatus::Done;
                             $isInProgress = $job->status === \App\Enums\JobdeskStatus::InProgress;
+                            $needsRevision = $isInProgress && str_starts_with(trim((string) $job->submission_note), '[Revisi CO]:');
                             $platform = $job->submissionPlatform();
                             $metaParts = array_filter([
                                 filled($job->section) ? $job->section : null,
@@ -146,9 +166,15 @@
                                 </p>
                             </div>
                             <div class="flex items-center gap-2 shrink-0">
-                                <span class="dash-badge {{ $isDone ? 'dash-badge-success' : ($isInProgress ? 'dash-badge-warning' : 'dash-badge-neutral') }}">
-                                    {{ $job->status->label() }}
-                                </span>
+                                @if ($needsRevision)
+                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F9ECEA] text-[#8C2518] border border-[#8C2518]/30">
+                                        Perlu Revisi CO
+                                    </span>
+                                @else
+                                    <span class="dash-badge {{ $isDone ? 'dash-badge-success' : ($isInProgress ? 'dash-badge-warning' : 'dash-badge-neutral') }}">
+                                        {{ $job->status->label() }}
+                                    </span>
+                                @endif
                                 <button type="button"
                                     @click="openSubmit(@js([
                                         'action' => $submitUrl,
@@ -231,6 +257,57 @@
                 </div>
             </div>
         </section>
+
+        {{-- E-Sertifikat Saya --}}
+        @if ($myCertificates->isNotEmpty())
+            <section class="rounded-[24px] bg-white border border-[#DDD4C0] p-6 space-y-4 shadow-[0_1px_2px_rgba(16,35,50,0.04)]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="space-y-0.5">
+                        <h2 class="font-display text-lg font-bold text-[#0B2538]">E-Sertifikat Saya</h2>
+                        <p class="text-xs text-[#5F6368]">Sertifikat kepanitiaan atau kegiatan HIMATIF yang sudah diterbitkan untuk akun Anda.</p>
+                    </div>
+                    <a href="{{ route('frontpage.certificates.index', ['q' => $user->nim ?: $user->name]) }}" target="_blank" rel="noopener noreferrer"
+                        class="dash-btn-sm dash-btn-outline">
+                        Buka Portal Sertifikat &nearr;
+                    </a>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    @foreach ($myCertificates as $cert)
+                        @php $certPayload = $cert->renderPayload(); @endphp
+                        <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                            <div class="min-w-0 space-y-1">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="dash-badge dash-badge-info">{{ $cert->category }}</span>
+                                    @if ($cert->recipient_role)
+                                        <span class="text-[11px] font-semibold text-[#8C2518]">{{ $cert->recipient_role }}</span>
+                                    @endif
+                                </div>
+                                <p class="text-sm font-bold text-[#0B2538] truncate">{{ $cert->title }}</p>
+                                @if ($cert->certificate_number)
+                                    <p class="text-[11px] font-mono text-[#5F6368]">No. {{ $cert->certificate_number }}</p>
+                                @endif
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                @if ($cert->usesTemplate())
+                                    <button type="button" @click="downloadCertPng(@js($certPayload))"
+                                        :disabled="busyCertId === '{{ $cert->id }}-png'"
+                                        class="dash-btn-sm dash-btn-secondary disabled:opacity-60">
+                                        <span x-text="busyCertId === '{{ $cert->id }}-png' ? 'Menyiapkan...' : 'Unduh PNG'"></span>
+                                    </button>
+                                    <button type="button" @click="downloadCertPdf(@js($certPayload))"
+                                        :disabled="busyCertId === '{{ $cert->id }}-pdf'"
+                                        class="dash-btn-sm dash-btn-primary disabled:opacity-60">
+                                        <span x-text="busyCertId === '{{ $cert->id }}-pdf' ? 'Menyiapkan...' : 'Unduh PDF'"></span>
+                                    </button>
+                                @elseif ($cert->fileUrl())
+                                    <a href="{{ $cert->fileUrl() }}" download class="dash-btn-sm dash-btn-primary">Unduh</a>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
 
         {{-- Modal Kumpulkan Tugas --}}
         <div x-show="submitModalOpen" x-cloak x-transition.opacity

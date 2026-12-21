@@ -97,6 +97,7 @@
                             @php
                                 $isDone = $job->status === \App\Enums\JobdeskStatus::Done;
                                 $isInProgress = $job->status === \App\Enums\JobdeskStatus::InProgress;
+                                $needsRevision = $isInProgress && str_starts_with(trim((string) $job->submission_note), '[Revisi CO]:');
                                 $platform = $job->submissionPlatform();
                                 $fileMeta = $job->uploadedFileMeta();
                                 $deadlineLabel = $job->deadline_at ? 'Deadline: ' . $job->deadline_at->translatedFormat('d M Y') : 'Tanpa deadline';
@@ -130,9 +131,15 @@
                                 </div>
 
                                 <div class="flex items-center gap-2 shrink-0">
-                                    <span class="dash-badge {{ $isDone ? 'dash-badge-success' : ($isInProgress ? 'dash-badge-warning' : 'dash-badge-neutral') }}">
-                                        {{ $job->status->label() }}
-                                    </span>
+                                    @if ($needsRevision)
+                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F9ECEA] text-[#8C2518] border border-[#8C2518]/30">
+                                            Perlu Revisi CO
+                                        </span>
+                                    @else
+                                        <span class="dash-badge {{ $isDone ? 'dash-badge-success' : ($isInProgress ? 'dash-badge-warning' : 'dash-badge-neutral') }}">
+                                            {{ $job->status->label() }}
+                                        </span>
+                                    @endif
                                     <button type="button"
                                         @click="openSubmit(@js([
                                             'action' => $submitUrl,

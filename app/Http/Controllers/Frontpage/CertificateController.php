@@ -42,7 +42,6 @@ class CertificateController extends Controller
         $certificate = Certificate::query()
             ->with(['proker:id,name', 'template'])
             ->where('public_token', $token)
-            ->when(ctype_digit($token), fn ($q) => $q->orWhere('id', (int) $token))
             ->firstOrFail();
 
         if (! $certificate->usesTemplate() && $certificate->fileUrl()) {
@@ -64,6 +63,14 @@ class CertificateController extends Controller
             'email.required' => 'Alamat email tujuan wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
         ]);
+
+        $expected = $certificate->expectedRecipientEmail();
+        if ($expected !== null && strtolower(trim($validated['email'])) !== $expected) {
+            return redirect()->back()->with(
+                'error',
+                'Alamat email tujuan harus sesuai dengan email terdaftar milik penerima sertifikat.'
+            );
+        }
 
         try {
             $certificate->loadMissing('template');

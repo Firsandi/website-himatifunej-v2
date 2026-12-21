@@ -189,6 +189,19 @@ class PublicationTicket extends Model
         };
     }
 
+    public static function userCanCreateForProker(User $user, Proker $proker): bool
+    {
+        if ($user->isExternal()) {
+            return false;
+        }
+
+        if ($user->isAdmin() || $user->isBphUmum() || $user->isBphProker($proker)) {
+            return true;
+        }
+
+        return self::hasCoInProkerKeywords($user, $proker, ['humas', 'hubungan']);
+    }
+
     public function userCanMarkPublished(User $user): bool
     {
         if ($this->status !== PublicationTicketStatus::ReadyToPublish) {
@@ -200,7 +213,7 @@ class PublicationTicket extends Model
             || $user->isMedsos()
             || $user->isMedfo()
             || $user->isBphProker($this->proker)
-            || $this->userInProkerDivisionKeywords($user, ['pdd', 'publikasi', 'humas']);
+            || $this->userIsCoInProkerDivisionKeywords($user, ['pdd', 'publikasi', 'humas', 'hubungan']);
     }
 
     public function needsActionFrom(User $user): bool
@@ -242,7 +255,15 @@ class PublicationTicket extends Model
      */
     private function userIsCoInProkerDivisionKeywords(User $user, array $keywords): bool
     {
-        $membership = $this->proker->prokerUsers()
+        return self::hasCoInProkerKeywords($user, $this->proker, $keywords);
+    }
+
+    /**
+     * @param  array<int, string>  $keywords
+     */
+    private static function hasCoInProkerKeywords(User $user, Proker $proker, array $keywords): bool
+    {
+        $membership = $proker->prokerUsers()
             ->with('prokerDivision')
             ->where('user_id', $user->id)
             ->where('status', ProkerAssignmentStatus::Ditetapkan)

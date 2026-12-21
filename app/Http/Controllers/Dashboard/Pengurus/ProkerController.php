@@ -313,6 +313,12 @@ class ProkerController extends Controller
         }
 
         $requestedLevel = ProkerMemberLevel::from($validated['level']);
+        if (($prokerUser->assigned_by === 'external' || $prokerUser->user?->isExternal()) && $requestedLevel !== ProkerMemberLevel::Anggota) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Panitia eksternal hanya dapat berstatus Anggota dan tidak dapat dinaikkan menjadi Koordinator atau BPH Proker.',
+            ]);
+        }
+
         $level = $requestedLevel === ProkerMemberLevel::Co
             ? ProkerMemberLevel::Co
             : ProkerMemberLevel::Anggota;
@@ -412,7 +418,7 @@ class ProkerController extends Controller
                     } elseif ($nim === '' && (str_contains($label, 'nim') || str_contains($label, 'nrp'))) {
                         $nim = $val;
                     } elseif ($email === '' && (str_contains($label, 'email') || str_contains($label, 'surel'))) {
-                        $email = $val;
+                        $email = filter_var($val, FILTER_VALIDATE_EMAIL) ? $val : '';
                     } elseif ($phone === '' && (str_contains($label, 'wa') || str_contains($label, 'whatsapp') || str_contains($label, 'hp') || str_contains($label, 'telepon'))) {
                         $phone = $val;
                     }
@@ -444,6 +450,9 @@ class ProkerController extends Controller
                 $name = $cols[0] ?? '';
                 $nim = $cols[1] ?? '';
                 $email = $cols[2] ?? '';
+                if ($email !== '' && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                    $email = '';
+                }
                 $phone = $cols[3] ?? '';
 
                 if ($name !== '' && $nim !== '') {

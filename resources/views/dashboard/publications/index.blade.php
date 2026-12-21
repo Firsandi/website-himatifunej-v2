@@ -25,7 +25,7 @@
             eyebrow="Alur Publikasi Proker"
             title="Pipeline Approval Publikasi"
             description="Pantau antrean skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, hingga ACC final BPH Umum dalam satu tempat.">
-            @if ($prokers->isNotEmpty())
+            @if ($creatableProkers->isNotEmpty())
                 <x-slot:actions>
                     <button type="button" @click="createModalOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
                         + Buat Tiket Publikasi
@@ -336,7 +336,7 @@
                     <p class="text-sm font-semibold text-[#5F6368]">
                         {{ $scope === 'action' ? 'Tidak ada tiket publikasi yang menunggu tindakan Anda saat ini.' : 'Belum ada tiket publikasi pada filter ini.' }}
                     </p>
-                    @if ($prokers->isNotEmpty())
+                    @if ($creatableProkers->isNotEmpty())
                         <button type="button" @click="createModalOpen = true" class="dash-btn-sm dash-btn-primary cursor-pointer">
                             + Buat Tiket Publikasi Pertama
                         </button>
@@ -366,7 +366,7 @@
                         <div>
                             <label class="block text-xs font-bold text-[#0B2538] mb-1">Program Kerja *</label>
                             <select name="proker_id" required class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
-                                @foreach ($prokers as $pk)
+                                @foreach ($creatableProkers as $pk)
                                     <option value="{{ $pk->id }}" @selected((int) ($prokerId ?: old('proker_id')) === $pk->id)>{{ $pk->name }}</option>
                                 @endforeach
                             </select>

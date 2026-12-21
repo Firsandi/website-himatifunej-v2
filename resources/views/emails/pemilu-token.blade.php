@@ -174,9 +174,9 @@
       <td class="note-cell" style="padding:20px 44px 4px 44px;font-size:13px;line-height:1.7;color:#2B3A47;">
         <div style="font-weight:800;color:#00304B;margin-bottom:6px;">Catatan penting:</div>
         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
-          <tr><td valign="top" width="16" style="padding:0 8px 4px 0;color:#9A0E1A;font-weight:800;">&bull;</td><td style="padding-bottom:4px;">Token ini <strong>rahasia</strong>, jangan dibagikan kepada siapa pun.</td></tr>
-          <tr><td valign="top" width="16" style="padding:0 8px 4px 0;color:#9A0E1A;font-weight:800;">&bull;</td><td style="padding-bottom:4px;">Token hanya dapat digunakan <strong>satu kali</strong> saat pemungutan suara.</td></tr>
-          <tr><td valign="top" width="16" style="padding:0 8px 0 0;color:#9A0E1A;font-weight:800;">&bull;</td><td>Panitia tidak pernah meminta token lewat pesan pribadi.</td></tr>
+          <tr><td valign="top" width="16" style="padding:0 8px 4px 0;color:#9A0E1A;font-weight:800;">-</td><td style="padding-bottom:4px;">Token ini <strong>rahasia</strong>, jangan dibagikan kepada siapa pun.</td></tr>
+          <tr><td valign="top" width="16" style="padding:0 8px 4px 0;color:#9A0E1A;font-weight:800;">-</td><td style="padding-bottom:4px;">Token hanya dapat digunakan <strong>satu kali</strong> saat pemungutan suara.</td></tr>
+          <tr><td valign="top" width="16" style="padding:0 8px 0 0;color:#9A0E1A;font-weight:800;">-</td><td>Panitia tidak pernah meminta token lewat pesan pribadi.</td></tr>
         </table>
       </td>
     </tr>
@@ -215,7 +215,7 @@
         Jika ada kendala teknis, silakan hubungi panitia melalui Instagram
         <a href="https://instagram.com/himatifunej" target="_blank" style="color:#9A0E1A;font-weight:800;text-decoration:none;">@himatifunej</a>.<br>
         <span style="color:#7F8E9C;">Jalan Kalimantan No. 37, Kampus Tegalboto, Jember, Jawa Timur 68121</span><br>
-        <span style="color:#7F8E9C;">&copy; {{ date('Y') }} Himpunan Mahasiswa Teknologi Informasi &middot; <a href="{{ $homeUrl }}" target="_blank" style="color:#7F8E9C;text-decoration:none;">himatifunej.my.id</a></span>
+        <span style="color:#7F8E9C;">&copy; {{ date('Y') }} Himpunan Mahasiswa Teknologi Informasi | <a href="{{ $homeUrl }}" target="_blank" style="color:#7F8E9C;text-decoration:none;">himatifunej.my.id</a></span>
       </td>
     </tr>
 

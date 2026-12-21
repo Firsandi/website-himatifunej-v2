@@ -26,10 +26,17 @@ class UserController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         $periodId = $request->query('period_id');
+        $rawRole = (string) $request->query('role', 'pengurus');
+        $roleFilter = in_array($rawRole, ['pengurus', 'external', 'all'], true) ? $rawRole : 'pengurus';
         $periods = Period::query()->orderByDesc('slug')->get();
+
+        $pengurusCount = User::query()->where('role', UserRole::Pengurus)->count();
+        $externalCount = User::query()->where('role', UserRole::External)->count();
 
         $users = User::query()
             ->where('role', '!=', UserRole::Admin)
+            ->when($roleFilter === 'pengurus', fn ($q) => $q->where('role', UserRole::Pengurus))
+            ->when($roleFilter === 'external', fn ($q) => $q->where('role', UserRole::External))
             ->with(['periodAssignments.period', 'periodAssignments.division'])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
@@ -43,7 +50,15 @@ class UserController extends Controller
             ->paginate(15)
             ->withQueryString();
 
-        return view('dashboard.admin.users.index', compact('users', 'periods', 'search', 'periodId'));
+        return view('dashboard.admin.users.index', compact(
+            'users',
+            'periods',
+            'search',
+            'periodId',
+            'roleFilter',
+            'pengurusCount',
+            'externalCount',
+        ));
     }
 
     public function create(): View
@@ -193,7 +208,6 @@ class UserController extends Controller
             'name' => $validated['name'],
             'nim' => $validated['nim'] ?: null,
             'email' => $validated['email'],
-            'role' => UserRole::Pengurus,
             'phone' => $validated['phone'] ?? null,
             'instagram' => $validated['instagram'] ?? null,
             'linkedin' => $validated['linkedin'] ?? null,
@@ -209,7 +223,7 @@ class UserController extends Controller
 
         $user->update($data);
 
-        if (! empty($validated['period_id']) && ! empty($validated['division_id'])) {
+        if (! $user->isExternal() && ! empty($validated['period_id']) && ! empty($validated['division_id'])) {
             $division = Division::query()->find((int) $validated['division_id']);
             $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
             $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
@@ -560,10 +574,14 @@ class UserController extends Controller
             ]);
     }
 
-    public function exportCsv(): StreamedResponse
+    public function exportCsv(Request $request): StreamedResponse
     {
+        $roleFilter = (string) $request->query('role', 'pengurus');
+
         $users = User::query()
             ->where('role', '!=', UserRole::Admin)
+            ->when($roleFilter === 'pengurus', fn ($q) => $q->where('role', UserRole::Pengurus))
+            ->when($roleFilter === 'external', fn ($q) => $q->where('role', UserRole::External))
             ->orderBy('name')
             ->get();
 

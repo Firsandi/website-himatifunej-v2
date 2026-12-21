@@ -90,31 +90,31 @@
         <div class="inline-flex items-center gap-1.5 font-semibold transition" :class="hasMin ? 'text-emerald-700' : 'text-[#5F6368]'">
             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition"
                 :class="hasMin ? 'bg-emerald-600 text-white' : 'bg-[#DDD4C0] text-[#5F6368]'"
-                x-text="hasMin ? '✓' : '•'"></span>
+                x-text="hasMin ? '✓' : '-'"></span>
             <span>Min. 8 karakter</span>
         </div>
         <div class="inline-flex items-center gap-1.5 font-semibold transition" :class="hasUpper ? 'text-emerald-700' : 'text-[#5F6368]'">
             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition"
                 :class="hasUpper ? 'bg-emerald-600 text-white' : 'bg-[#DDD4C0] text-[#5F6368]'"
-                x-text="hasUpper ? '✓' : '•'"></span>
+                x-text="hasUpper ? '✓' : '-'"></span>
             <span>Huruf besar (A–Z)</span>
         </div>
         <div class="inline-flex items-center gap-1.5 font-semibold transition" :class="hasLower ? 'text-emerald-700' : 'text-[#5F6368]'">
             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition"
                 :class="hasLower ? 'bg-emerald-600 text-white' : 'bg-[#DDD4C0] text-[#5F6368]'"
-                x-text="hasLower ? '✓' : '•'"></span>
+                x-text="hasLower ? '✓' : '-'"></span>
             <span>Huruf kecil (a–z)</span>
         </div>
         <div class="inline-flex items-center gap-1.5 font-semibold transition" :class="hasNumber ? 'text-emerald-700' : 'text-[#5F6368]'">
             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition"
                 :class="hasNumber ? 'bg-emerald-600 text-white' : 'bg-[#DDD4C0] text-[#5F6368]'"
-                x-text="hasNumber ? '✓' : '•'"></span>
+                x-text="hasNumber ? '✓' : '-'"></span>
             <span>Angka (0–9)</span>
         </div>
         <div class="inline-flex items-center gap-1.5 font-semibold transition sm:col-span-2" :class="isMatch ? 'text-emerald-700' : 'text-[#5F6368]'">
             <span class="w-4 h-4 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 transition"
                 :class="isMatch ? 'bg-emerald-600 text-white' : 'bg-[#DDD4C0] text-[#5F6368]'"
-                x-text="isMatch ? '✓' : '•'"></span>
+                x-text="isMatch ? '✓' : '-'"></span>
             <span>Konfirmasi cocok</span>
         </div>
     </div>

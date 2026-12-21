@@ -19,9 +19,9 @@
             </p>
             <div x-show="showHint" x-cloak x-transition
                 class="mt-2 rounded-2xl bg-white/10 border border-white/10 p-3.5 text-xs text-[#E6DEC8] space-y-1">
-                <p>&bull; Jika data Nama/NIM/Divisi keliru, hubungi Divisi PEMTEK.</p>
-                <p>&bull; Password baru digunakan untuk login via <strong>NIM + Password</strong> selain Google Kampus.</p>
-                <p>&bull; Ringkasan akun otomatis dikirim ke <strong>{{ $user->campusEmail() ?? $user->email }}</strong>.</p>
+                <p>- Jika data Nama/NIM/Divisi keliru, hubungi Divisi PEMTEK.</p>
+                <p>- Password baru digunakan untuk login via <strong>NIM + Password</strong> selain Google Kampus.</p>
+                <p>- Ringkasan akun otomatis dikirim ke <strong>{{ $user->campusEmail() ?? $user->email }}</strong>.</p>
             </div>
         </div>
 

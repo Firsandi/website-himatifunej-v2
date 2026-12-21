@@ -291,7 +291,7 @@
                         <option value="">-- Tidak Terhubung ke Pemilu --</option>
                         @foreach ($elections as $el)
                             <option value="{{ $el->id }}" @selected((string) old('election_id', $form->election_id) === (string) $el->id)>
-                                Pemilu {{ $el->year }} {{ $el->is_active ? '(Aktif)' : '' }} · {{ \Illuminate\Support\Str::limit($el->theme, 55) }}
+                                Pemilu {{ $el->year }} {{ $el->is_active ? '(Aktif)' : '' }} - {{ \Illuminate\Support\Str::limit($el->theme, 55) }}
                             </option>
                         @endforeach
                     </select>
