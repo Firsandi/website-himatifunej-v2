@@ -93,7 +93,7 @@ class NotificationController extends Controller
         return response()->json([
             'ok' => true,
             'device_count' => $request->user()->pushSubscriptions()->count(),
-            'message' => 'Notifikasi Push HP berhasil diaktifkan untuk perangkat ini.',
+            'message' => 'Notifikasi Push berhasil diaktifkan untuk perangkat ini.',
         ]);
     }
 
@@ -127,7 +127,7 @@ class NotificationController extends Controller
             return response()->json([
                 'ok' => false,
                 'sent' => 0,
-                'message' => 'Belum ada perangkat terdaftar. Aktifkan notifikasi HP terlebih dahulu.',
+                'message' => 'Belum ada perangkat terdaftar. Aktifkan notifikasi perangkat terlebih dahulu.',
             ], 422);
         }
 

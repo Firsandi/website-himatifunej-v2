@@ -171,7 +171,7 @@ class WebPushNotificationTest extends TestCase
         $this->actingAs($bph)
             ->get(route('dashboard.notifications.index'))
             ->assertOk()
-            ->assertSee('Notifikasi Push PWA ke HP')
+            ->assertSee('Notifikasi Push di Perangkat Anda')
             ->assertSee('Pesanan iThings');
     }
 }

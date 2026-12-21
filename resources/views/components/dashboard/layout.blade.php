@@ -623,7 +623,7 @@
                             <a href="{{ route('dashboard.notifications.index') }}"
                                 class="block text-center py-2.5 text-xs font-bold text-[#0B2538] bg-[#FAF8F4] hover:bg-[#F2ECE0] border-t border-[#F2ECE0]">
                                 @if ($user && $user->pushSubscriptions()->count() === 0)
-                                    Atur Notif Push HP &rarr;
+                                    Atur Notifikasi Perangkat &rarr;
                                 @else
                                     Lihat Semua Notifikasi &rarr;
                                 @endif
@@ -765,7 +765,7 @@
                                     </svg>
                                 </span>
                                 <div class="min-w-0">
-                                    <div class="text-sm font-bold leading-snug">Aktifkan Notifikasi HP di Perangkat Ini</div>
+                                    <div class="text-sm font-bold leading-snug">Aktifkan Notifikasi di Perangkat Ini</div>
                                     <p class="text-xs text-[#C9D6E2] mt-0.5 leading-relaxed">
                                         Dapatkan peringatan instan saat ada pesanan iThings baru, bukti bayar, revisi, atau giliran ACC meski aplikasi sedang ditutup.
                                     </p>

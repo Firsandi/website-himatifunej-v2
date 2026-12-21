@@ -758,4 +758,56 @@ class SecurityHardeningTest extends TestCase
             'status' => ProkerAssignmentStatus::Ditetapkan->value,
         ])->assertForbidden();
     }
+
+    public function test_bulk_import_csv_preserves_existing_credentials_and_skips_admin_accounts(): void
+    {
+        $pemtek = $this->createPemtekUser();
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'name' => 'Admin Darurat',
+            'nim' => '999999999999',
+            'email' => 'admin@himatifunej.my.id',
+            'is_active' => true,
+        ]);
+
+        $existing = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'name' => 'Nama Lama',
+            'nim' => '242410102055',
+            'email' => '242410102055@mail.unej.ac.id',
+            'password' => Hash::make('RahasiaAsli123'),
+            'photo' => 'photos/asli.jpg',
+            'avatar' => 'avatars/asli.jpg',
+            'is_active' => true,
+        ]);
+        $originalPasswordHash = $existing->password;
+
+        $csvContent = "\xEF\xBB\xBFNama,NIM,Email,Divisi,Jabatan\n"
+            ."Admin Palsu,999999999999,admin@himatifunej.my.id,Pengembangan Teknologi,Anggota\n"
+            ."Pengurus Lama Updated,242410102055,242410102055@mail.unej.ac.id,Pengembangan Teknologi,Anggota\n"
+            ."Pengurus Baru,262410102099,262410102099@mail.unej.ac.id,Pengembangan Teknologi,Anggota\n";
+
+        $file = UploadedFile::fake()->createWithContent('pengurus.csv', $csvContent);
+
+        $this->actingAs($pemtek)->post(route('dashboard.admin.users.bulk-import'), [
+            'period_id' => $this->activePeriod->id,
+            'csv_file' => $file,
+        ])->assertRedirect(route('dashboard.admin.users.index', ['period_id' => $this->activePeriod->id]));
+
+        // Admin untouched
+        $this->assertSame('Admin Darurat', $admin->fresh()->name);
+
+        // Existing user keeps password, photo, and avatar intact
+        $existing->refresh();
+        $this->assertSame('Pengurus Lama Updated', $existing->name);
+        $this->assertSame($originalPasswordHash, $existing->password);
+        $this->assertSame('photos/asli.jpg', $existing->photo);
+        $this->assertSame('avatars/asli.jpg', $existing->avatar);
+
+        // New user created
+        $this->assertDatabaseHas('users', [
+            'nim' => '262410102099',
+            'email' => '262410102099@mail.unej.ac.id',
+        ]);
+    }
 }

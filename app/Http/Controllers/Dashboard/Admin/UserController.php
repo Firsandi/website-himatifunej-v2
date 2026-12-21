@@ -437,13 +437,18 @@ class UserController extends Controller
             'period_id' => ['required', 'exists:periods,id'],
             'default_division_id' => ['nullable', 'exists:divisions,id'],
             'raw_lines' => ['nullable', 'string', 'max:50000'],
-            'csv_file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
+            'csv_file' => ['nullable', 'file', 'extensions:csv,txt', 'max:2048'],
         ]);
+
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(120);
+        }
 
         $rawText = (string) ($validated['raw_lines'] ?? '');
         if ($request->hasFile('csv_file')) {
             $rawText = (string) file_get_contents($request->file('csv_file')->getRealPath());
         }
+        $rawText = preg_replace('/^\xEF\xBB\xBF/', '', $rawText) ?? $rawText;
 
         $lines = preg_split('/\r\n|\r|\n/', trim($rawText)) ?: [];
         if ($lines === [] || (count($lines) === 1 && trim($lines[0]) === '')) {
@@ -511,6 +516,12 @@ class UserController extends Controller
                     ->first();
 
                 if ($user) {
+                    if ($user->isAdmin()) {
+                        $skipped++;
+
+                        continue;
+                    }
+
                     $user->update([
                         'name' => $name,
                         'nim' => $nim !== '' ? $nim : $user->nim,

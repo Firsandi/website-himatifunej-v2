@@ -1,5 +1,5 @@
 <x-dashboard.layout title="Keanggotaan" header="Manajemen Keanggotaan">
-    <div x-data="{ importOpen: false }">
+    <div x-data="{ importOpen: {{ $errors->hasAny(['bulk_import', 'csv_file']) ? 'true' : 'false' }} }">
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Manajemen Keanggotaan"
@@ -152,8 +152,16 @@
                 <button type="button" @click="importOpen = false" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
             </div>
 
-            <form action="{{ route('dashboard.admin.users.bulk-import') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+            <form action="{{ route('dashboard.admin.users.bulk-import') }}" method="POST" enctype="multipart/form-data" class="space-y-4"
+                x-data="{ submitting: false }" @submit="submitting = true">
                 @csrf
+                @if ($errors->hasAny(['bulk_import', 'csv_file', 'period_id']))
+                    <div class="rounded-xl bg-[#F9ECEA] border border-[#8C2518]/25 text-[#8C2518] px-3.5 py-2.5 text-xs font-semibold space-y-0.5">
+                        @foreach ($errors->all() as $err)
+                            <div>{{ $err }}</div>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-xs font-bold text-[#0B2538] mb-1">Periode Penempatan *</label>
@@ -175,13 +183,15 @@
                         placeholder="Budi Santoso, 252410102001, PEMTEK, Anggota&#10;Siti Aminah, 252410102002, 252410102002@mail.unej.ac.id, Medsos, Kepala Subdivisi"
                         class="w-full rounded-xl border border-[#DDD4C0] px-3 py-2 text-xs font-mono"></textarea>
                     <p class="text-[11px] text-[#5F6368] mt-1">
-                        Password awal otomatis diset ke <strong>NIM</strong> masing-masing dan pengurus wajib menggantinya di Wizard Sambutan saat login pertama.
+                        Akun baru dibuat dengan password acak aman; pengurus masuk via <strong>Google Email Kampus (&lt;NIM&gt;@mail.unej.ac.id)</strong> atau Reset Password. Akun yang sudah ada tidak akan tertimpa password, foto, maupun riwayat periode sebelumnya.
                     </p>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
-                    <button type="button" @click="importOpen = false" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
-                    <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Proses Import</button>
+                    <button type="button" @click="importOpen = false" :disabled="submitting" class="dash-btn-sm dash-btn-secondary cursor-pointer disabled:opacity-50">Batal</button>
+                    <button type="submit" :disabled="submitting" class="dash-btn-sm dash-btn-primary cursor-pointer disabled:opacity-60">
+                        <span x-text="submitting ? 'Memproses import...' : 'Proses Import'">Proses Import</span>
+                    </button>
                 </div>
             </form>
         </div>

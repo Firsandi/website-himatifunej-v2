@@ -70,7 +70,7 @@
                 if (res.ok && data.ok) {
                     this.subscribed = true;
                     this.deviceCount = data.device_count;
-                    this.statusMsg = data.message || 'Notifikasi Push HP berhasil diaktifkan!';
+                    this.statusMsg = data.message || 'Notifikasi Push berhasil diaktifkan di perangkat ini!';
                     this.statusError = false;
                 } else {
                     this.statusMsg = data.message || 'Gagal menyimpan langganan notifikasi.';
@@ -139,7 +139,7 @@
         <x-dashboard.page-header
             eyebrow="Pengingat & Giliran Aksi"
             title="Notifikasi"
-            description="Pengingat pesanan iThings, bukti bayar, ACC publikasi, revisi, dan deadline jobdesk langsung ke dashboard dan HP Anda.">
+            description="Pengingat pesanan iThings, bukti bayar, ACC publikasi, revisi, dan deadline jobdesk langsung ke dashboard dan perangkat Anda.">
             <x-slot:actions>
                 @if ($unreadCount > 0)
                     <form action="{{ route('dashboard.notifications.read-all') }}" method="POST" class="inline">
@@ -157,13 +157,13 @@
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div class="space-y-1 max-w-xl">
                     <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-sm font-extrabold text-[#0B2538]">Notifikasi Push PWA ke HP</h2>
+                        <h2 class="text-sm font-extrabold text-[#0B2538]">Notifikasi Push di Perangkat Anda</h2>
                         <span x-show="subscribed" x-cloak class="dash-badge dash-badge-success">Aktif di Perangkat Ini</span>
                         <span x-show="!subscribed" x-cloak class="dash-badge dash-badge-neutral">Belum Aktif</span>
                         <span class="dash-badge dash-badge-info" x-text="deviceCount + ' perangkat terdaftar'"></span>
                     </div>
                     <p class="text-xs text-[#5F6368] leading-relaxed">
-                        Terima notifikasi instan di layar HP meski aplikasi sedang ditutup (pesanan iThings baru, bukti bayar diunggah, revisi CO, dan approval publikasi).
+                        Terima notifikasi instan di perangkat Anda meski aplikasi sedang ditutup (pesanan iThings baru, bukti bayar diunggah, revisi CO, dan approval publikasi).
                         <br>
                         <span class="text-[#0B2538] font-semibold">Pengguna iPhone/iPad (iOS 16.4+):</span> tambahkan situs ke Home Screen lewat Safari terlebih dahulu agar izin notifikasi muncul.
                     </p>
@@ -172,11 +172,11 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" x-show="supported && !subscribed" x-cloak :disabled="busy" @click="enablePush()"
                         class="dash-btn dash-btn-primary cursor-pointer disabled:opacity-50">
-                        <span x-text="busy ? 'Memproses...' : 'Aktifkan Notifikasi HP'"></span>
+                        <span x-text="busy ? 'Memproses...' : 'Aktifkan Notifikasi'"></span>
                     </button>
                     <button type="button" x-show="supported && subscribed" x-cloak :disabled="busy" @click="sendTestPush()"
                         class="dash-btn dash-btn-secondary cursor-pointer disabled:opacity-50">
-                        Kirim Tes Notif ke HP
+                        Kirim Tes Notifikasi
                     </button>
                     <button type="button" x-show="supported && subscribed" x-cloak :disabled="busy" @click="disablePush()"
                         class="dash-btn dash-btn-outline cursor-pointer disabled:opacity-50">
