@@ -58,9 +58,9 @@ enum PublicationTicketStatus: string
     public function waitingActorLabel(): string
     {
         return match ($this) {
-            self::DraftScript, self::RevisionScript => 'CO / Kadiv Humas',
+            self::DraftScript, self::RevisionScript => 'CO Humas Proker',
             self::ReviewMedsos => 'Kasubdiv / Tim Medsos',
-            self::DesignPdd, self::RevisionDesign => 'CO / Kadiv PDD',
+            self::DesignPdd, self::RevisionDesign => 'CO PDD Proker',
             self::ReviewMedfo => 'Tim Medfo',
             self::ReviewKetupel => 'Ketua Pelaksana',
             self::ReviewBph => 'BPH Umum',

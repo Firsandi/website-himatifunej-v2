@@ -7,6 +7,7 @@ use App\Enums\ProkerMemberLevel;
 use App\Enums\PublicationTicketStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Proker;
+use App\Models\PublicationSchedule;
 use App\Models\PublicationTicket;
 use App\Models\User;
 use App\Services\NotificationService;
@@ -70,10 +71,19 @@ class PublicationTicketController extends Controller
             ? $prokers
             : $prokers->filter(fn (Proker $p): bool => PublicationTicket::userCanCreateForProker($user, $p))->values();
 
+        $prefillSchedule = null;
+        if ($request->filled('from_schedule')) {
+            $candidate = PublicationSchedule::query()->with('proker:id,name')->find((int) $request->query('from_schedule'));
+            if ($candidate && $candidate->proker && PublicationTicket::userCanCreateForProker($user, $candidate->proker)) {
+                $prefillSchedule = $candidate;
+            }
+        }
+
         return view('dashboard.publications.index', compact(
             'tickets',
             'prokers',
             'creatableProkers',
+            'prefillSchedule',
             'prokerId',
             'statusFilter',
             'scope',
@@ -96,6 +106,7 @@ class PublicationTicketController extends Controller
             'script_content' => ['nullable', 'string', 'max:5000'],
             'script_url' => ['nullable', 'url:http,https', 'max:2048'],
             'submit_now' => ['nullable', 'boolean'],
+            'schedule_id' => ['nullable', 'integer', 'exists:publication_schedules,id'],
         ], [
             'script_url.url' => 'Tautan skrip harus diawali dengan http:// atau https://.',
         ]);
@@ -141,6 +152,13 @@ class PublicationTicketController extends Controller
             $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user);
         } else {
             $ticket->forceFill(['stage_entered_at' => now()])->save();
+        }
+
+        if (! empty($validated['schedule_id'])) {
+            $schedule = PublicationSchedule::query()->find((int) $validated['schedule_id']);
+            if ($schedule && (int) $schedule->proker_id === (int) $proker->id) {
+                $schedule->update(['ticket_id' => $ticket->id]);
+            }
         }
 
         return redirect()->route('dashboard.publications.index', ['proker_id' => $proker->id])->with([
@@ -336,6 +354,11 @@ class PublicationTicketController extends Controller
             'to_status' => PublicationTicketStatus::Published->value,
             'note' => trim((string) ($validated['note'] ?? '')) ?: 'Konten telah dipublikasikan.',
         ]);
+
+        // Two-way sync: update any linked Timeline Share schedule to published
+        PublicationSchedule::query()
+            ->where('ticket_id', $ticket->id)
+            ->update(['status' => 'published']);
 
         return redirect()->back()->with([
             'type' => 'success',

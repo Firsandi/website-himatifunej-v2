@@ -40,6 +40,7 @@ use App\Http\Controllers\Dashboard\Pengurus\PlottingController as PengurusPlotti
 use App\Http\Controllers\Dashboard\Pengurus\ProkerController as PengurusProkerController;
 use App\Http\Controllers\Dashboard\PlottingController as BphPlottingController;
 use App\Http\Controllers\Dashboard\ProkerArchiveController;
+use App\Http\Controllers\Dashboard\PublicationScheduleController;
 use App\Http\Controllers\Dashboard\PublicationTicketController;
 use App\Http\Controllers\Frontpage\BeritaController;
 use App\Http\Controllers\Frontpage\CertificateController as FrontpageCertificateController;
@@ -298,6 +299,17 @@ Route::middleware(['auth', 'role:admin,pengurus'])
         Route::post('{ticket}/review', [PublicationTicketController::class, 'review'])->name('review');
         Route::post('{ticket}/publish', [PublicationTicketController::class, 'publish'])->name('publish');
         Route::delete('{ticket}', [PublicationTicketController::class, 'destroy'])->name('destroy');
+    });
+
+Route::middleware(['auth', 'role:admin,pengurus'])
+    ->prefix('dashboard/publikasi-timeline')
+    ->name('dashboard.publications.timeline.')
+    ->group(function (): void {
+        Route::get('/', [PublicationScheduleController::class, 'index'])->name('index');
+        Route::post('/', [PublicationScheduleController::class, 'store'])->name('store');
+        Route::put('{schedule}', [PublicationScheduleController::class, 'update'])->name('update');
+        Route::patch('{schedule}/review', [PublicationScheduleController::class, 'review'])->name('review');
+        Route::delete('{schedule}', [PublicationScheduleController::class, 'destroy'])->name('destroy');
     });
 
 // Akun Saya, Onboarding, Panduan & Pantauan Adopsi

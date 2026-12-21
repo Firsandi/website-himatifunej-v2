@@ -100,16 +100,16 @@
             <h2 class="font-display text-xl font-bold text-[#0B2538]">SOP 7 Tahap Approval Publikasi</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
                 <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#8C2518]">1. Skrip (CO / Kadiv Humas)</div>
-                    <p class="text-[#5F6368] mt-1">Buat tiket, tulis caption atau tautan Google Docs, lalu ajukan ke Medsos.</p>
+                    <div class="font-extrabold text-[#8C2518]">1. Skrip (CO Humas Proker)</div>
+                    <p class="text-[#5F6368] mt-1">Anggota atau CO Humas proker menyusun skrip/caption, tetapi yang mengajukan &amp; mengonsulkan ke Medsos hanya <strong>CO Humas Proker</strong>.</p>
                 </div>
                 <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
                     <div class="font-extrabold text-[#0B2538]">2. Review Medsos</div>
-                    <p class="text-[#5F6368] mt-1">Kasubdiv / Tim Medsos ACC skrip atau kirim catatan revisi balik ke Humas.</p>
+                    <p class="text-[#5F6368] mt-1">Kasubdiv / Tim Medsos ACC skrip atau kirim catatan revisi balik ke CO Humas Proker.</p>
                 </div>
                 <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#8C2518]">3. Desain (CO / Kadiv PDD)</div>
-                    <p class="text-[#5F6368] mt-1">PDD membuat desain sesuai skrip ACC, lalu CO PDD setor link Canva/Figma/Drive ke Medfo.</p>
+                    <div class="font-extrabold text-[#8C2518]">3. Desain (CO PDD Proker)</div>
+                    <p class="text-[#5F6368] mt-1">Anggota atau CO PDD proker membuat desain sesuai skrip ACC, lalu hanya <strong>CO PDD Proker</strong> yang setor &amp; konsul link Canva/Figma/Drive ke Medfo.</p>
                 </div>
                 <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
                     <div class="font-extrabold text-[#0B2538]">4. Review Medfo</div>
@@ -123,6 +123,16 @@
                     <div class="font-extrabold text-emerald-700">6–7. ACC BPH Umum &amp; Tayang</div>
                     <p class="text-[#5F6368] mt-1">Setelah BPH Umum ACC final, konten siap diunggah dan ditandai <em>Sudah Tayang</em>.</p>
                 </div>
+            </div>
+
+            <div class="mt-4 rounded-2xl bg-[#0B2538]/5 border border-[#DDD4C0] p-4 space-y-2 text-xs text-[#102332]">
+                <div class="font-extrabold text-[#0B2538]">SOP Timeline Share (Instagram &amp; WhatsApp Story)</div>
+                <ul class="list-disc list-inside space-y-1 text-[#5F6368]">
+                    <li>Seluruh jadwal upload wajib diajukan terlebih dahulu melalui menu <strong>Approval Publikasi &rarr; Timeline Share (IG &amp; WA)</strong> untuk mendapatkan ACC Medsos.</li>
+                    <li>Berlaku untuk seluruh jenis konten: <strong>Share Story WhatsApp</strong> (pembagian divisi: BPH, LITBANG, PSDM, HUMAS, MEDIATEK), <strong>Feed</strong>, <strong>Story</strong>, dan <strong>Reels / TikTok</strong>.</li>
+                    <li>Jadwal upload wajib diajukan maksimal <strong>H-5</strong> sebelum tanggal upload untuk menghindari bentrokan jadwal antar proker.</li>
+                    <li>Konsultasi konten bersama Medsos dibatasi pukul <strong>07.00–21.00 WIB</strong>. Pada hari-H, CO Humas Proker melakukan reminder ke Medsos sesuai jadwal yang telah di-ACC.</li>
+                </ul>
             </div>
         </div>
 

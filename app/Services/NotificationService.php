@@ -14,6 +14,7 @@ use App\Models\Period;
 use App\Models\PlottingWindow;
 use App\Models\PortalNotification;
 use App\Models\ProkerJobdesk;
+use App\Models\PublicationSchedule;
 use App\Models\PublicationTicket;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -705,6 +706,87 @@ class NotificationService
         }
 
         return $recipients->count();
+    }
+
+    /**
+     * Notify active Medsos members when a proker submits a new Timeline Share schedule.
+     */
+    public function notifyScheduleSubmitted(PublicationSchedule $schedule, User $actor): int
+    {
+        $schedule->loadMissing('proker:id,name');
+
+        $recipients = User::query()
+            ->where('is_active', true)
+            ->where('id', '!=', $actor->id)
+            ->whereIn('role', [UserRole::Admin, UserRole::Pengurus])
+            ->get()
+            ->filter(fn (User $u): bool => $u->isMedsos())
+            ->unique('id')
+            ->values();
+
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $url = route('dashboard.publications.timeline.index', [
+            'channel' => $schedule->channel,
+            'month' => $schedule->publish_date?->format('Y-m'),
+        ]);
+        $prokerName = $schedule->proker?->name ?? 'Proker';
+        $dateText = $schedule->publish_date?->format('d M Y') ?? '-';
+        $title = "Timeline Share Baru: {$prokerName} ({$schedule->channelLabel()})";
+        $body = "{$actor->name} mengajukan jadwal {$schedule->content_type} untuk {$dateText} ({$schedule->notes}).";
+
+        foreach ($recipients as $recipient) {
+            $this->notifyUser(
+                user: $recipient,
+                type: 'publication_action',
+                title: $title,
+                body: $body,
+                actionUrl: $url,
+                relatedType: 'publication_schedule',
+                relatedId: $schedule->id,
+            );
+        }
+
+        return $recipients->count();
+    }
+
+    /**
+     * Notify schedule creator when Medsos/BPH reviews a Timeline Share entry.
+     */
+    public function notifyScheduleReviewed(PublicationSchedule $schedule, User $reviewer, string $decision, ?string $note = null): int
+    {
+        $creator = $schedule->creator;
+        if (! $creator || ! $creator->is_active || $creator->id === $reviewer->id) {
+            return 0;
+        }
+
+        $schedule->loadMissing('proker:id,name');
+        $prokerName = $schedule->proker?->name ?? 'Proker';
+        $url = route('dashboard.publications.timeline.index', [
+            'channel' => $schedule->channel,
+            'month' => $schedule->publish_date?->format('Y-m'),
+        ]);
+
+        $title = match ($decision) {
+            'approved' => "Timeline Di-ACC: {$prokerName}",
+            'published' => "Timeline Tayang: {$prokerName}",
+            default => "Revisi Timeline: {$prokerName}",
+        };
+        $body = trim("{$reviewer->name} memperbarui status jadwal {$schedule->channelLabel()} ({$schedule->notes}).".($note ? " Catatan: {$note}" : ''));
+
+        $this->notifyUser(
+            user: $creator,
+            type: $decision === 'revision' ? 'publication_revision' : 'publication_action',
+            title: $title,
+            body: $body,
+            actionUrl: $url,
+            relatedType: 'publication_schedule',
+            relatedId: $schedule->id,
+        );
+
+        return 1;
     }
 
     /**

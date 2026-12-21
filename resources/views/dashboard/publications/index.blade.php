@@ -13,7 +13,7 @@
 
 <x-dashboard.layout title="Approval Publikasi" header="Approval Publikasi">
     <div class="space-y-6" x-data="{
-        createModalOpen: {{ $errors->any() && old('title') ? 'true' : 'false' }},
+        createModalOpen: {{ ($errors->any() && old('title')) || isset($prefillSchedule) ? 'true' : 'false' }},
         scriptModal: null,
         designModal: null,
         submitBphModal: null,
@@ -33,6 +33,18 @@
                 </x-slot:actions>
             @endif
         </x-dashboard.page-header>
+
+        <!-- Sub-navigation Switcher -->
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+            <a href="{{ route('dashboard.publications.index') }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
+                Tiket Approval (7 Tahap)
+            </a>
+            <a href="{{ route('dashboard.publications.timeline.index') }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
+                Timeline Share (IG &amp; WA)
+            </a>
+        </div>
 
         @if ($errors->any())
             <div class="rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 px-4 py-3 text-sm text-[#8C2518] font-semibold">
@@ -362,12 +374,18 @@
 
                 <form action="{{ route('dashboard.publications.store') }}" method="POST" class="space-y-3.5">
                     @csrf
+                    @if (isset($prefillSchedule) && $prefillSchedule)
+                        <input type="hidden" name="schedule_id" value="{{ $prefillSchedule->id }}">
+                        <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                            Terhubung ke jadwal Timeline Share: <strong>{{ $prefillSchedule->notes }}</strong> ({{ $prefillSchedule->channelLabel() }} - {{ $prefillSchedule->publish_date?->format('d M Y') }}).
+                        </div>
+                    @endif
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <label class="block text-xs font-bold text-[#0B2538] mb-1">Program Kerja *</label>
                             <select name="proker_id" required class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
                                 @foreach ($creatableProkers as $pk)
-                                    <option value="{{ $pk->id }}" @selected((int) ($prokerId ?: old('proker_id')) === $pk->id)>{{ $pk->name }}</option>
+                                    <option value="{{ $pk->id }}" @selected((int) ($prefillSchedule?->proker_id ?: ($prokerId ?: old('proker_id'))) === $pk->id)>{{ $pk->name }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -384,12 +402,12 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div class="sm:col-span-2">
                             <label class="block text-xs font-bold text-[#0B2538] mb-1">Judul Konten *</label>
-                            <input type="text" name="title" value="{{ old('title') }}" required placeholder="Mis. Pamflet Open Registration Pemilu"
+                            <input type="text" name="title" value="{{ old('title', $prefillSchedule?->notes) }}" required placeholder="Mis. Pamflet Open Registration Pemilu"
                                 class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-[#0B2538] mb-1">Target Tayang</label>
-                            <input type="date" name="target_publish_at" value="{{ old('target_publish_at') }}"
+                            <input type="date" name="target_publish_at" value="{{ old('target_publish_at', $prefillSchedule?->publish_date?->format('Y-m-d')) }}"
                                 class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
                         </div>
                     </div>

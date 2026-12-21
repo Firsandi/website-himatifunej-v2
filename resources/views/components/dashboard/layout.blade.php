@@ -90,6 +90,17 @@
                 $sectionTabs[] = ['label' => 'Kode Promo', 'href' => route('dashboard.admin.ithings-promos.index'), 'active' => request()->routeIs('dashboard.admin.ithings-promos.*')];
             }
             $sectionTabs[] = ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')];
+        } elseif ($isOrg && $user?->canManageSystem()) {
+            $sectionLabel = 'Organisasi';
+            $sectionTabs = [
+                ['label' => 'Periode Kabinet', 'href' => route('dashboard.admin.periods.index'), 'active' => request()->routeIs('dashboard.admin.periods.*')],
+                ['label' => 'Divisi', 'href' => route('dashboard.admin.divisions.index'), 'active' => request()->routeIs('dashboard.admin.divisions.*')],
+                ['label' => 'Keanggotaan', 'href' => route('dashboard.admin.users.index'), 'active' => request()->routeIs('dashboard.admin.users.*')],
+                ['label' => 'Program Kerja', 'href' => route('dashboard.admin.prokers.index'), 'active' => request()->routeIs('dashboard.admin.prokers.*')],
+            ];
+            if ($user?->isBphUmum() && Route::has('dashboard.plotting.index')) {
+                $sectionTabs[] = ['label' => 'Plotting Proker', 'href' => route('dashboard.plotting.index'), 'active' => request()->routeIs('dashboard.plotting.*')];
+            }
         } elseif ($isPemilu && $user?->canManagePemilu()) {
             $sectionLabel = 'Pemilu';
         } elseif ($isPub && $user?->canManagePublication()) {
@@ -748,7 +759,7 @@
                                         this.isError = true;
                                     }
                                 } catch (e) {
-                                    this.msg = 'Gagal mengaktifkan notifikasi. Pastikan menggunakan HTTPS.';
+                                    this.msg = 'Gagal mengaktifkan notifikasi. Jika memakai Brave, aktifkan brave://settings/privacy lalu nyalakan "Use Google services for push messaging". Pastikan juga bukan mode Incognito dan situs menggunakan HTTPS.';
                                     this.isError = true;
                                 } finally {
                                     this.busy = false;

@@ -77,7 +77,7 @@
                     this.statusError = true;
                 }
             } catch (e) {
-                this.statusMsg = 'Gagal mengaktifkan notifikasi push. Pastikan situs diakses melalui HTTPS atau localhost.';
+                this.statusMsg = 'Gagal mengaktifkan notifikasi push. Jika memakai browser Brave, buka brave://settings/privacy lalu aktifkan "Use Google services for push messaging". Pastikan juga bukan mode Incognito dan situs diakses lewat HTTPS.' + (e && e.message ? ' (' + e.message + ')' : '');
                 this.statusError = true;
             } finally {
                 this.busy = false;

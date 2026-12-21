@@ -1,0 +1,563 @@
+<x-dashboard.layout title="Timeline Share (IG & WA)" header="Timeline Share Publikasi">
+    @php
+        $currentUser = auth()->user();
+    @endphp
+    <div class="space-y-6" x-data="{
+        createOpen: {{ $errors->any() && old('notes') && ! old('_method') ? 'true' : 'false' }},
+        channelInput: '{{ old('channel', 'instagram') }}',
+        createProkerId: '{{ old('proker_id', $creatableProkers->first()?->id ?? '') }}',
+        editModal: null,
+        editChannel: 'instagram',
+        revisionModal: null,
+        contentModal: null,
+        copiedId: null,
+        copyText(id, text) {
+            navigator.clipboard?.writeText(text);
+            this.copiedId = id;
+            setTimeout(() => { if (this.copiedId === id) this.copiedId = null; }, 2000);
+        }
+    }">
+        <x-dashboard.page-header
+            eyebrow="Alur Publikasi Proker"
+            title="Timeline Share (IG &amp; WA)"
+            description="Pengajuan jadwal upload Instagram &amp; WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke Tiket Approval 7 Tahap.">
+            @if ($creatableProkers->isNotEmpty())
+                <x-slot:actions>
+                    <button type="button" @click="createOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
+                        + Ajukan Jadwal Upload
+                    </button>
+                </x-slot:actions>
+            @elseif ($isReadOnlyBph)
+                <x-slot:actions>
+                    <span class="dash-badge dash-badge-info px-3.5 py-2 text-xs">Mode Pantau (BPH Umum)</span>
+                </x-slot:actions>
+            @endif
+        </x-dashboard.page-header>
+
+        <!-- Sub-navigation Switcher -->
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+            <a href="{{ route('dashboard.publications.index') }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
+                Tiket Approval (7 Tahap)
+            </a>
+            <a href="{{ route('dashboard.publications.timeline.index') }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
+                Timeline Share (IG &amp; WA)
+            </a>
+        </div>
+
+        @if ($errors->any())
+            <div class="rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 px-4 py-3 text-sm text-[#8C2518] font-semibold">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
+        <!-- Ringkasan SOP Humas Proker -->
+        <div class="dash-card p-4 bg-[#FAF8F4] border-[#DDD4C0]" x-data="{ open: false }">
+            <button type="button" @click="open = !open" class="w-full flex items-center justify-between gap-3 text-left cursor-pointer">
+                <div class="text-xs font-extrabold text-[#0B2538] uppercase tracking-wider">
+                    SOP Humas Proker - Timeline Upload (Maks. H-5 | Review Medsos | Konsultasi 07.00-21.00 WIB)
+                </div>
+                <span class="text-xs font-bold text-[#8C2518]" x-text="open ? 'Tutup' : 'Lihat SOP'"></span>
+            </button>
+            <ul x-show="open" x-cloak class="mt-3 list-disc list-inside space-y-1 text-xs text-[#5F6368] leading-relaxed">
+                <li>Jadwal diajukan oleh <strong>CO Humas Proker</strong> (atau <strong>BPH Proker</strong> sebagai cadangan). Review &amp; ACC dilakukan penuh oleh <strong>Tim Medsos</strong>; BPH Umum hanya memantau.</li>
+                <li>Berlaku untuk seluruh jenis konten: <strong>Share Story WhatsApp</strong> (BPH, LITBANG, PSDM, HUMAS, MEDIATEK), <strong>Feed</strong>, <strong>Story</strong>, dan <strong>Reels / TikTok</strong>.</li>
+                <li>Timeline wajib dikirim maksimal <strong>H-5</strong> sebelum tanggal upload untuk menghindari bentrokan antar proker.</li>
+                <li>Setiap jadwal dapat langsung dihubungkan ke <strong>Tiket Approval 7 Tahap</strong> sehingga caption &amp; desain final yang sudah ACC dapat langsung dilihat &amp; ditayangkan dari sini.</li>
+            </ul>
+        </div>
+
+        <!-- KPI Ringkas -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <div class="rounded-2xl bg-white border border-[#DDD4C0] p-4">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Menunggu ACC Medsos</div>
+                <div class="font-display text-2xl font-extrabold text-amber-700 mt-1">{{ $stats['pending'] }}</div>
+            </div>
+            <div class="rounded-2xl bg-white border border-[#DDD4C0] p-4">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Sudah ACC</div>
+                <div class="font-display text-2xl font-extrabold text-emerald-700 mt-1">{{ $stats['approved'] }}</div>
+            </div>
+            <div class="rounded-2xl bg-white border border-[#DDD4C0] p-4">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#8C2518]">Instagram</div>
+                <div class="font-display text-2xl font-extrabold text-[#0B2538] mt-1">{{ $stats['instagram'] }}</div>
+            </div>
+            <div class="rounded-2xl bg-[#0B2538] text-white p-4">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#AEBBCB]">WhatsApp Story</div>
+                <div class="font-display text-2xl font-extrabold mt-1">{{ $stats['whatsapp'] }}</div>
+            </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <form method="GET" action="{{ route('dashboard.publications.timeline.index') }}" class="dash-card p-4 flex flex-wrap items-center gap-2.5">
+            <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+                <a href="{{ route('dashboard.publications.timeline.index', array_filter(['month' => $month, 'proker_id' => $prokerId, 'status' => $statusFilter])) }}"
+                    class="px-3 py-1 rounded-full text-xs font-bold {{ $channel === '' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368]' }}">Semua</a>
+                <a href="{{ route('dashboard.publications.timeline.index', array_filter(['channel' => 'instagram', 'month' => $month, 'proker_id' => $prokerId, 'status' => $statusFilter])) }}"
+                    class="px-3 py-1 rounded-full text-xs font-bold {{ $channel === 'instagram' ? 'bg-white text-[#8C2518] shadow-xs' : 'text-[#5F6368]' }}">Instagram</a>
+                <a href="{{ route('dashboard.publications.timeline.index', array_filter(['channel' => 'whatsapp', 'month' => $month, 'proker_id' => $prokerId, 'status' => $statusFilter])) }}"
+                    class="px-3 py-1 rounded-full text-xs font-bold {{ $channel === 'whatsapp' ? 'bg-white text-emerald-700 shadow-xs' : 'text-[#5F6368]' }}">WhatsApp</a>
+            </div>
+            <input type="hidden" name="channel" value="{{ $channel }}">
+            <input type="month" name="month" value="{{ $month }}" onchange="this.form.submit()" class="dash-input py-1.5 text-xs">
+            <select name="proker_id" onchange="this.form.submit()" class="dash-select py-1.5 text-xs">
+                <option value="">Semua Proker</option>
+                @foreach ($prokers as $pk)
+                    <option value="{{ $pk->id }}" @selected((int) $prokerId === $pk->id)>{{ $pk->name }}</option>
+                @endforeach
+            </select>
+            <select name="status" onchange="this.form.submit()" class="dash-select py-1.5 text-xs">
+                <option value="">Semua Status</option>
+                <option value="pending" @selected($statusFilter === 'pending')>Menunggu ACC</option>
+                <option value="approved" @selected($statusFilter === 'approved')>ACC Medsos</option>
+                <option value="revision" @selected($statusFilter === 'revision')>Perlu Revisi</option>
+                <option value="published" @selected($statusFilter === 'published')>Sudah Tayang</option>
+            </select>
+            @if ($channel !== '' || $month !== '' || $prokerId || $statusFilter !== '')
+                <a href="{{ route('dashboard.publications.timeline.index') }}" class="dash-btn-sm dash-btn-soft">Reset</a>
+            @endif
+        </form>
+
+        <!-- Tabel Jadwal -->
+        <div class="dash-table-wrap">
+            <div class="overflow-x-auto">
+                <table class="dash-table">
+                    <thead class="dash-thead">
+                        <tr>
+                            <th class="dash-th">Tanggal &amp; Jam</th>
+                            <th class="dash-th">Proker &amp; Kanal</th>
+                            <th class="dash-th">Status Jadwal</th>
+                            <th class="dash-th">Konten (Tiket 7 Tahap)</th>
+                            <th class="dash-th text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#F2ECE0]">
+                        @forelse ($schedules as $schedule)
+                            @php
+                                $slotKey = $schedule->channel.'|'.$schedule->publish_date?->format('Y-m-d').'|'.trim((string) $schedule->publish_time);
+                                $isClash = $schedule->status !== 'revision' && filled($schedule->publish_time) && in_array($slotKey, $conflictKeys, true);
+                                $consultText = $schedule->buildWhatsappConsultText();
+                                $linkedTicket = $schedule->ticket;
+                                $canEditSchedule = $canReview || (
+                                    in_array($schedule->status, ['pending', 'revision'], true)
+                                    && ((int) $schedule->created_by === (int) $currentUser->id || $creatableProkers->contains('id', $schedule->proker_id))
+                                );
+                                $canCreateTicketForRow = $schedule->proker && \App\Models\PublicationTicket::userCanCreateForProker($currentUser, $schedule->proker);
+                            @endphp
+                            <tr class="dash-tr">
+                                <td class="dash-td whitespace-nowrap align-top">
+                                    <div class="font-bold text-[#0B2538]">{{ $schedule->publish_date?->format('d M Y') ?? '-' }}</div>
+                                    <div class="text-xs text-[#5F6368]">{{ $schedule->publish_time ? $schedule->publish_time . ' WIB' : 'Jam belum diisi' }}</div>
+                                    @if ($isClash)
+                                        <span class="dash-badge dash-badge-danger mt-1">Bentrok Jadwal</span>
+                                    @endif
+                                    @if ($schedule->isLateSubmission() && $schedule->status === 'pending')
+                                        <span class="dash-badge dash-badge-warning mt-1">Kurang dari H-5</span>
+                                    @endif
+                                </td>
+                                <td class="dash-td align-top">
+                                    <div class="font-bold text-[#0B2538]">{{ $schedule->proker?->name ?? '-' }}</div>
+                                    <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                        <span class="dash-badge {{ $schedule->channel === 'whatsapp' ? 'dash-badge-success' : 'dash-badge-info' }}">
+                                            {{ $schedule->channelLabel() }}
+                                        </span>
+                                        <span class="text-xs font-bold text-[#102332]">{{ $schedule->content_type }}</span>
+                                    </div>
+                                    <div class="text-xs font-semibold text-[#5F6368] mt-1">{{ $schedule->notes }}</div>
+                                    @if ($schedule->channel === 'whatsapp' && is_array($schedule->target_divisions) && count($schedule->target_divisions) > 0)
+                                        <div class="flex flex-wrap gap-1 mt-1.5">
+                                            @foreach ($schedule->target_divisions as $div)
+                                                <span class="px-2 py-0.5 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[10px] font-bold text-[#0B2538]">{{ $div }}</span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    <div class="text-[11px] text-[#5F6368] mt-1">Pengaju: {{ $schedule->creator?->name ?? '-' }}</div>
+                                </td>
+                                <td class="dash-td align-top">
+                                    <span class="dash-badge {{ $schedule->statusBadgeClass() }}">{{ $schedule->statusLabel() }}</span>
+                                    @if ($schedule->review_note)
+                                        <div class="text-[11px] text-[#8C2518] font-semibold mt-1.5 max-w-[220px]">
+                                            Catatan Medsos: {{ $schedule->review_note }}
+                                        </div>
+                                    @endif
+                                </td>
+                                <td class="dash-td align-top">
+                                    @if ($linkedTicket)
+                                        <div class="space-y-1.5">
+                                            <div class="text-xs font-bold text-[#0B2538]">{{ $linkedTicket->title }}</div>
+                                            @if ($linkedTicket->status === \App\Enums\PublicationTicketStatus::ReadyToPublish)
+                                                <span class="dash-badge dash-badge-success">Konten Siap Up!</span>
+                                                <div>
+                                                    <button type="button" @click="contentModal = {{ $schedule->id }}"
+                                                        class="dash-btn-sm bg-[#0B2538] hover:bg-[#102332] text-white cursor-pointer mt-1">
+                                                        Lihat Caption &amp; Desain
+                                                    </button>
+                                                </div>
+                                            @elseif ($linkedTicket->status === \App\Enums\PublicationTicketStatus::Published)
+                                                <span class="dash-badge dash-badge-info">Sudah Tayang</span>
+                                                @if ($linkedTicket->published_url)
+                                                    <div>
+                                                        <a href="{{ $linkedTicket->published_url }}" target="_blank" rel="noopener noreferrer"
+                                                            class="text-[11px] font-bold text-emerald-700 hover:underline">
+                                                            Lihat Postingan &nearr;
+                                                        </a>
+                                                    </div>
+                                                @endif
+                                            @else
+                                                <div class="flex flex-wrap items-center gap-1.5">
+                                                    <span class="dash-badge dash-badge-warning">
+                                                        {{ $linkedTicket->status->label() }} ({{ $linkedTicket->status->stepNumber() }}/7)
+                                                    </span>
+                                                </div>
+                                                <a href="{{ route('dashboard.publications.index', ['proker_id' => $linkedTicket->proker_id]) }}"
+                                                    class="inline-block text-[11px] font-bold text-[#8C2518] hover:underline">
+                                                    Buka Tiket &rarr;
+                                                </a>
+                                            @endif
+                                        </div>
+                                    @else
+                                        <div class="space-y-1.5">
+                                            <span class="text-xs text-[#5F6368] italic">Belum Ada Tiket</span>
+                                            @if ($schedule->status === 'approved' && $canCreateTicketForRow)
+                                                <div>
+                                                    <a href="{{ route('dashboard.publications.index', ['from_schedule' => $schedule->id]) }}"
+                                                        class="dash-btn-sm dash-btn-outline inline-block">
+                                                        + Buat Tiket Konten
+                                                    </a>
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endif
+                                </td>
+                                <td class="dash-td text-right align-top whitespace-nowrap">
+                                    <div class="inline-flex flex-wrap justify-end items-center gap-1.5 max-w-[260px]">
+                                        <button type="button"
+                                            @click="copyText({{ $schedule->id }}, @js($consultText))"
+                                            class="dash-btn-sm dash-btn-soft cursor-pointer">
+                                            <span x-text="copiedId === {{ $schedule->id }} ? 'Tersalin!' : 'Salin Konsul WA'">Salin Konsul WA</span>
+                                        </button>
+
+                                        @if ($canEditSchedule)
+                                            <button type="button"
+                                                @click="editChannel = '{{ $schedule->channel }}'; editModal = {{ $schedule->id }}"
+                                                class="dash-btn-sm dash-btn-outline cursor-pointer">
+                                                {{ $schedule->status === 'revision' && ! $canReview ? 'Edit & Ajukan Ulang' : 'Edit' }}
+                                            </button>
+                                        @endif
+
+                                        @if ($canReview)
+                                            @if ($schedule->status !== 'approved' && $schedule->status !== 'published')
+                                                <form method="POST" action="{{ route('dashboard.publications.timeline.review', $schedule) }}" class="inline">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="decision" value="approved">
+                                                    <button type="submit" class="dash-btn-sm bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer">ACC</button>
+                                                </form>
+                                            @endif
+                                            @if ($schedule->status !== 'published')
+                                                <button type="button" @click="revisionModal = {{ $schedule->id }}" class="dash-btn-sm dash-btn-outline cursor-pointer">Revisi</button>
+                                            @endif
+                                            @if ($schedule->status === 'approved')
+                                                <form method="POST" action="{{ route('dashboard.publications.timeline.review', $schedule) }}" class="inline">
+                                                    @csrf
+                                                    @method('PATCH')
+                                                    <input type="hidden" name="decision" value="published">
+                                                    <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Tandai Tayang</button>
+                                                </form>
+                                            @endif
+                                        @endif
+
+                                        @if ($canReview || ((int) $schedule->created_by === (int) $currentUser->id && in_array($schedule->status, ['pending', 'revision'], true)))
+                                            <form method="POST" action="{{ route('dashboard.publications.timeline.destroy', $schedule) }}" class="inline"
+                                                data-confirm="Hapus jadwal upload ini?">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Hapus</button>
+                                            </form>
+                                        @endif
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-5 py-10 text-center text-[#5F6368]">Belum ada jadwal Timeline Share yang sesuai filter.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Modal Ajukan Jadwal Baru -->
+        <div x-show="createOpen" x-cloak x-transition.opacity
+            class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            <div @click.away="createOpen = false"
+                class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0] shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#8C2518]">Timeline Share</div>
+                        <h3 class="font-display text-lg font-bold text-[#0B2538]">Ajukan Jadwal Upload</h3>
+                    </div>
+                    <button type="button" @click="createOpen = false" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
+                </div>
+
+                <form method="POST" action="{{ route('dashboard.publications.timeline.store') }}" class="space-y-3.5">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Program Kerja *</label>
+                        <select name="proker_id" x-model="createProkerId" required class="dash-input w-full">
+                            @foreach ($creatableProkers as $pk)
+                                <option value="{{ $pk->id }}">{{ $pk->name }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Kanal *</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center gap-2 rounded-xl border border-[#DDD4C0] px-3 py-2 text-xs font-bold cursor-pointer">
+                                <input type="radio" name="channel" value="instagram" x-model="channelInput" class="text-[#8C2518]">
+                                Instagram
+                            </label>
+                            <label class="flex items-center gap-2 rounded-xl border border-[#DDD4C0] px-3 py-2 text-xs font-bold cursor-pointer">
+                                <input type="radio" name="channel" value="whatsapp" x-model="channelInput" class="text-[#8C2518]">
+                                WhatsApp Story
+                            </label>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Tanggal Upload *</label>
+                            <input type="date" name="publish_date" value="{{ old('publish_date') }}" required class="dash-input w-full">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Jam Upload</label>
+                            <input type="text" name="publish_time" value="{{ old('publish_time', '09.00') }}" placeholder="09.00" class="dash-input w-full">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Jenis Konten *</label>
+                        <select name="content_type" x-show="channelInput === 'instagram'" :disabled="channelInput !== 'instagram'" class="dash-input w-full">
+                            @foreach (\App\Models\PublicationSchedule::IG_CONTENT_TYPES as $type)
+                                <option value="{{ $type }}">{{ $type }}</option>
+                            @endforeach
+                        </select>
+                        <select name="content_type" x-show="channelInput === 'whatsapp'" x-cloak :disabled="channelInput !== 'whatsapp'" class="dash-input w-full">
+                            @foreach (\App\Models\PublicationSchedule::WA_CONTENT_TYPES as $type)
+                                <option value="{{ $type }}">{{ $type }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div x-show="channelInput === 'whatsapp'" x-cloak>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Pembagian Divisi (Share WA) *</label>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach (\App\Models\PublicationSchedule::WA_DIVISIONS as $div)
+                                <label class="inline-flex items-center gap-1.5 rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-3 py-1 text-xs font-bold cursor-pointer">
+                                    <input type="checkbox" name="target_divisions[]" value="{{ $div }}" class="rounded text-[#8C2518]">
+                                    {{ $div }}
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Keterangan / Judul Konten *</label>
+                        <input type="text" name="notes" value="{{ old('notes') }}" required placeholder="Contoh: Poster Oprec, Selamat Tahun Baru, Close PO" class="dash-input w-full">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Tautkan ke Tiket Approval (Opsional)</label>
+                        <select name="ticket_id" class="dash-input w-full text-xs">
+                            <option value="">Belum ditautkan / buat tiket nanti</option>
+                            @foreach ($linkableTickets as $lt)
+                                <option value="{{ $lt->id }}" x-show="String(createProkerId) === '{{ $lt->proker_id }}'">
+                                    {{ $lt->title }} ({{ $lt->status->label() }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
+                        <button type="button" @click="createOpen = false" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
+                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Simpan Jadwal</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Per-row Modals: Edit / Revisi / Lihat Caption & Desain -->
+        @foreach ($schedules as $schedule)
+            @php
+                $rowTickets = $linkableTickets->where('proker_id', $schedule->proker_id);
+            @endphp
+
+            <!-- Modal Edit & Ajukan Ulang -->
+            <div x-show="editModal === {{ $schedule->id }}" x-cloak x-transition.opacity
+                class="fixed inset-0 !mt-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+                <div @click.away="editModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0] shadow-2xl max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#8C2518]">{{ $schedule->proker?->name }}</div>
+                            <h3 class="font-display text-lg font-bold text-[#0B2538]">
+                                {{ $schedule->status === 'revision' && ! $canReview ? 'Edit & Ajukan Ulang Jadwal' : 'Edit Jadwal Timeline Share' }}
+                            </h3>
+                        </div>
+                        <button type="button" @click="editModal = null" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
+                    </div>
+
+                    @if ($schedule->review_note)
+                        <div class="rounded-xl bg-[#F9ECEA] border border-[#8C2518]/25 px-3.5 py-2.5 text-xs font-semibold text-[#8C2518]">
+                            Catatan Revisi Medsos: {{ $schedule->review_note }}
+                        </div>
+                    @endif
+
+                    <form method="POST" action="{{ route('dashboard.publications.timeline.update', $schedule) }}" class="space-y-3.5">
+                        @csrf
+                        @method('PUT')
+                        <div class="grid grid-cols-2 gap-2">
+                            <label class="flex items-center gap-2 rounded-xl border border-[#DDD4C0] px-3 py-2 text-xs font-bold cursor-pointer">
+                                <input type="radio" name="channel" value="instagram" x-model="editChannel" class="text-[#8C2518]">
+                                Instagram
+                            </label>
+                            <label class="flex items-center gap-2 rounded-xl border border-[#DDD4C0] px-3 py-2 text-xs font-bold cursor-pointer">
+                                <input type="radio" name="channel" value="whatsapp" x-model="editChannel" class="text-[#8C2518]">
+                                WhatsApp Story
+                            </label>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Tanggal Upload *</label>
+                                <input type="date" name="publish_date" value="{{ $schedule->publish_date?->format('Y-m-d') }}" required class="dash-input w-full">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Jam Upload</label>
+                                <input type="text" name="publish_time" value="{{ $schedule->publish_time }}" class="dash-input w-full">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Jenis Konten *</label>
+                            <select name="content_type" x-show="editChannel === 'instagram'" :disabled="editChannel !== 'instagram'" class="dash-input w-full">
+                                @foreach (\App\Models\PublicationSchedule::IG_CONTENT_TYPES as $type)
+                                    <option value="{{ $type }}" @selected($schedule->content_type === $type)>{{ $type }}</option>
+                                @endforeach
+                            </select>
+                            <select name="content_type" x-show="editChannel === 'whatsapp'" x-cloak :disabled="editChannel !== 'whatsapp'" class="dash-input w-full">
+                                @foreach (\App\Models\PublicationSchedule::WA_CONTENT_TYPES as $type)
+                                    <option value="{{ $type }}" @selected($schedule->content_type === $type)>{{ $type }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div x-show="editChannel === 'whatsapp'" x-cloak>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Pembagian Divisi (Share WA) *</label>
+                            <div class="flex flex-wrap gap-2">
+                                @foreach (\App\Models\PublicationSchedule::WA_DIVISIONS as $div)
+                                    <label class="inline-flex items-center gap-1.5 rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-3 py-1 text-xs font-bold cursor-pointer">
+                                        <input type="checkbox" name="target_divisions[]" value="{{ $div }}"
+                                            @checked(is_array($schedule->target_divisions) && in_array($div, $schedule->target_divisions, true))
+                                            class="rounded text-[#8C2518]">
+                                        {{ $div }}
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Keterangan / Judul Konten *</label>
+                            <input type="text" name="notes" value="{{ $schedule->notes }}" required class="dash-input w-full">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Tautkan ke Tiket Approval (Opsional)</label>
+                            <select name="ticket_id" class="dash-input w-full text-xs">
+                                <option value="">Tidak ditautkan</option>
+                                @foreach ($rowTickets as $rt)
+                                    <option value="{{ $rt->id }}" @selected((int) $schedule->ticket_id === (int) $rt->id)>
+                                        {{ $rt->title }} ({{ $rt->status->label() }})
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
+                            <button type="button" @click="editModal = null" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
+                            <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">
+                                {{ $schedule->status === 'revision' && ! $canReview ? 'Simpan & Ajukan Ulang' : 'Simpan Perubahan' }}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Modal Revisi -->
+            @if ($canReview)
+                <div x-show="revisionModal === {{ $schedule->id }}" x-cloak x-transition.opacity
+                    class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-4">
+                    <div @click.away="revisionModal = null" class="bg-white rounded-3xl border border-[#DDD4C0] shadow-2xl max-w-md w-full p-6 space-y-4">
+                        <h3 class="font-display text-lg font-bold text-[#0B2538]">Minta Revisi Jadwal</h3>
+                        <form method="POST" action="{{ route('dashboard.publications.timeline.review', $schedule) }}" class="space-y-3">
+                            @csrf
+                            @method('PATCH')
+                            <input type="hidden" name="decision" value="revision">
+                            <textarea name="review_note" rows="3" required placeholder="Contoh: Bentrok dengan proker lain, geser ke jam 15.00" class="dash-input w-full"></textarea>
+                            <div class="flex justify-end gap-2">
+                                <button type="button" @click="revisionModal = null" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
+                                <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Kirim Revisi</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            @endif
+
+            <!-- Modal Lihat Caption & Desain Siap Tayang -->
+            @if ($schedule->ticket)
+                <div x-show="contentModal === {{ $schedule->id }}" x-cloak x-transition.opacity
+                    class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-4">
+                    <div @click.away="contentModal = null" class="bg-white rounded-3xl border border-[#DDD4C0] shadow-2xl max-w-xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="text-[10.5px] font-bold uppercase tracking-wider text-emerald-700">Konten Siap Up - {{ $schedule->proker?->name }}</div>
+                                <h3 class="font-display text-lg font-bold text-[#0B2538]">{{ $schedule->ticket->title }}</h3>
+                            </div>
+                            <button type="button" @click="contentModal = null" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
+                        </div>
+
+                        <div class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0] p-4 space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold text-[#0B2538] uppercase">Caption / Skrip Final</span>
+                                @if ($schedule->ticket->script_content)
+                                    <button type="button" @click="copyText('cap-{{ $schedule->id }}', @js($schedule->ticket->script_content))"
+                                        class="dash-btn-sm dash-btn-soft cursor-pointer">
+                                        <span x-text="copiedId === 'cap-{{ $schedule->id }}' ? 'Caption Disalin!' : 'Salin Caption'">Salin Caption</span>
+                                    </button>
+                                @endif
+                            </div>
+                            @if ($schedule->ticket->script_content)
+                                <p class="text-xs text-[#102332] whitespace-pre-line leading-relaxed">{{ $schedule->ticket->script_content }}</p>
+                            @else
+                                <p class="text-xs text-[#5F6368] italic">Caption berupa tautan dokumen di bawah.</p>
+                            @endif
+                            @if ($schedule->ticket->script_url)
+                                <a href="{{ $schedule->ticket->script_url }}" target="_blank" rel="noopener noreferrer"
+                                    class="inline-flex items-center text-xs font-bold text-blue-700 hover:underline">
+                                    Buka Dokumen Skrip &nearr;
+                                </a>
+                            @endif
+                        </div>
+
+                        <div class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0] p-4 space-y-2">
+                            <div class="text-xs font-extrabold text-[#0B2538] uppercase">Link Desain / Video Final</div>
+                            @if ($schedule->ticket->design_url)
+                                <a href="{{ $schedule->ticket->design_url }}" target="_blank" rel="noopener noreferrer"
+                                    class="dash-btn-sm dash-btn-primary inline-block">
+                                    Buka Desain Final &nearr;
+                                </a>
+                            @else
+                                <p class="text-xs text-[#5F6368] italic">Belum ada tautan desain.</p>
+                            @endif
+                            @if ($schedule->ticket->design_note)
+                                <p class="text-xs text-[#5F6368]">Catatan PDD: {{ $schedule->ticket->design_note }}</p>
+                            @endif
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
+                            <button type="button" @click="contentModal = null" class="dash-btn-sm dash-btn-secondary cursor-pointer">Tutup</button>
+                        </div>
+                    </div>
+                </div>
+            @endif
+        @endforeach
+    </div>
+</x-dashboard.layout>
