@@ -123,9 +123,7 @@ class AccountController extends Controller
         $user = $request->user();
         $user->forceFill(['tour_completed_at' => null])->save();
 
-        $target = $user->isAdmin()
-            ? route('dashboard.admin.index')
-            : route('dashboard.pengurus.index');
+        $target = $user->dashboardRoute();
 
         return redirect()->to($target)->with([
             'type' => 'success',

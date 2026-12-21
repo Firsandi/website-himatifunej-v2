@@ -72,9 +72,7 @@ class OnboardingController extends Controller
             }
         }
 
-        $target = $user->isAdmin()
-            ? route('dashboard.admin.index')
-            : route('dashboard.pengurus.index');
+        $target = $user->dashboardRoute();
 
         return redirect()->to($target)->with([
             'type' => 'success',

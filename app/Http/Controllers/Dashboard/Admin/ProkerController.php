@@ -2,8 +2,6 @@
 
 namespace App\Http\Controllers\Dashboard\Admin;
 
-use App\Enums\ProkerAssignmentStatus;
-use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
 use App\Models\Division;
 use App\Models\Period;
@@ -11,6 +9,7 @@ use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\ExternalCommitteeAccountService;
 use App\Services\HtmlSanitizer;
 use App\Services\ImageOptimizerService;
 use Illuminate\Http\RedirectResponse;
@@ -209,29 +208,29 @@ class ProkerController extends Controller
         ]);
     }
 
-    public function storeCommittee(Request $request, Proker $proker): RedirectResponse
+    public function storeCommittee(Request $request, Proker $proker, ExternalCommitteeAccountService $externalService): RedirectResponse
     {
         $validated = $request->validate([
             'proker_division_id' => ['required', 'exists:proker_divisions,id'],
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['required', 'string', 'max:32'],
+            'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:32'],
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $proker->prokerUsers()->create([
-            ...$validated,
-            'user_id' => null,
-            'level' => ProkerMemberLevel::Anggota,
-            'status' => ProkerAssignmentStatus::Ditetapkan,
-            'assigned_by' => 'external',
-            'approved_by' => $request->user()->id,
-            'approved_at' => now(),
-        ]);
+        $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
+
+        if (! $proker->allows_external_committee) {
+            $proker->update(['allows_external_committee' => true]);
+        }
+
+        $result = $externalService->provisionForProker($proker, $division, $validated, $request->user());
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => 'Panitia eksternal (non-pengurus) berhasil ditambahkan.',
+            'message' => "Panitia eksternal {$validated['name']} ({$division->name}) berhasil ditambahkan.",
+            'external_credentials' => $externalService->buildCredentialsFlash($result, $proker, $division),
         ]);
     }
 

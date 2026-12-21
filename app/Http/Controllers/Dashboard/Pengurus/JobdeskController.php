@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerJobdesk;
+use App\Services\NotificationService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +16,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Throwable;
 
 class JobdeskController extends Controller
@@ -371,7 +373,7 @@ class JobdeskController extends Controller
         ]);
     }
 
-    public function submit(Request $request, Proker $proker, ProkerJobdesk $jobdesk): RedirectResponse
+    public function submit(Request $request, Proker $proker, ProkerJobdesk $jobdesk, NotificationService $notifications): RedirectResponse
     {
         if ($jobdesk->proker_id !== $proker->id) {
             abort(404);
@@ -381,9 +383,13 @@ class JobdeskController extends Controller
 
         $validated = $request->validate([
             'submission_url' => ['nullable', 'url:http,https', 'max:2048'],
+            'submission_file' => ['nullable', 'file', 'max:10240', 'mimes:pdf,png,jpg,jpeg,webp,doc,docx,xls,xlsx,ppt,pptx,zip'],
             'submission_note' => ['nullable', 'string', 'max:1000'],
+            'remove_file' => ['nullable', 'boolean'],
         ], [
             'submission_url.url' => 'Tautan dokumen harus diawali dengan http:// atau https://.',
+            'submission_file.max' => 'Ukuran file maksimal 10 MB.',
+            'submission_file.mimes' => 'Format file harus PDF, JPG, PNG, WebP, DOCX, XLSX, PPTX, atau ZIP.',
         ]);
 
         $url = isset($validated['submission_url']) && trim($validated['submission_url']) !== ''
@@ -394,19 +400,45 @@ class JobdeskController extends Controller
             ? trim($validated['submission_note'])
             : null;
 
-        $hasAnySubmission = $url !== null || $note !== null;
+        $filePath = $jobdesk->submission_file_path;
+        $fileName = $jobdesk->submission_file_name;
+
+        if ($request->boolean('remove_file') && $filePath) {
+            Storage::disk('public')->delete($filePath);
+            $filePath = null;
+            $fileName = null;
+        }
+
+        if ($request->hasFile('submission_file')) {
+            if ($filePath) {
+                Storage::disk('public')->delete($filePath);
+            }
+
+            $file = $request->file('submission_file');
+            $filePath = $file->store('jobdesks/submissions', 'public');
+            $fileName = $file->getClientOriginalName();
+        }
+
+        $hasDeliverable = $url !== null || $filePath !== null;
+        $hasAnySubmission = $hasDeliverable || $note !== null;
         $nextStatus = $jobdesk->status;
-        if ($url !== null && $jobdesk->status === JobdeskStatus::Pending) {
+        if ($hasDeliverable && $jobdesk->status === JobdeskStatus::Pending) {
             $nextStatus = JobdeskStatus::InProgress;
         }
 
         $jobdesk->update([
             'submission_url' => $url,
+            'submission_file_path' => $filePath,
+            'submission_file_name' => $fileName,
             'submission_note' => $note,
             'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
             'submitted_at' => $hasAnySubmission ? now() : null,
             'status' => $nextStatus,
         ]);
+
+        if ($hasDeliverable) {
+            $notifications->notifyJobdeskSubmitted($jobdesk, $request->user());
+        }
 
         return redirect()->route('dashboard.pengurus.prokers.edit', [
             'proker' => $proker,
@@ -415,8 +447,54 @@ class JobdeskController extends Controller
         ])->with([
             'type' => 'success',
             'message' => $hasAnySubmission
-                ? 'Tautan dokumen & catatan jobdesk berhasil disimpan.'
-                : 'Tautan & catatan jobdesk berhasil dikosongkan.',
+                ? 'Tautan, file, & catatan jobdesk berhasil disimpan.'
+                : 'Pengumpulan jobdesk berhasil dikosongkan.',
+        ]);
+    }
+
+    public function review(Request $request, Proker $proker, ProkerJobdesk $jobdesk, NotificationService $notifications): RedirectResponse
+    {
+        if ($jobdesk->proker_id !== $proker->id) {
+            abort(404);
+        }
+
+        Gate::authorize('manageJobdesk', [$proker, $jobdesk->proker_division_id]);
+
+        $validated = $request->validate([
+            'decision' => ['required', Rule::in(['approve', 'revise'])],
+            'review_note' => ['nullable', 'required_if:decision,revise', 'string', 'max:1000'],
+        ], [
+            'review_note.required_if' => 'Catatan revisi wajib diisi saat meminta revisi.',
+        ]);
+
+        $decision = $validated['decision'];
+        $reviewNote = trim((string) ($validated['review_note'] ?? '')) ?: null;
+
+        if ($decision === 'approve') {
+            $jobdesk->update([
+                'status' => JobdeskStatus::Done,
+            ]);
+        } else {
+            $existingNote = trim((string) ($jobdesk->submission_note ?? ''));
+            $combinedNote = trim("[Revisi CO]: {$reviewNote}".($existingNote !== '' ? "\n{$existingNote}" : ''));
+
+            $jobdesk->update([
+                'status' => JobdeskStatus::InProgress,
+                'submission_note' => mb_substr($combinedNote, 0, 1000),
+            ]);
+        }
+
+        $notifications->notifyJobdeskReviewed($jobdesk, $request->user(), $decision, $reviewNote);
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', [
+            'proker' => $proker,
+            'tab' => 'jobdesk',
+            'division' => $jobdesk->proker_division_id,
+        ])->with([
+            'type' => 'success',
+            'message' => $decision === 'approve'
+                ? "Jobdesk \"{$jobdesk->title}\" telah di-ACC Selesai."
+                : "Permintaan revisi untuk \"{$jobdesk->title}\" telah dikirim ke pengumpul tugas.",
         ]);
     }
 
@@ -593,7 +671,7 @@ class JobdeskController extends Controller
      * @param  array<int, string>  $headers
      * @param  array<int, string>  $keywords
      */
-    private function divisionBelongsToProkerRule(Proker $proker): \Illuminate\Validation\Rules\Exists
+    private function divisionBelongsToProkerRule(Proker $proker): Exists
     {
         return Rule::exists('proker_divisions', 'id')->where(function ($query) use ($proker): void {
             $query->whereNull('proker_id')->orWhere('proker_id', $proker->id);

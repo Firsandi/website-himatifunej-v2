@@ -33,6 +33,22 @@ class EnsureUserIsActive
             ]);
         }
 
+        if ($user->isExternal() && ! $user->hasActiveExternalAccess()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Masa kepanitiaan proker Anda telah berakhir sehingga akses portal dinonaktifkan.',
+                ], 403);
+            }
+
+            return redirect()->route('login')->withErrors([
+                'email' => 'Masa kepanitiaan proker Anda telah berakhir sehingga akses portal dinonaktifkan.',
+            ]);
+        }
+
         if (
             $user->isPengurus()
             && $user->must_change_password

@@ -156,7 +156,10 @@ class PlottingController extends Controller
         $takenSlots = ProkerUser::query()
             ->where('proker_id', $proker->id)
             ->where('proker_division_id', $division->id)
-            ->whereNotNull('user_id')
+            ->where(function ($query): void {
+                $query->whereNull('assigned_by')
+                    ->orWhere('assigned_by', '!=', 'external');
+            })
             ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
             ->count();
 

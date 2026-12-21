@@ -1,7 +1,9 @@
 @php
     $logoUrl = asset('img/logo.png');
     $portalUrl = route('frontpage.certificates.index');
+    $downloadUrl = $certificate->downloadPageUrl();
     $homeUrl = route('frontpage.homepage');
+    $hasAttachment = filled($certificate->file_path) && ! $certificate->usesTemplate();
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -58,7 +60,12 @@
           ({{ $certificate->nim }})
         @endif
         ,<br>
-        Terima kasih atas partisipasi dan kontribusi Anda. File E-Sertifikat terlampir pada email ini.
+        Terima kasih atas partisipasi dan kontribusi Anda.
+        @if ($hasAttachment)
+          File E-Sertifikat terlampir pada email ini.
+        @else
+          Klik tombol di bawah ini untuk langsung membuka dan mengunduh E-Sertifikat Anda dalam format PNG atau PDF.
+        @endif
       </td>
     </tr>
 
@@ -70,6 +77,9 @@
             <td style="padding:20px 22px;font-size:14px;line-height:1.8;color:#2B3A47;">
               <div><strong style="color:#00304B;">Kegiatan:</strong> {{ $certificate->title }}</div>
               <div><strong style="color:#00304B;">Kategori:</strong> {{ $certificate->category }}</div>
+              @if ($certificate->recipient_role)
+                <div><strong style="color:#00304B;">Peran:</strong> {{ $certificate->recipient_role }}</div>
+              @endif
               @if ($certificate->institution)
                 <div><strong style="color:#00304B;">Instansi:</strong> {{ $certificate->institution }}</div>
               @endif
@@ -88,7 +98,9 @@
     <!-- CTA -->
     <tr>
       <td align="center" style="padding:22px 32px 24px 32px;">
-        <a href="{{ $portalUrl }}" target="_blank" style="display:inline-block;background-color:#9A0E1A;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:800;padding:13px 34px;border-radius:999px;">Buka Portal E-Sertifikat</a>
+        <a href="{{ $hasAttachment ? $portalUrl : $downloadUrl }}" target="_blank" style="display:inline-block;background-color:#9A0E1A;color:#FFFFFF;text-decoration:none;font-size:14px;font-weight:800;padding:13px 34px;border-radius:999px;">
+          {{ $hasAttachment ? 'Buka Portal E-Sertifikat' : 'Unduh E-Sertifikat Sekarang' }}
+        </a>
       </td>
     </tr>
 
@@ -103,7 +115,7 @@
       <td align="center" style="padding:16px 28px 26px 28px;font-size:12px;line-height:1.8;color:#5A6B7B;">
         Email ini dikirim otomatis oleh sistem E-Sertifikat HIMATIF UNEJ.<br>
         Hubungi kami melalui Instagram <a href="https://instagram.com/himatifunej" target="_blank" style="color:#9A0E1A;font-weight:800;text-decoration:none;">@himatifunej</a>.<br>
-        <span style="color:#7F8E9C;">&copy; {{ date('Y') }} Himpunan Mahasiswa Teknologi Informasi &middot; <a href="{{ $homeUrl }}" target="_blank" style="color:#7F8E9C;text-decoration:none;">himatifunej.my.id</a></span>
+        <span style="color:#7F8E9C;">&copy; {{ date('Y') }} Himpunan Mahasiswa Teknologi Informasi — <a href="{{ $homeUrl }}" target="_blank" style="color:#7F8E9C;text-decoration:none;">himatifunej.my.id</a></span>
       </td>
     </tr>
 

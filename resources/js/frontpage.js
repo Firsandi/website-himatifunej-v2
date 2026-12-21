@@ -1,5 +1,6 @@
 import Alpine from 'alpinejs';
 import Swiper from 'swiper/bundle';
+import './certificate-renderer';
 
 window.Alpine = Alpine;
 window.Swiper = Swiper;

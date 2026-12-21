@@ -20,7 +20,7 @@ class MeetingController extends Controller
         $tab = (string) $request->query('tab', 'upcoming');
 
         $allMeetings = Meeting::query()
-            ->with(['division:id,name', 'proker:id,name', 'creator:id,name'])
+            ->with(['division:id,name', 'proker:id,name,status', 'creator:id,name'])
             ->when(
                 $tab === 'past',
                 fn ($q) => $q->where('scheduled_at', '<', now()->subHours(2))->orderByDesc('scheduled_at'),

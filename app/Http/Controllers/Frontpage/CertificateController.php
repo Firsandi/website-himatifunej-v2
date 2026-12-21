@@ -19,10 +19,11 @@ class CertificateController extends Controller
 
         if (mb_strlen($query) >= 3) {
             $certificates = Certificate::query()
-                ->with('proker:id,name')
+                ->with(['proker:id,name', 'template'])
                 ->where(function ($q) use ($query): void {
                     $q->where('nim', 'like', "%{$query}%")
                         ->orWhere('recipient_name', 'like', "%{$query}%")
+                        ->orWhere('recipient_role', 'like', "%{$query}%")
                         ->orWhere('institution', 'like', "%{$query}%")
                         ->orWhere('certificate_number', 'like', "%{$query}%")
                         ->orWhere('title', 'like', "%{$query}%");
@@ -34,6 +35,21 @@ class CertificateController extends Controller
         }
 
         return view('frontpage.modules.certificates', compact('query', 'certificates'));
+    }
+
+    public function download(string $token): View|RedirectResponse
+    {
+        $certificate = Certificate::query()
+            ->with(['proker:id,name', 'template'])
+            ->where('public_token', $token)
+            ->when(ctype_digit($token), fn ($q) => $q->orWhere('id', (int) $token))
+            ->firstOrFail();
+
+        if (! $certificate->usesTemplate() && $certificate->fileUrl()) {
+            return redirect()->away($certificate->fileUrl());
+        }
+
+        return view('frontpage.modules.certificate-download', compact('certificate'));
     }
 
     public function sendEmail(Request $request, Certificate $certificate): RedirectResponse
@@ -50,6 +66,7 @@ class CertificateController extends Controller
         ]);
 
         try {
+            $certificate->loadMissing('template');
             Mail::to($validated['email'])->send(new CertificateMail($certificate));
 
             return redirect()->back()->with(

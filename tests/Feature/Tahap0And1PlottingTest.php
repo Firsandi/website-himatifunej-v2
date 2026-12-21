@@ -350,6 +350,7 @@ class Tahap0And1PlottingTest extends TestCase
         $this->actingAs($bphUmum)->patch(route('dashboard.plotting.prokers.settings', $activeProker), [
             'is_self_plotting_open' => '1',
             'second_year_only' => '1',
+            'allows_external_committee' => '1',
         ])->assertRedirect();
 
         // 1. Proker tidak aktif tidak muncul di Panel Plotting BPH Umum & tidak bisa diatur
@@ -411,6 +412,7 @@ class Tahap0And1PlottingTest extends TestCase
         // 5. Ubah COD ke mode Penunjukan Langsung BPH Proker -> Ketupel (ketupel25) hanya bisa menunjuk SIE dari periode ke-2, dan bisa tambah panitia eksternal darurat
         $this->actingAs($bphUmum)->patch(route('dashboard.plotting.prokers.settings', $activeProker), [
             'second_year_only' => '1',
+            'allows_external_committee' => '1',
         ])->assertRedirect();
 
         $this->actingAs($ketupel25)->post(route('dashboard.pengurus.prokers.committee.store', $activeProker), [
@@ -447,9 +449,14 @@ class Tahap0And1PlottingTest extends TestCase
             'status' => ProkerAssignmentStatus::Ditetapkan->value,
         ]);
 
+        $externalUser = User::query()->where('nim', '252410109999')->first();
+        $this->assertNotNull($externalUser);
+        $this->assertSame(UserRole::External, $externalUser->role);
+        $this->assertSame('252410109999@mail.unej.ac.id', $externalUser->email);
+
         $this->assertDatabaseHas('proker_users', [
             'proker_id' => $activeProker->id,
-            'user_id' => null,
+            'user_id' => $externalUser->id,
             'name' => 'Volunteer Luar',
             'assigned_by' => 'external',
         ]);

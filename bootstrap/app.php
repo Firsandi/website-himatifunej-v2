@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\UserRole;
 use App\Http\Middleware\CheckVotingPeriod;
 use App\Http\Middleware\EnsureUserHasRole;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -29,9 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(function (Request $request): string {
-            return $request->user()?->role === UserRole::Admin
-                ? route('dashboard.admin.index')
-                : route('dashboard.pengurus.index');
+            return $request->user()?->dashboardRoute() ?? route('dashboard.pengurus.index');
         });
     })
     ->withExceptions(function (Exceptions $exceptions): void {

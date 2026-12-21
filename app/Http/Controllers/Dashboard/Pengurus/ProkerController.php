@@ -5,17 +5,20 @@ namespace App\Http\Controllers\Dashboard\Pengurus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
+use App\Models\CustomForm;
 use App\Models\Period;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\ExternalCommitteeAccountService;
 use App\Services\HtmlSanitizer;
 use App\Services\PlottingEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class ProkerController extends Controller
@@ -161,16 +164,23 @@ class ProkerController extends Controller
         ]);
     }
 
-    public function storeCommittee(Request $request, Proker $proker): RedirectResponse
+    public function storeCommittee(Request $request, Proker $proker, ExternalCommitteeAccountService $externalService): RedirectResponse
     {
         Gate::authorize('manageCommittee', $proker);
 
-        // Mode Darurat: Tambah Panitia Eksternal / Non-Pengurus (tanpa user_id)
+        // Mode Panitia Eksternal / Non-Pengurus (dengan akun role=external terisolasi)
         if ($request->boolean('is_external')) {
+            if (! $proker->allows_external_committee) {
+                return redirect()->back()->withErrors([
+                    'committee' => "Proker {$proker->name} diset khusus internal. Minta BPH Umum mengaktifkan mode Panitia Eksternal di Panel Plotting terlebih dahulu.",
+                ]);
+            }
+
             $validated = $request->validate([
                 'proker_division_id' => ['required', 'exists:proker_divisions,id'],
                 'name' => ['required', 'string', 'max:255'],
                 'nim' => ['required', 'string', 'max:32'],
+                'email' => ['nullable', 'email', 'max:255'],
                 'phone' => ['nullable', 'string', 'max:32'],
             ]);
 
@@ -186,7 +196,7 @@ class ProkerController extends Controller
                 $externalTaken = ProkerUser::query()
                     ->where('proker_id', $proker->id)
                     ->where('proker_division_id', $division->id)
-                    ->whereNull('user_id')
+                    ->where('assigned_by', 'external')
                     ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
                     ->count();
 
@@ -197,19 +207,12 @@ class ProkerController extends Controller
                 }
             }
 
-            $proker->prokerUsers()->create([
-                ...$validated,
-                'user_id' => null,
-                'level' => ProkerMemberLevel::Anggota,
-                'status' => ProkerAssignmentStatus::Ditetapkan,
-                'assigned_by' => 'external',
-                'approved_by' => $request->user()->id,
-                'approved_at' => now(),
-            ]);
+            $result = $externalService->provisionForProker($proker, $division, $validated, $request->user());
 
             return redirect()->back()->with([
                 'type' => 'success',
                 'message' => "Panitia eksternal {$validated['name']} ({$division->name}) berhasil ditambahkan.",
+                'external_credentials' => $externalService->buildCredentialsFlash($result, $proker, $division),
             ]);
         }
 
@@ -347,6 +350,155 @@ class ProkerController extends Controller
         return redirect()->back()->with([
             'type' => 'success',
             'message' => 'Anggota panitia berhasil dihapus.',
+        ]);
+    }
+
+    public function bulkStoreExternalCommittee(Request $request, Proker $proker, ExternalCommitteeAccountService $externalService): RedirectResponse
+    {
+        Gate::authorize('manageCommittee', $proker);
+
+        if (! $proker->allows_external_committee) {
+            return redirect()->back()->withErrors([
+                'committee' => "Proker {$proker->name} diset khusus internal. Aktifkan mode Panitia Eksternal di Panel Plotting terlebih dahulu.",
+            ]);
+        }
+
+        $validated = $request->validate([
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'source' => ['required', Rule::in(['text', 'csv', 'form'])],
+            'bulk_rows' => ['nullable', 'string', 'max:20000'],
+            'csv_file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
+            'custom_form_id' => ['nullable', 'integer', 'exists:custom_forms,id'],
+        ]);
+
+        $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
+        if ($division->is_bph_proker) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Panitia eksternal hanya dapat ditempatkan pada divisi SIE.',
+            ]);
+        }
+
+        $candidates = [];
+
+        if ($validated['source'] === 'form') {
+            $formId = (int) ($validated['custom_form_id'] ?? 0);
+            $form = CustomForm::query()
+                ->where('id', $formId)
+                ->where('proker_id', $proker->id)
+                ->with(['submissions.answers.field'])
+                ->first();
+
+            if (! $form) {
+                return redirect()->back()->withErrors([
+                    'committee' => 'Formulir yang dipilih tidak terhubung dengan proker ini.',
+                ]);
+            }
+
+            foreach ($form->submissions as $submission) {
+                $name = '';
+                $nim = '';
+                $email = '';
+                $phone = '';
+
+                foreach ($submission->answers as $answer) {
+                    $label = mb_strtolower(trim((string) ($answer->field?->label ?? '')));
+                    $val = trim((string) ($answer->value ?? ''));
+                    if ($val === '' || $val === '-') {
+                        continue;
+                    }
+
+                    if ($name === '' && (str_contains($label, 'nama') || str_contains($label, 'name'))) {
+                        $name = $val;
+                    } elseif ($nim === '' && (str_contains($label, 'nim') || str_contains($label, 'nrp'))) {
+                        $nim = $val;
+                    } elseif ($email === '' && (str_contains($label, 'email') || str_contains($label, 'surel'))) {
+                        $email = $val;
+                    } elseif ($phone === '' && (str_contains($label, 'wa') || str_contains($label, 'whatsapp') || str_contains($label, 'hp') || str_contains($label, 'telepon'))) {
+                        $phone = $val;
+                    }
+                }
+
+                if ($name !== '' && $nim !== '') {
+                    $candidates[] = compact('name', 'nim', 'email', 'phone');
+                }
+            }
+        } else {
+            $rawContent = $validated['source'] === 'csv' && $request->hasFile('csv_file')
+                ? (string) file_get_contents((string) $request->file('csv_file')?->getRealPath())
+                : (string) ($validated['bulk_rows'] ?? '');
+
+            $lines = preg_split('/\r\n|\r|\n/', trim($rawContent)) ?: [];
+            foreach ($lines as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+
+                $delimiter = str_contains($line, ';') ? ';' : (str_contains($line, "\t") ? "\t" : ',');
+                $cols = array_map('trim', str_getcsv($line, $delimiter));
+                $firstLower = mb_strtolower($cols[0] ?? '');
+                if (in_array($firstLower, ['nama', 'name', 'nama lengkap'], true)) {
+                    continue;
+                }
+
+                $name = $cols[0] ?? '';
+                $nim = $cols[1] ?? '';
+                $email = $cols[2] ?? '';
+                $phone = $cols[3] ?? '';
+
+                if ($name !== '' && $nim !== '') {
+                    $candidates[] = compact('name', 'nim', 'email', 'phone');
+                }
+            }
+        }
+
+        if ($candidates === []) {
+            return redirect()->back()->withErrors([
+                'committee' => 'Tidak ada baris valid (minimal Nama dan NIM) yang ditemukan untuk diimpor.',
+            ]);
+        }
+
+        $quota = $proker->quotas()->where('proker_division_id', $division->id)->first();
+        $maxExternal = $quota && $quota->external_quota > 0 ? $quota->external_quota : null;
+        $currentTaken = ProkerUser::query()
+            ->where('proker_id', $proker->id)
+            ->where('proker_division_id', $division->id)
+            ->where('assigned_by', 'external')
+            ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+            ->count();
+
+        $added = 0;
+        $skipped = 0;
+        $addedEmails = [];
+
+        foreach ($candidates as $candidate) {
+            if ($maxExternal !== null && ($currentTaken + $added) >= $maxExternal) {
+                $skipped++;
+
+                continue;
+            }
+
+            try {
+                $result = $externalService->provisionForProker($proker, $division, $candidate, $request->user());
+                $added++;
+                $addedEmails[] = $result['user']->email;
+            } catch (ValidationException) {
+                $skipped++;
+            }
+        }
+
+        return redirect()->back()->with([
+            'type' => $added > 0 ? 'success' : 'warning',
+            'message' => $added > 0
+                ? "Impor massal selesai: {$added} panitia eksternal ditambahkan ke {$division->name}".($skipped > 0 ? " ({$skipped} dilewati karena duplikat, pengurus internal, atau kuota penuh)." : '.')
+                : "Tidak ada panitia eksternal baru yang ditambahkan ({$skipped} baris dilewati).",
+            'bulk_external_summary' => $added > 0 ? [
+                'division_name' => $division->name,
+                'proker_name' => $proker->name,
+                'added' => $added,
+                'skipped' => $skipped,
+                'emails' => $addedEmails,
+            ] : null,
         ]);
     }
 }

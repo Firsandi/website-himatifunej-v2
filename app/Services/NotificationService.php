@@ -61,6 +61,105 @@ class NotificationService
     }
 
     /**
+     * Notify CO Divisi (or BPH Proker fallback) when a member submits a jobdesk deliverable.
+     */
+    public function notifyJobdeskSubmitted(ProkerJobdesk $jobdesk, User $submitter): int
+    {
+        $jobdesk->loadMissing(['proker:id,name', 'prokerDivision:id,name']);
+
+        $recipients = User::query()
+            ->where('is_active', true)
+            ->where('id', '!=', $submitter->id)
+            ->whereHas('prokerAssignments', function ($query) use ($jobdesk): void {
+                $query->where('proker_id', $jobdesk->proker_id)
+                    ->where('proker_division_id', $jobdesk->proker_division_id)
+                    ->where('level', ProkerMemberLevel::Co)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan);
+            })
+            ->get();
+
+        if ($recipients->isEmpty()) {
+            $recipients = User::query()
+                ->where('is_active', true)
+                ->where('id', '!=', $submitter->id)
+                ->whereHas('prokerAssignments', function ($query) use ($jobdesk): void {
+                    $query->where('proker_id', $jobdesk->proker_id)
+                        ->where('level', ProkerMemberLevel::BphProker)
+                        ->where('status', ProkerAssignmentStatus::Ditetapkan);
+                })
+                ->get();
+        }
+
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $prokerName = $jobdesk->proker?->name ?? 'Proker';
+        $divName = $jobdesk->prokerDivision?->name ?? 'Divisi';
+        $url = route('dashboard.pengurus.prokers.edit', [
+            'proker' => $jobdesk->proker_id,
+            'tab' => 'jobdesk',
+            'division' => $jobdesk->proker_division_id,
+        ]);
+
+        foreach ($recipients as $recipient) {
+            $this->notifyUser(
+                user: $recipient,
+                type: 'jobdesk_submitted',
+                title: "Tugas Dikumpulkan: {$jobdesk->title}",
+                body: "{$submitter->name} mengumpulkan tugas {$divName} ({$prokerName}). Silakan review atau ACC.",
+                actionUrl: $url,
+                relatedType: 'proker_jobdesk',
+                relatedId: $jobdesk->id,
+            );
+        }
+
+        return $recipients->count();
+    }
+
+    /**
+     * Notify the jobdesk submitter when CO Divisi / BPH approves or requests revision.
+     */
+    public function notifyJobdeskReviewed(ProkerJobdesk $jobdesk, User $reviewer, string $decision, ?string $note = null): int
+    {
+        $jobdesk->loadMissing(['proker:id,name', 'prokerDivision:id,name', 'submitter']);
+        $submitter = $jobdesk->submitter;
+
+        if (! $submitter || ! $submitter->is_active || (int) $submitter->id === (int) $reviewer->id) {
+            return 0;
+        }
+
+        $prokerName = $jobdesk->proker?->name ?? 'Proker';
+        $isApprove = $decision === 'approve';
+        $title = $isApprove
+            ? "Tugas Di-ACC Selesai: {$jobdesk->title}"
+            : "Revisi Tugas Diperlukan: {$jobdesk->title}";
+        $body = $isApprove
+            ? "{$reviewer->name} menyetujui tugas Anda pada {$prokerName}."
+            : trim("{$reviewer->name} meminta revisi pada {$prokerName}.".($note ? " Catatan: {$note}" : ''));
+
+        $url = $submitter->isExternal()
+            ? route('dashboard.external.prokers.show', $jobdesk->proker_id)
+            : route('dashboard.pengurus.prokers.edit', [
+                'proker' => $jobdesk->proker_id,
+                'tab' => 'jobdesk',
+                'division' => $jobdesk->proker_division_id,
+            ]);
+
+        $this->notifyUser(
+            user: $submitter,
+            type: $isApprove ? 'jobdesk_approved' : 'jobdesk_revision',
+            title: $title,
+            body: $body,
+            actionUrl: $url,
+            relatedType: 'proker_jobdesk',
+            relatedId: $jobdesk->id,
+        );
+
+        return 1;
+    }
+
+    /**
      * Reset stage reminder tracking and notify the next responsible actors immediately.
      */
     public function notifyTicketStageChanged(PublicationTicket $ticket, ?User $actor = null, ?string $note = null): int

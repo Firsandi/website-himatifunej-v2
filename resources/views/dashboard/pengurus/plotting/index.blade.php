@@ -204,7 +204,7 @@
                                 @foreach ($openQuotas as $quota)
                                     @php
                                         $div = $quota->prokerDivision;
-                                        $taken = $proker->prokerUsers->where('proker_division_id', $div->id)->whereNotNull('user_id')->count();
+                                        $taken = $proker->prokerUsers->where('proker_division_id', $div->id)->filter(fn ($pu) => $pu->assigned_by !== 'external')->count();
                                         $full = $taken >= $quota->quota;
                                         $percent = $quota->quota > 0 ? min(100, (int) round(($taken / $quota->quota) * 100)) : 0;
                                         $sameDivCount = (int) ($myDivisionCounts->get($div->id) ?? 0);
@@ -224,7 +224,7 @@
                                                     <h4 class="font-bold text-sm text-[#0B2538]">{{ $div->name }}</h4>
                                                     <p class="text-[11px] text-[#5F6368] mt-0.5">
                                                         Kuota Internal: <strong class="text-[#102332]">{{ $taken }} / {{ $quota->quota }}</strong>
-                                                        @if ($quota->external_quota > 0)
+                                                        @if ($proker->allows_external_committee && $quota->external_quota > 0)
                                                             <span class="ml-1.5 px-1.5 py-0.5 rounded bg-[#0B2538]/10 text-[#0B2538] font-semibold text-[10px]">+{{ $quota->external_quota }} eksternal</span>
                                                         @endif
                                                     </p>

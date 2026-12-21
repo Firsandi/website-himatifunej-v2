@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -84,15 +83,23 @@ class LoginController extends Controller
             ])->onlyInput('email');
         }
 
+        if ($user && $user->isExternal() && ! $user->hasActiveExternalAccess()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return back()->withErrors([
+                'email' => 'Masa kepanitiaan proker Anda telah berakhir sehingga akses portal dinonaktifkan.',
+            ])->onlyInput('email');
+        }
+
         $user?->forceFill(['last_login_at' => now()])->save();
 
         if ($user && $user->isPengurus() && $user->must_change_password) {
             return redirect()->route('dashboard.onboarding.show');
         }
 
-        $defaultRoute = $user?->role === UserRole::Admin
-            ? route('dashboard.admin.index')
-            : route('dashboard.pengurus.index');
+        $defaultRoute = $user?->dashboardRoute() ?? route('dashboard.pengurus.index');
 
         return redirect()->intended($defaultRoute);
     }

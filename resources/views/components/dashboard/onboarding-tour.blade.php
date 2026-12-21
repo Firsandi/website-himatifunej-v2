@@ -32,13 +32,15 @@
             ];
         }
 
-        $tourSteps[] = [
-            'badge' => $tourUser->isPengurus() ? 'Langkah 4' : 'Langkah 2',
-            'title' => 'Pipeline Approval Publikasi',
-            'body' => 'Pantau alur konten dari skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, sampai siap tayang.',
-            'ctaLabel' => 'Buka Approval Publikasi',
-            'ctaHref' => route('dashboard.publications.index'),
-        ];
+        if ($tourUser->canAccessPublicationTickets()) {
+            $tourSteps[] = [
+                'badge' => $tourUser->isPengurus() ? 'Langkah 4' : 'Langkah 2',
+                'title' => 'Pipeline Approval Publikasi',
+                'body' => 'Pantau alur konten dari skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, sampai siap tayang.',
+                'ctaLabel' => 'Buka Approval Publikasi',
+                'ctaHref' => route('dashboard.publications.index'),
+            ];
+        }
 
         $tourSteps[] = [
             'badge' => $tourUser->isPengurus() ? 'Langkah 5' : 'Langkah 3',

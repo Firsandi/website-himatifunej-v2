@@ -90,14 +90,16 @@ class Meeting extends Model
         }
 
         return match ($this->scope) {
-            'all_pengurus' => true,
+            'all_pengurus' => $user->isPengurus() || $user->isAdmin(),
             'bph_umum' => $user->isBphUmum(),
             'division' => $this->division_id !== null
                 && (int) $user->activePeriodAssignment()?->division_id === (int) $this->division_id,
-            'proker' => $this->proker_id !== null && $user->prokerAssignments()
-                ->where('proker_id', $this->proker_id)
-                ->where('status', ProkerAssignmentStatus::Ditetapkan)
-                ->exists(),
+            'proker' => $this->proker_id !== null
+                && (! $user->isExternal() || (bool) $this->proker?->status)
+                && $user->prokerAssignments()
+                    ->where('proker_id', $this->proker_id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->exists(),
             default => false,
         };
     }

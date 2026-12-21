@@ -180,6 +180,65 @@
             </form>
         </div>
 
+        <!-- Keseimbangan Kuota (Supply vs Demand) -->
+        @if (isset($quotaBalance))
+            @php
+                $qbStatus = $quotaBalance['status'];
+                $qbBadgeClass = $qbStatus === 'balanced'
+                    ? 'dash-badge-success'
+                    : ($qbStatus === 'shortage' ? 'dash-badge-danger' : 'dash-badge-warning');
+                $qbBadgeLabel = $qbStatus === 'balanced'
+                    ? 'Seimbang'
+                    : ($qbStatus === 'shortage' ? 'Slot Internal Melebihi Kapasitas' : 'Slot Internal di Bawah Minimal');
+            @endphp
+            <div class="dash-card p-5 sm:p-6 space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <div>
+                        <h2 class="font-display text-lg font-bold text-[#0B2538]">Keseimbangan Kuota (Supply vs Demand)</h2>
+                        <p class="text-xs text-[#5F6368]">Ringkasan total kebutuhan slot seluruh proker aktif dibanding kapasitas pengurus eligible sebelum plotting dibuka.</p>
+                    </div>
+                    <span class="dash-badge {{ $qbBadgeClass }} self-start sm:self-auto">{{ $qbBadgeLabel }}</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB] p-4 space-y-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Kapasitas Pengurus Eligible</p>
+                        <p class="font-display text-2xl font-bold text-[#0B2538]">{{ $quotaBalance['min_capacity'] }} – {{ $quotaBalance['max_capacity'] }} <span class="text-xs font-sans font-normal text-[#5F6368]">slot</span></p>
+                        <p class="text-xs text-[#5F6368]">{{ $quotaBalance['eligible_count'] }} pengurus aktif ({{ $window?->min_prokers ?? 1 }}–{{ $window?->max_prokers ?? 3 }} proker/orang)</p>
+                    </div>
+
+                    <div class="rounded-2xl border border-[#DDD4C0] bg-white p-4 space-y-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Total Slot Internal Dibuka</p>
+                        <p class="font-display text-2xl font-bold text-[#0B2538]">{{ $quotaBalance['total_internal_slots'] }} <span class="text-xs font-sans font-normal text-[#5F6368]">slot</span></p>
+                        <p class="text-xs text-[#5F6368]">Dari {{ $prokers->count() }} proker aktif periode ini</p>
+                    </div>
+
+                    <div class="rounded-2xl border border-[#DDD4C0] bg-white p-4 space-y-1">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Total Slot Panitia Eksternal</p>
+                        <p class="font-display text-2xl font-bold text-[#8C2518]">{{ $quotaBalance['total_external_slots'] }} <span class="text-xs font-sans font-normal text-[#5F6368]">slot</span></p>
+                        <p class="text-xs text-[#5F6368]">Terpisah dari kuota plotting internal pengurus</p>
+                    </div>
+                </div>
+
+                @if ($quotaBalance['by_division']->isNotEmpty())
+                    <div class="pt-2 border-t border-[#F2ECE0] space-y-2">
+                        <p class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Rekap Kebutuhan per Divisi SIE</p>
+                        <div class="flex flex-wrap gap-2">
+                            @foreach ($quotaBalance['by_division'] as $divStat)
+                                <div class="inline-flex items-center gap-2 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] px-3 py-1.5 text-xs">
+                                    <span class="font-bold text-[#0B2538]">{{ $divStat['name'] }}</span>
+                                    <span class="text-[#5F6368]">Internal: <strong class="text-[#102332]">{{ $divStat['internal'] }}</strong></span>
+                                    @if ($divStat['external'] > 0)
+                                        <span class="px-1.5 py-0.5 rounded-full bg-[#F9ECEA] text-[#8C2518] font-bold text-[10px]">+{{ $divStat['external'] }} eksternal</span>
+                                    @endif
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
+            </div>
+        @endif
+
         <!-- Daftar Proker Aktif: Penetapan 3 BPH Proker & Kuota Divisi -->
         <div class="space-y-4">
             @forelse ($prokers as $proker)
@@ -216,6 +275,9 @@
                                     <h3 class="font-display text-lg font-bold text-[#0B2538] tracking-tight">{{ $proker->name }}</h3>
                                     <span class="dash-badge whitespace-nowrap {{ $proker->is_self_plotting_open ? 'dash-badge-success' : 'dash-badge-danger' }}">
                                         {{ $proker->is_self_plotting_open ? 'Plotting Terbuka' : 'Penunjukan Langsung' }}
+                                    </span>
+                                    <span class="dash-badge whitespace-nowrap {{ $proker->allows_external_committee ? 'dash-badge-info' : 'dash-badge-neutral' }}">
+                                        {{ $proker->allows_external_committee ? 'Panitia Eksternal Aktif' : 'Khusus Internal' }}
                                     </span>
                                     @if ($proker->allowed_year_entry)
                                         <span class="dash-badge dash-badge-warning whitespace-nowrap">
@@ -274,12 +336,14 @@
                                 x-data="{
                                     selfOpen: @js((bool) $proker->is_self_plotting_open),
                                     secondYearOnly: @js((bool) $proker->allowed_year_entry),
+                                    allowsExternal: @js((bool) $proker->allows_external_committee),
                                 }"
                                 class="flex flex-wrap items-center gap-3 bg-[#FAF5EB] rounded-2xl px-3.5 py-2.5 text-xs">
                                 @csrf
                                 @method('PATCH')
                                 <input type="hidden" name="is_self_plotting_open" :value="selfOpen ? 1 : 0">
                                 <input type="hidden" name="second_year_only" :value="secondYearOnly ? 1 : 0">
+                                <input type="hidden" name="allows_external_committee" :value="allowsExternal ? 1 : 0">
 
                                 <button type="button" @click="selfOpen = !selfOpen"
                                     class="inline-flex items-center gap-2 font-semibold text-[#102332] cursor-pointer select-none">
@@ -299,6 +363,16 @@
                                             :class="secondYearOnly ? 'translate-x-4.5' : 'translate-x-1'"></span>
                                     </span>
                                     <span>Khusus Periode Ke-2 (mis. COD)</span>
+                                </button>
+
+                                <button type="button" @click="allowsExternal = !allowsExternal"
+                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] cursor-pointer select-none">
+                                    <span class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors"
+                                        :class="allowsExternal ? 'bg-[#8C2518]' : 'bg-slate-300'">
+                                        <span class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform"
+                                            :class="allowsExternal ? 'translate-x-4.5' : 'translate-x-1'"></span>
+                                    </span>
+                                    <span>Buka Panitia Eksternal</span>
                                 </button>
 
                                 <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0B2538] hover:bg-[#102332] text-white font-bold cursor-pointer">Simpan Mode</button>
@@ -437,20 +511,29 @@
                                                 <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#8C2518]/10 text-[#8C2518] shrink-0">Khusus</span>
                                             @endif
                                         </div>
-                                        <div class="grid grid-cols-2 gap-2">
+                                        @if ($proker->allows_external_committee)
+                                            <div class="grid grid-cols-2 gap-2">
+                                                <div>
+                                                    <span class="block text-[10px] font-bold uppercase text-[#0B2538] mb-0.5">Internal</span>
+                                                    <input type="number" name="quotas[{{ $div->id }}]" min="0" max="200"
+                                                        value="{{ $quotaRow?->quota ?? 0 }}"
+                                                        class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-sm">
+                                                </div>
+                                                <div>
+                                                    <span class="block text-[10px] font-bold uppercase text-[#8C2518] mb-0.5">Eksternal</span>
+                                                    <input type="number" name="external_quotas[{{ $div->id }}]" min="0" max="200"
+                                                        value="{{ $quotaRow?->external_quota ?? 0 }}"
+                                                        class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-sm">
+                                                </div>
+                                            </div>
+                                        @else
                                             <div>
-                                                <span class="block text-[10px] font-bold uppercase text-[#0B2538] mb-0.5">Internal</span>
+                                                <span class="block text-[10px] font-bold uppercase text-[#0B2538] mb-0.5">Kuota Internal</span>
                                                 <input type="number" name="quotas[{{ $div->id }}]" min="0" max="200"
                                                     value="{{ $quotaRow?->quota ?? 0 }}"
                                                     class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-sm">
                                             </div>
-                                            <div>
-                                                <span class="block text-[10px] font-bold uppercase text-[#8C2518] mb-0.5">Eksternal</span>
-                                                <input type="number" name="external_quotas[{{ $div->id }}]" min="0" max="200"
-                                                    value="{{ $quotaRow?->external_quota ?? 0 }}"
-                                                    class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-sm">
-                                            </div>
-                                        </div>
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>

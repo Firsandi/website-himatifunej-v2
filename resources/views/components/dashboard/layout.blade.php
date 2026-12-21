@@ -71,6 +71,8 @@
         } else {
             $sectionLabel = 'Utama';
         }
+    } elseif ($user?->isExternal()) {
+        $sectionLabel = 'Panitia Eksternal';
     } else {
         if ($isIthings && $user?->canManageIthings() && Route::has('dashboard.admin.ithings-products.index')) {
             $sectionLabel = 'iThings';
@@ -174,7 +176,7 @@
                     </span>
                     <div>
                         <div class="font-display font-bold text-xl leading-none tracking-tight text-white group-hover:text-[#E6DEC8] transition">HIMATIF</div>
-                        <div class="text-[10px] text-[#9CB0C1] font-bold uppercase tracking-[0.14em] mt-1">Dashboard</div>
+                        <div class="text-[10px] text-[#9CB0C1] font-bold uppercase tracking-[0.14em] mt-1">{{ $user?->isExternal() ? 'Portal Panitia' : 'Dashboard' }}</div>
                     </div>
                 </a>
                 <button type="button" @click="sidebarOpen = false"
@@ -252,6 +254,58 @@
                             <span class="flex-1">Layanan</span>
                         </a>
                     @endif
+                @elseif ($user?->isExternal())
+                    <a href="{{ route('dashboard.external.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.external.index')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.external.index')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                                <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                                <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                                <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Beranda</span>
+                    </a>
+
+                    <a href="{{ route('dashboard.external.prokers.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.external.prokers.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.external.prokers.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Proker Saya</span>
+                    </a>
+
+                    <a href="{{ route('dashboard.meetings.index') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.meetings.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.meetings.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Jadwal Rapat</span>
+                    </a>
+
+                    <a href="{{ route('dashboard.account.show') }}"
+                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.account.*')) }}">
+                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.account.*')) }}">
+                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                        </span>
+                        <span class="flex-1">Akun Saya</span>
+                    </a>
+
+                    <div class="pt-4 mt-4 border-t border-white/10">
+                        <div class="rounded-2xl bg-[#13344D] p-3.5 space-y-1">
+                            <p class="font-mono text-[10px] font-bold uppercase tracking-wider text-[#E6DEC8]">Akses Terbatas</p>
+                            <p class="text-[11px] text-[#9CB0C1] leading-relaxed">
+                                Hanya menampilkan proker yang Anda ikuti. Data internal HIMATIF disembunyikan.
+                            </p>
+                        </div>
+                    </div>
                 @else
                     <a href="{{ route('dashboard.pengurus.index') }}"
                         class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.pengurus.index')) }}">
@@ -310,15 +364,17 @@
                         </a>
                     @endif
 
-                    <a href="{{ route('dashboard.publications.index') }}"
-                        class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.publications.*')) }}">
-                        <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.publications.*')) }}">
-                            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
-                            </svg>
-                        </span>
-                        <span class="flex-1">Approval Publikasi</span>
-                    </a>
+                    @if ($user?->canAccessPublicationTickets())
+                        <a href="{{ route('dashboard.publications.index') }}"
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink(request()->routeIs('dashboard.publications.*')) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon(request()->routeIs('dashboard.publications.*')) }}">
+                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
+                                </svg>
+                            </span>
+                            <span class="flex-1">Approval Publikasi</span>
+                        </a>
+                    @endif
 
                     @if ($user?->canManagePemilu() && Route::has('dashboard.admin.elections.index'))
                         <a href="{{ route('dashboard.admin.elections.index') }}"
@@ -381,6 +437,7 @@
                     @endif
                 @endif
 
+                @if (! $user?->isExternal())
                 <div class="pt-2 mt-2 border-t border-white/10 space-y-1">
                     @if ($user?->canViewAdoptionMonitor())
                         <a href="{{ route('dashboard.adoption.index') }}"
@@ -434,6 +491,7 @@
                         <span class="flex-1">Panduan Portal</span>
                     </a>
                 </div>
+                @endif
             </nav>
 
             <div class="p-4 mx-2 border-t border-white/10 text-xs text-[#D4DFE8] space-y-1.5">
@@ -448,7 +506,7 @@
         <div class="flex-1 flex flex-col min-w-0">
             <!-- Mobile Native App Bar (< lg) -->
             <header class="lg:hidden px-4 pt-3.5 pb-2.5 flex items-center justify-between gap-3 sticky top-0 z-30 bg-[#FAF5EB]/92 backdrop-blur-md border-b border-[#DDD4C0]/50">
-                <a href="{{ $user?->isAdmin() ? route('dashboard.admin.index') : route('dashboard.pengurus.index') }}"
+                <a href="{{ $user?->dashboardRoute() ?? route('dashboard.pengurus.index') }}"
                     class="flex items-center gap-2.5 min-w-0">
                     <span class="w-9 h-9 rounded-xl bg-[#0B2538] flex items-center justify-center shrink-0 p-1.5 shadow-2xs">
                         <img src="{{ asset('img/logo.png') }}" alt="HIMATIF" class="w-full h-full object-contain">
@@ -645,6 +703,35 @@
                     </svg>
                     <span class="text-[10.5px]">Menu</span>
                 </button>
+            @elseif ($user?->isExternal())
+                <a href="{{ route('dashboard.external.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ request()->routeIs('dashboard.external.index') ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                    </svg>
+                    <span class="text-[10.5px]">Beranda</span>
+                </a>
+                <a href="{{ route('dashboard.external.prokers.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ request()->routeIs('dashboard.external.prokers.*') ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
+                    </svg>
+                    <span class="text-[10.5px]">Proker</span>
+                </a>
+                <a href="{{ route('dashboard.meetings.index') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ request()->routeIs('dashboard.meetings.*') ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    </svg>
+                    <span class="text-[10.5px]">Rapat</span>
+                </a>
+                <a href="{{ route('dashboard.account.show') }}"
+                    class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition {{ request()->routeIs('dashboard.account.*') ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
+                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span class="text-[10.5px]">Akun</span>
+                </a>
             @else
                 @php
                     $mBeranda = request()->routeIs('dashboard.pengurus.index');
@@ -739,11 +826,32 @@
 
             <!-- Unlocked Modules Grid -->
             <div class="space-y-2">
-                <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Modul &amp; Pintasan</div>
+                <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">{{ $user?->isExternal() ? 'Menu Panitia Eksternal' : 'Modul & Pintasan' }}</div>
+                @if ($user?->isExternal())
+                    <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
+                        <a href="{{ route('dashboard.external.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Beranda
+                        </a>
+                        <a href="{{ route('dashboard.external.prokers.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Proker Saya
+                        </a>
+                        <a href="{{ route('dashboard.meetings.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Jadwal Rapat
+                        </a>
+                        <a href="{{ route('dashboard.account.show') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
+                            Akun Saya
+                        </a>
+                        <a href="{{ route('frontpage.homepage') }}" class="col-span-2 rounded-2xl bg-[#F2ECE0] p-3.5 text-[#102332]">
+                            Website Publik &nearr;
+                        </a>
+                    </div>
+                @else
                 <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
+                @if ($user?->canAccessPublicationTickets())
                     <a href="{{ route('dashboard.publications.index') }}" class="rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 p-3.5 text-[#8C2518]">
                         Approval Publikasi
                     </a>
+                @endif
                     @if ($user?->isBphUmum())
                         <a href="{{ route('dashboard.plotting.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                             Panel Plotting BPH
@@ -806,6 +914,7 @@
                         Website Publik &nearr;
                     </a>
                 </div>
+                @endif
             </div>
 
             <button type="button" x-show="canInstallPwa" x-cloak @click="installPwa(); moduleSheetOpen = false"

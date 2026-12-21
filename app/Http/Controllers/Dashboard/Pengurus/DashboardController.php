@@ -107,7 +107,7 @@ class DashboardController extends Controller
         $showPlottingMode = (bool) ($window?->isCurrentlyOpen() && $user->canParticipateInPlotting($activePeriod));
 
         $upcomingMeetings = Meeting::query()
-            ->with(['division:id,name', 'proker:id,name'])
+            ->with(['division:id,name', 'proker:id,name,status'])
             ->upcoming()
             ->get()
             ->filter(fn (Meeting $m): bool => $m->isVisibleTo($user))

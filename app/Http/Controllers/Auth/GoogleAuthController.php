@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Auth;
 
-use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -112,7 +111,7 @@ class GoogleAuthController extends Controller
         if (! $user) {
             return redirect()->route('login')->withErrors([
                 'email' => $isCampusEmail
-                    ? 'Email kampus Anda tidak terdaftar sebagai pengurus HIMATIF aktif. Hubungi PEMTEK jika ini keliru.'
+                    ? 'Email kampus Anda tidak terdaftar sebagai pengurus atau panitia eksternal HIMATIF aktif. Hubungi PEMTEK jika ini keliru.'
                     : 'Gunakan akun Google Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
             ]);
         }
@@ -131,6 +130,12 @@ class GoogleAuthController extends Controller
             ]);
         }
 
+        if ($user->isExternal() && ! $user->hasActiveExternalAccess()) {
+            return redirect()->route('login')->withErrors([
+                'email' => 'Masa kepanitiaan proker Anda telah berakhir sehingga akses portal dinonaktifkan.',
+            ]);
+        }
+
         Auth::login($user, remember: true);
         $request->session()->regenerate();
 
@@ -140,9 +145,7 @@ class GoogleAuthController extends Controller
             return redirect()->route('dashboard.onboarding.show');
         }
 
-        $defaultRoute = $user->role === UserRole::Admin
-            ? route('dashboard.admin.index')
-            : route('dashboard.pengurus.index');
+        $defaultRoute = $user->dashboardRoute();
 
         return redirect()->intended($defaultRoute);
     }

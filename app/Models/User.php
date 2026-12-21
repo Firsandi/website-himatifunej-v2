@@ -113,6 +113,32 @@ class User extends Authenticatable
         return $this->role === UserRole::Pengurus;
     }
 
+    public function isExternal(): bool
+    {
+        return $this->role === UserRole::External;
+    }
+
+    public function hasActiveExternalAccess(): bool
+    {
+        if (! $this->isExternal() || ! $this->is_active) {
+            return false;
+        }
+
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->whereHas('proker', fn ($query) => $query->where('status', true))
+            ->exists();
+    }
+
+    public function dashboardRoute(): string
+    {
+        return match ($this->role) {
+            UserRole::Admin => route('dashboard.admin.index'),
+            UserRole::External => route('dashboard.external.index'),
+            default => route('dashboard.pengurus.index'),
+        };
+    }
+
     public function refresh(): static
     {
         $this->resolvedPeriodAssignments = [];
@@ -347,6 +373,35 @@ class User extends Authenticatable
     public function canManagePublication(): bool
     {
         return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek() || $this->isMedfo() || $this->isMedsos();
+    }
+
+    /**
+     * Sidebar visibility for Approval Publikasi: Admin, BPH Umum, PEMTEK, Medfo, Medsos,
+     * active BPH Proker, or active CO Divisi in Humas / PDD / Publikasi / Media.
+     */
+    public function canAccessPublicationTickets(): bool
+    {
+        if ($this->isExternal()) {
+            return false;
+        }
+
+        if ($this->canManagePublication() || $this->managedBphProkerIds() !== []) {
+            return true;
+        }
+
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->where('level', ProkerMemberLevel::Co)
+            ->whereHas('proker', fn ($query) => $query->where('status', true))
+            ->whereHas('prokerDivision', function ($query): void {
+                $query->where(function ($sub): void {
+                    foreach (['humas', 'hubungan', 'pdd', 'publikasi', 'dekorasi', 'dokumentasi', 'media'] as $keyword) {
+                        $sub->orWhereRaw('LOWER(slug) LIKE ?', ["%{$keyword}%"])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ["%{$keyword}%"]);
+                    }
+                });
+            })
+            ->exists();
     }
 
     public function canManageShortUrls(): bool

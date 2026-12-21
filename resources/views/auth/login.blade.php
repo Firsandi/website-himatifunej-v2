@@ -34,23 +34,42 @@
                         TEKNOLOGI INFORMASI
                     </h1>
                     <p class="text-sm text-[#9CB0C1] mt-3 leading-relaxed">
-                        Portal internal manajemen organisasi, program kerja, publikasi, dan pemilu HIMATIF Universitas Jember.
+                        Portal manajemen organisasi, program kerja, panitia proker, publikasi, dan pemilu HIMATIF Universitas Jember.
                     </p>
                 </div>
             </div>
 
             <div class="rounded-2xl bg-white/[0.08] px-4 py-3 text-xs font-medium text-[#E6DEC8]">
-                Fakultas Ilmu Komputer &middot; Universitas Jember
+                Fakultas Ilmu Komputer — Universitas Jember
             </div>
         </div>
 
         <!-- Right Form Panel -->
         <div class="md:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
-            <div class="mb-7 space-y-1.5">
-                <div class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C2518]">Portal Internal</div>
+            <div class="mb-6 space-y-1.5">
+                <div class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8C2518]">Portal Pengurus &amp; Panitia</div>
                 <h2 class="font-display text-2xl sm:text-3xl font-bold text-[#102332] tracking-tight">Masuk ke Dashboard</h2>
-                <p class="text-sm text-[#5F6368]">Gunakan akun pengurus atau administrator terdaftar.</p>
+                <p class="text-sm text-[#5F6368]">Gunakan Email Kampus UNEJ (@mail.unej.ac.id) atau akun terdaftar.</p>
             </div>
+
+            @if (config('services.google.client_id') && config('services.google.client_secret'))
+                <a href="{{ route('auth.google.redirect') }}"
+                    class="w-full inline-flex items-center justify-center gap-2.5 rounded-full bg-[#0B2538] hover:bg-[#13344D] text-white font-semibold py-3.5 text-sm transition shadow-sm">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.44a5.51 5.51 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.86z" />
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3c-1.07.72-2.44 1.14-4.07 1.14-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z" />
+                        <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.1z" />
+                        <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1c.95-2.85 3.6-4.96 6.73-4.96z" />
+                    </svg>
+                    <span>Masuk dengan Google (Email Kampus UNEJ)</span>
+                </a>
+
+                <div class="my-5 flex items-center gap-3 text-xs text-[#5F6368]">
+                    <span class="h-px flex-1 bg-[#DDD4C0]"></span>
+                    <span>atau masuk dengan NIM / password</span>
+                    <span class="h-px flex-1 bg-[#DDD4C0]"></span>
+                </div>
+            @endif
 
             <form action="{{ route('login.attempt') }}" method="POST" class="space-y-5">
                 @csrf
@@ -111,25 +130,6 @@
                     Masuk ke Dashboard &rarr;
                 </button>
             </form>
-
-            @if (config('services.google.client_id') && config('services.google.client_secret'))
-                <div class="my-5 flex items-center gap-3 text-xs text-[#5F6368]">
-                    <span class="h-px flex-1 bg-[#DDD4C0]"></span>
-                    <span>atau</span>
-                    <span class="h-px flex-1 bg-[#DDD4C0]"></span>
-                </div>
-
-                <a href="{{ route('auth.google.redirect') }}"
-                    class="w-full inline-flex items-center justify-center gap-2.5 rounded-full border border-[#DDD4C0] bg-white hover:bg-[#F2ECE0]/70 text-[#102332] font-semibold py-3 text-sm transition shadow-2xs">
-                    <svg class="w-4 h-4" viewBox="0 0 24 24" aria-hidden="true">
-                        <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.44a5.51 5.51 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.86z" />
-                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3c-1.07.72-2.44 1.14-4.07 1.14-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z" />
-                        <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.1z" />
-                        <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1c.95-2.85 3.6-4.96 6.73-4.96z" />
-                    </svg>
-                    <span>Masuk dengan Google (Email Kampus)</span>
-                </a>
-            @endif
         </div>
     </div>
 

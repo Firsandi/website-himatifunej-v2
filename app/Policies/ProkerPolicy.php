@@ -17,6 +17,10 @@ class ProkerPolicy
             return true;
         }
 
+        if ($user->isExternal() && ! $proker->status) {
+            return false;
+        }
+
         if ($proker->prokerUsers()
             ->where('user_id', $user->id)
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
@@ -94,6 +98,10 @@ class ProkerPolicy
 
     public function submitJobdesk(User $user, Proker $proker, ?int $prokerDivisionId = null): bool
     {
+        if ($user->isExternal() && ! $proker->status) {
+            return false;
+        }
+
         if ($this->manageJobdesk($user, $proker, $prokerDivisionId)) {
             return true;
         }

@@ -130,6 +130,53 @@ class PlottingController extends Controller
             ];
         })->sortBy('total_count')->values();
 
+        // Keseimbangan Kuota (Supply vs Demand) sebelum plotting dibuka
+        $eligibleCount = $eligibleUsers->count();
+        $minCapacity = $eligibleCount * ($window?->min_prokers ?? 1);
+        $maxCapacity = $eligibleCount * ($window?->max_prokers ?? 3);
+
+        $divisionDemand = [];
+        $totalInternalSlots = 0;
+        $totalExternalSlots = 0;
+
+        foreach ($prokers as $p) {
+            foreach ($p->quotas as $q) {
+                if ($q->prokerDivision?->is_bph_proker) {
+                    continue;
+                }
+                $intSlot = (int) $q->quota;
+                $extSlot = $p->allows_external_committee ? (int) $q->external_quota : 0;
+                $totalInternalSlots += $intSlot;
+                $totalExternalSlots += $extSlot;
+
+                if ($intSlot > 0 || $extSlot > 0) {
+                    $divName = $q->prokerDivision?->name ?? 'SIE Lainnya';
+                    if (! isset($divisionDemand[$divName])) {
+                        $divisionDemand[$divName] = ['name' => $divName, 'internal' => 0, 'external' => 0];
+                    }
+                    $divisionDemand[$divName]['internal'] += $intSlot;
+                    $divisionDemand[$divName]['external'] += $extSlot;
+                }
+            }
+        }
+
+        $balanceStatus = 'balanced';
+        if ($totalInternalSlots > $maxCapacity) {
+            $balanceStatus = 'shortage';
+        } elseif ($totalInternalSlots < $minCapacity) {
+            $balanceStatus = 'surplus';
+        }
+
+        $quotaBalance = [
+            'eligible_count' => $eligibleCount,
+            'min_capacity' => $minCapacity,
+            'max_capacity' => $maxCapacity,
+            'total_internal_slots' => $totalInternalSlots,
+            'total_external_slots' => $totalExternalSlots,
+            'status' => $balanceStatus,
+            'by_division' => collect($divisionDemand)->sortByDesc('internal')->values(),
+        ];
+
         return view('dashboard.plotting.index', compact(
             'periods',
             'activePeriod',
@@ -147,6 +194,7 @@ class PlottingController extends Controller
             'pendingCount',
             'officialCount',
             'activityRecap',
+            'quotaBalance',
         ));
     }
 
@@ -207,7 +255,9 @@ class PlottingController extends Controller
                 ],
                 [
                     'quota' => (int) ($quota ?? 0),
-                    'external_quota' => (int) ($validated['external_quotas'][$divisionId] ?? 0),
+                    'external_quota' => $proker->allows_external_committee
+                        ? (int) ($validated['external_quotas'][$divisionId] ?? 0)
+                        : 0,
                     'custom_jobdesk' => trim((string) ($validated['custom_jobdesks'][$divisionId] ?? '')) ?: null,
                 ]
             );
@@ -230,10 +280,33 @@ class PlottingController extends Controller
         $period = $proker->period ?? Period::query()->where('is_active', true)->first();
         $secondYearCohort = $this->eligibilityService->secondYearCohort($period);
 
-        $proker->update([
+        $updates = [
             'is_self_plotting_open' => $request->boolean('is_self_plotting_open'),
             'allowed_year_entry' => $request->boolean('second_year_only') ? $secondYearCohort : null,
-        ]);
+        ];
+
+        if ($request->has('allows_external_committee')) {
+            $allowsExternal = $request->boolean('allows_external_committee');
+
+            if (! $allowsExternal) {
+                $hasExternalMembers = $proker->prokerUsers()
+                    ->where('assigned_by', 'external')
+                    ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                    ->exists();
+
+                if ($hasExternalMembers) {
+                    return redirect()->back()->withErrors([
+                        'plotting' => "Tidak dapat menonaktifkan panitia eksternal karena masih ada panitia eksternal terdaftar pada {$proker->name}.",
+                    ]);
+                }
+
+                $proker->quotas()->update(['external_quota' => 0]);
+            }
+
+            $updates['allows_external_committee'] = $allowsExternal;
+        }
+
+        $proker->update($updates);
 
         return redirect()->back()->with([
             'type' => 'success',

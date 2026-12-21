@@ -25,6 +25,8 @@ use App\Http\Controllers\Dashboard\Admin\SiteSettingController as AdminSiteSetti
 use App\Http\Controllers\Dashboard\Admin\TpsOperatorController as AdminTpsOperatorController;
 use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Dashboard\AdoptionMonitorController;
+use App\Http\Controllers\Dashboard\External\DashboardController as ExternalDashboardController;
+use App\Http\Controllers\Dashboard\External\ProkerController as ExternalProkerController;
 use App\Http\Controllers\Dashboard\MeetingController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\OnboardingController;
@@ -158,8 +160,13 @@ Route::middleware(['auth', 'can:manage-certificates'])
     ->prefix('dashboard/admin')
     ->name('dashboard.admin.')
     ->group(function (): void {
+        Route::post('certificates/templates', [AdminCertificateController::class, 'storeTemplate'])->name('certificates.templates.store');
+        Route::put('certificates/templates/{template}', [AdminCertificateController::class, 'updateTemplate'])->name('certificates.templates.update');
+        Route::delete('certificates/templates/{template}', [AdminCertificateController::class, 'destroyTemplate'])->name('certificates.templates.destroy');
+        Route::post('certificates/sync-proker', [AdminCertificateController::class, 'syncFromProker'])->name('certificates.sync-proker');
+        Route::post('certificates/bulk-import', [AdminCertificateController::class, 'bulkImport'])->name('certificates.bulk-import');
         Route::resource('certificates', AdminCertificateController::class)
-            ->only(['index', 'store', 'destroy']);
+            ->only(['index', 'store', 'update', 'destroy']);
     });
 
 // Pemilu Management Routes (Admin + BPH Umum + Official BPH Proker / CO Divisi of Pemilu)
@@ -249,7 +256,7 @@ Route::middleware(['auth', 'can:manage-plotting'])
     });
 
 // Tahap 3: Pipeline Approval Publikasi (Humas -> Medsos -> PDD -> Medfo -> Ketupel -> BPH Umum)
-Route::middleware(['auth'])
+Route::middleware(['auth', 'role:admin,pengurus'])
     ->prefix('dashboard/publikasi-tiket')
     ->name('dashboard.publications.')
     ->group(function (): void {
@@ -278,16 +285,16 @@ Route::middleware(['auth'])
         Route::post('onboarding', [OnboardingController::class, 'complete'])->name('onboarding.complete');
         Route::post('onboarding/tour-complete', [OnboardingController::class, 'completeTour'])->name('onboarding.tour-complete');
 
-        Route::get('panduan', [OnboardingController::class, 'guide'])->name('guide.index');
-        Route::get('adopsi', [AdoptionMonitorController::class, 'index'])->name('adoption.index');
+        Route::get('panduan', [OnboardingController::class, 'guide'])->middleware('role:admin,pengurus')->name('guide.index');
+        Route::get('adopsi', [AdoptionMonitorController::class, 'index'])->middleware('role:admin,pengurus')->name('adoption.index');
 
         Route::get('notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
         Route::get('notifikasi/{notification}/buka', [NotificationController::class, 'open'])->name('notifications.open');
         Route::post('notifikasi/baca-semua', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
         // Bank Referensi Proker Lintas Periode (Read-Only)
-        Route::get('arsip-proker', [ProkerArchiveController::class, 'bankIndex'])->name('archives.bank.index');
-        Route::get('arsip-proker/{proker}', [ProkerArchiveController::class, 'bankShow'])->name('archives.bank.show');
+        Route::get('arsip-proker', [ProkerArchiveController::class, 'bankIndex'])->middleware('role:admin,pengurus')->name('archives.bank.index');
+        Route::get('arsip-proker/{proker}', [ProkerArchiveController::class, 'bankShow'])->middleware('role:admin,pengurus')->name('archives.bank.show');
 
         // Jadwal Rapat & Notulensi
         Route::get('rapat', [MeetingController::class, 'index'])->name('meetings.index');
@@ -309,6 +316,7 @@ Route::middleware(['auth', 'role:pengurus'])
         Route::get('prokers/{proker}/edit', [PengurusProkerController::class, 'edit'])->name('prokers.edit');
         Route::put('prokers/{proker}', [PengurusProkerController::class, 'update'])->name('prokers.update');
         Route::post('prokers/{proker}/committee', [PengurusProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
+        Route::post('prokers/{proker}/committee/bulk-external', [PengurusProkerController::class, 'bulkStoreExternalCommittee'])->name('prokers.committee.bulk-external');
         Route::patch('prokers/{proker}/committee/{prokerUser}', [PengurusProkerController::class, 'updateCommittee'])->name('prokers.committee.update');
         Route::delete('prokers/{proker}/committee/{prokerUser}', [PengurusProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
         Route::post('prokers/{proker}/jobdesks', [PengurusJobdeskController::class, 'store'])->name('prokers.jobdesks.store');
@@ -321,7 +329,19 @@ Route::middleware(['auth', 'role:pengurus'])
         Route::delete('prokers/{proker}/archives/{archive}', [ProkerArchiveController::class, 'destroy'])->name('prokers.archives.destroy');
         Route::patch('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'update'])->name('prokers.jobdesks.update');
         Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [PengurusJobdeskController::class, 'submit'])->name('prokers.jobdesks.submit');
+        Route::post('prokers/{proker}/jobdesks/{jobdesk}/review', [PengurusJobdeskController::class, 'review'])->name('prokers.jobdesks.review');
         Route::delete('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'destroy'])->name('prokers.jobdesks.destroy');
+    });
+
+// Panitia Eksternal Portal Routes (Strictly Scoped per Assigned Active Proker)
+Route::middleware(['auth', 'role:external'])
+    ->prefix('dashboard/panitia')
+    ->name('dashboard.external.')
+    ->group(function (): void {
+        Route::get('/', [ExternalDashboardController::class, 'index'])->name('index');
+        Route::get('prokers', [ExternalProkerController::class, 'index'])->name('prokers.index');
+        Route::get('prokers/{proker}', [ExternalProkerController::class, 'show'])->name('prokers.show');
+        Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [ExternalProkerController::class, 'submitJobdesk'])->name('prokers.jobdesks.submit');
     });
 
 // Frontpage Routes
@@ -366,6 +386,7 @@ Route::name('frontpage.')->group(function (): void {
         ->name('forms.submit');
 
     Route::get('/sertifikat', [FrontpageCertificateController::class, 'index'])->name('certificates.index');
+    Route::get('/sertifikat/unduh/{token}', [FrontpageCertificateController::class, 'download'])->name('certificates.download');
     Route::post('/sertifikat/{certificate}/send-email', [FrontpageCertificateController::class, 'sendEmail'])
         ->middleware('throttle:5,1')
         ->name('certificates.send-email');
