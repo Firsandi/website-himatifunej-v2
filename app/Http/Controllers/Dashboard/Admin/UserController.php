@@ -11,6 +11,7 @@ use App\Models\PeriodUser;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -26,17 +27,58 @@ class UserController extends Controller
 
         $search = trim((string) $request->query('q', ''));
         $periodId = $request->query('period_id');
+        $divisionId = $request->filled('division_id') ? (int) $request->query('division_id') : null;
         $rawRole = (string) $request->query('role', 'pengurus');
         $roleFilter = in_array($rawRole, ['pengurus', 'external', 'all'], true) ? $rawRole : 'pengurus';
-        $periods = Period::query()->orderByDesc('slug')->get();
+        $rawStatus = (string) $request->query('status', 'all');
+        $statusFilter = in_array($rawStatus, ['all', 'active', 'inactive'], true) ? $rawStatus : 'all';
+        $rawView = (string) $request->query('view', 'table');
+        $viewMode = in_array($rawView, ['table', 'org'], true) ? $rawView : 'table';
 
-        $pengurusCount = User::query()->where('role', UserRole::Pengurus)->count();
-        $externalCount = User::query()->where('role', UserRole::External)->count();
+        $periods = Period::query()->orderByDesc('slug')->get();
+        $divisions = Division::query()
+            ->with(['children' => fn ($q) => $q->orderBy('sort_order')])
+            ->whereNull('parent_id')
+            ->orderBy('sort_order')
+            ->get();
+
+        $divisionFilterIds = $this->resolveDivisionFilterIds($divisionId, $divisions);
+
+        $pengurusBase = User::query()
+            ->where('role', UserRole::Pengurus)
+            ->when($periodId, fn ($q) => $q->whereHas('periodAssignments', fn ($p) => $p->where('period_id', (int) $periodId)));
+
+        $externalBase = User::query()->where('role', UserRole::External);
+
+        $stats = [
+            'pengurus_total' => (clone $pengurusBase)->count(),
+            'pengurus_active' => (clone $pengurusBase)->where('is_active', true)->count(),
+            'pengurus_inactive' => (clone $pengurusBase)->where('is_active', false)->count(),
+            'external_total' => (clone $externalBase)->count(),
+            'external_active' => (clone $externalBase)->where('is_active', true)->count(),
+            'external_inactive' => (clone $externalBase)->where('is_active', false)->count(),
+        ];
+        $stats['filtered_active'] = match ($roleFilter) {
+            'external' => $stats['external_active'],
+            'all' => $stats['pengurus_active'] + $stats['external_active'],
+            default => $stats['pengurus_active'],
+        };
+        $stats['filtered_inactive'] = match ($roleFilter) {
+            'external' => $stats['external_inactive'],
+            'all' => $stats['pengurus_inactive'] + $stats['external_inactive'],
+            default => $stats['pengurus_inactive'],
+        };
+        $stats['filtered_total'] = $stats['filtered_active'] + $stats['filtered_inactive'];
+
+        $pengurusCount = $stats['pengurus_total'];
+        $externalCount = $stats['external_total'];
 
         $users = User::query()
             ->where('role', '!=', UserRole::Admin)
             ->when($roleFilter === 'pengurus', fn ($q) => $q->where('role', UserRole::Pengurus))
             ->when($roleFilter === 'external', fn ($q) => $q->where('role', UserRole::External))
+            ->when($statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
             ->with(['periodAssignments.period', 'periodAssignments.division'])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
@@ -46,18 +88,39 @@ class UserController extends Controller
                 });
             })
             ->when($periodId, fn ($q) => $q->whereHas('periodAssignments', fn ($p) => $p->where('period_id', (int) $periodId)))
+            ->when($divisionFilterIds !== [], function ($q) use ($divisionFilterIds, $periodId): void {
+                $q->whereHas('periodAssignments', function ($p) use ($divisionFilterIds, $periodId): void {
+                    $p->whereIn('division_id', $divisionFilterIds)
+                        ->when($periodId, fn ($pq) => $pq->where('period_id', (int) $periodId));
+                });
+            })
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
 
+        $orgPeriod = $periodId
+            ? $periods->firstWhere('id', (int) $periodId)
+            : ($periods->firstWhere('is_active', true) ?? $periods->first());
+
+        $orgChart = $viewMode === 'org'
+            ? $this->buildOrgChart($orgPeriod, $divisions, $statusFilter)
+            : null;
+
         return view('dashboard.admin.users.index', compact(
             'users',
             'periods',
+            'divisions',
             'search',
             'periodId',
+            'divisionId',
             'roleFilter',
+            'statusFilter',
+            'viewMode',
+            'stats',
             'pengurusCount',
             'externalCount',
+            'orgPeriod',
+            'orgChart',
         ));
     }
 
@@ -588,11 +651,38 @@ class UserController extends Controller
     public function exportCsv(Request $request): StreamedResponse
     {
         $roleFilter = (string) $request->query('role', 'pengurus');
+        $statusFilter = (string) $request->query('status', 'all');
+        $search = trim((string) $request->query('q', ''));
+        $periodId = $request->query('period_id');
+        $divisionId = $request->filled('division_id') ? (int) $request->query('division_id') : null;
+
+        $divisionFilterIds = $divisionId
+            ? $this->resolveDivisionFilterIds(
+                $divisionId,
+                Division::query()->with('children:id,parent_id')->whereNull('parent_id')->get()
+            )
+            : [];
 
         $users = User::query()
             ->where('role', '!=', UserRole::Admin)
             ->when($roleFilter === 'pengurus', fn ($q) => $q->where('role', UserRole::Pengurus))
             ->when($roleFilter === 'external', fn ($q) => $q->where('role', UserRole::External))
+            ->when($statusFilter === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('nim', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%");
+                });
+            })
+            ->when($periodId, fn ($q) => $q->whereHas('periodAssignments', fn ($p) => $p->where('period_id', (int) $periodId)))
+            ->when($divisionFilterIds !== [], function ($q) use ($divisionFilterIds, $periodId): void {
+                $q->whereHas('periodAssignments', function ($p) use ($divisionFilterIds, $periodId): void {
+                    $p->whereIn('division_id', $divisionFilterIds)
+                        ->when($periodId, fn ($pq) => $pq->where('period_id', (int) $periodId));
+                });
+            })
             ->orderBy('name')
             ->get();
 
@@ -611,6 +701,170 @@ class UserController extends Controller
             }
             fclose($handle);
         }, 'keanggotaan-himatif.csv');
+    }
+
+    /**
+     * Resolve parent division filter into itself + all child subdivisions.
+     *
+     * @param  Collection<int, Division>  $parentDivisions
+     * @return array<int, int>
+     */
+    private function resolveDivisionFilterIds(?int $divisionId, $parentDivisions): array
+    {
+        if (! $divisionId) {
+            return [];
+        }
+
+        $parent = $parentDivisions->firstWhere('id', $divisionId);
+        if ($parent) {
+            return array_values(array_unique([
+                $parent->id,
+                ...$parent->children->pluck('id')->map(fn ($id): int => (int) $id)->all(),
+            ]));
+        }
+
+        return [$divisionId];
+    }
+
+    /**
+     * Build hierarchical top-down organizational structure chart data for a selected period.
+     *
+     * @param  Collection<int, Division>  $parentDivisions
+     * @return array<string, mixed>
+     */
+    private function buildOrgChart(?Period $orgPeriod, $parentDivisions, string $statusFilter): array
+    {
+        if (! $orgPeriod) {
+            return [
+                'ketuaUmum' => collect(),
+                'sekretarisBendahara' => collect(),
+                'divisions' => [],
+                'otherMembers' => collect(),
+                'summary' => ['total' => 0, 'active' => 0, 'inactive' => 0],
+            ];
+        }
+
+        $assignments = PeriodUser::query()
+            ->with(['user', 'division'])
+            ->where('period_id', $orgPeriod->id)
+            ->whereHas('user', function ($q) use ($statusFilter): void {
+                $q->where('role', UserRole::Pengurus)
+                    ->when($statusFilter === 'active', fn ($uq) => $uq->where('is_active', true))
+                    ->when($statusFilter === 'inactive', fn ($uq) => $uq->where('is_active', false));
+            })
+            ->get()
+            ->sortBy(fn (PeriodUser $a): array => [
+                $a->position?->priority() ?? 99,
+                strtolower((string) $a->user?->name),
+            ])
+            ->values();
+
+        $placedIds = [];
+
+        $ketuaUmum = $assignments
+            ->filter(fn (PeriodUser $a): bool => $a->position === DivisionPosition::KetuaUmum)
+            ->values();
+        foreach ($ketuaUmum as $item) {
+            $placedIds[$item->id] = true;
+        }
+
+        $sekretarisBendahara = $assignments
+            ->filter(fn (PeriodUser $a): bool => in_array($a->position, [
+                DivisionPosition::Sekretaris,
+                DivisionPosition::Bendahara,
+            ], true))
+            ->values();
+        foreach ($sekretarisBendahara as $item) {
+            $placedIds[$item->id] = true;
+        }
+
+        $divisionNodes = [];
+        foreach ($parentDivisions as $parentDivision) {
+            if ($parentDivision->isBphDivision()) {
+                continue;
+            }
+
+            $parentAssignments = $assignments
+                ->filter(fn (PeriodUser $a): bool => (int) $a->division_id === (int) $parentDivision->id && ! isset($placedIds[$a->id]))
+                ->values();
+
+            $kadiv = $parentAssignments
+                ->filter(fn (PeriodUser $a): bool => $a->position === DivisionPosition::KepalaDivisi)
+                ->values();
+            $directMembers = $parentAssignments
+                ->filter(fn (PeriodUser $a): bool => $a->position !== DivisionPosition::KepalaDivisi && $a->position !== DivisionPosition::Demisioner)
+                ->values();
+
+            foreach ($kadiv->merge($directMembers) as $item) {
+                $placedIds[$item->id] = true;
+            }
+
+            $subNodes = [];
+            $totalCount = $kadiv->count() + $directMembers->count();
+            $activeCount = $kadiv->merge($directMembers)->filter(fn (PeriodUser $a): bool => (bool) $a->user?->is_active)->count();
+
+            foreach ($parentDivision->children as $childDivision) {
+                $childAssignments = $assignments
+                    ->filter(fn (PeriodUser $a): bool => (int) $a->division_id === (int) $childDivision->id && ! isset($placedIds[$a->id]))
+                    ->values();
+
+                $kasubdiv = $childAssignments
+                    ->filter(fn (PeriodUser $a): bool => $a->position === DivisionPosition::KepalaSubdivisi)
+                    ->values();
+                $members = $childAssignments
+                    ->filter(fn (PeriodUser $a): bool => $a->position !== DivisionPosition::KepalaSubdivisi && $a->position !== DivisionPosition::Demisioner)
+                    ->values();
+
+                foreach ($kasubdiv->merge($members) as $item) {
+                    $placedIds[$item->id] = true;
+                }
+
+                $subAll = $kasubdiv->merge($members);
+                $subTotal = $subAll->count();
+                $subActive = $subAll->filter(fn (PeriodUser $a): bool => (bool) $a->user?->is_active)->count();
+
+                $totalCount += $subTotal;
+                $activeCount += $subActive;
+
+                $subNodes[] = [
+                    'division' => $childDivision,
+                    'kasubdiv' => $kasubdiv,
+                    'members' => $members,
+                    'total_count' => $subTotal,
+                    'active_count' => $subActive,
+                    'inactive_count' => $subTotal - $subActive,
+                ];
+            }
+
+            $divisionNodes[] = [
+                'division' => $parentDivision,
+                'kadiv' => $kadiv,
+                'directMembers' => $directMembers,
+                'subdivisions' => $subNodes,
+                'total_count' => $totalCount,
+                'active_count' => $activeCount,
+                'inactive_count' => $totalCount - $activeCount,
+            ];
+        }
+
+        $otherMembers = $assignments
+            ->filter(fn (PeriodUser $a): bool => ! isset($placedIds[$a->id]))
+            ->values();
+
+        $totalSummary = $assignments->count();
+        $activeSummary = $assignments->filter(fn (PeriodUser $a): bool => (bool) $a->user?->is_active)->count();
+
+        return [
+            'ketuaUmum' => $ketuaUmum,
+            'sekretarisBendahara' => $sekretarisBendahara,
+            'divisions' => $divisionNodes,
+            'otherMembers' => $otherMembers,
+            'summary' => [
+                'total' => $totalSummary,
+                'active' => $activeSummary,
+                'inactive' => $totalSummary - $activeSummary,
+            ],
+        ];
     }
 
     private function sanitizeSpreadsheetCell(string $value): string

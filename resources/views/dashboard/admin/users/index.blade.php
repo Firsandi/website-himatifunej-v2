@@ -23,26 +23,99 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8] mb-4">
-        <a href="{{ route('dashboard.admin.users.index', ['role' => 'pengurus']) }}"
-            class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'pengurus' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
-            Pengurus ({{ $pengurusCount }})
+    <!-- Ringkasan Statistik Aktif / Nonaktif (Klik untuk Filter Cepat) -->
+    @php
+        $activePct = $stats['filtered_total'] > 0 ? (int) round(($stats['filtered_active'] / $stats['filtered_total']) * 100) : 0;
+        $baseQuery = array_filter([
+            'period_id' => $periodId,
+            'division_id' => $divisionId,
+            'q' => $search !== '' ? $search : null,
+            'view' => $viewMode,
+        ]);
+    @endphp
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-5">
+        <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => 'pengurus', 'status' => 'all'])) }}"
+            class="rounded-2xl sm:rounded-3xl bg-[#0B2538] text-white p-4 sm:p-5 transition hover:opacity-95 {{ $roleFilter === 'pengurus' && $statusFilter === 'all' ? 'ring-2 ring-[#8C2518] ring-offset-2 ring-offset-[#FAF5EB]' : '' }}">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#AEBBCB]">Total Pengurus</div>
+            <div class="font-display text-3xl font-extrabold mt-1">{{ $stats['pengurus_total'] }}</div>
+            <div class="text-[11.5px] text-[#C9D6E2] mt-1">
+                {{ $stats['pengurus_active'] }} aktif | {{ $stats['pengurus_inactive'] }} nonaktif
+            </div>
         </a>
-        <a href="{{ route('dashboard.admin.users.index', ['role' => 'external']) }}"
-            class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'external' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
-            Panitia Eksternal ({{ $externalCount }})
+
+        <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => $roleFilter, 'status' => 'active'])) }}"
+            class="rounded-2xl sm:rounded-3xl bg-white border border-[#DDD4C0] p-4 sm:p-5 transition hover:border-emerald-400 {{ $statusFilter === 'active' ? 'ring-2 ring-emerald-500 border-emerald-400' : '' }}">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Status Aktif</div>
+            <div class="font-display text-3xl font-extrabold text-emerald-700 mt-1">{{ $stats['filtered_active'] }}</div>
+            <div class="text-[11.5px] text-[#5F6368] mt-1">{{ $activePct }}% dari tab saat ini</div>
         </a>
-        <a href="{{ route('dashboard.admin.users.index', ['role' => 'all']) }}"
-            class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'all' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
-            Semua ({{ $pengurusCount + $externalCount }})
+
+        <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => $roleFilter, 'status' => 'inactive'])) }}"
+            class="rounded-2xl sm:rounded-3xl bg-white border border-[#DDD4C0] p-4 sm:p-5 transition hover:border-[#8C2518]/50 {{ $statusFilter === 'inactive' ? 'ring-2 ring-[#8C2518] border-[#8C2518]/50' : '' }}">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Status Nonaktif</div>
+            <div class="font-display text-3xl font-extrabold text-[#8C2518] mt-1">{{ $stats['filtered_inactive'] }}</div>
+            <div class="text-[11.5px] text-[#5F6368] mt-1">Klik untuk lihat akun nonaktif</div>
+        </a>
+
+        <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => 'external', 'status' => 'all', 'view' => 'table'])) }}"
+            class="rounded-2xl sm:rounded-3xl bg-white border border-[#DDD4C0] p-4 sm:p-5 transition hover:border-amber-400 {{ $roleFilter === 'external' ? 'ring-2 ring-amber-500 border-amber-400' : '' }}">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Panitia Eksternal</div>
+            <div class="font-display text-3xl font-extrabold text-[#0B2538] mt-1">{{ $stats['external_total'] }}</div>
+            <div class="text-[11.5px] text-[#5F6368] mt-1">
+                {{ $stats['external_active'] }} aktif | {{ $stats['external_inactive'] }} nonaktif
+            </div>
         </a>
     </div>
 
+    <!-- Navigasi Tab Role + View Switcher -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+            <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => 'pengurus', 'status' => $statusFilter])) }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'pengurus' && $viewMode === 'table' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+                Pengurus ({{ $pengurusCount }})
+            </a>
+            <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => 'external', 'status' => $statusFilter, 'view' => 'table'])) }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'external' && $viewMode === 'table' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+                Panitia Eksternal ({{ $externalCount }})
+            </a>
+            <a href="{{ route('dashboard.admin.users.index', array_merge($baseQuery, ['role' => 'all', 'status' => $statusFilter, 'view' => 'table'])) }}"
+                class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $roleFilter === 'all' && $viewMode === 'table' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+                Semua ({{ $pengurusCount + $externalCount }})
+            </a>
+        </div>
+
+        <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8] self-start sm:self-auto">
+            <a href="{{ route('dashboard.admin.users.index', array_filter(['role' => $roleFilter, 'period_id' => $periodId, 'division_id' => $divisionId, 'status' => $statusFilter, 'q' => $search !== '' ? $search : null, 'view' => 'table'])) }}"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition {{ $viewMode === 'table' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+                <span>Daftar Tabel</span>
+            </a>
+            <a href="{{ route('dashboard.admin.users.index', array_filter(['role' => 'pengurus', 'period_id' => $periodId, 'status' => $statusFilter, 'view' => 'org'])) }}"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-bold transition {{ $viewMode === 'org' ? 'bg-[#0B2538] text-white shadow-xs' : 'text-[#5F6368] hover:text-[#102332]' }}">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v4m0 0H7a2 2 0 00-2 2v2m7-4h5a2 2 0 012 2v2M5 17a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4zm7 0a2 2 0 100 4 2 2 0 000-4zM5 11v6m7-6v6m7-6v6" />
+                </svg>
+                <span>Bagan Struktur</span>
+            </a>
+        </div>
+    </div>
+
+    @if ($viewMode === 'org')
+        @include('dashboard.admin.users._org-chart')
+    @else
     <div class="dash-card p-4 mb-5">
         <form action="{{ route('dashboard.admin.users.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5">
             <input type="hidden" name="role" value="{{ $roleFilter }}">
+            <input type="hidden" name="view" value="table">
             <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIM, atau email..."
-                class="flex-1 min-w-[220px] dash-input py-2">
+                class="flex-1 min-w-[200px] dash-input py-2">
+            <select name="status" class="dash-select py-2">
+                <option value="all" @selected($statusFilter === 'all')>Semua Status</option>
+                <option value="active" @selected($statusFilter === 'active')>Aktif</option>
+                <option value="inactive" @selected($statusFilter === 'inactive')>Nonaktif</option>
+            </select>
             <select name="period_id" class="dash-select py-2">
                 <option value="">Semua Periode</option>
                 @foreach ($periods as $period)
@@ -51,9 +124,22 @@
                     </option>
                 @endforeach
             </select>
+            <select name="division_id" class="dash-select py-2">
+                <option value="">Semua Divisi</option>
+                @foreach ($divisions as $parentDiv)
+                    <option value="{{ $parentDiv->id }}" @selected((int) $divisionId === (int) $parentDiv->id)>
+                        {{ $parentDiv->name }}
+                    </option>
+                    @foreach ($parentDiv->children as $childDiv)
+                        <option value="{{ $childDiv->id }}" @selected((int) $divisionId === (int) $childDiv->id)>
+                            -- {{ $childDiv->name }}
+                        </option>
+                    @endforeach
+                @endforeach
+            </select>
             <button type="submit" class="dash-btn dash-btn-secondary py-2">Filter</button>
-            @if ($search !== '' || $periodId)
-                <a href="{{ route('dashboard.admin.users.index', ['role' => $roleFilter]) }}" class="dash-btn dash-btn-soft py-2">Reset</a>
+            @if ($search !== '' || $periodId || $divisionId || $statusFilter !== 'all')
+                <a href="{{ route('dashboard.admin.users.index', ['role' => $roleFilter, 'view' => 'table']) }}" class="dash-btn dash-btn-soft py-2">Reset</a>
             @endif
         </form>
     </div>
@@ -72,7 +158,9 @@
                 <tbody class="divide-y divide-[#F2ECE0]">
                     @forelse ($users as $user)
                         @php
-                            $latestAssignment = $user->periodAssignments->sortByDesc('id')->first();
+                            $latestAssignment = $periodId
+                                ? $user->periodAssignments->firstWhere('period_id', (int) $periodId)
+                                : $user->periodAssignments->sortByDesc('id')->first();
                         @endphp
                         <tr class="dash-tr">
                             <td class="dash-td !px-3">
@@ -96,7 +184,7 @@
                                     <span class="dash-badge {{ $user->isExternal() ? 'dash-badge-warning' : 'dash-badge-info' }}">
                                         {{ $user->isExternal() ? 'Panitia Eksternal' : 'Pengurus' }}
                                     </span>
-                                    <span class="dash-badge {{ $user->is_active ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                                    <span class="dash-badge {{ $user->is_active ? 'dash-badge-success' : 'dash-badge-danger' }}">
                                         {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
                                     </span>
                                 </div>
@@ -104,7 +192,9 @@
                             <td class="dash-td !px-3 text-[#5F6368] text-xs">
                                 @if ($latestAssignment)
                                     <div class="font-semibold text-[#102332]">{{ $latestAssignment->division?->name ?? '-' }}</div>
-                                    <div class="text-[#5F6368]">{{ $latestAssignment->period?->name ?? '-' }}</div>
+                                    <div class="text-[#5F6368]">
+                                        {{ $latestAssignment->position?->label() ?? 'Pengurus' }} | {{ $latestAssignment->period?->name ?? '-' }}
+                                    </div>
                                 @else
                                     <span class="text-slate-400">Belum ditetapkan</span>
                                 @endif
@@ -128,7 +218,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-10 text-center text-[#5F6368]">Belum ada data anggota.</td>
+                            <td colspan="4" class="px-5 py-10 text-center text-[#5F6368]">Belum ada data anggota yang cocok dengan filter ini.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -137,6 +227,7 @@
     </div>
 
     <x-dashboard.pagination :paginator="$users" />
+    @endif
 
     <!-- Modal Import Pengurus Massal -->
     <div x-show="importOpen" x-cloak x-transition.opacity

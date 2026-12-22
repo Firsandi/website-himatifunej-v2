@@ -188,9 +188,9 @@
 
         <!-- Sidebar -->
         <aside
-            class="fixed inset-y-0 left-0 z-50 w-[260px] bg-[#0B2538] text-[#D4DFE8] flex flex-col -translate-x-full transition-transform duration-200 lg:static lg:translate-x-0 shrink-0 shadow-2xl lg:shadow-none"
+            class="fixed inset-y-0 left-0 z-50 w-[260px] bg-[#0B2538] text-[#D4DFE8] flex flex-col -translate-x-full transition-transform duration-200 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 shrink-0 shadow-2xl lg:shadow-none"
             :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'">
-            <div class="px-5 pt-6 pb-6 flex items-center justify-between">
+            <div class="px-5 pt-6 pb-5 flex items-center justify-between shrink-0">
                 <a href="{{ route('frontpage.homepage') }}" class="flex items-center gap-3 group">
                     <span class="w-11 h-11 rounded-full bg-[#FAF5EB] flex items-center justify-center shrink-0 p-1.5 shadow-xs">
                         <img src="{{ asset('img/logo.png') }}" alt="Logo HIMATIF" class="w-full h-full object-contain">
@@ -206,7 +206,7 @@
                 </button>
             </div>
 
-            <nav class="flex-1 overflow-y-auto px-3.5 py-1 space-y-1.5 text-[13.5px]">
+            <nav class="dash-sidebar-scroll flex-1 overflow-y-auto px-3.5 py-1 pb-4 space-y-1.5 text-[13.5px]">
                 <p class="px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-[#9CB0C1] mb-2.5">Navigasi</p>
 
                 @if ($user?->isAdmin())
@@ -364,9 +364,12 @@
                     @endif
 
                     @if ($user?->isPemtek())
+                        @php
+                            $isOrgMenuActive = $isOrg && ! ($user?->isBphUmum() && request()->routeIs('dashboard.plotting.*'));
+                        @endphp
                         <a href="{{ route('dashboard.admin.users.index') }}"
-                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isOrg) }}">
-                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isOrg) }}">
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isOrgMenuActive) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isOrgMenuActive) }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                                 </svg>
@@ -422,9 +425,12 @@
                     @endif
 
                     @if ($user?->canManagePublication() && Route::has('dashboard.admin.posts.index'))
+                        @php
+                            $isPubMenuActive = $isPub && ! request()->routeIs('dashboard.publications.*');
+                        @endphp
                         <a href="{{ route('dashboard.admin.posts.index') }}"
-                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isPub) }}">
-                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isPub) }}">
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isPubMenuActive) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isPubMenuActive) }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2" />
                                 </svg>
@@ -434,9 +440,12 @@
                     @endif
 
                     @if (($user?->canManageFormsAndCertificates() || $user?->canManageShortUrls()) && Route::has('dashboard.admin.forms.index'))
+                        @php
+                            $isLayananMenuActive = $isLayanan && ! ($user?->isPemtek() && request()->routeIs('dashboard.admin.nim-records.*'));
+                        @endphp
                         <a href="{{ $user?->canManageFormsAndCertificates() ? route('dashboard.admin.forms.index') : route('dashboard.admin.short-urls.index') }}"
-                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isLayanan) }}">
-                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isLayanan) }}">
+                            class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isLayananMenuActive) }}">
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isLayananMenuActive) }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
@@ -515,7 +524,7 @@
                 @endif
             </nav>
 
-            <div class="p-4 mx-2 border-t border-white/10 text-xs text-[#D4DFE8] space-y-1.5">
+            <div class="p-4 mx-2 border-t border-white/10 text-xs text-[#D4DFE8] space-y-1.5 shrink-0 bg-[#0B2538]">
                 <a href="{{ route('frontpage.homepage') }}" class="flex items-center gap-2 hover:text-white font-medium transition py-1">
                     <span>&larr; Lihat Website Publik</span>
                 </a>

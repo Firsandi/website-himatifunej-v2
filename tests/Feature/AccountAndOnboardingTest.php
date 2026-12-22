@@ -542,4 +542,86 @@ class AccountAndOnboardingTest extends TestCase
             ->assertOk()
             ->assertSee('Cara Pakai Portal');
     }
+
+    public function test_keanggotaan_shows_active_inactive_stats_filters_and_excludes_admin(): void
+    {
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'name' => 'BreakGlass Admin', 'is_active' => true]);
+        $pemtek = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Operator PEMTEK', 'nim' => '242410102030', 'email' => '242410102030@mail.unej.ac.id', 'is_active' => true]);
+        $inactive = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Pengurus Nonaktif Test', 'nim' => '242410102031', 'email' => '242410102031@mail.unej.ac.id', 'is_active' => false]);
+
+        $divMediatek = Division::query()->create(['name' => 'Media dan Teknologi', 'slug' => 'media-teknologi', 'short_name' => 'MEDIATEK', 'sort_order' => 3]);
+        $subMedfo = Division::query()->create(['name' => 'Media Informasi', 'slug' => 'media-informasi', 'short_name' => 'Medfo', 'parent_id' => $divMediatek->id, 'sort_order' => 1]);
+        $medfoMember = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Anggota Subdiv Medfo', 'nim' => '252410102032', 'email' => '252410102032@mail.unej.ac.id', 'is_active' => true]);
+
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pemtek->id, 'division_id' => $this->divPemtek->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $inactive->id, 'division_id' => $this->divPsdm->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $medfoMember->id, 'division_id' => $subMedfo->id, 'position' => DivisionPosition::Anggota]);
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index'))
+            ->assertOk()
+            ->assertSee('Total Pengurus')
+            ->assertSee('2 aktif | 1 nonaktif')
+            ->assertSee('Status Aktif')
+            ->assertSee('Status Nonaktif')
+            ->assertDontSee($admin->name);
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index', ['status' => 'active']))
+            ->assertOk()
+            ->assertSee('Anggota Subdiv Medfo')
+            ->assertDontSee('Pengurus Nonaktif Test');
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index', ['status' => 'inactive']))
+            ->assertOk()
+            ->assertSee('Pengurus Nonaktif Test')
+            ->assertDontSee('Anggota Subdiv Medfo');
+
+        // Filtering by parent division includes child subdivision members
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index', ['division_id' => $divMediatek->id]))
+            ->assertOk()
+            ->assertSee('Anggota Subdiv Medfo')
+            ->assertDontSee('Pengurus Nonaktif Test');
+    }
+
+    public function test_keanggotaan_org_chart_renders_hierarchy_and_respects_status_filter(): void
+    {
+        $pemtek = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Viewer Org Chart', 'nim' => '242410102040', 'email' => '242410102040@mail.unej.ac.id', 'is_active' => true]);
+        $ketum = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Budi Ketum', 'nim' => '242410102041', 'email' => '242410102041@mail.unej.ac.id', 'is_active' => true]);
+        $sekre = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Siti Sekre', 'nim' => '242410102042', 'email' => '242410102042@mail.unej.ac.id', 'is_active' => true]);
+        $bendahara = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Dewi Bendahara', 'nim' => '242410102043', 'email' => '242410102043@mail.unej.ac.id', 'is_active' => true]);
+        $divMediatek = Division::query()->create(['name' => 'Media dan Teknologi', 'slug' => 'media-teknologi', 'short_name' => 'MEDIATEK', 'sort_order' => 3]);
+        $subMedfo = Division::query()->create(['name' => 'Media Informasi', 'slug' => 'media-informasi', 'short_name' => 'Medfo', 'parent_id' => $divMediatek->id, 'sort_order' => 1]);
+        $kadiv = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Andi Kadiv Mediatek', 'nim' => '242410102044', 'email' => '242410102044@mail.unej.ac.id', 'is_active' => true]);
+        $kasubdiv = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Rina Kasubdiv Medfo', 'nim' => '252410102045', 'email' => '252410102045@mail.unej.ac.id', 'is_active' => true]);
+        $anggotaNonaktif = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Fajar Nonaktif Medfo', 'nim' => '242410102046', 'email' => '242410102046@mail.unej.ac.id', 'is_active' => false]);
+
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pemtek->id, 'division_id' => $this->divPemtek->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $ketum->id, 'division_id' => $this->divBph->id, 'position' => DivisionPosition::KetuaUmum]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $sekre->id, 'division_id' => $this->divBph->id, 'position' => DivisionPosition::Sekretaris]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $bendahara->id, 'division_id' => $this->divBph->id, 'position' => DivisionPosition::Bendahara]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $kadiv->id, 'division_id' => $divMediatek->id, 'position' => DivisionPosition::KepalaDivisi]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $kasubdiv->id, 'division_id' => $subMedfo->id, 'position' => DivisionPosition::KepalaSubdivisi]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $anggotaNonaktif->id, 'division_id' => $subMedfo->id, 'position' => DivisionPosition::Anggota]);
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index', ['view' => 'org']))
+            ->assertOk()
+            ->assertSee('Ketua Umum')
+            ->assertSee('Budi Ketum')
+            ->assertSee('Siti Sekre')
+            ->assertSee('Dewi Bendahara')
+            ->assertSee('Andi Kadiv Mediatek')
+            ->assertSee('Rina Kasubdiv Medfo')
+            ->assertSee('Fajar Nonaktif Medfo');
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.index', ['view' => 'org', 'status' => 'active']))
+            ->assertOk()
+            ->assertSee('Andi Kadiv Mediatek')
+            ->assertSee('Rina Kasubdiv Medfo')
+            ->assertDontSee('Fajar Nonaktif Medfo');
+    }
 }

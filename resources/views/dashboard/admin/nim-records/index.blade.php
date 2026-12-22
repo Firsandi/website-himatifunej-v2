@@ -136,7 +136,7 @@
                     <template x-for="id in selected" :key="'status-' + id">
                         <input type="hidden" name="ids[]" :value="id">
                     </template>
-                    <select name="status" aria-label="Pilih status massal"
+                    <select name="status" aria-label="Pilih status massal" data-preserve-bg
                         class="rounded-xl border border-white/20 bg-white text-[#102332] px-3 py-1.5 text-xs font-bold cursor-pointer">
                         @foreach ($statuses as $st)
                             <option value="{{ $st->value }}">{{ $st->value }}</option>
@@ -206,7 +206,7 @@
                                 <td class="dash-td text-[#5F6368]">{{ $record->angkatan }}</td>
                                 <td class="dash-td">
                                     <div class="inline-flex items-center gap-2">
-                                        <select name="status"
+                                        <select name="status" data-preserve-bg
                                             @change="updateRowStatus({{ $record->id }}, '{{ route('dashboard.admin.nim-records.update-status', $record) }}', $event.target.value, $event.target)"
                                             aria-label="Ubah status {{ $record->name }}"
                                             class="rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition {{ $statusSelectClass }}">
