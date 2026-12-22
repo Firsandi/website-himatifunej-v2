@@ -289,4 +289,43 @@ class PublicationTimelineTest extends TestCase
 
         $this->assertSame(PublicationTicketStatus::Published, $ticket->fresh()->status);
     }
+
+    public function test_co_humas_can_submit_multiple_non_consecutive_dates_in_one_request(): void
+    {
+        $period = Period::query()->create(['name' => 'Periode 2026/2027', 'slug' => '2026', 'is_active' => true]);
+        $humasDiv = Division::query()->create(['name' => 'Hubungan Mahasiswa', 'short_name' => 'HUMAS', 'slug' => 'humas']);
+        $coHumas = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'must_change_password' => false]);
+        $coHumas->periods()->attach($period->id, ['division_id' => $humasDiv->id, 'position' => DivisionPosition::Anggota->value]);
+
+        $proker = Proker::query()->create(['period_id' => $period->id, 'name' => 'IT Dev', 'slug' => 'it-dev', 'status' => true]);
+        $pDiv = ProkerDivision::query()->create(['proker_id' => $proker->id, 'name' => 'Humas', 'slug' => 'humas']);
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $coHumas->id,
+            'name' => $coHumas->name,
+            'nim' => '242410102099',
+            'proker_division_id' => $pDiv->id,
+            'level' => ProkerMemberLevel::Co,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        $this->actingAs($coHumas)->post(route('dashboard.publications.timeline.store'), [
+            'proker_id' => $proker->id,
+            'channel' => 'instagram',
+            'publish_dates' => ['2026-05-12', '2026-05-15', '2026-05-17', '2026-05-15'],
+            'publish_date' => '2026-05-18',
+            'publish_time' => '09.00',
+            'content_type' => 'STORY',
+            'notes' => 'Poster Oprec IT Dev',
+        ])->assertRedirect()->assertSessionHas('type', 'success');
+
+        $dates = PublicationSchedule::query()
+            ->where('proker_id', $proker->id)
+            ->orderBy('publish_date')
+            ->get()
+            ->map(fn (PublicationSchedule $s): string => $s->publish_date->format('Y-m-d'))
+            ->all();
+
+        $this->assertSame(['2026-05-12', '2026-05-15', '2026-05-17', '2026-05-18'], $dates);
+    }
 }

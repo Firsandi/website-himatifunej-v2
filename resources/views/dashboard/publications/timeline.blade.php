@@ -6,11 +6,38 @@
         createOpen: {{ $errors->any() && old('notes') && ! old('_method') ? 'true' : 'false' }},
         channelInput: '{{ old('channel', 'instagram') }}',
         createProkerId: '{{ old('proker_id', $creatableProkers->first()?->id ?? '') }}',
+        dateDraft: '{{ old('publish_date', '') }}',
+        selectedDates: @js(array_values(array_filter((array) old('publish_dates', [])))),
         editModal: null,
         editChannel: 'instagram',
         revisionModal: null,
         contentModal: null,
         copiedId: null,
+        addScheduleDate() {
+            const val = (this.dateDraft || '').trim();
+            if (!val) return;
+            if (!this.selectedDates.includes(val) && this.selectedDates.length < 31) {
+                this.selectedDates.push(val);
+                this.selectedDates.sort();
+            }
+            this.dateDraft = '';
+        },
+        removeScheduleDate(idx) {
+            this.selectedDates.splice(idx, 1);
+        },
+        formatDateChip(iso) {
+            if (!iso) return '';
+            const parts = iso.split('-');
+            if (parts.length !== 3) return iso;
+            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            const m = parseInt(parts[1], 10) - 1;
+            return parseInt(parts[2], 10) + ' ' + (months[m] || parts[1]) + ' ' + parts[0];
+        },
+        effectiveDateCount() {
+            const set = new Set(this.selectedDates);
+            if ((this.dateDraft || '').trim()) set.add(this.dateDraft.trim());
+            return set.size;
+        },
         copyText(id, text) {
             navigator.clipboard?.writeText(text);
             this.copiedId = id;
@@ -339,15 +366,48 @@
                             </label>
                         </div>
                     </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div>
-                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Tanggal Upload *</label>
-                            <input type="date" name="publish_date" value="{{ old('publish_date') }}" required class="dash-input w-full">
+                    <div class="space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Tanggal Upload * <span class="font-normal text-[#5F6368]">(bisa banyak tanggal)</span></label>
+                                <div class="flex items-center gap-2">
+                                    <input type="date" name="publish_date" x-model="dateDraft"
+                                        :required="selectedDates.length === 0"
+                                        @keydown.enter.prevent="addScheduleDate()"
+                                        class="dash-input w-full">
+                                    <button type="button" @click="addScheduleDate()"
+                                        class="px-3.5 py-2.5 rounded-2xl bg-[#0B2538] hover:bg-[#13344D] text-white text-xs font-bold shrink-0 cursor-pointer transition">
+                                        + Tambah
+                                    </button>
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Jam Upload</label>
+                                <input type="text" name="publish_time" value="{{ old('publish_time', '09.00') }}" placeholder="09.00" class="dash-input w-full">
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-xs font-bold text-[#0B2538] mb-1">Jam Upload</label>
-                            <input type="text" name="publish_time" value="{{ old('publish_time', '09.00') }}" placeholder="09.00" class="dash-input w-full">
+
+                        <template x-for="d in selectedDates" :key="'hidden-' + d">
+                            <input type="hidden" name="publish_dates[]" :value="d">
+                        </template>
+
+                        <div x-show="selectedDates.length > 0" x-cloak class="flex flex-wrap items-center gap-1.5 pt-1">
+                            <template x-for="(d, idx) in selectedDates" :key="'chip-' + d">
+                                <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F2ECE0] border border-[#DDD4C0] px-3 py-1 text-xs font-bold text-[#0B2538]">
+                                    <span x-text="formatDateChip(d)"></span>
+                                    <button type="button" @click="removeScheduleDate(idx)" title="Hapus tanggal"
+                                        class="text-[#8C2518] hover:text-red-700 font-extrabold leading-none cursor-pointer">✕</button>
+                                </span>
+                            </template>
+                            <button type="button" @click="selectedDates = []"
+                                class="text-[11px] font-semibold text-[#5F6368] hover:text-[#8C2518] underline ml-1 cursor-pointer">
+                                Bersihkan
+                            </button>
                         </div>
+
+                        <p class="text-[11px] text-[#5F6368]">
+                            Pilih 1 tanggal lalu langsung simpan, atau klik <strong>+ Tambah</strong> beberapa kali untuk menjadwalkan konten yang sama di tanggal bebas (mis. tgl 12, 15, 17, 18).
+                        </p>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-[#0B2538] mb-1">Jenis Konten *</label>
@@ -390,7 +450,10 @@
                     </div>
                     <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
                         <button type="button" @click="createOpen = false" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
-                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Simpan Jadwal</button>
+                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer"
+                            x-text="effectiveDateCount() > 1 ? ('Simpan ' + effectiveDateCount() + ' Jadwal Sekaligus') : 'Simpan Jadwal'">
+                            Simpan Jadwal
+                        </button>
                     </div>
                 </form>
             </div>

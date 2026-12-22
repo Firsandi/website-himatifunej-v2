@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -120,32 +121,46 @@ class PublicationScheduleController extends Controller
             'Hanya CO Humas Proker, BPH Proker (cadangan), atau Tim Medsos yang dapat mengajukan jadwal upload.'
         );
 
-        $validated = $this->validateSchedule($request, $proker->id);
+        $validated = $this->validateSchedule($request, $proker->id, allowMultipleDates: true);
+        $dates = $validated['dates'];
 
-        $schedule = PublicationSchedule::query()->create([
-            'proker_id' => $proker->id,
-            'ticket_id' => $validated['ticket_id'] ?? null,
-            'created_by' => $user->id,
-            'approved_by' => $canDirectApprove ? $user->id : null,
-            'approved_at' => $canDirectApprove ? now() : null,
-            'channel' => $validated['channel'],
-            'publish_date' => $validated['publish_date'],
-            'publish_time' => filled($validated['publish_time'] ?? null) ? trim((string) $validated['publish_time']) : null,
-            'content_type' => $validated['content_type'],
-            'target_divisions' => $validated['channel'] === 'whatsapp' ? array_values($validated['target_divisions'] ?? []) : null,
-            'notes' => trim($validated['notes']),
-            'status' => $canDirectApprove ? 'approved' : 'pending',
-        ]);
+        $createdSchedules = DB::transaction(function () use ($dates, $proker, $validated, $user, $canDirectApprove): array {
+            $items = [];
+            foreach ($dates as $date) {
+                $items[] = PublicationSchedule::query()->create([
+                    'proker_id' => $proker->id,
+                    'ticket_id' => $validated['ticket_id'] ?? null,
+                    'created_by' => $user->id,
+                    'approved_by' => $canDirectApprove ? $user->id : null,
+                    'approved_at' => $canDirectApprove ? now() : null,
+                    'channel' => $validated['channel'],
+                    'publish_date' => $date,
+                    'publish_time' => filled($validated['publish_time'] ?? null) ? trim((string) $validated['publish_time']) : null,
+                    'content_type' => $validated['content_type'],
+                    'target_divisions' => $validated['channel'] === 'whatsapp' ? array_values($validated['target_divisions'] ?? []) : null,
+                    'notes' => trim($validated['notes']),
+                    'status' => $canDirectApprove ? 'approved' : 'pending',
+                ]);
+            }
 
-        if (! $canDirectApprove) {
-            $notifications->notifyScheduleSubmitted($schedule, $user);
+            return $items;
+        });
+
+        if (! $canDirectApprove && isset($createdSchedules[0])) {
+            $notifications->notifyScheduleSubmitted($createdSchedules[0], $user);
         }
+
+        $count = count($createdSchedules);
 
         return back()->with([
             'type' => 'success',
-            'message' => $canDirectApprove
-                ? 'Jadwal Timeline Share berhasil ditambahkan dan langsung di-ACC.'
-                : 'Jadwal Timeline Share berhasil diajukan dan menunggu ACC Medsos.',
+            'message' => $count > 1
+                ? ($canDirectApprove
+                    ? "{$count} jadwal Timeline Share berhasil ditambahkan dan langsung di-ACC."
+                    : "{$count} jadwal Timeline Share berhasil diajukan dan menunggu ACC Medsos.")
+                : ($canDirectApprove
+                    ? 'Jadwal Timeline Share berhasil ditambahkan dan langsung di-ACC.'
+                    : 'Jadwal Timeline Share berhasil diajukan dan menunggu ACC Medsos.'),
         ]);
     }
 
@@ -298,23 +313,59 @@ class PublicationScheduleController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function validateSchedule(Request $request, int $prokerId): array
+    private function validateSchedule(Request $request, int $prokerId, bool $allowMultipleDates = false): array
     {
         $channel = (string) $request->input('channel', 'instagram');
         $allowedTypes = $channel === 'whatsapp'
             ? PublicationSchedule::WA_CONTENT_TYPES
             : PublicationSchedule::IG_CONTENT_TYPES;
 
-        $validated = $request->validate([
+        $rules = [
             'channel' => ['required', 'in:instagram,whatsapp'],
-            'publish_date' => ['required', 'date'],
             'publish_time' => ['nullable', 'string', 'max:10'],
             'content_type' => ['required', Rule::in($allowedTypes)],
             'target_divisions' => ['required_if:channel,whatsapp', 'nullable', 'array'],
             'target_divisions.*' => [Rule::in(PublicationSchedule::WA_DIVISIONS)],
             'notes' => ['required', 'string', 'max:255'],
             'ticket_id' => ['nullable', 'integer', 'exists:publication_tickets,id'],
-        ]);
+        ];
+
+        if ($allowMultipleDates) {
+            $rules['publish_date'] = ['nullable', 'date', 'required_without:publish_dates'];
+            $rules['publish_dates'] = ['nullable', 'array', 'max:31', 'required_without:publish_date'];
+            $rules['publish_dates.*'] = ['required', 'date'];
+        } else {
+            $rules['publish_date'] = ['required', 'date'];
+        }
+
+        $validated = $request->validate($rules);
+
+        if ($allowMultipleDates) {
+            $rawDates = [];
+            if (! empty($validated['publish_dates']) && is_array($validated['publish_dates'])) {
+                $rawDates = array_merge($rawDates, $validated['publish_dates']);
+            }
+            if (! empty($validated['publish_date'])) {
+                $rawDates[] = $validated['publish_date'];
+            }
+
+            $dates = collect($rawDates)
+                ->map(fn ($d): string => trim((string) $d))
+                ->filter()
+                ->unique()
+                ->sort()
+                ->values()
+                ->all();
+
+            if ($dates === []) {
+                throw ValidationException::withMessages([
+                    'publish_date' => 'Pilih minimal 1 tanggal upload.',
+                ]);
+            }
+
+            $validated['dates'] = $dates;
+            $validated['publish_date'] = $dates[0];
+        }
 
         if (! empty($validated['ticket_id'])) {
             $ticket = PublicationTicket::query()->find((int) $validated['ticket_id']);
