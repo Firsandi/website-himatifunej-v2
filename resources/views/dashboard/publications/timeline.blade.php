@@ -19,8 +19,8 @@
     }">
         <x-dashboard.page-header
             eyebrow="Alur Publikasi Proker"
-            title="Timeline Share (IG &amp; WA)"
-            description="Pengajuan jadwal upload Instagram &amp; WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke Tiket Approval 7 Tahap.">
+            title="Timeline Share (IG & WA)"
+            description="Pengajuan jadwal upload Instagram & WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke Tiket Approval 7 Tahap.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-dashboard.help-button
