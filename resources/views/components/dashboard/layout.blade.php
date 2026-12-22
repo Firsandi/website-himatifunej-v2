@@ -33,24 +33,24 @@
         if ($isOrg) {
             $sectionLabel = 'Organisasi';
             $sectionTabs = [
-                ['label' => 'Periode Kabinet', 'href' => route('dashboard.admin.periods.index'), 'active' => request()->routeIs('dashboard.admin.periods.*')],
+                ['label' => 'Periode', 'href' => route('dashboard.admin.periods.index'), 'active' => request()->routeIs('dashboard.admin.periods.*')],
                 ['label' => 'Divisi', 'href' => route('dashboard.admin.divisions.index'), 'active' => request()->routeIs('dashboard.admin.divisions.*')],
                 ['label' => 'Keanggotaan', 'href' => route('dashboard.admin.users.index'), 'active' => request()->routeIs('dashboard.admin.users.*')],
                 ['label' => 'Program Kerja', 'href' => route('dashboard.admin.prokers.index'), 'active' => request()->routeIs('dashboard.admin.prokers.*')],
                 ['label' => 'Plotting Proker', 'href' => route('dashboard.plotting.index'), 'active' => request()->routeIs('dashboard.plotting.*')],
             ];
         } elseif ($isPub) {
-            $sectionLabel = 'Publikasi';
+            $sectionLabel = 'Berita & Web';
             $sectionTabs = [
-                ['label' => 'Approval Publikasi', 'href' => route('dashboard.publications.index'), 'active' => request()->routeIs('dashboard.publications.*')],
-                ['label' => 'Berita / Blog', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
+                ['label' => 'Publikasi Proker', 'href' => route('dashboard.publications.index'), 'active' => request()->routeIs('dashboard.publications.*')],
+                ['label' => 'Berita', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
                 ['label' => 'Kategori Berita', 'href' => route('dashboard.admin.categories.index'), 'active' => request()->routeIs('dashboard.admin.categories.*')],
             ];
             if (Route::has('dashboard.admin.review-alumni.index')) {
                 $sectionTabs[] = ['label' => 'Review Alumni', 'href' => route('dashboard.admin.review-alumni.index'), 'active' => request()->routeIs('dashboard.admin.review-alumni.*')];
             }
             if (Route::has('dashboard.admin.site-settings.index')) {
-                $sectionTabs[] = ['label' => 'Konten Halaman', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
+                $sectionTabs[] = ['label' => 'Konten Website', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
             }
         } elseif ($isPemilu) {
             $sectionLabel = 'Pemilu';
@@ -67,7 +67,7 @@
         } elseif ($isLayanan && Route::has('dashboard.admin.nim-records.index')) {
             $sectionLabel = 'Layanan';
             $sectionTabs = [
-                ['label' => 'NIM Checker', 'href' => route('dashboard.admin.nim-records.index'), 'active' => request()->routeIs('dashboard.admin.nim-records.*')],
+                ['label' => 'Data NIM', 'href' => route('dashboard.admin.nim-records.index'), 'active' => request()->routeIs('dashboard.admin.nim-records.*')],
                 ['label' => 'Short URL', 'href' => route('dashboard.admin.short-urls.index'), 'active' => request()->routeIs('dashboard.admin.short-urls.*')],
                 ['label' => 'Formulir', 'href' => route('dashboard.admin.forms.index'), 'active' => request()->routeIs('dashboard.admin.forms.*')],
                 ['label' => 'E-Sertifikat', 'href' => route('dashboard.admin.certificates.index'), 'active' => request()->routeIs('dashboard.admin.certificates.*')],
@@ -93,7 +93,7 @@
         } elseif ($isOrg && $user?->canManageSystem()) {
             $sectionLabel = 'Organisasi';
             $sectionTabs = [
-                ['label' => 'Periode Kabinet', 'href' => route('dashboard.admin.periods.index'), 'active' => request()->routeIs('dashboard.admin.periods.*')],
+                ['label' => 'Periode', 'href' => route('dashboard.admin.periods.index'), 'active' => request()->routeIs('dashboard.admin.periods.*')],
                 ['label' => 'Divisi', 'href' => route('dashboard.admin.divisions.index'), 'active' => request()->routeIs('dashboard.admin.divisions.*')],
                 ['label' => 'Keanggotaan', 'href' => route('dashboard.admin.users.index'), 'active' => request()->routeIs('dashboard.admin.users.*')],
                 ['label' => 'Program Kerja', 'href' => route('dashboard.admin.prokers.index'), 'active' => request()->routeIs('dashboard.admin.prokers.*')],
@@ -104,17 +104,17 @@
         } elseif ($isPemilu && $user?->canManagePemilu()) {
             $sectionLabel = 'Pemilu';
         } elseif ($isPub && $user?->canManagePublication()) {
-            $sectionLabel = 'Publikasi';
+            $sectionLabel = 'Berita & Web';
             $sectionTabs = [
-                ['label' => 'Approval Publikasi', 'href' => route('dashboard.publications.index'), 'active' => request()->routeIs('dashboard.publications.*')],
-                ['label' => 'Berita / Blog', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
+                ['label' => 'Publikasi Proker', 'href' => route('dashboard.publications.index'), 'active' => request()->routeIs('dashboard.publications.*')],
+                ['label' => 'Berita', 'href' => route('dashboard.admin.posts.index'), 'active' => request()->routeIs('dashboard.admin.posts.*')],
                 ['label' => 'Kategori Berita', 'href' => route('dashboard.admin.categories.index'), 'active' => request()->routeIs('dashboard.admin.categories.*')],
             ];
             if (Route::has('dashboard.admin.review-alumni.index')) {
                 $sectionTabs[] = ['label' => 'Review Alumni', 'href' => route('dashboard.admin.review-alumni.index'), 'active' => request()->routeIs('dashboard.admin.review-alumni.*')];
             }
             if (Route::has('dashboard.admin.site-settings.index')) {
-                $sectionTabs[] = ['label' => 'Konten Halaman', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
+                $sectionTabs[] = ['label' => 'Konten Website', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
             }
         } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canManageFormsAndCertificates())) {
             $sectionLabel = 'Layanan';
@@ -374,7 +374,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Organisasi (PEMTEK)</span>
+                            <span class="flex-1">Organisasi</span>
                         </a>
 
                         <a href="{{ route('dashboard.admin.nim-records.index') }}"
@@ -396,7 +396,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Approval Publikasi</span>
+                            <span class="flex-1">Publikasi Proker</span>
                         </a>
                     @endif
 
@@ -408,7 +408,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Kelola Pemilu</span>
+                            <span class="flex-1">Pemilu</span>
                         </a>
                     @endif
 
@@ -420,7 +420,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Kelola iThings</span>
+                            <span class="flex-1">iThings</span>
                         </a>
                     @endif
 
@@ -435,7 +435,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Publikasi</span>
+                            <span class="flex-1">Berita &amp; Web</span>
                         </a>
                     @endif
 
@@ -462,7 +462,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Panel Plotting BPH</span>
+                            <span class="flex-1">Plotting Proker</span>
                         </a>
                     @endif
                 @endif
@@ -477,7 +477,7 @@
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Pantauan Adopsi</span>
+                            <span class="flex-1">Status Akun</span>
                         </a>
                     @endif
 
@@ -498,7 +498,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4" />
                             </svg>
                         </span>
-                        <span class="flex-1">Bank Arsip Proker</span>
+                        <span class="flex-1">Arsip Proker</span>
                     </a>
 
                     <a href="{{ route('dashboard.account.show') }}"
@@ -518,7 +518,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
                             </svg>
                         </span>
-                        <span class="flex-1">Panduan Portal</span>
+                        <span class="flex-1">Panduan</span>
                     </a>
                 </div>
                 @endif
@@ -996,32 +996,32 @@
                 <div class="grid grid-cols-2 gap-2.5 text-xs font-bold">
                 @if ($user?->canAccessPublicationTickets())
                     <a href="{{ route('dashboard.publications.index') }}" class="rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 p-3.5 text-[#8C2518]">
-                        Approval Publikasi
+                        Publikasi Proker
                     </a>
                 @endif
                     @if ($user?->isBphUmum())
                         <a href="{{ route('dashboard.plotting.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            Panel Plotting BPH
+                            Plotting Proker
                         </a>
                     @endif
                     @if ($user?->canManagePemilu() && Route::has('dashboard.admin.elections.index'))
                         <a href="{{ route('dashboard.admin.elections.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            Kelola Pemilu
+                            Pemilu
                         </a>
                     @endif
                     @if ($user?->canManageIthings() && Route::has('dashboard.admin.ithings-orders.index'))
                         <a href="{{ route('dashboard.admin.ithings-orders.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            Kelola iThings
+                            iThings
                         </a>
                     @endif
                     @if ($user?->canManagePublication() && Route::has('dashboard.admin.posts.index'))
                         <a href="{{ route('dashboard.admin.posts.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            Publikasi &amp; Berita
+                            Berita &amp; Web
                         </a>
                     @endif
                     @if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.forms.index'))
                         <a href="{{ route('dashboard.admin.forms.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            HIMATIF Forms
+                            Formulir
                         </a>
                         <a href="{{ route('dashboard.admin.certificates.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                             E-Sertifikat
@@ -1034,27 +1034,27 @@
                     @endif
                     @if ($user?->isPemtek())
                         <a href="{{ route('dashboard.admin.users.index') }}" class="rounded-2xl bg-[#0B2538] text-white p-3.5">
-                            Organisasi &amp; Anggota
+                            Keanggotaan
                         </a>
                         <a href="{{ route('dashboard.admin.prokers.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            Master Proker
+                            Program Kerja
                         </a>
                     @endif
                     <a href="{{ route('dashboard.meetings.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                         Jadwal Rapat
                     </a>
                     <a href="{{ route('dashboard.archives.bank.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                        Bank Arsip Proker
+                        Arsip Proker
                     </a>
                     <a href="{{ route('dashboard.account.show') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                         Akun Saya
                     </a>
                     <a href="{{ route('dashboard.guide.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                        Panduan Portal
+                        Panduan
                     </a>
                     @if ($user?->canViewAdoptionMonitor())
                         <a href="{{ route('dashboard.adoption.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
-                            Pantauan Adopsi
+                            Status Akun
                         </a>
                     @endif
                     <a href="{{ route('frontpage.homepage') }}" class="rounded-2xl bg-[#F2ECE0] p-3.5 text-[#102332]">

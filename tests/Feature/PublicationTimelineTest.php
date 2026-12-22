@@ -33,7 +33,7 @@ class PublicationTimelineTest extends TestCase
         $this->actingAs($pemtek)
             ->get(route('dashboard.admin.users.index'))
             ->assertOk()
-            ->assertSee('Periode Kabinet')
+            ->assertSee('Periode')
             ->assertSee('Divisi')
             ->assertSee('Keanggotaan')
             ->assertSee('Program Kerja');

@@ -1,7 +1,7 @@
-<x-dashboard.layout title="Konten Halaman" header="Pengaturan Konten Halaman">
+<x-dashboard.layout title="Konten Website" header="Konten Website">
     <x-dashboard.page-header
-        eyebrow="Pengaturan Website"
-        title="Konten Halaman"
+        eyebrow="Berita & Web"
+        title="Konten Website"
         description="Sesuaikan teks hero, profil singkat HIMATIF, tautan media sosial, dan informasi kontak dalam format JSON." />
 
     <div class="space-y-5">

@@ -353,4 +353,69 @@ class PublicationPipelineTest extends TestCase
             ->assertOk()
             ->assertDontSee('Tiket Menunggu Medsos');
     }
+
+    public function test_stakeholders_can_comment_and_reply_in_threaded_discussion_with_notifications(): void
+    {
+        $ticket = PublicationTicket::query()->create([
+            'proker_id' => $this->proker->id,
+            'created_by' => $this->humasUser->id,
+            'title' => 'Poster Diskusi Interaktif',
+            'content_type' => 'Poster',
+            'status' => PublicationTicketStatus::ReviewMedsos,
+            'script_content' => 'Caption awal',
+        ]);
+
+        // 1. CO Humas posts a comment -> Medsos notified
+        $this->actingAs($this->humasUser)
+            ->post(route('dashboard.publications.comment', $ticket), [
+                'note' => 'Kak Medsos, apakah hashtag acaranya sudah sesuai?',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('open_discussion', $ticket->id);
+
+        $firstComment = $ticket->logs()->where('action', 'comment')->firstOrFail();
+        $this->assertNull($firstComment->parent_id);
+        $this->assertDatabaseHas('portal_notifications', [
+            'user_id' => $this->medsosUser->id,
+            'type' => 'publication_comment',
+            'related_id' => $ticket->id,
+        ]);
+
+        // 2. Medsos replies to CO Humas's comment -> parent_id set & CO Humas notified
+        $this->actingAs($this->medsosUser)
+            ->post(route('dashboard.publications.comment', $ticket), [
+                'parent_id' => $firstComment->id,
+                'note' => 'Sudah pas kak, tinggal tambahkan tanggal tutup pendaftaran ya.',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('open_discussion', $ticket->id);
+
+        $reply = $ticket->logs()->where('parent_id', $firstComment->id)->firstOrFail();
+        $this->assertSame($this->medsosUser->id, $reply->user_id);
+        $this->assertDatabaseHas('portal_notifications', [
+            'user_id' => $this->humasUser->id,
+            'type' => 'publication_comment',
+            'related_id' => $ticket->id,
+        ]);
+
+        // 3. Index renders threaded reply quote
+        $this->actingAs($this->humasUser)
+            ->get(route('dashboard.publications.index'))
+            ->assertOk()
+            ->assertSee('Diskusi & Riwayat', false)
+            ->assertSee('Membalas '.$this->humasUser->name)
+            ->assertSee('Sudah pas kak, tinggal tambahkan tanggal tutup pendaftaran ya.');
+
+        // 4. Unauthorized regular member (non-CO) cannot comment
+        $regularUser = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        $this->actingAs($regularUser)
+            ->post(route('dashboard.publications.comment', $ticket), [
+                'note' => 'Komentar ilegal',
+            ])
+            ->assertForbidden();
+    }
 }

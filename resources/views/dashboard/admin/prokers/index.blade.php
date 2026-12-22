@@ -1,4 +1,4 @@
-<x-dashboard.layout title="Program Kerja" header="Manajemen Program Kerja">
+<x-dashboard.layout title="Program Kerja" header="Program Kerja">
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Program Kerja"

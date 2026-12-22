@@ -219,7 +219,7 @@ class AccountAndOnboardingTest extends TestCase
         $this->actingAs($anggota)
             ->get(route('dashboard.guide.index'))
             ->assertOk()
-            ->assertSee('Panduan Portal Internal');
+            ->assertSee('Buku Saku Pengurus HIMATIF');
 
         $this->actingAs($anggota)
             ->postJson(route('dashboard.onboarding.tour-complete'))
@@ -267,20 +267,20 @@ class AccountAndOnboardingTest extends TestCase
         $this->actingAs($anggotaPsdm)->get(route('dashboard.admin.users.index'))->assertForbidden();
         $this->actingAs($anggotaPsdm)->get(route('dashboard.admin.periods.index'))->assertForbidden();
 
-        // Kadiv PEMTEK (BPH Umum) does NOT see self-plotting menu, sees Organisasi (PEMTEK) & Panel Plotting BPH
+        // Kadiv PEMTEK (BPH Umum) does NOT see self-plotting menu, sees Organisasi & Plotting Proker (BPH)
         $this->actingAs($kadivPemtek)
             ->get(route('dashboard.pengurus.index'))
             ->assertOk()
-            ->assertDontSee('Plotting Proker')
-            ->assertSee('Organisasi (PEMTEK)')
-            ->assertSee('Panel Plotting BPH');
+            ->assertDontSee(route('dashboard.pengurus.plotting.index'))
+            ->assertSee('Organisasi')
+            ->assertSee(route('dashboard.plotting.index'));
 
-        // Anggota PEMTEK (1st/2nd period) sees both Organisasi (PEMTEK) AND self-plotting
+        // Anggota PEMTEK (1st/2nd period) sees both Organisasi AND self-plotting
         $this->actingAs($anggotaPemtek)
             ->get(route('dashboard.pengurus.index'))
             ->assertOk()
-            ->assertSee('Plotting Proker')
-            ->assertSee('Organisasi (PEMTEK)');
+            ->assertSee(route('dashboard.pengurus.plotting.index'))
+            ->assertSee('Organisasi');
     }
 
     public function test_forgot_password_with_nim_and_subdivision_position_constraints(): void
@@ -374,7 +374,7 @@ class AccountAndOnboardingTest extends TestCase
         $this->actingAs($anggota)
             ->get(route('dashboard.guide.index'))
             ->assertOk()
-            ->assertSee('Panduan Portal Internal')
+            ->assertSee('Buku Saku Pengurus HIMATIF')
             ->assertSee('Mulai dari Tugas Anda')
             ->assertSee('Anggota - PSDM')
             ->assertDontSee('6. Sistem &amp; PEMTEK', false);

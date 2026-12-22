@@ -1,4 +1,4 @@
-<x-dashboard.layout title="Pantauan Adopsi Pengurus" header="Pantauan Adopsi Portal">
+<x-dashboard.layout title="Status Akun Pengurus" header="Status Akun Pengurus">
     @php
         $adoptionRate = $totalMembers > 0 ? (int) round(($loggedInCount / $totalMembers) * 100) : 0;
     @endphp
@@ -6,7 +6,7 @@
     <div class="space-y-6">
         <x-dashboard.page-header
             eyebrow="Kesiapan Periode {{ $activePeriod?->name ?? 'Aktif' }}"
-            title="Pantauan Adopsi Pengurus"
+            title="Status Akun Pengurus"
             description="Pantau pengurus aktif yang sudah login, menyelesaikan aktivasi password NIM, dan melengkapi profil kontak internal.">
             @if (auth()->user()?->canManageSystem())
                 <x-slot:actions>

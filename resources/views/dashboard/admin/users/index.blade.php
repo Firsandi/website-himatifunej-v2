@@ -1,12 +1,12 @@
-<x-dashboard.layout title="Keanggotaan" header="Manajemen Keanggotaan">
+<x-dashboard.layout title="Keanggotaan" header="Keanggotaan">
     <div x-data="{ importOpen: {{ $errors->hasAny(['bulk_import', 'csv_file']) ? 'true' : 'false' }} }">
     <x-dashboard.page-header
         eyebrow="Organisasi"
-        title="Manajemen Keanggotaan"
+        title="Keanggotaan"
         description="Kelola data pengurus, peran akun, penempatan divisi per periode, dan ekspor daftar anggota.">
         <x-slot:actions>
             <a href="{{ route('dashboard.adoption.index') }}" class="dash-btn dash-btn-soft">
-                Pantauan Adopsi
+                Status Akun
             </a>
             <button type="button" @click="importOpen = true" class="dash-btn dash-btn-secondary cursor-pointer">
                 Import Massal

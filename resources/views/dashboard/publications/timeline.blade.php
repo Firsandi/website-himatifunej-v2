@@ -1,4 +1,4 @@
-<x-dashboard.layout title="Timeline Share (IG & WA)" header="Timeline Share Publikasi">
+<x-dashboard.layout title="Jadwal Upload (IG & WA)" header="Jadwal Upload">
     @php
         $currentUser = auth()->user();
     @endphp
@@ -45,9 +45,9 @@
         }
     }">
         <x-dashboard.page-header
-            eyebrow="Alur Publikasi Proker"
-            title="Timeline Share (IG & WA)"
-            description="Pengajuan jadwal upload Instagram & WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke Tiket Approval 7 Tahap.">
+            eyebrow="Publikasi Proker"
+            title="Jadwal Upload (IG & WA)"
+            description="Pengajuan jadwal upload Instagram & WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke pengajuan konten.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-dashboard.help-button
@@ -80,11 +80,11 @@
         <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
             <a href="{{ route('dashboard.publications.index') }}"
                 class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
-                Tiket Approval (7 Tahap)
+                Pengajuan Konten
             </a>
             <a href="{{ route('dashboard.publications.timeline.index') }}"
                 class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
-                Timeline Share (IG &amp; WA)
+                Jadwal Upload (IG &amp; WA)
             </a>
         </div>
 

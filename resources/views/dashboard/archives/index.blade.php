@@ -1,8 +1,8 @@
-<x-dashboard.layout title="Bank Referensi Proker" header="Bank Referensi Proker">
+<x-dashboard.layout title="Arsip Proker" header="Arsip Proker">
     <div class="space-y-6">
         <x-dashboard.page-header
-            eyebrow="Arsip Lintas Periode (Baca-Saja)"
-            title="Bank Referensi Proker"
+            eyebrow="Arsip Lintas Periode"
+            title="Arsip Proker"
             description="Jelajahi arsip Proposal, RAB, LPJ, Notulensi, Skrip, Susunan Panitia, dan Jobdesk dari periode sebelumnya sebagai referensi kerja." />
 
         <!-- Filter Periode & Pencarian -->

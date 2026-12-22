@@ -1,7 +1,7 @@
-<x-dashboard.layout title="NIM Checker" header="Data Mahasiswa (NIM Checker)">
+<x-dashboard.layout title="Data NIM" header="Data NIM">
     <x-dashboard.page-header
         eyebrow="Layanan Mahasiswa"
-        title="NIM Checker"
+        title="Data NIM"
         description="Database validasi NIM mahasiswa Teknologi Informasi untuk verifikasi kepesertaan dan pemilu." />
 
     @php

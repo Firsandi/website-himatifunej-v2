@@ -1,7 +1,7 @@
-<x-dashboard.layout title="Periode Kabinet" header="Periode Kepengurusan">
+<x-dashboard.layout title="Periode" header="Periode">
     <x-dashboard.page-header
         eyebrow="Organisasi"
-        title="Periode Kabinet"
+        title="Periode"
         description="Periode kepengurusan dibuat otomatis mengikuti tahun kalender ({{ $currentYear }} / {{ $currentYear + 1 }}). Admin cukup mengatur nama kabinet dan menetapkan periode aktif saat kabinet resmi dilantik.">
         <x-slot:actions>
             @if (! $hasNextYearPeriod)

@@ -1,4 +1,4 @@
-<x-dashboard.layout title="Panduan" header="Panduan Penggunaan Portal">
+<x-dashboard.layout title="Panduan" header="Panduan">
     <div class="space-y-6 max-w-5xl" x-data="{
         tab: @js($initialTab),
         section: @js($initialSection),
@@ -30,7 +30,7 @@
     }">
         <x-dashboard.page-header
             eyebrow="Buku Saku Pengurus HIMATIF"
-            title="Panduan Portal Internal"
+            title="Panduan"
             description="Panduan mandiri lengkap per modul untuk seluruh alur kerja HIMATIF: mulai dari akun, plotting, jobdesk, arsip, rapat, publikasi 7 tahap, hingga layanan event.">
             <x-slot:actions>
                 <form action="{{ route('dashboard.account.reset-tour') }}" method="POST" class="inline">

@@ -1,7 +1,7 @@
-<x-dashboard.layout title="Divisi" header="Manajemen Divisi">
+<x-dashboard.layout title="Divisi" header="Divisi">
     <x-dashboard.page-header
         eyebrow="Organisasi"
-        title="Manajemen Divisi"
+        title="Divisi"
         description="Daftar divisi dan badan pengurus harian. Urutan tampil pada halaman publik mengikuti nilai Sort Order.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.divisions.create') }}" class="dash-btn dash-btn-primary">

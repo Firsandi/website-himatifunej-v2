@@ -39,6 +39,7 @@ class PublicationTicketController extends Controller
                 'proker:id,name,slug',
                 'creator:id,name',
                 'logs.user:id,name',
+                'logs.parent.user:id,name',
             ])
             ->when(! $canSeeAll, fn ($q) => $q->whereIn('proker_id', $myProkerIds))
             ->when($prokerId, fn ($q) => $q->where('proker_id', (int) $prokerId))
@@ -363,6 +364,58 @@ class PublicationTicketController extends Controller
         return redirect()->back()->with([
             'type' => 'success',
             'message' => "Konten \"{$ticket->title}\" ditandai sudah tayang!",
+        ]);
+    }
+
+    public function comment(Request $request, PublicationTicket $ticket, NotificationService $notifications): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless(
+            $user->canAccessPublicationTickets(),
+            403,
+            'Anda tidak memiliki akses ke diskusi Approval Publikasi.'
+        );
+
+        $canSeeAll = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isMedsos() || $user->isMedfo();
+        if (! $canSeeAll && ! in_array((int) $ticket->proker_id, $this->accessibleProkerIds($user), true)) {
+            abort(403, 'Anda hanya dapat berdiskusi pada tiket publikasi proker yang Anda ikuti.');
+        }
+
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:1500'],
+            'parent_id' => ['nullable', 'integer', 'exists:publication_ticket_logs,id'],
+        ]);
+
+        $parent = null;
+        if (! empty($validated['parent_id'])) {
+            $parent = $ticket->logs()->with('user:id,name')->where('id', (int) $validated['parent_id'])->first();
+            if (! $parent) {
+                return redirect()->back()->withErrors([
+                    'note' => 'Komentar yang ingin dibalas tidak ditemukan pada tiket ini.',
+                ]);
+            }
+        }
+
+        $log = $ticket->logs()->create([
+            'user_id' => $user->id,
+            'parent_id' => $parent?->id,
+            'action' => 'comment',
+            'from_status' => $ticket->status->value,
+            'to_status' => $ticket->status->value,
+            'note' => trim($validated['note']),
+        ]);
+
+        $notifications->notifyTicketCommented(
+            $ticket->load('proker', 'creator'),
+            $log,
+            $user,
+            $parent
+        );
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => $parent ? 'Balasan diskusi berhasil dikirim.' : 'Komentar diskusi berhasil dikirim.',
+            'open_discussion' => $ticket->id,
         ]);
     }
 

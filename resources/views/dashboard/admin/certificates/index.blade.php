@@ -1,4 +1,4 @@
-<x-dashboard.layout title="E-Sertifikat" header="Manajemen E-Sertifikat HIMATIF">
+<x-dashboard.layout title="E-Sertifikat" header="E-Sertifikat">
     @php
         $templateList = $templates->map(fn ($t) => [
             'id' => $t->id,

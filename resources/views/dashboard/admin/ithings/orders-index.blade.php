@@ -1,4 +1,4 @@
-<x-dashboard.layout title="Pesanan iThings" header="Manajemen Pesanan iThings">
+<x-dashboard.layout title="Pesanan iThings" header="Pesanan iThings">
     <x-dashboard.page-header
         eyebrow="Marketplace & Merchandise"
         title="Pesanan iThings"

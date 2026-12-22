@@ -13,7 +13,7 @@
     <div class="space-y-6 max-w-5xl">
         <x-dashboard.page-header
             :eyebrow="$isSelf ? 'Pengaturan Akun Pribadi' : 'Mode Lihat BPH Umum / PEMTEK'"
-            :title="$isSelf ? 'Akun & Riwayat Organisasi' : $profileUser->name"
+            :title="$isSelf ? 'Akun Saya' : $profileUser->name"
             :description="$isSelf
                 ? 'Kelola avatar dashboard, kontak WA/sosmed, keamanan password, serta pantau rekam jejak kepengurusan Anda.'
                 : 'Ringkasan riwayat kepengurusan, kepanitiaan, dan kontribusi jobdesk pengurus (hanya lihat).'">

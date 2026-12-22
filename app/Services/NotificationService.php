@@ -16,11 +16,13 @@ use App\Models\PortalNotification;
 use App\Models\ProkerJobdesk;
 use App\Models\PublicationSchedule;
 use App\Models\PublicationTicket;
+use App\Models\PublicationTicketLog;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Throwable;
 
 class NotificationService
@@ -220,6 +222,57 @@ class NotificationService
             $this->notifyUser(
                 user: $recipient,
                 type: $isRevision ? 'publication_revision' : 'publication_action',
+                title: $title,
+                body: $body,
+                actionUrl: $url,
+                relatedType: 'publication_ticket',
+                relatedId: $ticket->id,
+            );
+        }
+
+        return $recipients->count();
+    }
+
+    /**
+     * Notify ticket stakeholders when someone posts a comment or reply in the review discussion thread.
+     */
+    public function notifyTicketCommented(
+        PublicationTicket $ticket,
+        PublicationTicketLog $log,
+        User $actor,
+        ?PublicationTicketLog $parent = null
+    ): int {
+        $recipients = $this->resolveResponsibleUsers($ticket);
+
+        if ($ticket->creator && $ticket->creator->is_active) {
+            $recipients = $recipients->push($ticket->creator);
+        }
+
+        if ($parent?->user && $parent->user->is_active) {
+            $recipients = $recipients->push($parent->user);
+        }
+
+        $recipients = $recipients
+            ->unique('id')
+            ->reject(fn (User $u): bool => (int) $u->id === (int) $actor->id)
+            ->values();
+
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $prokerName = $ticket->proker?->name ?? 'Proker';
+        $snippet = Str::limit(trim((string) $log->note), 120);
+        $title = $parent
+            ? "{$actor->name} membalas diskusi: {$ticket->title}"
+            : "{$actor->name} berkomentar di: {$ticket->title}";
+        $body = "Proker {$prokerName}: \"{$snippet}\"";
+        $url = route('dashboard.publications.index', ['proker_id' => $ticket->proker_id]);
+
+        foreach ($recipients as $recipient) {
+            $this->notifyUser(
+                user: $recipient,
+                type: 'publication_comment',
                 title: $title,
                 body: $body,
                 actionUrl: $url,

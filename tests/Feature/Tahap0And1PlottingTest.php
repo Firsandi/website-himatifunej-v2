@@ -565,7 +565,7 @@ class Tahap0And1PlottingTest extends TestCase
         $this->actingAs($ketupelIthings)
             ->get(route('dashboard.admin.ithings-products.index'))
             ->assertOk()
-            ->assertSee('Kelola iThings');
+            ->assertSee(route('dashboard.admin.ithings-orders.index'));
         $this->actingAs($ketupelIthings)
             ->get(route('dashboard.admin.ithings-categories.index'))
             ->assertOk();
@@ -627,7 +627,7 @@ class Tahap0And1PlottingTest extends TestCase
         ]);
 
         $this->actingAs($bphUmum)->get(route('dashboard.admin.elections.index'))->assertOk();
-        $this->actingAs($otherPengurus)->get(route('dashboard.admin.elections.index'))->assertOk()->assertSee('Kelola Pemilu');
+        $this->actingAs($otherPengurus)->get(route('dashboard.admin.elections.index'))->assertOk()->assertSee(route('dashboard.admin.elections.index'));
         $this->actingAs($coPemilu)->get(route('dashboard.admin.elections.index'))->assertOk();
         $this->actingAs($anggotaPemilu)->get(route('dashboard.admin.elections.index'))->assertForbidden();
     }

@@ -2,10 +2,10 @@
     $canManageFull = (bool) auth()->user()?->canManagePemiluFull();
 @endphp
 
-<x-dashboard.layout title="Pemilu HIMATIF" header="Manajemen Pemilu">
+<x-dashboard.layout title="Pemilu" header="Pemilu">
     <x-dashboard.page-header
         eyebrow="Demokrasi"
-        title="Manajemen Pemilu"
+        title="Pemilu"
         description="Kelola jadwal kampanye, voting, pengumuman pemenang, kandidat, dan DPT/token mahasiswa TI Aktif.">
         @if ($canManageFull)
             <x-slot:actions>

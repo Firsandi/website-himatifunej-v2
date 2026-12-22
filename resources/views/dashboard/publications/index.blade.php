@@ -11,7 +11,7 @@
     ];
 @endphp
 
-<x-dashboard.layout title="Approval Publikasi" header="Approval Publikasi">
+<x-dashboard.layout title="Publikasi Proker" header="Publikasi Proker">
     <div class="space-y-6" x-data="{
         createModalOpen: {{ ($errors->any() && old('title')) || isset($prefillSchedule) ? 'true' : 'false' }},
         scriptModal: null,
@@ -22,8 +22,8 @@
         previewModal: null,
     }">
         <x-dashboard.page-header
-            eyebrow="Alur Publikasi Proker"
-            title="Pipeline Approval Publikasi"
+            eyebrow="Publikasi Proker"
+            title="Publikasi Proker"
             description="Pantau antrean skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, hingga ACC final BPH Umum dalam satu tempat.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
@@ -58,11 +58,11 @@
         <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
             <a href="{{ route('dashboard.publications.index') }}"
                 class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
-                Tiket Approval (7 Tahap)
+                Pengajuan Konten
             </a>
             <a href="{{ route('dashboard.publications.timeline.index') }}"
                 class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
-                Timeline Share (IG &amp; WA)
+                Jadwal Upload (IG &amp; WA)
             </a>
         </div>
 
@@ -141,10 +141,30 @@
                     $canSubmitToBph = $ticket->userCanSubmitToBph($user);
                     $canReview = $ticket->userCanReviewCurrentStage($user);
                     $canPublish = $ticket->userCanMarkPublished($user);
-                    $latestLog = $ticket->logs->first();
+                    $chronologicalLogs = $ticket->logs->sortBy('id')->values();
+                    $latestLog = $chronologicalLogs->last();
+                    $commentCount = $chronologicalLogs->where('action', 'comment')->count();
                 @endphp
 
-                <div class="dash-card rounded-3xl overflow-hidden" x-data="{ showLogs: false }">
+                <div class="dash-card rounded-3xl overflow-hidden"
+                    x-data="{
+                        showLogs: {{ (int) session('open_discussion') === $ticket->id ? 'true' : 'false' }},
+                        replyToId: null,
+                        replyToAuthor: '',
+                        replyToSnippet: '',
+                        setReply(id, author, snippet) {
+                            this.replyToId = id;
+                            this.replyToAuthor = author;
+                            this.replyToSnippet = snippet;
+                            this.showLogs = true;
+                            this.$nextTick(() => this.$refs.commentInput?.focus());
+                        },
+                        clearReply() {
+                            this.replyToId = null;
+                            this.replyToAuthor = '';
+                            this.replyToSnippet = '';
+                        }
+                    }">
                     <div class="p-5 sm:p-6 space-y-4">
                         <!-- Header Tiket -->
                         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -335,8 +355,15 @@
                             </div>
 
                             <div class="flex items-center gap-3 shrink-0">
-                                <button type="button" @click="showLogs = !showLogs" class="font-bold text-[#0B2538] hover:text-[#8C2518] cursor-pointer">
-                                    <span x-text="showLogs ? 'Tutup Riwayat' : 'Riwayat ACC (' + {{ $ticket->logs->count() }} + ')'"></span>
+                                <button type="button" @click="showLogs = !showLogs"
+                                    class="inline-flex items-center gap-1.5 font-bold text-[#0B2538] hover:text-[#8C2518] cursor-pointer">
+                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                                    </svg>
+                                    <span x-text="showLogs ? 'Tutup Diskusi' : 'Diskusi & Riwayat ({{ $chronologicalLogs->count() }})'"></span>
+                                    @if ($commentCount > 0)
+                                        <span class="px-1.5 py-0.5 rounded-full bg-[#F9ECEA] text-[#8C2518] text-[10px] font-extrabold">{{ $commentCount }}</span>
+                                    @endif
                                 </button>
                                 @if ($user->isAdmin() || $user->isBphUmum() || $user->isBphProker($ticket->proker))
                                     <form action="{{ route('dashboard.publications.destroy', $ticket) }}" method="POST" class="inline"
@@ -349,18 +376,84 @@
                         </div>
                     </div>
 
-                    <!-- Audit Trail Collapsible -->
-                    <div x-show="showLogs" x-cloak class="border-t border-[#F2ECE0] bg-[#FAF8F4] px-5 py-4 space-y-2">
-                        <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Audit Trail &amp; Riwayat Revisi</div>
-                        @foreach ($ticket->logs as $log)
-                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-xs py-1.5 border-b border-[#F2ECE0] last:border-b-0">
-                                <div>
-                                    <span class="font-bold text-[#0B2538]">{{ $log->user?->name ?? 'Sistem' }}</span>
-                                    <span class="text-[#5F6368]">{{ $log->note }}</span>
+                    <!-- Diskusi & Riwayat Review Collapsible -->
+                    <div x-show="showLogs" x-cloak class="border-t border-[#DDD4C0]/70 bg-[#FAF8F4] px-5 py-4 space-y-3.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Diskusi &amp; Riwayat Review</div>
+                            <span class="text-[11px] text-[#5F6368]">Klik <strong>Balas</strong> untuk menanggapi catatan atau komentar tertentu</span>
+                        </div>
+
+                        <div class="space-y-2.5 max-h-96 overflow-y-auto pr-1">
+                            @foreach ($chronologicalLogs as $log)
+                                @php
+                                    $isComment = $log->action === 'comment';
+                                    $isOwn = (int) $log->user_id === (int) $user->id;
+                                    $authorName = $log->user?->name ?? 'Sistem';
+                                    $snippet = \Illuminate\Support\Str::limit(trim((string) $log->note), 90);
+                                    $actionBadge = match ($log->action) {
+                                        'approved' => ['ACC', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                                        'revised' => ['Revisi', 'bg-[#F9ECEA] text-[#8C2518] border-[#8C2518]/25'],
+                                        'published' => ['Tayang', 'bg-emerald-100 text-emerald-800 border-emerald-300'],
+                                        'submitted' => ['Diajukan', 'bg-sky-50 text-sky-700 border-sky-200'],
+                                        'created' => ['Dibuat', 'bg-[#F2ECE0] text-[#5F6368] border-[#DDD4C0]'],
+                                        default => ['Komentar', 'bg-[#F2ECE0] text-[#0B2538] border-[#DDD4C0]'],
+                                    };
+                                @endphp
+
+                                <div class="rounded-2xl border p-3 text-xs space-y-1.5 {{ $isComment ? ($isOwn ? 'bg-[#F2ECE0]/70 border-[#DDD4C0]' : 'bg-white border-[#DDD4C0]/80') : 'bg-white/75 border-[#DDD4C0]/60' }}">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <span class="font-extrabold text-[#0B2538]">{{ $authorName }}</span>
+                                            <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ $actionBadge[1] }}">{{ $actionBadge[0] }}</span>
+                                        </div>
+                                        <div class="flex items-center gap-2.5 shrink-0">
+                                            <span class="font-mono text-[10.5px] text-[#5F6368]">{{ $log->created_at?->format('d M Y H:i') }}</span>
+                                            <button type="button"
+                                                @click="setReply({{ $log->id }}, @js($authorName), @js($snippet))"
+                                                class="text-[11px] font-bold text-[#0B2538] hover:text-[#8C2518] cursor-pointer">
+                                                Balas
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    @if ($log->parent)
+                                        <div class="rounded-xl bg-[#FAF5EB] border-l-3 border-[#8C2518] px-3 py-1.5 text-[11px] text-[#5F6368]">
+                                            <span class="font-bold text-[#0B2538]">Membalas {{ $log->parent->user?->name ?? 'Sistem' }}:</span>
+                                            <span>"{{ \Illuminate\Support\Str::limit(trim((string) $log->parent->note), 110) }}"</span>
+                                        </div>
+                                    @endif
+
+                                    <p class="text-[#102332] whitespace-pre-line leading-relaxed">{{ $log->note }}</p>
                                 </div>
-                                <span class="font-mono text-[11px] text-[#5F6368] shrink-0">{{ $log->created_at?->format('d M Y H:i') }}</span>
+                            @endforeach
+                        </div>
+
+                        <!-- Form Kirim Komentar / Balasan -->
+                        <form action="{{ route('dashboard.publications.comment', $ticket) }}" method="POST" class="pt-2 border-t border-[#DDD4C0]/70 space-y-2">
+                            @csrf
+                            <input type="hidden" name="parent_id" :value="replyToId ?? ''">
+
+                            <div x-show="replyToId !== null" x-cloak
+                                class="flex items-start justify-between gap-2 rounded-xl bg-[#F9ECEA] border border-[#8C2518]/25 px-3 py-2 text-[11px] text-[#8C2518]">
+                                <div class="min-w-0">
+                                    <span class="font-bold">Membalas <span x-text="replyToAuthor"></span>:</span>
+                                    <span class="italic" x-text="'&quot;' + replyToSnippet + '&quot;'"></span>
+                                </div>
+                                <button type="button" @click="clearReply()" class="font-extrabold hover:underline shrink-0 cursor-pointer">Batal</button>
                             </div>
-                        @endforeach
+
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-end gap-2">
+                                <textarea x-ref="commentInput" name="note" rows="2" required maxlength="1500"
+                                    @keydown.ctrl.enter="$el.closest('form').submit()"
+                                    @keydown.meta.enter="$el.closest('form').submit()"
+                                    placeholder="Tulis komentar, pertanyaan, atau tanggapan revisi di sini..."
+                                    class="dash-input flex-1 !bg-white !py-2 !px-3.5 text-xs"></textarea>
+                                <button type="submit" class="dash-btn-sm dash-btn-primary shrink-0 !py-2.5 !px-4 cursor-pointer"
+                                    x-text="replyToId !== null ? 'Kirim Balasan' : 'Kirim Komentar'">
+                                    Kirim Komentar
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             @empty

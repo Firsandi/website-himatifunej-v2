@@ -1,7 +1,7 @@
-<x-dashboard.layout title="Panel Plotting Proker (BPH Umum)" header="Panel Plotting Proker">
+<x-dashboard.layout title="Plotting Proker" header="Plotting Proker">
     <x-dashboard.page-header
         eyebrow="BPH Umum & PEMTEK"
-        title="Plotting Proker & Penetapan BPH Proker"
+        title="Plotting Proker"
         description="Atur jadwal pemilihan, tetapkan BPH Proker (Ketua Pelaksana, Sekretaris, Bendahara), dan atur kuota divisi untuk proker aktif. Kepanitiaan SIE selanjutnya diatur oleh masing-masing BPH Proker.">
         <x-slot:actions>
             <x-dashboard.help-button
