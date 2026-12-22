@@ -38,7 +38,7 @@ Dokumen ini dimuat otomatis di setiap percakapan baru pada repository ini. Ikuti
   - Endpoint `/sertifikat/unduh/{token}` wajib menggunakan `public_token` (tanpa fallback ID numerik).
   - Endpoint `sendEmail` memvalidasi kesesuaian email tujuan terhadap `expectedRecipientEmail()` bila tersedia.
 - **Bulk Import Pengurus**: Gunakan password acak (`Str::random(20)`), **bukan** NIM.
-- **Catatan Hardening Lanjutan (Prioritas Rendah)**: File lampiran pengumpulan jobdesk (`jobdesks/submissions`) dan upload form publik (`forms/{id}`) saat ini masih di disk `public`. Bila ingin diperketat, pindahkan ke disk privat dengan controller download berotorisasi.
+- **Lampiran Privat Berotorisasi**: File lampiran pengumpulan jobdesk (`jobdesks/submissions`), upload file responden form publik (`forms/{id}`), dan bukti bayar iThings disimpan di disk privat `'local'` (`storage/app/private`) dan disajikan lewat controller download berotorisasi (`dashboard.prokers.jobdesks.file`, `dashboard.admin.forms.answers.file`, `dashboard.admin.ithings-orders.payment-proof`) dengan header `X-Content-Type-Options: nosniff` serta fallback baca/hapus untuk file lama di disk `'public'`. (`forms/banners` dan `certificates` tetap di `'public'` karena dipakai halaman publik.)
 - **Sanitasi HTML & URL**:
   - Semua HTML yang dirender dengan `{!! ... !!}` (berita, deskripsi proker, site settings) wajib melewati `App\Services\HtmlSanitizer`.
   - Semua tautan eksternal (form, proker, rapat, dll.) wajib divalidasi dengan `url:http,https`.
@@ -81,7 +81,7 @@ Dokumen ini dimuat otomatis di setiap percakapan baru pada repository ini. Ikuti
 - **NIM Checker (`/dashboard/admin/nim-records`)**:
   - Mendukung filter angkatan, `per_page` (`25/50/100`), multi-select checkbox, bulk update status, bulk delete, update status instan via AJAX (`Accept: application/json`), dan tombol 1-klik `PDDikti ↗`.
   - Tidak membuat scraper otomatis PDDikti (dilindungi anti-bot/CAPTCHA).
-- **CustomForm**: Normalisasi `slug` dengan `Str::slug()` sebelum validasi `unique`, dan hapus semua file lampiran submission saat form dihapus.
+- **CustomForm & Sinkronisasi Pendaftaran Proker**: Normalisasi `slug` dengan `Str::slug()` sebelum validasi `unique`, dan hapus semua file lampiran submission (di disk privat & fallback `public`) saat form dihapus. Status dan URL pendaftaran proker (`Proker::isEffectivelyRegistrationOpen()` & `Proker::effectiveRegistrationUrl()`) tersinkronisasi penuh antara HIMATIF Forms aktif dan fallback link eksternal di `/proker`, `/proker/{slug}` (CTA atas & bawah), serta daftar proker dashboard admin/pengurus.
 
 ## 5. Git Workflow & Remote
 
@@ -135,3 +135,16 @@ Dokumen ini dimuat otomatis di setiap percakapan baru pada repository ini. Ikuti
   - `tests/Feature/NimCheckerAndPaginationTest.php`
   - `tests/Feature/PemiluTpsKioskIntegrationTest.php`
 - Untuk kode PHP yang diubah, jalankan Laravel Pint bila perlu: `vendor/bin/pint --dirty --format agent`.
+
+## 8. Knowledge Graph (Graphify)
+
+- Repository ini dilengkapi local AST knowledge graph di `graphify-out/` (`GRAPH_REPORT.md`, `graph.json`, `graph.html`) serta workspace skill di `.agents/skills/graphify/SKILL.md`.
+- Sebelum melakukan grep luas atau membaca banyak file untuk memahami relasi antar-modul, cek `graphify-out/GRAPH_REPORT.md` terlebih dahulu atau gunakan perintah CLI Graphify:
+  - Ringkas (*file:line*): `graphify def <Symbol>`, `graphify callers <Symbol>`, `graphify callees <Symbol>`, `graphify chain <From> <To>`, `graphify tests <Symbol>`.
+  - Eksplorasi/dampak: `graphify query "<pertanyaan>"`, `graphify explain "<Node>"`, `graphify path "<A>" "<B>"`, `graphify affected "<Node>"`, `graphify god-nodes`.
+- Setelah perubahan arsitektur besar atau penambahan banyak class/route, segarkan graph lokal (tanpa perlu API key LLM) dengan:
+  ```bash
+  graphify update .
+  ```
+  (atau rebuild penuh dengan `graphify extract . --code-only && graphify cluster-only . --no-label`).
+- **Keamanan Indeks**: `.graphifyignore` wajib tetap mengecualikan `.env`, `.env.*`, `*.sql`, `*.zip`, `referensi/`, `vendor/`, `node_modules/`, `storage/`, dan `public/build/` agar tidak ada data sensitif atau artefak berat yang masuk ke `graphify-out/`.

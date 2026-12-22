@@ -19,6 +19,7 @@ class PublicFormController extends Controller
     public function __construct(
         private readonly ElectionService $electionService
     ) {}
+
     public function show(string $slug): View
     {
         $form = CustomForm::query()
@@ -119,7 +120,7 @@ class PublicFormController extends Controller
 
                 if ($field->type === 'file') {
                     if ($request->hasFile($key)) {
-                        $filePath = $request->file($key)->store("forms/{$form->id}", 'public');
+                        $filePath = $request->file($key)->store("forms/{$form->id}", 'local');
                     }
                 } elseif ($field->type === 'checkbox') {
                     $selected = $validated[$key] ?? [];
@@ -134,7 +135,7 @@ class PublicFormController extends Controller
                     'file_path' => $filePath,
                 ]);
 
-                $webhookPayload['answers'][$field->label] = $answer->formattedValue();
+                $webhookPayload['answers'][$field->label] = $answer->formattedValue($form->id);
             }
 
             return false;

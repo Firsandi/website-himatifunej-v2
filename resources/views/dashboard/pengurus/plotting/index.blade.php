@@ -2,7 +2,24 @@
     <x-dashboard.page-header
         eyebrow="Pemilihan Program Kerja"
         title="Plotting Proker Periode Aktif"
-        description="Pelajari gambaran tiap program kerja, cek daftar divisi SIE beserta tupoksi/jobdesk-nya, lalu pilih divisi kepanitiaan yang paling sesuai dengan minat dan aturan pemerataan." />
+        description="Pelajari gambaran tiap program kerja, cek daftar divisi SIE beserta tupoksi/jobdesk-nya, lalu pilih divisi kepanitiaan yang paling sesuai dengan minat dan aturan pemerataan.">
+        <x-slot:actions>
+            <x-dashboard.help-button
+                eyebrow="Panduan Plotting Mandiri"
+                title="Cara Memilih Divisi (SIE) Proker"
+                summary="Tiga langkah cepat mendaftar kepanitiaan proker selama jadwal plotting dibuka BPH Umum."
+                guide-tab="plotting"
+                :steps="[
+                    ['role' => 'Pengurus', 'title' => 'Cek Status & Sisa Kuota', 'detail' => 'Perhatikan masa buka plotting di bagian atas dan informasi kelayakan Anda. Pengajuan hanya dapat dilakukan saat status Sedang Dibuka.'],
+                    ['role' => 'Pengurus', 'title' => 'Baca Detail Proker & Tupoksi SIE', 'detail' => 'Klik proker untuk melihat daftar divisi SIE beserta rincian jobdesk utamanya agar pilihan sesuai minat dan waktu Anda.'],
+                    ['role' => 'Pengurus', 'title' => 'Pilih SIE & Tunggu Finalisasi', 'detail' => 'Kirim pilihan Anda sesuai aturan pemerataan. Anda masih dapat membatalkan selama belum difinalisasi. Setelah Difinalisasi, proker muncul di menu Proker Saya.'],
+                ]"
+                :tips="[
+                    'Pengurus periode ke-3 dan BPH Umum tidak mengikuti pemilihan SIE mandiri.',
+                    'Nyalakan notifikasi push di dashboard agar menerima pengingat sebelum plotting ditutup.',
+                ]" />
+        </x-slot:actions>
+    </x-dashboard.page-header>
 
     @if ($errors->any())
         <div class="mb-5 rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 px-4 py-3 text-sm text-[#8C2518] font-semibold">

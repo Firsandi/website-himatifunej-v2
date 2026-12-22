@@ -8,7 +8,7 @@
             eyebrow="Kesiapan Periode {{ $activePeriod?->name ?? 'Aktif' }}"
             title="Pantauan Adopsi Pengurus"
             description="Pantau pengurus aktif yang sudah login, menyelesaikan aktivasi password NIM, dan melengkapi profil kontak internal.">
-            @if (auth()->user()?->isAdmin())
+            @if (auth()->user()?->canManageSystem())
                 <x-slot:actions>
                     <a href="{{ route('dashboard.admin.users.index') }}" class="dash-btn dash-btn-primary">
                         Kelola &amp; Import Anggota
@@ -18,7 +18,7 @@
         </x-dashboard.page-header>
 
         <!-- Ringkasan Statistik Adopsi -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
             <div class="rounded-2xl sm:rounded-3xl bg-[#0B2538] text-white p-4 sm:p-5">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-[#AEBBCB]">Sudah Login</div>
                 <div class="font-display text-3xl font-extrabold mt-1">{{ $loggedInCount }}<span class="text-base font-semibold text-[#AEBBCB]">/{{ $totalMembers }}</span></div>
@@ -39,6 +39,11 @@
                 <div class="font-display text-3xl font-extrabold text-emerald-700 mt-1">{{ $profileDoneCount }}</div>
                 <div class="text-xs text-[#5F6368] mt-1">dari {{ $totalMembers }} pengurus</div>
             </div>
+            <div class="rounded-2xl sm:rounded-3xl bg-white border border-[#DDD4C0] p-4 sm:p-5 col-span-2 sm:col-span-1">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Notif Push HP</div>
+                <div class="font-display text-3xl font-extrabold text-[#8C2518] mt-1">{{ $pushActiveCount }}</div>
+                <div class="text-xs text-[#5F6368] mt-1">{{ max(0, $totalMembers - $pushActiveCount) }} belum aktif</div>
+            </div>
         </div>
 
         <!-- Filter & Pencarian -->
@@ -51,6 +56,7 @@
                         'never_logged_in' => 'Belum Login',
                         'not_onboarded' => 'Belum Aktivasi',
                         'incomplete_profile' => 'Kontak Belum Lengkap',
+                        'no_push' => 'Belum Aktifkan Notif',
                         'ready' => 'Sudah Siap',
                     ] as $key => $label)
                         <a href="{{ route('dashboard.adoption.index', ['filter' => $key, 'q' => $search]) }}"
@@ -80,6 +86,7 @@
                             <th class="dash-th text-center">Login</th>
                             <th class="dash-th text-center">Password NIM</th>
                             <th class="dash-th text-center">Kontak WA/IG</th>
+                            <th class="dash-th text-center">Notif Push</th>
                             <th class="dash-th text-right">Profil</th>
                         </tr>
                     </thead>
@@ -120,6 +127,13 @@
                                         <span class="dash-badge dash-badge-warning">Belum</span>
                                     @endif
                                 </td>
+                                <td class="dash-td text-center">
+                                    @if (($member->push_subscriptions_count ?? 0) > 0)
+                                        <span class="dash-badge dash-badge-success">&check; Aktif</span>
+                                    @else
+                                        <span class="dash-badge dash-badge-neutral">Belum</span>
+                                    @endif
+                                </td>
                                 <td class="dash-td text-right whitespace-nowrap">
                                     <a href="{{ route('dashboard.account.member', $member) }}" class="dash-btn-sm dash-btn-outline">
                                         Lihat Profil
@@ -128,7 +142,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-sm text-[#5F6368]">
+                                <td colspan="7" class="px-5 py-10 text-center text-sm text-[#5F6368]">
                                     Tidak ada pengurus yang cocok dengan filter ini.
                                 </td>
                             </tr>

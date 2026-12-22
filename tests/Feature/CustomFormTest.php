@@ -29,6 +29,7 @@ class CustomFormTest extends TestCase
     public function test_admin_can_build_form_and_public_can_submit_with_file(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $admin = $this->createAdmin();
 
         $fieldsPayload = [
@@ -67,12 +68,23 @@ class CustomFormTest extends TestCase
 
         $this->assertSame(1, $form->submissions()->count());
 
+        $answer = $form->submissions()->firstOrFail()->answers()->whereNotNull('file_path')->firstOrFail();
+        $expectedDownloadUrl = route('dashboard.admin.forms.answers.file', [$form, $answer]);
+        Storage::disk('local')->assertExists($answer->file_path);
+        Storage::disk('public')->assertMissing($answer->file_path);
+
         $this->actingAs($admin)
             ->get(route('dashboard.admin.forms.responses', $form))
             ->assertOk()
             ->assertSee('Budi Santoso')
             ->assertSee('MEDIATEK')
-            ->assertSee('Lihat File');
+            ->assertSee('Lihat File')
+            ->assertSee($expectedDownloadUrl);
+
+        $this->actingAs($admin)
+            ->get($expectedDownloadUrl)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
 
         $this->actingAs($admin)
             ->get(route('dashboard.admin.forms.export', $form))
@@ -135,6 +147,7 @@ class CustomFormTest extends TestCase
     public function test_security_hardening_blocks_honeypot_ssrf_html_upload_and_csv_formula(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $admin = $this->createAdmin();
 
         // 1. SSRF webhook URL must be rejected

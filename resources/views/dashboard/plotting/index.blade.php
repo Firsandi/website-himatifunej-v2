@@ -2,7 +2,25 @@
     <x-dashboard.page-header
         eyebrow="BPH Umum & PEMTEK"
         title="Plotting Proker & Penetapan BPH Proker"
-        description="Atur jadwal pemilihan, tetapkan BPH Proker (Ketua Pelaksana, Sekretaris, Bendahara), dan atur kuota divisi untuk proker aktif. Kepanitiaan SIE selanjutnya diatur oleh masing-masing BPH Proker." />
+        description="Atur jadwal pemilihan, tetapkan BPH Proker (Ketua Pelaksana, Sekretaris, Bendahara), dan atur kuota divisi untuk proker aktif. Kepanitiaan SIE selanjutnya diatur oleh masing-masing BPH Proker.">
+        <x-slot:actions>
+            <x-dashboard.help-button
+                eyebrow="Panduan Panel Plotting"
+                title="Alur Plotting Kepanitiaan (BPH Umum)"
+                summary="Empat langkah singkat mengatur pemilihan SIE dan menetapkan struktur BPH Proker pada periode aktif."
+                guide-tab="plotting"
+                :steps="[
+                    ['role' => 'BPH Umum', 'title' => 'Atur Jadwal & Aturan Pemerataan', 'detail' => 'Tentukan waktu buka dan tutup plotting serta batas jumlah proker yang dapat dipilih pengurus periode 1 dan 2.'],
+                    ['role' => 'BPH Umum', 'title' => 'Tetapkan BPH Proker & Kuota SIE', 'detail' => 'Tunjuk Ketua Pelaksana, Sekretaris, dan Bendahara Proker, atur kuota tiap SIE, serta aktifkan toggle Buka Panitia Eksternal bila proker menerima volunteer luar.'],
+                    ['role' => 'BPH Umum', 'title' => 'Pantau Pengajuan Masuk', 'detail' => 'Cek daftar pengajuan SIE dari pengurus. Pengurus periode ke-3 dan BPH Umum otomatis dikecualikan dari plotting mandiri.'],
+                    ['role' => 'BPH Umum', 'title' => 'Finalisasi Plotting', 'detail' => 'Setelah jadwal ditutup, klik Finalisasi agar status kepanitiaan berubah menjadi Ditetapkan dan menu Kelola Proker langsung terbuka bagi panitia.'],
+                ]"
+                :tips="[
+                    'Proker internal-only akan otomatis menyembunyikan input kuota eksternal.',
+                    'Jika ada revisi pasca penutupan, gunakan tombol Buka Kembali (Reopen) tanpa menghapus penetapan yang sudah ada.',
+                ]" />
+        </x-slot:actions>
+    </x-dashboard.page-header>
 
     @if ($errors->any())
         <div class="mb-5 rounded-2xl bg-[#F9ECEA] border border-[#8C2518]/25 px-4 py-3 text-sm text-[#8C2518] font-semibold">

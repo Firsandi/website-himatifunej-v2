@@ -25,7 +25,11 @@ class ProkerController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         $prokers = Proker::query()
-            ->with(['division', 'period'])
+            ->with([
+                'division',
+                'period',
+                'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
+            ])
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
             ->latest('id')
             ->paginate(12)
@@ -254,6 +258,12 @@ class ProkerController extends Controller
 
     public function destroy(Proker $proker): RedirectResponse
     {
+        $proker->jobdesks()
+            ->whereNotNull('submission_file_path')
+            ->get()
+            ->each
+            ->deleteSubmissionFile();
+
         $proker->delete();
 
         return redirect()->route('dashboard.admin.prokers.index')->with([

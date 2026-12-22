@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\DivisionPosition;
+use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\PublicationTicketStatus;
@@ -21,6 +22,7 @@ use App\Models\PeriodUser;
 use App\Models\Post;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
+use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
 use App\Models\PublicationTicket;
 use App\Models\SiteSetting;
@@ -416,6 +418,7 @@ class SecurityHardeningTest extends TestCase
     public function test_custom_form_slug_normalizes_before_unique_check_and_destroy_cleans_files(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $pemtek = $this->createPemtekUser();
 
         $form = CustomForm::query()->create([
@@ -439,18 +442,20 @@ class SecurityHardeningTest extends TestCase
             ]),
         ])->assertSessionHasErrors('slug');
 
-        // Upload a file via public submit, then delete form -> uploaded file must be removed
+        // Upload a file via public submit -> stored on private 'local' disk, deleted when form is deleted
         $this->post(route('frontpage.forms.submit', $form->slug), [
             'field_'.$fileField->id => UploadedFile::fake()->create('ktm.pdf', 100, 'application/pdf'),
         ])->assertSessionHas('submitted', true);
 
         $storedPath = $form->submissions()->firstOrFail()->answers()->firstOrFail()->file_path;
-        Storage::disk('public')->assertExists($storedPath);
+        Storage::disk('local')->assertExists($storedPath);
+        Storage::disk('public')->assertMissing($storedPath);
 
         $this->actingAs($pemtek)
             ->delete(route('dashboard.admin.forms.destroy', $form))
             ->assertRedirect(route('dashboard.admin.forms.index'));
 
+        Storage::disk('local')->assertMissing($storedPath);
         Storage::disk('public')->assertMissing($storedPath);
     }
 
@@ -809,5 +814,287 @@ class SecurityHardeningTest extends TestCase
             'nim' => '262410102099',
             'email' => '262410102099@mail.unej.ac.id',
         ]);
+    }
+
+    public function test_private_custom_form_attachments_require_authorized_download_and_support_legacy_fallback(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $pemtek = $this->createPemtekUser();
+        $outsider = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102081',
+            'email' => '242410102081@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'user_id' => $outsider->id,
+            'division_id' => $this->divPsdm->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $bphOwner = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102082',
+            'email' => '242410102082@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+        $bphOther = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102083',
+            'email' => '242410102083@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'user_id' => $bphOwner->id,
+            'division_id' => $this->divPsdm->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'user_id' => $bphOther->id,
+            'division_id' => $this->divPsdm->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $prokerA = Proker::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPsdm->id,
+            'name' => 'Proker Form A',
+            'slug' => 'proker-form-a',
+            'status' => true,
+        ]);
+        $prokerB = Proker::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPsdm->id,
+            'name' => 'Proker Form B',
+            'slug' => 'proker-form-b',
+            'status' => true,
+        ]);
+        $bphDivA = ProkerDivision::query()->create([
+            'proker_id' => $prokerA->id,
+            'name' => 'Ketua Pelaksana',
+            'slug' => 'ketupel-a',
+            'is_bph_proker' => true,
+            'is_active' => true,
+        ]);
+        $bphDivB = ProkerDivision::query()->create([
+            'proker_id' => $prokerB->id,
+            'name' => 'Ketua Pelaksana',
+            'slug' => 'ketupel-b',
+            'is_bph_proker' => true,
+            'is_active' => true,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $prokerA->id,
+            'proker_division_id' => $bphDivA->id,
+            'user_id' => $bphOwner->id,
+            'name' => $bphOwner->name,
+            'nim' => $bphOwner->nim,
+            'level' => ProkerMemberLevel::BphProker,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $prokerB->id,
+            'proker_division_id' => $bphDivB->id,
+            'user_id' => $bphOther->id,
+            'name' => $bphOther->name,
+            'nim' => $bphOther->nim,
+            'level' => ProkerMemberLevel::BphProker,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        $formA = CustomForm::query()->create([
+            'proker_id' => $prokerA->id,
+            'title' => 'Form A',
+            'slug' => 'form-a',
+            'is_active' => true,
+        ]);
+        $fileFieldA = $formA->fields()->create([
+            'label' => 'Berkas',
+            'type' => 'file',
+            'is_required' => true,
+            'sort_order' => 0,
+        ]);
+        $formB = CustomForm::query()->create([
+            'proker_id' => $prokerB->id,
+            'title' => 'Form B',
+            'slug' => 'form-b',
+            'is_active' => true,
+        ]);
+
+        $this->post(route('frontpage.forms.submit', $formA->slug), [
+            'field_'.$fileFieldA->id => UploadedFile::fake()->create('berkas-a.pdf', 50, 'application/pdf'),
+        ])->assertSessionHas('submitted', true);
+
+        $answer = $formA->submissions()->firstOrFail()->answers()->firstOrFail();
+        Storage::disk('local')->assertExists($answer->file_path);
+        Storage::disk('public')->assertMissing($answer->file_path);
+
+        $url = route('dashboard.admin.forms.answers.file', [$formA, $answer]);
+
+        // Guest redirected to login
+        $this->get($url)->assertRedirect(route('login'));
+
+        // Unauthorized pengurus & BPH Proker from another proker forbidden
+        $this->actingAs($outsider)->get($url)->assertForbidden();
+        $this->actingAs($bphOther)->get($url)->assertForbidden();
+
+        // Mismatched form/answer returns 404
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.forms.answers.file', [$formB, $answer]))
+            ->assertNotFound();
+
+        // Authorized owner BPH Proker & PEMTEK succeed with nosniff header
+        $this->actingAs($bphOwner)
+            ->get($url)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($pemtek)
+            ->get($url)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // Legacy file on public disk still downloads & deletes cleanly
+        $legacyPath = "forms/{$formA->id}/legacy-berkas.pdf";
+        Storage::disk('public')->put($legacyPath, '%PDF-1.4 legacy');
+        $legacySubmission = $formA->submissions()->create(['ip_address' => '127.0.0.1', 'submitted_at' => now()]);
+        $legacyAnswer = $legacySubmission->answers()->create([
+            'field_id' => $fileFieldA->id,
+            'file_path' => $legacyPath,
+        ]);
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.forms.answers.file', [$formA, $legacyAnswer]))
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        $this->actingAs($pemtek)
+            ->delete(route('dashboard.admin.forms.submissions.destroy', [$formA, $legacySubmission]))
+            ->assertRedirect(route('dashboard.admin.forms.responses', $formA));
+
+        Storage::disk('public')->assertMissing($legacyPath);
+    }
+
+    public function test_private_jobdesk_submission_files_enforce_strict_authorization_and_cleanup(): void
+    {
+        Storage::fake('local');
+        Storage::fake('public');
+
+        $pemtek = $this->createPemtekUser();
+        $otherPengurus = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102091',
+            'email' => '242410102091@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+        $externalMember = User::factory()->create([
+            'role' => UserRole::External,
+            'nim' => '242410109901',
+            'email' => '242410109901@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $proker = Proker::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPsdm->id,
+            'name' => 'Proker Jobdesk Privat',
+            'slug' => 'proker-jobdesk-privat',
+            'status' => true,
+            'allows_external_committee' => true,
+        ]);
+
+        $pddDiv = ProkerDivision::query()->create([
+            'proker_id' => $proker->id,
+            'name' => 'SIE. PDD',
+            'slug' => 'sie-pdd-priv',
+            'is_bph_proker' => false,
+            'is_active' => true,
+        ]);
+        $acaraDiv = ProkerDivision::query()->create([
+            'proker_id' => $proker->id,
+            'name' => 'SIE. Acara',
+            'slug' => 'sie-acara-priv',
+            'is_bph_proker' => false,
+            'is_active' => true,
+        ]);
+
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'proker_division_id' => $pddDiv->id,
+            'user_id' => $externalMember->id,
+            'name' => $externalMember->name,
+            'nim' => $externalMember->nim,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+        ]);
+
+        $pddJob = ProkerJobdesk::query()->create([
+            'proker_id' => $proker->id,
+            'proker_division_id' => $pddDiv->id,
+            'section' => 'Pra-Acara',
+            'title' => 'Poster Privat',
+            'status' => JobdeskStatus::Pending,
+        ]);
+        $acaraJob = ProkerJobdesk::query()->create([
+            'proker_id' => $proker->id,
+            'proker_division_id' => $acaraDiv->id,
+            'section' => 'Hari-H',
+            'title' => 'Rundown Rahasia',
+            'status' => JobdeskStatus::Pending,
+            'submission_file_path' => 'jobdesks/submissions/rundown-rahasia.pdf',
+            'submission_file_name' => 'rundown-rahasia.pdf',
+        ]);
+        Storage::disk('local')->put($acaraJob->submission_file_path, '%PDF-1.4 acara');
+
+        $this->actingAs($externalMember)->post(route('dashboard.external.prokers.jobdesks.submit', [$proker, $pddJob]), [
+            'submission_file' => UploadedFile::fake()->create('poster-privat.png', 40, 'image/png'),
+        ])->assertRedirect(route('dashboard.external.prokers.show', $proker));
+
+        $pddJob->refresh();
+        Storage::disk('local')->assertExists($pddJob->submission_file_path);
+        Storage::disk('public')->assertMissing($pddJob->submission_file_path);
+
+        $pddUrl = route('dashboard.prokers.jobdesks.file', [$proker, $pddJob]);
+        $acaraUrl = route('dashboard.prokers.jobdesks.file', [$proker, $acaraJob]);
+
+        // Guest redirected to login
+        auth()->logout();
+        $this->get($pddUrl)->assertRedirect(route('login'));
+
+        // Non-member pengurus forbidden
+        $this->actingAs($otherPengurus)->get($pddUrl)->assertForbidden();
+
+        // External member can download own division file, forbidden on other division
+        $this->actingAs($externalMember)
+            ->get($pddUrl)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->actingAs($externalMember)->get($acaraUrl)->assertForbidden();
+
+        // PEMTEK can download
+        $this->actingAs($pemtek)
+            ->get($pddUrl)
+            ->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+
+        // External member blocked (logged out & redirected to login) when proker is inactive
+        $proker->update(['status' => false]);
+        $this->actingAs($externalMember)->get($pddUrl)->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        // Deleting proker cleans up jobdesk submission files from private disk
+        $pddPath = $pddJob->submission_file_path;
+        $acaraPath = $acaraJob->submission_file_path;
+        $this->actingAs($pemtek)
+            ->delete(route('dashboard.admin.prokers.destroy', $proker))
+            ->assertRedirect(route('dashboard.admin.prokers.index'));
+
+        Storage::disk('local')->assertMissing($pddPath);
+        Storage::disk('local')->assertMissing($acaraPath);
     }
 }

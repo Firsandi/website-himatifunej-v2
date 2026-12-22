@@ -75,15 +75,32 @@
                     Berikut ringkasan tugas dan jadwal rapat program kerja yang Anda ikuti. Akses portal tetap aktif selama proker berlangsung.
                 </p>
             </div>
-            @if ($firstAssignment)
-                <a href="{{ $assignments->count() === 1 ? route('dashboard.external.prokers.show', $firstAssignment->proker_id) : route('dashboard.external.prokers.index') }}"
-                    class="dash-btn dash-btn-primary shrink-0 self-start lg:self-center">
-                    <span>Lihat Jobdesk Saya</span>
-                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                    </svg>
-                </a>
-            @endif
+            <div class="flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-center">
+                <x-dashboard.help-button
+                    eyebrow="Panduan Panitia Eksternal"
+                    title="Cara Menggunakan Portal Panitia"
+                    summary="Portal ini khusus menampilkan tugas dan jadwal rapat proker aktif yang Anda ikuti."
+                    label="Cara Pakai Portal"
+                    variant="dark"
+                    :steps="[
+                        ['role' => 'Panitia', 'title' => 'Cek Daftar Jobdesk Divisi Anda', 'detail' => 'Buka menu Proker Saya atau klik Lihat Jobdesk Saya untuk melihat seluruh tugas divisi beserta batas waktu (deadline).'],
+                        ['role' => 'Panitia', 'title' => 'Kumpulkan Tautan atau File Tugas', 'detail' => 'Klik tombol Kumpulkan, tempel link Google Docs/Drive/Canva atau unggah file lampiran privat, lalu simpan catatan bila perlu.'],
+                        ['role' => 'CO / Panitia', 'title' => 'Pantau Revisi & Unduh E-Sertifikat', 'detail' => 'Jika muncul label Perlu Revisi CO, perbaiki sesuai catatan lalu kumpulkan ulang. Setelah terbit, E-Sertifikat dapat diunduh langsung (PNG/PDF) di beranda ini.'],
+                    ]"
+                    :tips="[
+                        'Lampiran tugas Anda bersifat privat dan hanya dapat dibuka oleh panitia berwenang pada divisi Anda.',
+                        'Akses portal otomatis berakhir ketika seluruh proker yang Anda ikuti sudah dinonaktifkan.',
+                    ]" />
+                @if ($firstAssignment)
+                    <a href="{{ $assignments->count() === 1 ? route('dashboard.external.prokers.show', $firstAssignment->proker_id) : route('dashboard.external.prokers.index') }}"
+                        class="dash-btn dash-btn-primary">
+                        <span>Lihat Jobdesk Saya</span>
+                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                        </svg>
+                    </a>
+                @endif
+            </div>
         </section>
 
         {{-- Maksimal 3 KPI Inti --}}

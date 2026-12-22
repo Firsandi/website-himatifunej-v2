@@ -2,7 +2,25 @@
     <x-dashboard.page-header
         eyebrow="Layanan Internal"
         title="Formulir"
-        description="Buat formulir pendaftaran kegiatan, kuesioner, dan pantau responden langsung dari dashboard." />
+        description="Buat formulir pendaftaran kegiatan, kuesioner, dan pantau responden langsung dari dashboard.">
+        <x-slot:actions>
+            <x-dashboard.help-button
+                eyebrow="Panduan HIMATIF Forms"
+                title="Membuat & Menautkan Formulir Publik"
+                summary="Formulir di sini otomatis terhubung ke tombol Daftar Sekarang di halaman proker publik."
+                guide-tab="layanan"
+                guide-section="forms"
+                :steps="[
+                    ['role' => 'BPH / PEMTEK', 'title' => 'Pilih Template atau Form Kosong', 'detail' => 'Gunakan template siap pakai (Event, Oprek, Survei, atau Mode Pemilu) lalu susun pertanyaan di tab Pertanyaan.'],
+                    ['role' => 'BPH / PEMTEK', 'title' => 'Tautkan ke Proker di Tab Pengaturan', 'detail' => 'Pilih Program Kerja agar badge Buka dan kedua tombol Daftar Sekarang di /proker otomatis mengarah ke /f/{slug} tanpa isi link eksternal.'],
+                    ['role' => 'BPH / PEMTEK', 'title' => 'Kelola Respon & Ekspor Data', 'detail' => 'Pantau grafik ringkasan, unduh lampiran file responden secara privat, ekspor CSV/Excel/JSON/TSV, atau hubungkan webhook Google Sheets.'],
+                ]"
+                :tips="[
+                    'File unggahan responden disimpan di penyimpanan privat dan hanya bisa dibuka oleh pengelola formulir yang berwenang.',
+                    'Untuk formulir DPT Pemilu, hanya panitia dengan izin kelola Pemilu yang dapat menautkan election_id.',
+                ]" />
+        </x-slot:actions>
+    </x-dashboard.page-header>
 
     <div x-data="{ copiedSlug: null }" class="space-y-6">
         <!-- Template Gallery (Google Forms Home Style) -->

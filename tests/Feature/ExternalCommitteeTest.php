@@ -259,6 +259,7 @@ class ExternalCommitteeTest extends TestCase
     public function test_external_user_portal_access_jobdesk_submission_and_strict_isolation(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $env = $this->seedBaseEnvironment();
         $proker = $env['proker'];
         $pddDiv = $env['pddDiv'];

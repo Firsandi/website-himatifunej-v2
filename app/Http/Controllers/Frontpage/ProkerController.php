@@ -15,7 +15,11 @@ class ProkerController extends Controller
         $header = $headerSetting?->data ?? [];
 
         $prokers = Proker::query()
-            ->with(['division', 'prokerUsers.prokerDivision'])
+            ->with([
+                'division',
+                'prokerUsers.prokerDivision',
+                'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
+            ])
             ->active()
             ->orderBy('id')
             ->paginate(8);
@@ -26,7 +30,11 @@ class ProkerController extends Controller
     public function show(string $identifier): View
     {
         $proker = Proker::query()
-            ->with(['division', 'prokerUsers.prokerDivision'])
+            ->with([
+                'division',
+                'prokerUsers.prokerDivision',
+                'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
+            ])
             ->when(
                 is_numeric($identifier),
                 fn ($q) => $q->where('id', (int) $identifier),

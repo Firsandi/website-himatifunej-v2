@@ -154,6 +154,7 @@ Route::middleware(['auth', 'can:manage-forms'])
     ->group(function (): void {
         Route::get('forms/{customForm}/responses', [AdminCustomFormController::class, 'responses'])->name('forms.responses');
         Route::get('forms/{customForm}/export', [AdminCustomFormController::class, 'exportResponses'])->name('forms.export');
+        Route::get('forms/{customForm}/answers/{answer}/file', [AdminCustomFormController::class, 'downloadAnswerFile'])->name('forms.answers.file');
         Route::delete('forms/{customForm}/submissions/{submission}', [AdminCustomFormController::class, 'destroySubmission'])->name('forms.submissions.destroy');
         Route::resource('forms', AdminCustomFormController::class)
             ->except(['show'])
@@ -348,6 +349,10 @@ Route::middleware(['auth'])
         Route::post('rapat', [MeetingController::class, 'store'])->name('meetings.store');
         Route::patch('rapat/{meeting}/notulensi', [MeetingController::class, 'updateNotulensi'])->name('meetings.notulensi');
         Route::delete('rapat/{meeting}', [MeetingController::class, 'destroy'])->name('meetings.destroy');
+
+        // Unduh / Pratinjau Privat Lampiran Jobdesk
+        Route::get('prokers/{proker}/jobdesks/{jobdesk}/file', [PengurusJobdeskController::class, 'downloadFile'])
+            ->name('prokers.jobdesks.file');
     });
 
 // Pengurus Dashboard Routes

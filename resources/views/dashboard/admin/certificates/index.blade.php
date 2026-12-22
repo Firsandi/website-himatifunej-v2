@@ -121,10 +121,27 @@
             title="E-Sertifikat Dinamis"
             description="Unggah 1 template kosong per kegiatan, atur posisi teks dengan live preview, lalu terbitkan sertifikat massal atau tarik 1 klik dari panitia proker maupun pengurus periode.">
             <x-slot:actions>
-                <a href="{{ route('frontpage.certificates.index') }}" target="_blank" rel="noopener noreferrer"
-                    class="dash-btn dash-btn-outline dash-btn-sm">
-                    Buka Portal Publik (/sertifikat) &nearr;
-                </a>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-dashboard.help-button
+                        eyebrow="Panduan E-Sertifikat"
+                        title="Penerbitan E-Sertifikat Dinamis"
+                        summary="Render PNG dan PDF dilakukan langsung di browser penerima tanpa membebani storage server."
+                        guide-tab="layanan"
+                        guide-section="sertifikat"
+                        :steps="[
+                            ['role' => 'PDD / BPH', 'title' => '1. Unggah Template & Atur Posisi Teks', 'detail' => 'Gunakan gambar kosong ukuran 2000 x 1414 px (A4 Landscape, maks 8 MB) dengan patokan safe area PDD. Klik langsung canvas editor untuk mengatur posisi Nama, Peran, dan Nomor.'],
+                            ['role' => 'BPH / PEMTEK', 'title' => '2. Terbitkan Sertifikat', 'detail' => 'Pilih jalur paling cepat: 1-Klik Tarik Panitia Proker, 1-Klik Tarik Pengurus Periode, Impor Massal (CSV/teks), atau Tambah Satuan.'],
+                            ['role' => 'Penerima', 'title' => '3. Bagikan Link /sertifikat', 'detail' => 'Gunakan tombol Salin Link atau arahkan peserta internal dan eksternal ke portal /sertifikat untuk mengunduh PNG/PDF atau kirim ke email terdaftar.'],
+                        ]"
+                        :tips="[
+                            'Email penerima selalu disembunyikan sebagian (masked) di halaman publik demi privasi.',
+                            'Unduhan publik menggunakan token unik (public_token) dan tidak memakai ID numerik.',
+                        ]" />
+                    <a href="{{ route('frontpage.certificates.index') }}" target="_blank" rel="noopener noreferrer"
+                        class="dash-btn dash-btn-outline dash-btn-sm">
+                        Buka Portal Publik (/sertifikat) &nearr;
+                    </a>
+                </div>
             </x-slot:actions>
         </x-dashboard.page-header>
 

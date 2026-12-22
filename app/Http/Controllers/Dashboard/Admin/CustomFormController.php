@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CustomForm;
+use App\Models\CustomFormAnswer;
 use App\Models\CustomFormField;
 use App\Models\CustomFormSubmission;
 use App\Models\Election;
@@ -275,7 +276,7 @@ class CustomFormController extends Controller
             ];
             foreach ($customForm->fields as $field) {
                 $ans = $answersByField->get($field->id);
-                $val = $ans ? $ans->formattedValue() : '-';
+                $val = $ans ? $ans->formattedValue($customForm->id) : '-';
                 $cols[] = $this->sanitizeSpreadsheetCell(str_replace(["\t", "\r", "\n"], ' ', $val));
             }
             $tsvLines[] = implode("\t", $cols);
@@ -296,12 +297,12 @@ class CustomFormController extends Controller
 
         if ($format === 'json') {
             $filename = "responden-{$customForm->slug}-{$timestamp}.json";
-            $payload = $submissions->map(function (CustomFormSubmission $submission) use ($fields): array {
+            $payload = $submissions->map(function (CustomFormSubmission $submission) use ($fields, $customForm): array {
                 $answersByField = $submission->answers->keyBy('field_id');
                 $row = ['submitted_at' => $submission->submitted_at?->toIso8601String()];
                 foreach ($fields as $field) {
                     $ans = $answersByField->get($field->id);
-                    $row[$field->label] = $ans ? $ans->formattedValue() : null;
+                    $row[$field->label] = $ans ? $ans->formattedValue($customForm->id) : null;
                 }
 
                 return $row;
@@ -315,7 +316,7 @@ class CustomFormController extends Controller
         if ($format === 'excel') {
             $filename = "responden-{$customForm->slug}-{$timestamp}.xls";
 
-            return response()->streamDownload(function () use ($fields, $submissions): void {
+            return response()->streamDownload(function () use ($fields, $submissions, $customForm): void {
                 echo "\xEF\xBB\xBF";
                 echo '<html><head><meta charset="UTF-8"></head><body>';
                 echo '<table border="1"><thead><tr style="background:#002F49;color:#ffffff;font-weight:bold;">';
@@ -331,7 +332,7 @@ class CustomFormController extends Controller
                     echo '<td>'.e($submission->submitted_at?->format('Y-m-d H:i:s') ?? '-').'</td>';
                     foreach ($fields as $field) {
                         $ans = $answersByField->get($field->id);
-                        echo '<td>'.e($this->sanitizeSpreadsheetCell($ans ? $ans->formattedValue() : '-')).'</td>';
+                        echo '<td>'.e($this->sanitizeSpreadsheetCell($ans ? $ans->formattedValue($customForm->id) : '-')).'</td>';
                     }
                     echo '</tr>';
                 }
@@ -341,7 +342,7 @@ class CustomFormController extends Controller
 
         $filename = "responden-{$customForm->slug}-{$timestamp}.csv";
 
-        return response()->streamDownload(function () use ($fields, $submissions): void {
+        return response()->streamDownload(function () use ($fields, $submissions, $customForm): void {
             $handle = fopen('php://output', 'w');
             fwrite($handle, "\xEF\xBB\xBF");
 
@@ -359,7 +360,7 @@ class CustomFormController extends Controller
                 ];
                 foreach ($fields as $field) {
                     $answer = $answersByField->get($field->id);
-                    $row[] = $this->sanitizeSpreadsheetCell($answer ? $answer->formattedValue() : '-');
+                    $row[] = $this->sanitizeSpreadsheetCell($answer ? $answer->formattedValue($customForm->id) : '-');
                 }
                 fputcsv($handle, $row);
             }
@@ -374,9 +375,7 @@ class CustomFormController extends Controller
         abort_unless($submission->custom_form_id === $customForm->id, 404);
 
         foreach ($submission->answers as $answer) {
-            if ($answer->file_path) {
-                Storage::disk('public')->delete($answer->file_path);
-            }
+            $answer->deleteStoredFile();
         }
 
         $submission->delete();
@@ -387,6 +386,30 @@ class CustomFormController extends Controller
         ]);
     }
 
+    public function downloadAnswerFile(Request $request, CustomForm $customForm, CustomFormAnswer $answer): StreamedResponse
+    {
+        $this->authorizeFormAccess($request->user(), $customForm);
+
+        $answer->loadMissing('submission:id,custom_form_id');
+        abort_unless(
+            $answer->submission && (int) $answer->submission->custom_form_id === (int) $customForm->id,
+            404
+        );
+
+        $disk = $answer->resolveFileDisk();
+        abort_unless($disk !== null, 404, 'File lampiran tidak ditemukan.');
+
+        $filename = basename((string) $answer->file_path);
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $headers = ['X-Content-Type-Options' => 'nosniff'];
+
+        if (in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)) {
+            return Storage::disk($disk)->response($answer->file_path, $filename, $headers);
+        }
+
+        return Storage::disk($disk)->download($answer->file_path, $filename, $headers);
+    }
+
     public function destroy(Request $request, CustomForm $customForm): RedirectResponse
     {
         $this->authorizeFormAccess($request->user(), $customForm);
@@ -394,9 +417,7 @@ class CustomFormController extends Controller
         $customForm->load('submissions.answers');
         foreach ($customForm->submissions as $submission) {
             foreach ($submission->answers as $answer) {
-                if ($answer->file_path) {
-                    Storage::disk('public')->delete($answer->file_path);
-                }
+                $answer->deleteStoredFile();
             }
         }
 

@@ -25,13 +25,33 @@
             eyebrow="Alur Publikasi Proker"
             title="Pipeline Approval Publikasi"
             description="Pantau antrean skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, hingga ACC final BPH Umum dalam satu tempat.">
-            @if ($creatableProkers->isNotEmpty())
-                <x-slot:actions>
-                    <button type="button" @click="createModalOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
-                        + Buat Tiket Publikasi
-                    </button>
-                </x-slot:actions>
-            @endif
+            <x-slot:actions>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-dashboard.help-button
+                        eyebrow="SOP Approval Publikasi"
+                        title="Alur 7 Tahap Approval Publikasi"
+                        summary="Seluruh pengajuan dan revisi konten wajib melewati tiket ini agar jejak review dan jadwal tayang tercatat rapi."
+                        guide-tab="publikasi"
+                        :steps="[
+                            ['role' => 'CO Humas', 'title' => 'Tahap 1: Buat Tiket & Kirim Skrip', 'detail' => 'BPH Proker atau CO Humas membuat tiket dan menyetor draft skrip/caption. Anggota biasa non-CO tidak mengajukan langsung ke Medsos.'],
+                            ['role' => 'Medsos', 'title' => 'Tahap 2: Review Skrip oleh Medsos', 'detail' => 'Tim Medsos memeriksa bahasa, CTA, dan kesesuaian konten lalu klik ACC atau kirim catatan revisi balik ke CO Humas.'],
+                            ['role' => 'CO PDD', 'title' => 'Tahap 3: Setor Link Desain', 'detail' => 'Setelah skrip ACC, CO PDD menyetor link Canva, Figma, atau Drive sesuai skrip yang telah disetujui.'],
+                            ['role' => 'Medfo', 'title' => 'Tahap 4: Review Visual oleh Medfo', 'detail' => 'Tim Medfo memeriksa kualitas visual dan brand guideline HIMATIF (ACC atau minta revisi desain).'],
+                            ['role' => 'Ketupel', 'title' => 'Tahap 5: Pengajuan ke BPH Umum', 'detail' => 'Ketua Pelaksana atau BPH Proker mengajukan konten yang sudah lolos Medfo kepada BPH Umum untuk persetujuan final.'],
+                            ['role' => 'BPH Umum', 'title' => 'Tahap 6: ACC Final BPH Umum', 'detail' => 'BPH Umum memberikan ACC final. Status tiket berubah menjadi Siap Tayang.'],
+                            ['role' => 'CO / Medsos', 'title' => 'Tahap 7: Tandai Sudah Tayang', 'detail' => 'Setelah konten diunggah sesuai jadwal Timeline Share, tandai tiket Sudah Tayang dan sertakan link unggahan bila ada.'],
+                        ]"
+                        :tips="[
+                            'Sistem mengirim pengingat otomatis 6 jam, 24 jam, dan eskalasi 48 jam bagi tiket yang belum direview (menghormati jam tenang 22.00-07.00 WIB).',
+                            'Selaraskan tanggal unggah dengan tab Timeline Share (IG & WA) agar tidak bentrok dengan proker lain.',
+                        ]" />
+                    @if ($creatableProkers->isNotEmpty())
+                        <button type="button" @click="createModalOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
+                            + Buat Tiket Publikasi
+                        </button>
+                    @endif
+                </div>
+            </x-slot:actions>
         </x-dashboard.page-header>
 
         <!-- Sub-navigation Switcher -->

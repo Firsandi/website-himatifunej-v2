@@ -39,6 +39,8 @@
                 $jTotal = $proker->jobdesks->count();
                 $jDone = $proker->jobdesks->where('status', \App\Enums\JobdeskStatus::Done)->count();
                 $jPct = $jTotal > 0 ? (int) round(($jDone / $jTotal) * 100) : 0;
+                $activeForm = $proker->activeRegistrationForm();
+                $isRegOpen = $proker->isEffectivelyRegistrationOpen();
             @endphp
             <div x-show="roleFilter === 'all' || (roleFilter === 'bph' && {{ $isBphProker ? 'true' : 'false' }}) || (roleFilter === 'panitia' && {{ $isBphProker ? 'false' : 'true' }})"
                 class="dash-card rounded-[22px] p-4 space-y-3">
@@ -49,8 +51,8 @@
                             <p class="text-xs text-[#5F6368] mt-0.5">{{ $proker->division->name }}</p>
                         @endif
                     </div>
-                    <span class="dash-badge whitespace-nowrap shrink-0 {{ $proker->is_registration_open ? 'dash-badge-success' : 'dash-badge-neutral' }}">
-                        {{ $proker->is_registration_open ? 'Dibuka' : 'Tutup' }}
+                    <span class="dash-badge whitespace-nowrap shrink-0 {{ $isRegOpen ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                        {{ $activeForm ? 'Dibuka (Form)' : ($isRegOpen ? 'Dibuka' : 'Tutup') }}
                     </span>
                 </div>
 
@@ -113,6 +115,8 @@
                                 : ($myMembership
                                     ? ($myMembership->level === \App\Enums\ProkerMemberLevel::Co ? 'CO ' . ($divShort ?: 'Divisi') : ($divShort ?: $myMembership->level?->label()))
                                     : 'Divisi Terkait');
+                            $activeForm = $proker->activeRegistrationForm();
+                            $isRegOpen = $proker->isEffectivelyRegistrationOpen();
                         @endphp
                         <tr class="dash-tr">
                             <td class="dash-td font-bold text-[#0B2538]">{{ $proker->name }}</td>
@@ -131,8 +135,8 @@
                                 @endif
                             </td>
                             <td class="dash-td">
-                                <span class="dash-badge whitespace-nowrap {{ $proker->is_registration_open ? 'dash-badge-success' : 'dash-badge-neutral' }}">
-                                    {{ $proker->is_registration_open ? 'Dibuka' : 'Tutup' }}
+                                <span class="dash-badge whitespace-nowrap {{ $isRegOpen ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                                    {{ $activeForm ? 'Dibuka (Form)' : ($isRegOpen ? 'Dibuka' : 'Tutup') }}
                                 </span>
                             </td>
                             <td class="dash-td text-right whitespace-nowrap">

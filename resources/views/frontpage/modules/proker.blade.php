@@ -79,7 +79,7 @@
                                         </span>
                                     </div>
 
-                                    @if ($proker->is_registration_open)
+                                    @if ($proker->isEffectivelyRegistrationOpen())
                                         <div class="absolute top-6 right-6">
                                             <span class="inline-block px-3 py-1 text-xs font-semibold text-green-900 bg-green-200 rounded-full">
                                                 Buka

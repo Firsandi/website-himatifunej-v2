@@ -142,9 +142,28 @@ class Proker extends Model
     {
         $forms = $this->relationLoaded('forms')
             ? $this->forms
-            : $this->forms()->withCount('submissions')->get();
+            : $this->forms()->withCount('submissions')->latest('id')->get();
 
         return $forms->first(fn (CustomForm $form): bool => $form->isAcceptingResponses());
+    }
+
+    public function effectiveRegistrationUrl(): ?string
+    {
+        $activeForm = $this->activeRegistrationForm();
+        if ($activeForm !== null) {
+            return $activeForm->publicUrl();
+        }
+
+        if ($this->is_registration_open && filled($this->link_registration) && filter_var($this->link_registration, FILTER_VALIDATE_URL)) {
+            return (string) $this->link_registration;
+        }
+
+        return null;
+    }
+
+    public function isEffectivelyRegistrationOpen(): bool
+    {
+        return $this->activeRegistrationForm() !== null || (bool) $this->is_registration_open;
     }
 
     public function scopeActive(Builder $query): Builder

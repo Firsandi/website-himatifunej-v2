@@ -13,7 +13,6 @@ use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProkerController extends Controller
@@ -129,18 +128,18 @@ class ProkerController extends Controller
         $fileName = $jobdesk->submission_file_name;
 
         if ($request->boolean('remove_file') && $filePath) {
-            Storage::disk('public')->delete($filePath);
+            $jobdesk->deleteSubmissionFile();
             $filePath = null;
             $fileName = null;
         }
 
         if ($request->hasFile('submission_file')) {
             if ($filePath) {
-                Storage::disk('public')->delete($filePath);
+                $jobdesk->deleteSubmissionFile();
             }
 
             $file = $request->file('submission_file');
-            $filePath = $file->store('jobdesks/submissions', 'public');
+            $filePath = $file->store('jobdesks/submissions', 'local');
             $fileName = $file->getClientOriginalName();
         }
 

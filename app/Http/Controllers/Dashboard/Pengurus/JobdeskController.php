@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 class JobdeskController extends Controller
@@ -404,18 +405,18 @@ class JobdeskController extends Controller
         $fileName = $jobdesk->submission_file_name;
 
         if ($request->boolean('remove_file') && $filePath) {
-            Storage::disk('public')->delete($filePath);
+            $jobdesk->deleteSubmissionFile();
             $filePath = null;
             $fileName = null;
         }
 
         if ($request->hasFile('submission_file')) {
             if ($filePath) {
-                Storage::disk('public')->delete($filePath);
+                $jobdesk->deleteSubmissionFile();
             }
 
             $file = $request->file('submission_file');
-            $filePath = $file->store('jobdesks/submissions', 'public');
+            $filePath = $file->store('jobdesks/submissions', 'local');
             $fileName = $file->getClientOriginalName();
         }
 
@@ -508,9 +509,7 @@ class JobdeskController extends Controller
 
         $divisionId = $jobdesk->proker_division_id;
 
-        if ($jobdesk->submission_file_path) {
-            Storage::disk('public')->delete($jobdesk->submission_file_path);
-        }
+        $jobdesk->deleteSubmissionFile();
 
         $jobdesk->delete();
 
@@ -522,6 +521,39 @@ class JobdeskController extends Controller
             'type' => 'success',
             'message' => 'Jobdesk berhasil dihapus.',
         ]);
+    }
+
+    public function downloadFile(Request $request, Proker $proker, ProkerJobdesk $jobdesk): StreamedResponse
+    {
+        abort_unless((int) $jobdesk->proker_id === (int) $proker->id, 404);
+
+        $user = $request->user();
+        if ($user->isExternal()) {
+            abort_unless(
+                Gate::allows('submitJobdesk', [$proker, $jobdesk->proker_division_id]),
+                403,
+                'Anda tidak memiliki izin mengunduh lampiran divisi lain.'
+            );
+        } else {
+            abort_unless(
+                Gate::allows('view', $proker) || $user->isPemtek(),
+                403,
+                'Anda tidak memiliki izin mengunduh lampiran jobdesk ini.'
+            );
+        }
+
+        $disk = $jobdesk->resolveSubmissionFileDisk();
+        abort_unless($disk !== null, 404, 'File lampiran tidak ditemukan.');
+
+        $filename = basename((string) ($jobdesk->submission_file_name ?: $jobdesk->submission_file_path));
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $headers = ['X-Content-Type-Options' => 'nosniff'];
+
+        if (in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)) {
+            return Storage::disk($disk)->response($jobdesk->submission_file_path, $filename, $headers);
+        }
+
+        return Storage::disk($disk)->download($jobdesk->submission_file_path, $filename, $headers);
     }
 
     private function resolveGoogleSheetsCsvUrl(string $url): ?string

@@ -109,7 +109,9 @@
                             :class="regOpen ? 'border-[#8C2518]/50 bg-[#F9ECEA]/50' : 'border-[#DDD4C0]/80 bg-[#FAF8F4] hover:border-[#8C2518]/40'">
                             <div>
                                 <span class="block text-sm font-bold text-[#102332]">Buka Pendaftaran</span>
-                                <span class="block text-[11px] text-[#5F6368]">Aktifkan tombol daftar peserta proker</span>
+                                <span class="block text-[11px] text-[#5F6368]">
+                                    {{ $proker->exists && $proker->activeRegistrationForm() ? 'Otomatis aktif lewat HIMATIF Forms (toggle ini untuk cadangan link eksternal)' : 'Aktifkan tombol daftar peserta proker' }}
+                                </span>
                             </div>
                             <span class="relative inline-flex h-6 w-11 items-center rounded-full shrink-0 transition-colors"
                                 :class="regOpen ? 'bg-[#8C2518]' : 'bg-slate-300'">

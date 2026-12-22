@@ -46,10 +46,14 @@
                                             PK
                                         </div>
                                     @endif
+                                    @php
+                                        $activeForm = $proker->activeRegistrationForm();
+                                        $isRegOpen = $proker->isEffectivelyRegistrationOpen();
+                                    @endphp
                                     <div class="min-w-0">
                                         <div class="font-bold text-[#0B2538] truncate">{{ $proker->name }}</div>
                                         <div class="text-xs text-[#5F6368]">
-                                            {{ $proker->is_registration_open ? 'Registrasi Dibuka' : 'Registrasi Tutup' }}
+                                            {{ $activeForm ? 'Registrasi Dibuka (HIMATIF Forms)' : ($isRegOpen ? 'Registrasi Dibuka' : 'Registrasi Tutup') }}
                                         </div>
                                     </div>
                                 </div>

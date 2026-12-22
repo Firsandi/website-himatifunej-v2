@@ -1,9 +1,37 @@
-<x-dashboard.layout title="Panduan Pengurus" header="Panduan Penggunaan Portal">
-    <div class="space-y-6 max-w-5xl" x-data="{ tab: 'akun' }">
+<x-dashboard.layout title="Panduan" header="Panduan Penggunaan Portal">
+    <div class="space-y-6 max-w-5xl" x-data="{
+        tab: @js($initialTab),
+        section: @js($initialSection),
+        copiedSop: false,
+        waSopSummary: @js($waSopSummary),
+        go(nextTab, nextSection = null) {
+            this.tab = nextTab;
+            if (nextSection) {
+                this.section = nextSection;
+            }
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', nextTab);
+            if (nextTab === 'layanan' && this.section) {
+                url.searchParams.set('section', this.section);
+            } else {
+                url.searchParams.delete('section');
+            }
+            window.history.replaceState({}, '', url);
+            this.$nextTick(() => {
+                document.getElementById('panduan-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+        },
+        copySop() {
+            navigator.clipboard?.writeText(this.waSopSummary).then(() => {
+                this.copiedSop = true;
+                setTimeout(() => { this.copiedSop = false; }, 2500);
+            });
+        }
+    }">
         <x-dashboard.page-header
             eyebrow="Buku Saku Pengurus HIMATIF"
             title="Panduan Portal Internal"
-            description="Ringkasan alur kerja HIMATIF mulai dari login, plotting kepanitiaan, setor jobdesk, hingga ACC publikasi dan install aplikasi di HP.">
+            description="Panduan mandiri lengkap per modul untuk seluruh alur kerja HIMATIF: mulai dari akun, plotting, jobdesk, arsip, rapat, publikasi 7 tahap, hingga layanan event.">
             <x-slot:actions>
                 <form action="{{ route('dashboard.account.reset-tour') }}" method="POST" class="inline">
                     @csrf
@@ -14,141 +42,428 @@
             </x-slot:actions>
         </x-dashboard.page-header>
 
+        <!-- Kartu Pintar: Mulai dari Tugas Anda Saat Ini -->
+        <section class="rounded-[28px] bg-[#0B2538] text-white p-5 sm:p-7 space-y-5 shadow-[0_18px_36px_-22px_rgba(11,37,56,0.55)]">
+            <div class="flex flex-col md:flex-row md:items-start justify-between gap-4">
+                <div class="space-y-2">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#8C2518] text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-white">
+                        Mulai dari Tugas Anda
+                    </div>
+                    <h2 class="font-display text-xl sm:text-2xl font-extrabold leading-tight">
+                        Pintasan Sesuai Peran Aktif Anda
+                    </h2>
+                    <p class="text-xs sm:text-sm text-[#C7D4DF] max-w-2xl leading-relaxed">
+                        Sistem otomatis menampilkan ringkasan yang paling relevan dengan jabatan Anda saat ini. Seluruh tab modul di bawah tetap bisa dibuka kapan saja untuk mempelajari alur divisi lain.
+                    </p>
+                </div>
+                <div class="flex flex-wrap gap-1.5 md:justify-end max-w-sm">
+                    @foreach ($roleProfile['badges'] as $roleBadge)
+                        <span class="px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold text-[#FAF5EB]">
+                            {{ $roleBadge }}
+                        </span>
+                    @endforeach
+                </div>
+            </div>
+
+            @php
+                $quickTaskGridCols = match (min(4, max(2, count($roleProfile['quickTasks'])))) {
+                    2 => 'lg:grid-cols-2',
+                    3 => 'lg:grid-cols-3',
+                    default => 'lg:grid-cols-4',
+                };
+            @endphp
+            <div class="grid grid-cols-1 sm:grid-cols-2 {{ $quickTaskGridCols }} gap-3">
+                @foreach ($roleProfile['quickTasks'] as $task)
+                    <div class="rounded-2xl bg-white/10 border border-white/15 p-4 flex flex-col justify-between gap-3">
+                        <div class="space-y-1.5">
+                            <span class="inline-block px-2 py-0.5 rounded-full bg-[#FAF5EB] text-[#0B2538] text-[10px] font-extrabold uppercase tracking-wider">
+                                {{ $task['badge'] }}
+                            </span>
+                            <div class="font-display text-sm font-bold text-white leading-snug">{{ $task['title'] }}</div>
+                            <p class="text-[11.5px] text-[#C7D4DF] leading-relaxed">{{ $task['desc'] }}</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button type="button"
+                                @click="go(@js($task['tab']), @js($task['section']))"
+                                class="px-3 py-1.5 rounded-full bg-[#FAF5EB] hover:bg-white text-[#0B2538] text-[11px] font-bold cursor-pointer transition">
+                                Baca Caranya
+                            </button>
+                            <a href="{{ $task['url'] }}"
+                                class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF5EB] text-[11px] font-semibold transition">
+                                {{ $task['urlLabel'] }} &rarr;
+                            </a>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+
         <!-- Navigasi Tab Panduan -->
-        <div class="overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+        <div id="panduan-tabs" class="scroll-mt-6 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
             <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
-                <button type="button" @click="tab = 'akun'"
+                <button type="button" @click="go('akun')"
                     class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'akun' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]'">
-                    1. Login &amp; Akun
+                    :class="tab === 'akun' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
+                    1. Akun, App &amp; Notif
                 </button>
-                <button type="button" @click="tab = 'plotting'"
+                <button type="button" @click="go('plotting')"
                     class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'plotting' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]'">
+                    :class="tab === 'plotting' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
                     2. Plotting Proker
                 </button>
-                <button type="button" @click="tab = 'jobdesk'"
+                <button type="button" @click="go('proker')"
                     class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'jobdesk' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]'">
-                    3. Jobdesk Proker
+                    :class="tab === 'proker' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
+                    3. Proker, Jobdesk &amp; Rapat
                 </button>
-                <button type="button" @click="tab = 'publikasi'"
+                <button type="button" @click="go('publikasi')"
                     class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'publikasi' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]'">
-                    4. Approval Publikasi
+                    :class="tab === 'publikasi' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
+                    4. Publikasi &amp; Timeline
                 </button>
-                <button type="button" @click="tab = 'pwa'"
+                <button type="button" @click="go('layanan', section)"
                     class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'pwa' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]'">
-                    5. Install App di HP
+                    :class="tab === 'layanan' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
+                    5. Event &amp; Layanan
                 </button>
+                @if ($canSeeSystemTab)
+                    <button type="button" @click="go('sistem')"
+                        class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
+                        :class="tab === 'sistem' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
+                        6. Sistem &amp; PEMTEK
+                    </button>
+                @endif
             </div>
         </div>
 
-        <!-- Tab 1: Login & Akun -->
-        <div x-show="tab === 'akun'" class="dash-card rounded-3xl p-6 space-y-4">
-            <h2 class="font-display text-xl font-bold text-[#0B2538]">Cara Login &amp; Mengelola Akun Pribadi</h2>
+        <!-- Tab 1: Akun, PWA & Notifikasi -->
+        <div x-show="tab === 'akun'" class="dash-card rounded-3xl p-5 sm:p-6 space-y-5">
+            <div>
+                <h2 class="font-display text-xl font-bold text-[#0B2538]">Akun Kampus, Install App &amp; Notifikasi Push</h2>
+                <p class="text-xs sm:text-sm text-[#5F6368] mt-1">Pastikan tiga hal dasar ini beres agar tidak ketinggalan jadwal rapat, plotting, atau revisi konten.</p>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-[#5F6368]">
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
-                    <div class="font-bold text-[#0B2538]">Cara 1: Masuk dengan Google Kampus</div>
-                    <p class="text-xs leading-relaxed">Klik tombol <strong>Masuk dengan Google</strong> di halaman login menggunakan email kampus (<code>@mail.unej.ac.id</code>) yang sudah didaftarkan PEMTEK.</p>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="dash-badge dash-badge-info">Semua Pengurus</span>
+                        <div class="font-bold text-[#0B2538]">Cara 1: Google Email Kampus</div>
+                    </div>
+                    <p class="text-xs leading-relaxed">Klik <strong>Masuk dengan Google</strong> di halaman login memakai email kampus (<code>&lt;NIM&gt;@mail.unej.ac.id</code>) yang sudah didaftarkan PEMTEK. Email pribadi akan ditolak otomatis.</p>
                 </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
-                    <div class="font-bold text-[#0B2538]">Cara 2: Login Pakai NIM + Password</div>
-                    <p class="text-xs leading-relaxed">Setelah mengatur password pribadi di Wizard Sambutan atau menu <strong>Akun Saya</strong>, Anda cukup ketik NIM dan password untuk masuk kapan saja.</p>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-2">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="dash-badge dash-badge-info">Semua Pengurus</span>
+                        <div class="font-bold text-[#0B2538]">Cara 2: NIM + Password Pribadi</div>
+                    </div>
+                    <p class="text-xs leading-relaxed">Saat login pertama, selesaikan <strong>Aktivasi Akun</strong> dan buat password minimal 8 karakter (huruf besar, huruf kecil, dan angka). Selanjutnya Anda bisa login memakai NIM + password atau memakai fitur <em>Lupa Password</em>.</p>
                 </div>
             </div>
-            <p class="text-xs text-[#5F6368] bg-amber-50 border border-amber-200 rounded-2xl p-4 text-amber-900">
-                <strong>Catatan Foto Profil:</strong> Avatar yang Anda unggah di menu <em>Akun Saya</em> khusus untuk tampilan dashboard internal dan tidak mengubah foto/video resmi PDH Anda di website publik.
-            </p>
+
+            <div class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-4 space-y-1.5 text-xs text-[#102332]">
+                <div class="font-bold text-[#0B2538]">Avatar Internal vs Foto Resmi Website</div>
+                <p class="text-[#5F6368] leading-relaxed">Foto avatar yang diunggah di menu <strong>Akun Saya</strong> hanya tampil di dalam dashboard internal dan <strong>tidak mengubah</strong> foto/video PDH resmi Anda di halaman publik <code>/pengurus</code>.</p>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-[#F2ECE0]">
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-2">
+                    <div class="font-bold text-sm text-[#0B2538]">Install Portal di HP (PWA)</div>
+                    <ul class="text-xs text-[#5F6368] space-y-1.5 list-disc list-inside leading-relaxed">
+                        <li><strong>Android (Chrome / Brave / Edge):</strong> Ketuk tombol <em>Install App</em> di kanan atas atau menu titik tiga &rarr; <em>Tambahkan ke layar utama / Install app</em>.</li>
+                        <li><strong>iPhone / iPad (Safari):</strong> Ketuk ikon <em>Bagikan (Share)</em> &rarr; pilih <em>Tambah ke Layar Utama</em>.</li>
+                    </ul>
+                </div>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-2">
+                    <div class="font-bold text-sm text-[#0B2538]">Aktifkan Notifikasi Push (Web Push)</div>
+                    <ul class="text-xs text-[#5F6368] space-y-1.5 list-disc list-inside leading-relaxed">
+                        <li>Klik banner <strong>Aktifkan Notifikasi</strong> di bagian atas dashboard atau atur melalui menu lonceng <strong>Notifikasi</strong>, lalu pilih <em>Izinkan (Allow)</em>.</li>
+                        <li><strong>Khusus pengguna Brave:</strong> Aktifkan dahulu <em>Use Google services for push messaging</em> di pengaturan Privacy &amp; Security Brave agar notifikasi masuk normal.</li>
+                        <li><strong>Pengguna iPhone:</strong> Web Push aktif setelah portal ditambahkan ke Layar Utama melalui Safari (iOS 16.4+).</li>
+                    </ul>
+                </div>
+            </div>
         </div>
 
         <!-- Tab 2: Plotting Proker -->
-        <div x-show="tab === 'plotting'" x-cloak class="dash-card rounded-3xl p-6 space-y-4">
-            <h2 class="font-display text-xl font-bold text-[#0B2538]">Alur Plotting Kepanitiaan Proker</h2>
-            <ol class="space-y-3 text-sm text-[#102332]">
-                <li class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <strong>1. Cek Jadwal &amp; Kuota:</strong> Buka menu <em>Plotting Proker</em> untuk melihat proker yang membuka pemilihan mandiri serta sisa kuota tiap divisi (SIE).
-                </li>
-                <li class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <strong>2. Pilih Divisi (SIE):</strong> Klik <em>Lihat Detail &amp; Divisi</em> pada kartu proker, baca daftar jobdesknya, lalu klik <em>Pilih SIE</em>. Sistem otomatis menjaga aturan pemerataan.
-                </li>
-                <li class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <strong>3. Finalisasi BPH Umum:</strong> Setelah masa plotting ditutup dan difinalisasi, status kepanitiaan berubah menjadi <strong>Ditetapkan</strong> dan menu <em>Kelola Proker</em> otomatis terbuka.
-                </li>
-            </ol>
+        <div x-show="tab === 'plotting'" x-cloak class="dash-card rounded-3xl p-5 sm:p-6 space-y-5">
+            <div>
+                <h2 class="font-display text-xl font-bold text-[#0B2538]">Alur Plotting Kepanitiaan Proker</h2>
+                <p class="text-xs sm:text-sm text-[#5F6368] mt-1">Pemilihan SIE kepanitiaan disesuaikan otomatis dengan masa periode dan jabatan tiap pengurus.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="dash-badge dash-badge-success">Pengurus Periode 1 - 2</span>
+                        <h3 class="font-bold text-sm text-[#0B2538]">Plotting Mandiri (Pilih SIE)</h3>
+                    </div>
+                    <ol class="space-y-2.5 text-xs text-[#102332] list-decimal list-inside leading-relaxed">
+                        <li>Buka menu <strong>Plotting Proker</strong> lalu cek jadwal buka/tutup serta batas pilihan sesuai aturan pemerataan.</li>
+                        <li>Klik proker untuk membaca gambaran kegiatan, sisa kuota tiap divisi SIE, dan daftar tupoksi/jobdesk utamanya.</li>
+                        <li>Klik <strong>Pilih SIE</strong>. Selama masa pemilihan belum difinalisasi, Anda masih dapat membatalkan pilihan.</li>
+                        <li>Setelah BPH Umum melakukan <strong>Finalisasi</strong>, status berubah menjadi <strong>Ditetapkan</strong> dan proker otomatis muncul di menu <strong>Proker Saya</strong>.</li>
+                    </ol>
+                    <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11.5px] text-amber-900">
+                        <strong>Catatan Periode ke-3:</strong> Pengurus yang sudah memasuki periode ke-3 tidak mengikuti plotting mandiri (menu otomatis disembunyikan). Pengurus lebih dari 3 periode dinonaktifkan otomatis lewat sinkronisasi periode tahunan.
+                    </div>
+                </div>
+
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="dash-badge dash-badge-danger">BPH Umum</span>
+                        <h3 class="font-bold text-sm text-[#0B2538]">Panel Plotting &amp; Penetapan BPH Proker</h3>
+                    </div>
+                    <ol class="space-y-2.5 text-xs text-[#102332] list-decimal list-inside leading-relaxed">
+                        <li>Buka menu <strong>Panel Plotting</strong> untuk mengatur jadwal buka/tutup window dan aturan pemerataan proker.</li>
+                        <li>Tetapkan <strong>BPH Proker</strong> (Ketua Pelaksana, Sekretaris, Bendahara) dan atur kuota internal tiap SIE (bisa tambah SIE kustom sesuai kebutuhan proker).</li>
+                        <li>Aktifkan toggle <strong>Buka Panitia Eksternal</strong> hanya pada proker yang menerima volunteer luar (proker internal-only akan otomatis menyembunyikan kuota eksternal).</li>
+                        <li>Pantau pengajuan masuk, lalu klik <strong>Finalisasi</strong> setelah jadwal ditutup. Tersedia tombol <em>Reopen</em> bila perlu revisi susulan.</li>
+                    </ol>
+                </div>
+            </div>
         </div>
 
-        <!-- Tab 3: Jobdesk -->
-        <div x-show="tab === 'jobdesk'" x-cloak class="dash-card rounded-3xl p-6 space-y-4">
-            <h2 class="font-display text-xl font-bold text-[#0B2538]">Mengelola &amp; Menyetor Jobdesk Proker</h2>
-            <ul class="space-y-3 text-sm text-[#102332]">
-                <li class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <strong>Per Divisi &amp; Tahap:</strong> Jobdesk dipisahkan per tab divisi (Acara, Humas, PDD, Perlengkapan, dll.) dan dikelompokkan berdasarkan tahap kegiatan agar mudah dipantau Ketua Pelaksana &amp; CO.
-                </li>
-                <li class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <strong>Setor Link Dokumen:</strong> Cukup tempel link Google Docs, Sheets, Drive, Canva, atau Figma pada tombol <em>+ Link &amp; Catatan</em>. File berat tetap tersimpan aman di Google Drive HIMATIF.
-                </li>
-                <li class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <strong>Impor Cepat dari Spreadsheet:</strong> BPH Proker / CO bisa mengimpor daftar jobdesk lama langsung lewat link CSV Google Sheets atau fitur <em>Tempel Cepat</em>.
-                </li>
-            </ul>
-        </div>
+        <!-- Tab 3: Proker, Jobdesk, Arsip & Rapat -->
+        <div x-show="tab === 'proker'" x-cloak class="dash-card rounded-3xl p-5 sm:p-6 space-y-5">
+            <div>
+                <h2 class="font-display text-xl font-bold text-[#0B2538]">Kelola Proker 4 Tab, Jobdesk, Arsip &amp; Rapat</h2>
+                <p class="text-xs sm:text-sm text-[#5F6368] mt-1">Setiap proker memiliki satu ruang kerja terpadu agar dokumen, kepanitiaan, tugas, dan arsip tidak tercecer.</p>
+            </div>
 
-        <!-- Tab 4: Approval Publikasi -->
-        <div x-show="tab === 'publikasi'" x-cloak class="dash-card rounded-3xl p-6 space-y-4">
-            <h2 class="font-display text-xl font-bold text-[#0B2538]">SOP 7 Tahap Approval Publikasi</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#8C2518]">1. Skrip (CO Humas Proker)</div>
-                    <p class="text-[#5F6368] mt-1">Anggota atau CO Humas proker menyusun skrip/caption, tetapi yang mengajukan &amp; mengonsulkan ke Medsos hanya <strong>CO Humas Proker</strong>.</p>
+            <!-- Matriks Peran -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-neutral">Anggota SIE</span>
+                    <div class="font-bold text-[#0B2538] pt-1">Pelaksana Tugas Divisi</div>
+                    <p class="text-[#5F6368] leading-relaxed">Melihat jobdesk proker, mengumpulkan link dokumen atau unggah file privat pada divisinya, serta mengikuti jadwal rapat proker.</p>
                 </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#0B2538]">2. Review Medsos</div>
-                    <p class="text-[#5F6368] mt-1">Kasubdiv / Tim Medsos ACC skrip atau kirim catatan revisi balik ke CO Humas Proker.</p>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-info">CO Divisi</span>
+                    <div class="font-bold text-[#0B2538] pt-1">Pengelola &amp; Reviewer Divisi</div>
+                    <p class="text-[#5F6368] leading-relaxed">Tambah/impor jobdesk divisinya, review cepat <strong>ACC Selesai</strong> / <strong>Minta Revisi</strong>, serta tambah arsip fleksibel. CO Humas &amp; PDD terhubung ke Approval Publikasi.</p>
                 </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#8C2518]">3. Desain (CO PDD Proker)</div>
-                    <p class="text-[#5F6368] mt-1">Anggota atau CO PDD proker membuat desain sesuai skrip ACC, lalu hanya <strong>CO PDD Proker</strong> yang setor &amp; konsul link Canva/Figma/Drive ke Medfo.</p>
-                </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#0B2538]">4. Review Medfo</div>
-                    <p class="text-[#5F6368] mt-1">Tim Medfo cek kualitas visual &amp; brand guideline HIMATIF (ACC atau revisi).</p>
-                </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-[#8C2518]">5. Pengajuan Ketua Pelaksana</div>
-                    <p class="text-[#5F6368] mt-1">Ketua Pelaksana mengajukan desain lolos Medfo ke BPH Umum untuk ACC final.</p>
-                </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4">
-                    <div class="font-extrabold text-emerald-700">6–7. ACC BPH Umum &amp; Tayang</div>
-                    <p class="text-[#5F6368] mt-1">Setelah BPH Umum ACC final, konten siap diunggah dan ditandai <em>Sudah Tayang</em>.</p>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-danger">BPH Proker</span>
+                    <div class="font-bold text-[#0B2538] pt-1">Pengendali Penuh Proker</div>
+                    <p class="text-[#5F6368] leading-relaxed">Kelola info &amp; pendaftaran, kepanitiaan + panitia eksternal, seluruh divisi jobdesk, 6 slot arsip inti, formulir, e-sertifikat proker, dan pengajuan publikasi Tahap 5.</p>
                 </div>
             </div>
 
-            <div class="mt-4 rounded-2xl bg-[#0B2538]/5 border border-[#DDD4C0] p-4 space-y-2 text-xs text-[#102332]">
-                <div class="font-extrabold text-[#0B2538]">SOP Timeline Share (Instagram &amp; WhatsApp Story)</div>
-                <ul class="list-disc list-inside space-y-1 text-[#5F6368]">
-                    <li>Seluruh jadwal upload wajib diajukan terlebih dahulu melalui menu <strong>Approval Publikasi &rarr; Timeline Share (IG &amp; WA)</strong> untuk mendapatkan ACC Medsos.</li>
+            <!-- 4 Tab -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="rounded-2xl border border-[#DDD4C0]/80 bg-white p-4 space-y-1.5">
+                    <div class="font-extrabold text-[#0B2538]">Tab 1 - Info &amp; Pendaftaran</div>
+                    <p class="text-[#5F6368] leading-relaxed">Perbarui deskripsi, Instagram, dan Contact Person. Bila proker sudah ditautkan ke HIMATIF Forms aktif, badge <strong>Buka</strong> di <code>/proker</code> dan kedua tombol <strong>Daftar Sekarang</strong> di halaman detail otomatis mengarah ke formulir tersebut (link eksternal hanya cadangan).</p>
+                </div>
+                <div class="rounded-2xl border border-[#DDD4C0]/80 bg-white p-4 space-y-1.5">
+                    <div class="font-extrabold text-[#0B2538]">Tab 2 - Kepanitiaan &amp; Panitia Eksternal</div>
+                    <p class="text-[#5F6368] leading-relaxed">Lihat susunan resmi dan tambahkan <strong>Panitia Eksternal</strong> (bila toggle di Panel Plotting aktif) lewat input satuan, paste teks, CSV, atau tarik dari HIMATIF Forms. Akun eksternal mendapat portal terisolasi 4 menu di <code>/dashboard/panitia</code> dan selalu dikunci di level Anggota SIE.</p>
+                </div>
+                <div class="rounded-2xl border border-[#DDD4C0]/80 bg-white p-4 space-y-1.5">
+                    <div class="font-extrabold text-[#0B2538]">Tab 3 - Jobdesk, Upload Privat &amp; Transfer</div>
+                    <p class="text-[#5F6368] leading-relaxed">Tugas dipisah per divisi dan tahap. Kumpulkan link Google Docs/Drive/Canva/Figma atau unggah file langsung ke penyimpanan <strong>privat</strong> (hanya bisa dibuka panitia berwenang). CO/BPH bisa impor lewat CSV/Google Sheets/Tempel Cepat atau memakai <strong>Salin Jobdesk dari Periode Lalu</strong>.</p>
+                </div>
+                <div class="rounded-2xl border border-[#DDD4C0]/80 bg-white p-4 space-y-1.5">
+                    <div class="font-extrabold text-[#0B2538]">Tab 4 - Arsip &amp; Bank Referensi</div>
+                    <p class="text-[#5F6368] leading-relaxed">Simpan 6 arsip inti (Proposal, RAB, LPJ, Notulensi, Dokumentasi, Sertifikat) dan arsip fleksibel lainnya (Skrip MC, ToR, Surat, Desain). Seluruh arsip otomatis menjadi referensi lintas periode di menu <strong>Bank Referensi Arsip</strong> (<code>/dashboard/arsip-proker</code>).</p>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div class="space-y-1">
+                    <div class="font-bold text-[#0B2538]">Jadwal Rapat &amp; Notulensi (<code>/dashboard/rapat</code>)</div>
+                    <p class="text-[#5F6368] leading-relaxed">Jadwalkan rapat pengurus umum atau rapat proker tertentu, catat notulensi langsung, dan biarkan sistem mengirim reminder otomatis H-1 dan 1 jam sebelum rapat.</p>
+                </div>
+                <a href="{{ route('dashboard.meetings.index') }}" class="dash-btn-sm dash-btn-secondary shrink-0">Buka Jadwal Rapat &rarr;</a>
+            </div>
+        </div>
+
+        <!-- Tab 4: Publikasi 7 Tahap & Timeline Share -->
+        <div x-show="tab === 'publikasi'" x-cloak class="dash-card rounded-3xl p-5 sm:p-6 space-y-5">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="font-display text-xl font-bold text-[#0B2538]">SOP 7 Tahap Approval Publikasi &amp; Timeline Share</h2>
+                    <p class="text-xs sm:text-sm text-[#5F6368] mt-1">Semua konsultasi konten dan booking tanggal upload wajib melalui Portal agar tidak tercecer di chat pribadi.</p>
+                </div>
+                <button type="button" @click="copySop()" class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                    <span x-text="copiedSop ? 'Ringkasan Tersalin!' : 'Salin Ringkasan SOP ke WA'"></span>
+                </button>
+            </div>
+
+            <!-- 7 Tahap -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-danger">CO Humas Proker</span>
+                    <div class="font-extrabold text-[#0B2538]">1. Skrip (CO Humas Proker)</div>
+                    <p class="text-[#5F6368] leading-relaxed">Anggota atau CO menyusun skrip/caption, tetapi yang mengajukan &amp; mengonsulkan ke Medsos hanya <strong>CO Humas Proker</strong> (atau BPH Proker).</p>
+                </div>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-info">Subdivisi Medsos</span>
+                    <div class="font-extrabold text-[#0B2538]">2. Review Skrip</div>
+                    <p class="text-[#5F6368] leading-relaxed">Tim Medsos memeriksa bahasa, caption, dan CTA. Klik <strong>ACC</strong> untuk lanjut ke tahap desain atau kirim catatan revisi balik ke CO Humas.</p>
+                </div>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-danger">CO PDD Proker</span>
+                    <div class="font-extrabold text-[#0B2538]">3. Desain (CO PDD Proker)</div>
+                    <p class="text-[#5F6368] leading-relaxed">Setelah skrip ACC, hanya <strong>CO PDD Proker</strong> yang menyetor dan mengonsulkan link Canva/Figma/Drive desain sesuai skrip yang telah disetujui.</p>
+                </div>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-info">Subdivisi Medfo</span>
+                    <div class="font-extrabold text-[#0B2538]">4. Review Visual Desain</div>
+                    <p class="text-[#5F6368] leading-relaxed">Tim Medfo memeriksa kualitas visual dan kesesuaian brand guideline HIMATIF (ACC atau kirim catatan revisi ke CO PDD).</p>
+                </div>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-danger">Ketupel / BPH Proker</span>
+                    <div class="font-extrabold text-[#0B2538]">5. Pengajuan ke BPH Umum</div>
+                    <p class="text-[#5F6368] leading-relaxed">Ketua Pelaksana atau BPH Proker mengajukan desain yang sudah lolos Medfo kepada BPH Umum untuk persetujuan final.</p>
+                </div>
+                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                    <span class="dash-badge dash-badge-success">BPH Umum &amp; CO / Medsos</span>
+                    <div class="font-extrabold text-emerald-700">6-7. ACC Final &amp; Sudah Tayang</div>
+                    <p class="text-[#5F6368] leading-relaxed">Setelah BPH Umum ACC final, status menjadi <strong>Siap Tayang</strong>. Usai diunggah sesuai jadwal Timeline Share, CO atau Medsos menandai <strong>Sudah Tayang</strong>.</p>
+                </div>
+            </div>
+
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 leading-relaxed">
+                <strong>Pengingat Otomatis &amp; Akses:</strong> Sistem mengirim reminder otomatis pada <strong>6 jam</strong>, <strong>24 jam</strong>, dan eskalasi <strong>48 jam</strong> (menghormati jam tenang 22.00-07.00 WIB). Anggota biasa non-CO tidak dapat membuat tiket maupun menandai tayang.
+            </div>
+
+            <!-- Timeline Share -->
+            <div class="rounded-2xl bg-[#0B2538]/5 border border-[#DDD4C0] p-4 sm:p-5 space-y-3 text-xs text-[#102332]">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="font-extrabold text-sm text-[#0B2538]">SOP Timeline Share (Instagram &amp; WhatsApp Story)</div>
+                    @if (auth()->user()?->canAccessPublicationTickets())
+                        <a href="{{ route('dashboard.publications.timeline.index') }}" class="dash-btn-sm dash-btn-primary">Buka Timeline Share &rarr;</a>
+                    @endif
+                </div>
+                <ul class="list-disc list-inside space-y-1.5 text-[#5F6368] leading-relaxed">
+                    <li>Seluruh jadwal upload wajib diajukan terlebih dahulu di menu <strong>Approval Publikasi &rarr; Timeline Share (IG &amp; WA)</strong> untuk mendapatkan <strong>ACC eksklusif dari Tim Medsos</strong> (BPH Umum memantau dalam mode pantau).</li>
                     <li>Berlaku untuk seluruh jenis konten: <strong>Share Story WhatsApp</strong> (pembagian divisi: BPH, LITBANG, PSDM, HUMAS, MEDIATEK), <strong>Feed</strong>, <strong>Story</strong>, dan <strong>Reels / TikTok</strong>.</li>
-                    <li>Jadwal upload wajib diajukan maksimal <strong>H-5</strong> sebelum tanggal upload untuk menghindari bentrokan jadwal antar proker.</li>
-                    <li>Konsultasi konten bersama Medsos dibatasi pukul <strong>07.00–21.00 WIB</strong>. Pada hari-H, CO Humas Proker melakukan reminder ke Medsos sesuai jadwal yang telah di-ACC.</li>
+                    <li>Jadwal upload wajib diajukan maksimal <strong>H-5</strong> sebelum tanggal upload untuk mencegah bentrokan jadwal antar proker.</li>
+                    <li>Konsultasi konten bersama Medsos dibatasi pukul <strong>07.00 - 21.00 WIB</strong>. Pada hari-H, <strong>CO Humas Proker</strong> melakukan reminder ke Medsos sesuai jadwal yang sudah di-ACC.</li>
+                    <li><strong>Sinkronisasi Dua Arah:</strong> Setiap jadwal bisa ditautkan ke Tiket Approval 7 Tahap sehingga caption dan desain final yang sudah ACC dapat langsung dilihat, disalin, dan ditandai tayang dari Timeline Share.</li>
                 </ul>
             </div>
         </div>
 
-        <!-- Tab 5: Install PWA -->
-        <div x-show="tab === 'pwa'" x-cloak class="dash-card rounded-3xl p-6 space-y-4">
-            <h2 class="font-display text-xl font-bold text-[#0B2538]">Cara Install Portal HIMATIF di HP (PWA)</h2>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-[#5F6368]">
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
-                    <div class="font-bold text-[#0B2538]">Android (Chrome / Brave / Edge)</div>
-                    <p class="text-xs leading-relaxed">Buka portal di browser, klik tombol <strong>Install App</strong> di pojok kanan atas atau ketuk ikon titik tiga &rarr; <strong>Tambahkan ke layar utama / Install app</strong>.</p>
+        <!-- Tab 5: Event & Layanan (Accordion) -->
+        <div x-show="tab === 'layanan'" x-cloak class="space-y-3">
+            <!-- Accordion: HIMATIF Forms -->
+            <div class="dash-card rounded-3xl overflow-hidden">
+                <button type="button" @click="section = (section === 'forms' ? '' : 'forms')"
+                    class="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAF8F4] transition">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="dash-badge dash-badge-info">BPH / PEMTEK</span>
+                        <span class="font-display text-base font-bold text-[#0B2538]">HIMATIF Forms (Formulir Pendaftaran &amp; Survei)</span>
+                    </div>
+                    <span class="text-xs font-bold text-[#8C2518]" x-text="section === 'forms' ? 'Tutup' : 'Lihat Detail'"></span>
+                </button>
+                <div x-show="section === 'forms'" x-cloak class="px-5 sm:px-6 pb-5 pt-1 border-t border-[#F2ECE0] space-y-3 text-xs text-[#5F6368] leading-relaxed">
+                    <ol class="list-decimal list-inside space-y-1.5 text-[#102332]">
+                        <li>Pilih template cepat (<em>Event</em>, <em>Oprek</em>, <em>Survei</em>, <em>Mode Pemilu</em>, atau <em>Form Kosong</em>) lalu susun pertanyaan di tab <strong>Pertanyaan</strong>.</li>
+                        <li>Di tab <strong>Pengaturan</strong>, pilih <strong>Program Kerja</strong> terkait. Selama formulir berstatus aktif, badge <strong>Buka</strong> di <code>/proker</code> dan kedua tombol <strong>Daftar Sekarang</strong> di halaman detail proker otomatis mengarah ke <code>/f/{slug}</code>.</li>
+                        <li>Atur jadwal buka-tutup (WIB), kuota responden, banner header, tema warna, serta webhook Google Sheets bila diperlukan.</li>
+                        <li>Buka menu <strong>Respon</strong> untuk melihat grafik, mengunduh file lampiran responden dari penyimpanan <strong>privat</strong>, atau ekspor CSV / Excel / JSON / salin TSV.</li>
+                    </ol>
                 </div>
-                <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
-                    <div class="font-bold text-[#0B2538]">iPhone / iPad (Safari)</div>
-                    <p class="text-xs leading-relaxed">Buka portal lewat Safari, ketuk ikon <strong>Bagikan (Share)</strong> di bawah layar &rarr; pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong>.</p>
+            </div>
+
+            <!-- Accordion: E-Sertifikat Dinamis -->
+            <div class="dash-card rounded-3xl overflow-hidden">
+                <button type="button" @click="section = (section === 'sertifikat' ? '' : 'sertifikat')"
+                    class="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAF8F4] transition">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="dash-badge dash-badge-info">PDD / BPH / PEMTEK</span>
+                        <span class="font-display text-base font-bold text-[#0B2538]">E-Sertifikat Dinamis (HTML5 Canvas)</span>
+                    </div>
+                    <span class="text-xs font-bold text-[#8C2518]" x-text="section === 'sertifikat' ? 'Tutup' : 'Lihat Detail'"></span>
+                </button>
+                <div x-show="section === 'sertifikat'" x-cloak class="px-5 sm:px-6 pb-5 pt-1 border-t border-[#F2ECE0] space-y-3 text-xs text-[#5F6368] leading-relaxed">
+                    <ol class="list-decimal list-inside space-y-1.5 text-[#102332]">
+                        <li><strong>Tab 1 (Template &amp; Editor):</strong> Minta PDD menyiapkan gambar template kosong ukuran <strong>2000 x 1414 px</strong> (A4 Landscape, PNG/JPG maks 8 MB) memakai generator patokan transparan safe area. Unggah, lalu klik langsung canvas untuk memposisikan teks Nama, Peran, dan Nomor.</li>
+                        <li><strong>Tab 2 (Terbitkan Sertifikat):</strong> Gunakan 1 dari 4 jalur cepat: <strong>1-Klik Tarik Panitia Proker</strong>, <strong>1-Klik Tarik Pengurus Periode</strong>, <strong>Impor Massal</strong> (CSV/teks), atau <strong>Tambah Satuan</strong> (bisa untuk peserta eksternal tanpa NIM).</li>
+                        <li><strong>Tab 3 (Daftar &amp; Distribusi):</strong> Gunakan tombol <em>Salin Link</em>, hapus massal bila perlu, atau arahkan penerima ke portal publik <code>/sertifikat</code>. File PNG &amp; PDF dirender langsung di browser sehingga hemat storage server.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- Accordion: Pemilu HIMATIF -->
+            <div class="dash-card rounded-3xl overflow-hidden">
+                <button type="button" @click="section = (section === 'pemilu' ? '' : 'pemilu')"
+                    class="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAF8F4] transition">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="dash-badge dash-badge-danger">Panitia Pemilu &amp; BPH</span>
+                        <span class="font-display text-base font-bold text-[#0B2538]">Pemilu HIMATIF (Online, TPS Operator &amp; Kiosk)</span>
+                    </div>
+                    <span class="text-xs font-bold text-[#8C2518]" x-text="section === 'pemilu' ? 'Tutup' : 'Lihat Detail'"></span>
+                </button>
+                <div x-show="section === 'pemilu'" x-cloak class="px-5 sm:px-6 pb-5 pt-1 border-t border-[#F2ECE0] space-y-3 text-xs text-[#5F6368] leading-relaxed">
+                    <ol class="list-decimal list-inside space-y-1.5 text-[#102332]">
+                        <li>Pastikan data <strong>NIM Checker</strong> mahasiswa TI berstatus <strong>Aktif</strong> (pola <code>XX24101020XX</code>) sudah mutakhir.</li>
+                        <li>Buat formulir konfirmasi mode pilih (Template <em>Mode Pemilu</em>) yang tertaut ke pemilu aktif. Responden otomatis masuk DPT (formulir publik tidak dapat menimpa mode pilih NIM yang sudah terdaftar).</li>
+                        <li>Token email pemilih mode <strong>Online</strong> dikirim otomatis oleh scheduler H-1 jam sebelum voting.</li>
+                        <li>Untuk pemilih <strong>Offline</strong>, gunakan panel <strong>TPS Operator</strong> (scan/cari NIM + QR Fast-Lane) untuk membuka <strong>Bilik Suara Kiosk</strong>. Bilik Kiosk otomatis terkunci di luar jam voting.</li>
+                        <li>Pengumuman pemenang tampil otomatis 1 jam pasca voting (rincian angka tetap rahasia kecuali BPH/Admin mengaktifkan toggle publikasi suara).</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- Accordion: iThings Marketplace -->
+            <div class="dash-card rounded-3xl overflow-hidden">
+                <button type="button" @click="section = (section === 'ithings' ? '' : 'ithings')"
+                    class="w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-[#FAF8F4] transition">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span class="dash-badge dash-badge-warning">Panitia iThings</span>
+                        <span class="font-display text-base font-bold text-[#0B2538]">iThings Marketplace (Batch PO &amp; Pesanan)</span>
+                    </div>
+                    <span class="text-xs font-bold text-[#8C2518]" x-text="section === 'ithings' ? 'Tutup' : 'Lihat Detail'"></span>
+                </button>
+                <div x-show="section === 'ithings'" x-cloak class="px-5 sm:px-6 pb-5 pt-1 border-t border-[#F2ECE0] space-y-3 text-xs text-[#5F6368] leading-relaxed">
+                    <ol class="list-decimal list-inside space-y-1.5 text-[#102332]">
+                        <li>Kelola kategori, produk, galeri foto, rentang ukuran, dan tipe <strong>Ready Stock</strong> vs <strong>Pre-Order (Batch PO)</strong>.</li>
+                        <li>Setiap checkout pembeli mengirim email konfirmasi pesanan otomatis dan menyediakan halaman pelacakan publik di <code>/ithings/lacak</code>.</li>
+                        <li>Verifikasi bukti pembayaran dari penyimpanan <strong>privat</strong>, perbarui status pesanan (termasuk opsi <strong>Ambil Sendiri</strong> atau pengiriman kurir), lalu unduh <strong>Rekap Produksi CSV</strong>.</li>
+                        <li>Pengelolaan kode promo dibatasi khusus Admin, PEMTEK, dan BPH Umum.</li>
+                    </ol>
                 </div>
             </div>
         </div>
+
+        <!-- Tab 6: Sistem & PEMTEK (Khusus Admin / PEMTEK / BPH Umum) -->
+        @if ($canSeeSystemTab)
+            <div x-show="tab === 'sistem'" x-cloak class="dash-card rounded-3xl p-5 sm:p-6 space-y-5">
+                <div>
+                    <h2 class="font-display text-xl font-bold text-[#0B2538]">Administrasi Sistem &amp; Operasional PEMTEK</h2>
+                    <p class="text-xs sm:text-sm text-[#5F6368] mt-1">Tab ini hanya tampil untuk akun PEMTEK, BPH Umum, dan Admin darurat (<em>break-glass</em>).</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                        <div class="font-bold text-[#0B2538]">Periode, Divisi &amp; Keanggotaan</div>
+                        <p class="text-[#5F6368] leading-relaxed">Pisahkan tab <strong>Pengurus</strong> vs <strong>Panitia Eksternal</strong>. Impor massal pengurus selalu membuat password acak aman. Jangan pernah mengelola akun <code>Admin</code> melalui web UI.</p>
+                    </div>
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                        <div class="font-bold text-[#0B2538]">Master Proker, Site Settings &amp; Review Alumni</div>
+                        <p class="text-[#5F6368] leading-relaxed">Atur proker aktif, timeline/galeri publik, berita (impor <code>.docx</code>/Google Docs), review alumni, dan konten halaman dinamis (tersanitasi otomatis lewat <code>HtmlSanitizer</code>).</p>
+                    </div>
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                        <div class="font-bold text-[#0B2538]">NIM Checker &amp; Short URL</div>
+                        <p class="text-[#5F6368] leading-relaxed">NIM Checker mendukung filter angkatan, update status AJAX instan, aksi massal, dan tombol 1-klik <strong>PDDikti</strong>. Short URL (<code>/s/{kode}</code>) mencatat klik otomatis.</p>
+                    </div>
+                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 space-y-1.5">
+                        <div class="font-bold text-[#0B2538]">Pantauan Adopsi &amp; Deploy cPanel</div>
+                        <p class="text-[#5F6368] leading-relaxed">Gunakan <strong>Pantauan Adopsi</strong> saat rapat pleno untuk memonitor login, password NIM, kontak WA/IG, dan aktivasi <strong>Notif Push HP</strong>. Deploy produksi cukup jalankan <code>bash scripts/deploy-cpanel.sh</code> di cPanel.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                    <a href="{{ route('dashboard.adoption.index') }}" class="dash-btn-sm dash-btn-primary">Buka Pantauan Adopsi &rarr;</a>
+                    @if ($user->canManageSystem())
+                        <a href="{{ route('dashboard.admin.users.index') }}" class="dash-btn-sm dash-btn-secondary">Kelola Anggota &rarr;</a>
+                        <a href="{{ route('dashboard.admin.nim-records.index') }}" class="dash-btn-sm dash-btn-secondary">NIM Checker &rarr;</a>
+                    @endif
+                </div>
+            </div>
+        @endif
     </div>
 </x-dashboard.layout>

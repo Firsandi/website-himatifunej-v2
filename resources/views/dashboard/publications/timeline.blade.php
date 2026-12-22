@@ -21,17 +21,32 @@
             eyebrow="Alur Publikasi Proker"
             title="Timeline Share (IG &amp; WA)"
             description="Pengajuan jadwal upload Instagram &amp; WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke Tiket Approval 7 Tahap.">
-            @if ($creatableProkers->isNotEmpty())
-                <x-slot:actions>
-                    <button type="button" @click="createOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
-                        + Ajukan Jadwal Upload
-                    </button>
-                </x-slot:actions>
-            @elseif ($isReadOnlyBph)
-                <x-slot:actions>
-                    <span class="dash-badge dash-badge-info px-3.5 py-2 text-xs">Mode Pantau (BPH Umum)</span>
-                </x-slot:actions>
-            @endif
+            <x-slot:actions>
+                <div class="flex flex-wrap items-center gap-2">
+                    <x-dashboard.help-button
+                        eyebrow="SOP Timeline Share"
+                        title="Aturan Jadwal Upload IG & WA Story"
+                        summary="Semua jadwal upload wajib diajukan dan mendapat ACC Medsos agar tidak terjadi bentrokan antar proker."
+                        guide-tab="publikasi"
+                        :steps="[
+                            ['role' => 'CO Humas', 'title' => 'Ajukan Jadwal Maksimal H-5', 'detail' => 'Pilih proker, tanggal upload, kanal (Instagram Feed/Story/Reels/TikTok atau Share Story WA per divisi), lalu tautkan ke Tiket 7 Tahap bila sudah tersedia.'],
+                            ['role' => 'Medsos', 'title' => 'Review Eksklusif oleh Tim Medsos', 'detail' => 'Tim Medsos memeriksa ketersediaan slot tanggal dan memberi status ACC atau Minta Revisi beserta catatan. BPH Umum memantau secara read-only.'],
+                            ['role' => 'CO Humas', 'title' => 'Patuhi Jam Konsultasi & Reminder Hari-H', 'detail' => 'Konsultasi bersama Medsos berlangsung pukul 07.00-21.00 WIB. Pada hari-H, CO Humas mengingatkan Medsos sesuai jadwal ACC.'],
+                            ['role' => 'Dua Arah', 'title' => 'Sinkron Otomatis dengan Tiket 7 Tahap', 'detail' => 'Caption dan desain final yang sudah ACC di tiket dapat langsung dilihat dan disalin dari jadwal ini saat konten akan ditayangkan.'],
+                        ]"
+                        :tips="[
+                            'Pembagian WA Story mengikuti divisi: BPH, LITBANG, PSDM, HUMAS, dan MEDIATEK.',
+                            'Hindari memesan jadwal mendadak lewat chat pribadi tanpa mengajukan slot di Timeline Share.',
+                        ]" />
+                    @if ($creatableProkers->isNotEmpty())
+                        <button type="button" @click="createOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
+                            + Ajukan Jadwal Upload
+                        </button>
+                    @elseif ($isReadOnlyBph)
+                        <span class="dash-badge dash-badge-info px-3.5 py-2 text-xs">Mode Pantau (BPH Umum)</span>
+                    @endif
+                </div>
+            </x-slot:actions>
         </x-dashboard.page-header>
 
         <!-- Sub-navigation Switcher -->

@@ -36,6 +36,7 @@ class ProkerController extends Controller
             ->with([
                 'division',
                 'period',
+                'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
                 'jobdesks:id,proker_id,status',
                 'prokerUsers' => fn ($q) => $q
                     ->where('user_id', $user->id)

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\JobdeskStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class ProkerJobdesk extends Model
 {
@@ -187,6 +188,42 @@ class ProkerJobdesk extends Model
     }
 
     /**
+     * Resolve which filesystem disk currently holds the uploaded submission file.
+     * Prefers private 'local' disk and falls back to legacy 'public' disk.
+     */
+    public function resolveSubmissionFileDisk(): ?string
+    {
+        $path = trim((string) $this->submission_file_path);
+        if ($path === '') {
+            return null;
+        }
+
+        if (Storage::disk('local')->exists($path)) {
+            return 'local';
+        }
+
+        if (Storage::disk('public')->exists($path)) {
+            return 'public';
+        }
+
+        return null;
+    }
+
+    /**
+     * Delete the uploaded submission file from both private and legacy public disks.
+     */
+    public function deleteSubmissionFile(): void
+    {
+        $path = trim((string) $this->submission_file_path);
+        if ($path === '') {
+            return;
+        }
+
+        Storage::disk('local')->delete($path);
+        Storage::disk('public')->delete($path);
+    }
+
+    /**
      * Metadata for a deliverable uploaded directly to web storage.
      *
      * @return array{name: string, ext: string, url: string, previewable: bool, is_image: bool}|null
@@ -205,7 +242,7 @@ class ProkerJobdesk extends Model
         return [
             'name' => $name,
             'ext' => strtoupper($ext ?: 'FILE'),
-            'url' => asset('storage/'.ltrim($path, '/')),
+            'url' => route('dashboard.prokers.jobdesks.file', [$this->proker_id, $this->id]),
             'previewable' => $isImage || $ext === 'pdf',
             'is_image' => $isImage,
         ];

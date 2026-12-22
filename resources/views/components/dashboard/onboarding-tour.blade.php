@@ -5,51 +5,87 @@
         && $tourUser->tour_completed_at === null
         && $tourUser->onboarded_at !== null;
 
-    $tourSteps = [];
+    $rawSteps = [];
     if ($shouldShowTour) {
-        $tourSteps[] = [
-            'badge' => 'Langkah 1',
+        $activeAssignment = $tourUser->activePeriodAssignment();
+        $roleSnippet = $tourUser->isAdmin()
+            ? 'sebagai Admin Sistem'
+            : ($activeAssignment
+                ? 'sebagai '.($activeAssignment->position?->label() ?? 'Pengurus').' '.($activeAssignment->division?->short_name ?: ($activeAssignment->division?->name ?? ''))
+                : 'sebagai Pengurus HIMATIF');
+
+        $rawSteps[] = [
             'title' => 'Selamat Datang di Portal HIMATIF!',
-            'body' => 'Ini adalah pusat kerja internal HIMATIF: mulai dari plotting kepanitiaan, daftar jobdesk, hingga ACC publikasi dalam satu aplikasi.',
+            'body' => 'Akun Anda aktif '.$roleSnippet.'. Portal ini menyatukan plotting kepanitiaan, jobdesk, arsip, jadwal rapat, hingga ACC publikasi dalam satu tempat.',
             'ctaLabel' => null,
             'ctaHref' => null,
         ];
 
-        if ($tourUser->isPengurus()) {
-            $tourSteps[] = [
-                'badge' => 'Langkah 2',
+        if ($tourUser->isBphUmum()) {
+            $rawSteps[] = [
+                'title' => 'Panel Plotting & Monitoring BPH',
+                'body' => 'Atur jadwal pemilihan SIE, tetapkan BPH Proker dan kuota tiap divisi, aktifkan toggle Panitia Eksternal bila diperlukan, lalu finalisasi susunan kepanitiaan.',
+                'ctaLabel' => 'Buka Panel Plotting',
+                'ctaHref' => route('dashboard.plotting.index'),
+            ];
+        } elseif ($tourUser->canParticipateInPlotting()) {
+            $rawSteps[] = [
                 'title' => 'Plotting Kepanitiaan Proker',
-                'body' => 'Saat jadwal dibuka BPH Umum, pilih SIE kepanitiaan yang kamu minati langsung dari menu Plotting Proker sesuai kuota yang tersedia.',
+                'body' => 'Saat jadwal dibuka BPH Umum, pelajari tupoksi tiap SIE dan pilih divisi kepanitiaan yang paling sesuai dengan minat serta kuota yang tersedia.',
                 'ctaLabel' => 'Lihat Plotting',
                 'ctaHref' => route('dashboard.pengurus.plotting.index'),
             ];
-            $tourSteps[] = [
-                'badge' => 'Langkah 3',
-                'title' => 'Kelola Proker & Setor Jobdesk',
-                'body' => 'Setiap jobdesk dikelompokkan per divisi dan tahap acara. Cukup setor tautan Google Docs, Drive, atau Canva tanpa repot kirim file berulang.',
+        }
+
+        if ($tourUser->isPengurus()) {
+            $rawSteps[] = [
+                'title' => 'Kelola Proker, Jobdesk & Rapat',
+                'body' => 'Di menu Proker Saya, kumpulkan link dokumen atau file lampiran privat per tahap, pantau review CO, lengkapi arsip, dan cek pengingat jadwal rapat.',
                 'ctaLabel' => 'Buka Proker Saya',
                 'ctaHref' => route('dashboard.pengurus.prokers.index'),
             ];
         }
 
-        if ($tourUser->canAccessPublicationTickets()) {
-            $tourSteps[] = [
-                'badge' => $tourUser->isPengurus() ? 'Langkah 4' : 'Langkah 2',
-                'title' => 'Pipeline Approval Publikasi',
-                'body' => 'Pantau alur konten dari skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, sampai siap tayang.',
+        if ($tourUser->isMedsos()) {
+            $rawSteps[] = [
+                'title' => 'Review Skrip & Timeline Share (IG & WA)',
+                'body' => 'Kelola ACC/revisi skrip Tahap 2 serta setujui jadwal upload Instagram dan WhatsApp Story (maksimal H-5) langsung dari Timeline Share.',
+                'ctaLabel' => 'Buka Timeline Share',
+                'ctaHref' => route('dashboard.publications.timeline.index'),
+            ];
+        } elseif ($tourUser->canAccessPublicationTickets()) {
+            $rawSteps[] = [
+                'title' => 'Approval Publikasi 7 Tahap & Timeline Share',
+                'body' => 'Pantau alur konten dari skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, hingga jadwal upload Timeline Share.',
                 'ctaLabel' => 'Buka Approval Publikasi',
                 'ctaHref' => route('dashboard.publications.index'),
             ];
         }
 
-        $tourSteps[] = [
-            'badge' => $tourUser->isPengurus() ? 'Langkah 5' : 'Langkah 3',
-            'title' => 'Akun Saya, Panduan & Install App',
-            'body' => 'Ubah password, lengkapi kontak, lihat riwayat kepanitiaan di menu Akun Saya, atau baca Panduan kapan saja. Kamu juga bisa install portal ini ke layar utama HP!',
+        if ($tourUser->canManageSystem()) {
+            $rawSteps[] = [
+                'title' => 'Manajemen Sistem PEMTEK & Adopsi',
+                'body' => 'Pantau persentase pengurus yang sudah login, mengatur password NIM, dan menyalakan notifikasi push di menu Pantauan Adopsi.',
+                'ctaLabel' => 'Pantauan Adopsi',
+                'ctaHref' => route('dashboard.adoption.index'),
+            ];
+        }
+
+        $rawSteps[] = [
+            'title' => 'Notifikasi Push, Install App & Panduan',
+            'body' => 'Aktifkan banner Notifikasi Push di dashboard dan install portal ini ke layar utama HP. Kapan pun bingung, klik tombol Cara Pakai di tiap halaman atau buka menu Panduan.',
             'ctaLabel' => 'Buka Panduan',
             'ctaHref' => route('dashboard.guide.index'),
         ];
     }
+
+    $tourSteps = array_values(array_map(
+        fn (array $item, int $idx): array => array_merge($item, [
+            'badge' => 'Langkah '.($idx + 1),
+        ]),
+        $rawSteps,
+        array_keys($rawSteps)
+    ));
 @endphp
 
 @if ($shouldShowTour && count($tourSteps) > 0)

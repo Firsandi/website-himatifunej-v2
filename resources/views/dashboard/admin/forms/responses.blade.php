@@ -145,12 +145,12 @@
                                         @php $answer = $answersByField->get($field->id); @endphp
                                         <td class="px-5 py-4 text-[#102332] max-w-xs">
                                             @if ($answer && $answer->file_path)
-                                                <a href="{{ asset('storage/' . $answer->file_path) }}" target="_blank" rel="noopener noreferrer"
+                                                <a href="{{ route('dashboard.admin.forms.answers.file', [$customForm, $answer]) }}" target="_blank" rel="noopener noreferrer"
                                                     class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0B2538] text-white text-xs font-bold hover:opacity-90">
                                                     Lihat File &nearr;
                                                 </a>
                                             @else
-                                                <span class="whitespace-pre-line break-words">{{ $answer ? $answer->formattedValue() : '-' }}</span>
+                                                <span class="whitespace-pre-line break-words">{{ $answer ? $answer->formattedValue($customForm->id) : '-' }}</span>
                                             @endif
                                         </td>
                                     @endforeach

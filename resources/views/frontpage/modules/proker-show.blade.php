@@ -2,6 +2,8 @@
     @php
         $timelineActive = -1;
         $dokumentasiList = is_array($proker->dokumentasi) ? array_values($proker->dokumentasi) : [];
+        $activeForm = $proker->activeRegistrationForm();
+        $registrationUrl = $proker->effectiveRegistrationUrl();
     @endphp
 
     <main class="bg-[#02314A] relative">
@@ -41,12 +43,6 @@
                             {{ $proker->name }}
                         </h1>
 
-                        @php
-                            $activeForm = $proker->activeRegistrationForm();
-                            $registrationUrl = $activeForm
-                                ? $activeForm->publicUrl()
-                                : ($proker->is_registration_open && $proker->link_registration ? $proker->link_registration : null);
-                        @endphp
                         @if ($registrationUrl)
                             <a href="{{ $registrationUrl }}"
                                 @if (! $activeForm) target="_blank" rel="noopener noreferrer" @endif
@@ -200,8 +196,9 @@
                                 </a>
                             @endif
 
-                            @if ($proker->is_registration_open && ! empty($proker->link_registration) && filter_var($proker->link_registration, FILTER_VALIDATE_URL))
-                                <a href="{{ $proker->link_registration }}" target="_blank" rel="noopener noreferrer"
+                            @if ($registrationUrl)
+                                <a href="{{ $registrationUrl }}"
+                                    @if (! $activeForm) target="_blank" rel="noopener noreferrer" @endif
                                     class="inline-flex items-center px-6 py-3 bg-gradient-to-r from-red-600 to-red-800 text-white font-semibold rounded-full hover:from-red-700 hover:to-red-900 transition-all duration-300 hover:scale-105 shadow-lg">
                                     {{ strtolower($proker->name) === 'ithings' ? 'Pesan Sekarang' : 'Daftar Sekarang' }}
                                 </a>

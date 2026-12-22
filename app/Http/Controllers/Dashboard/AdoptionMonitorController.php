@@ -30,6 +30,7 @@ class AdoptionMonitorController extends Controller
                 $query->with('division')
                     ->when($activePeriod, fn ($q) => $q->where('period_id', $activePeriod->id));
             }])
+            ->withCount('pushSubscriptions')
             ->orderBy('name')
             ->get();
 
@@ -38,6 +39,7 @@ class AdoptionMonitorController extends Controller
         $onboardedCount = $allMembers->filter(fn (User $u): bool => $u->onboarded_at !== null)->count();
         $passwordSetCount = $allMembers->filter(fn (User $u): bool => $u->password_set_at !== null)->count();
         $profileDoneCount = $allMembers->filter(fn (User $u): bool => $u->hasCompletedPersonalProfile())->count();
+        $pushActiveCount = $allMembers->filter(fn (User $u): bool => ($u->push_subscriptions_count ?? 0) > 0)->count();
 
         $members = $allMembers->filter(function (User $u) use ($filter, $search): bool {
             if ($search !== '') {
@@ -51,6 +53,7 @@ class AdoptionMonitorController extends Controller
                 'never_logged_in' => $u->last_login_at === null,
                 'not_onboarded' => $u->onboarded_at === null,
                 'incomplete_profile' => ! $u->hasCompletedPersonalProfile(),
+                'no_push' => ($u->push_subscriptions_count ?? 0) === 0,
                 'ready' => $u->last_login_at !== null && $u->onboarded_at !== null && $u->hasCompletedPersonalProfile(),
                 default => true,
             };
@@ -65,7 +68,8 @@ class AdoptionMonitorController extends Controller
             'loggedInCount',
             'onboardedCount',
             'passwordSetCount',
-            'profileDoneCount'
+            'profileDoneCount',
+            'pushActiveCount'
         ));
     }
 }

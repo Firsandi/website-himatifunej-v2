@@ -3,11 +3,16 @@
 namespace Tests\Feature;
 
 use App\Enums\DivisionPosition;
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use App\Mail\WelcomePengurusMail;
 use App\Models\Division;
 use App\Models\Period;
 use App\Models\PeriodUser;
+use App\Models\Proker;
+use App\Models\ProkerDivision;
+use App\Models\ProkerUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -349,5 +354,192 @@ class AccountAndOnboardingTest extends TestCase
                 'password_confirmation' => 'weakpw',
             ])
             ->assertSessionHasErrors('password');
+    }
+
+    public function test_role_aware_guide_deep_links_and_system_tab_visibility(): void
+    {
+        $divMedsos = Division::query()->create(['name' => 'Media Sosial', 'slug' => 'media-sosial', 'short_name' => 'Medsos']);
+
+        $anggota = User::factory()->create(['role' => UserRole::Pengurus, 'nim' => '262410102001', 'email' => '262410102001@mail.unej.ac.id', 'is_active' => true]);
+        $medsos = User::factory()->create(['role' => UserRole::Pengurus, 'nim' => '252410102002', 'email' => '252410102002@mail.unej.ac.id', 'is_active' => true]);
+        $bph = User::factory()->create(['role' => UserRole::Pengurus, 'nim' => '242410102003', 'email' => '242410102003@mail.unej.ac.id', 'is_active' => true]);
+        $pemtek = User::factory()->create(['role' => UserRole::Pengurus, 'nim' => '242410102004', 'email' => '242410102004@mail.unej.ac.id', 'is_active' => true]);
+
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $anggota->id, 'division_id' => $this->divPsdm->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $medsos->id, 'division_id' => $divMedsos->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $bph->id, 'division_id' => $this->divBph->id, 'position' => DivisionPosition::KetuaUmum]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pemtek->id, 'division_id' => $this->divPemtek->id, 'position' => DivisionPosition::Anggota]);
+
+        // Regular anggota sees Mulai dari Tugas Anda but NOT Sistem & PEMTEK tab
+        $this->actingAs($anggota)
+            ->get(route('dashboard.guide.index'))
+            ->assertOk()
+            ->assertSee('Panduan Portal Internal')
+            ->assertSee('Mulai dari Tugas Anda')
+            ->assertSee('Anggota - PSDM')
+            ->assertDontSee('6. Sistem &amp; PEMTEK', false);
+
+        // Deep-link tabs & sections return 200 OK
+        $this->actingAs($medsos)
+            ->get(route('dashboard.guide.index', ['tab' => 'publikasi']))
+            ->assertOk()
+            ->assertSee('Review Skrip &amp; Timeline Share', false)
+            ->assertSee('Salin Ringkasan SOP ke WA');
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.guide.index', ['tab' => 'layanan', 'section' => 'sertifikat']))
+            ->assertOk()
+            ->assertSee('6. Sistem &amp; PEMTEK', false)
+            ->assertSee('E-Sertifikat Dinamis (HTML5 Canvas)');
+
+        $this->actingAs($bph)
+            ->get(route('dashboard.guide.index', ['tab' => 'sistem']))
+            ->assertOk()
+            ->assertSee('6. Sistem &amp; PEMTEK', false)
+            ->assertSee('Panel Plotting &amp; ACC Final', false);
+    }
+
+    public function test_interactive_tour_adapts_steps_by_role_and_tenure(): void
+    {
+        $divMedsos = Division::query()->create(['name' => 'Media Sosial', 'slug' => 'media-sosial', 'short_name' => 'Medsos']);
+
+        $newMember = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '262410102010',
+            'email' => '262410102010@mail.unej.ac.id',
+            'year_entry' => 2026,
+            'is_active' => true,
+            'onboarded_at' => now(),
+            'tour_completed_at' => null,
+        ]);
+        $bph = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102011',
+            'email' => '242410102011@mail.unej.ac.id',
+            'year_entry' => 2024,
+            'is_active' => true,
+            'onboarded_at' => now(),
+            'tour_completed_at' => null,
+        ]);
+        $medsos = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '252410102012',
+            'email' => '252410102012@mail.unej.ac.id',
+            'year_entry' => 2025,
+            'is_active' => true,
+            'onboarded_at' => now(),
+            'tour_completed_at' => null,
+        ]);
+        $senior = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102013',
+            'email' => '242410102013@mail.unej.ac.id',
+            'year_entry' => 2024,
+            'is_active' => true,
+            'onboarded_at' => now(),
+            'tour_completed_at' => null,
+        ]);
+
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $newMember->id, 'division_id' => $this->divPsdm->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $bph->id, 'division_id' => $this->divBph->id, 'position' => DivisionPosition::KetuaUmum]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $medsos->id, 'division_id' => $divMedsos->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $senior->id, 'division_id' => $this->divPsdm->id, 'position' => DivisionPosition::Anggota]);
+
+        // Period 1 member sees self-plotting tour step
+        $this->actingAs($newMember)
+            ->get(route('dashboard.pengurus.index'))
+            ->assertOk()
+            ->assertSee('Plotting Kepanitiaan Proker');
+
+        // BPH Umum sees Panel Plotting step instead of self-plotting
+        $this->actingAs($bph)
+            ->get(route('dashboard.pengurus.index'))
+            ->assertOk()
+            ->assertSee('Monitoring BPH', false)
+            ->assertDontSee('Plotting Kepanitiaan Proker');
+
+        // Medsos sees Timeline Share step
+        $this->actingAs($medsos)
+            ->get(route('dashboard.pengurus.index'))
+            ->assertOk()
+            ->assertSee('Timeline Share (IG', false);
+
+        // 3rd-period member does NOT see self-plotting tour step
+        $this->actingAs($senior)
+            ->get(route('dashboard.pengurus.index'))
+            ->assertOk()
+            ->assertDontSee('Plotting Kepanitiaan Proker');
+    }
+
+    public function test_adoption_monitor_tracks_web_push_subscriptions_and_filters_no_push(): void
+    {
+        $pemtek = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Viewer PEMTEK', 'nim' => '242410102020', 'email' => '242410102020@mail.unej.ac.id', 'is_active' => true]);
+        $pushActive = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Pengurus Push Aktif', 'nim' => '242410102021', 'email' => '242410102021@mail.unej.ac.id', 'is_active' => true]);
+        $noPush = User::factory()->create(['role' => UserRole::Pengurus, 'name' => 'Pengurus Belum Push', 'nim' => '252410102022', 'email' => '252410102022@mail.unej.ac.id', 'is_active' => true]);
+
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pemtek->id, 'division_id' => $this->divPemtek->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pushActive->id, 'division_id' => $this->divPsdm->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $noPush->id, 'division_id' => $this->divPsdm->id, 'position' => DivisionPosition::Anggota]);
+
+        $pushActive->pushSubscriptions()->create([
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/test-endpoint-1',
+            'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/test-endpoint-1'),
+            'public_key' => 'test-public-key',
+            'auth_token' => 'test-auth-token',
+        ]);
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.adoption.index'))
+            ->assertOk()
+            ->assertSee('Notif Push HP')
+            ->assertSee('Kelola &amp; Import Anggota', false)
+            ->assertSee('Pengurus Push Aktif')
+            ->assertSee('Pengurus Belum Push');
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.adoption.index', ['filter' => 'no_push']))
+            ->assertOk()
+            ->assertSee('Pengurus Belum Push')
+            ->assertDontSee('Pengurus Push Aktif');
+    }
+
+    public function test_external_committee_dashboard_displays_help_button(): void
+    {
+        $proker = Proker::query()->create([
+            'period_id' => $this->period->id,
+            'division_id' => $this->divPsdm->id,
+            'name' => 'TIC 2026',
+            'slug' => 'tic-2026',
+            'status' => true,
+            'allows_external_committee' => true,
+        ]);
+        $pddDiv = ProkerDivision::query()->create([
+            'proker_id' => $proker->id,
+            'name' => 'SIE. PDD',
+            'slug' => 'sie-pdd-help-test',
+            'is_bph_proker' => false,
+            'is_active' => true,
+        ]);
+        $external = User::factory()->create([
+            'role' => UserRole::External,
+            'nim' => '242410109911',
+            'email' => '242410109911@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'proker_division_id' => $pddDiv->id,
+            'user_id' => $external->id,
+            'name' => $external->name,
+            'nim' => $external->nim,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+        ]);
+
+        $this->actingAs($external)
+            ->get(route('dashboard.external.index'))
+            ->assertOk()
+            ->assertSee('Cara Pakai Portal');
     }
 }

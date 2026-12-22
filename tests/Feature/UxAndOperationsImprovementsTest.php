@@ -205,6 +205,7 @@ class UxAndOperationsImprovementsTest extends TestCase
     public function test_pengurus_jobdesk_file_upload_notifies_co_and_co_can_approve_or_revise(): void
     {
         Storage::fake('public');
+        Storage::fake('local');
         $env = $this->seedWorkspace();
         $proker = $env['proker'];
         $pddDiv = $env['pddDiv'];

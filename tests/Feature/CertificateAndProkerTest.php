@@ -2,10 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Enums\DivisionPosition;
 use App\Enums\UserRole;
 use App\Mail\CertificateMail;
 use App\Models\Certificate;
 use App\Models\CustomForm;
+use App\Models\Division;
+use App\Models\Period;
+use App\Models\PeriodUser;
 use App\Models\Proker;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -140,5 +144,107 @@ class CertificateAndProkerTest extends TestCase
             ->assertOk()
             ->assertSee($form->publicUrl())
             ->assertSee('Daftar Sekarang');
+    }
+
+    public function test_proker_registration_status_and_both_ctas_sync_with_himatif_forms_and_fallback(): void
+    {
+        $admin = $this->createAdmin();
+        $pengurus = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102077',
+            'email' => '242410102077@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $division = Division::query()->create([
+            'name' => 'PSDM',
+            'short_name' => 'PSDM',
+            'slug' => 'psdm-sync',
+            'sort_order' => 1,
+        ]);
+        $period = Period::query()->create([
+            'name' => 'Periode 2026/2027',
+            'slug' => '2026-2027',
+            'is_active' => true,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $pengurus->id,
+            'division_id' => $division->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $proker = Proker::query()->create([
+            'period_id' => $period->id,
+            'division_id' => $division->id,
+            'name' => 'Sync Fest 2026',
+            'slug' => 'sync-fest-2026',
+            'status' => true,
+            'is_registration_open' => false,
+            'link_registration' => null,
+        ]);
+
+        $form = CustomForm::query()->create([
+            'proker_id' => $proker->id,
+            'title' => 'Daftar Sync Fest 2026',
+            'slug' => 'daftar-sync-fest-2026',
+            'is_active' => true,
+        ]);
+
+        // 1. Active HIMATIF Form makes /proker badge, both /proker/{slug} CTAs, and dashboard statuses open
+        $this->assertTrue($proker->fresh()->isEffectivelyRegistrationOpen());
+        $this->assertSame($form->publicUrl(), $proker->fresh()->effectiveRegistrationUrl());
+
+        $this->get(route('frontpage.proker'))
+            ->assertOk()
+            ->assertSee('Sync Fest 2026')
+            ->assertSee('Buka');
+
+        $detailHtml = $this->get(route('frontpage.proker.show', $proker))
+            ->assertOk()
+            ->getContent();
+        $this->assertSame(2, substr_count($detailHtml, 'href="'.$form->publicUrl().'"'));
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.prokers.index'))
+            ->assertOk()
+            ->assertSee('Registrasi Dibuka (HIMATIF Forms)');
+
+        $this->actingAs($pengurus)
+            ->get(route('dashboard.pengurus.prokers.index'))
+            ->assertOk()
+            ->assertSee('Dibuka (Form)');
+
+        // 2. Closing the form with flag still false hides badge & CTAs
+        $form->update(['is_active' => false]);
+        $this->assertFalse($proker->fresh()->isEffectivelyRegistrationOpen());
+        $this->assertNull($proker->fresh()->effectiveRegistrationUrl());
+
+        $this->get(route('frontpage.proker'))
+            ->assertOk()
+            ->assertSee('Sync Fest 2026')
+            ->assertDontSee('>Buka<', false);
+
+        $this->get(route('frontpage.proker.show', $proker))
+            ->assertOk()
+            ->assertDontSee('Daftar Sekarang');
+
+        // 3. External link fallback works when no active HIMATIF Form exists
+        $externalUrl = 'https://forms.gle/sync-fallback-2026';
+        $proker->update([
+            'is_registration_open' => true,
+            'link_registration' => $externalUrl,
+        ]);
+
+        $fallbackHtml = $this->get(route('frontpage.proker.show', $proker))
+            ->assertOk()
+            ->getContent();
+        $this->assertSame(2, substr_count($fallbackHtml, 'href="'.$externalUrl.'"'));
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.prokers.index'))
+            ->assertOk()
+            ->assertSee('Registrasi Dibuka')
+            ->assertDontSee('Registrasi Dibuka (HIMATIF Forms)');
     }
 }
