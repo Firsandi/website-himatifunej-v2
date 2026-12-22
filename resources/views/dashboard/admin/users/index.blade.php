@@ -14,8 +14,15 @@
             <a href="{{ route('dashboard.admin.users.transfer') }}" class="dash-btn dash-btn-secondary">
                 Transfer Pengurus
             </a>
-            <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id', 'role'])) }}" class="dash-btn dash-btn-outline">
-                Export CSV
+            @php
+                $exportRoleLabel = match ($roleFilter) {
+                    'external' => 'Panitia Eksternal',
+                    'all' => 'Semua',
+                    default => 'Pengurus',
+                };
+            @endphp
+            <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id', 'role', 'status', 'division_id'])) }}" class="dash-btn dash-btn-outline">
+                Export CSV ({{ $exportRoleLabel }})
             </a>
             <a href="{{ route('dashboard.admin.users.create') }}" class="dash-btn dash-btn-primary">
                 + Tambah Anggota

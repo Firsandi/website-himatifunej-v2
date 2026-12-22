@@ -155,18 +155,36 @@ class PublicationTicketController extends Controller
             $ticket->forceFill(['stage_entered_at' => now()])->save();
         }
 
+        $linkedScheduleCount = 0;
         if (! empty($validated['schedule_id'])) {
             $schedule = PublicationSchedule::query()->find((int) $validated['schedule_id']);
             if ($schedule && (int) $schedule->proker_id === (int) $proker->id) {
                 $schedule->update(['ticket_id' => $ticket->id]);
+                $linkedScheduleCount = 1;
+
+                $normalizedNotes = mb_strtolower(trim((string) $schedule->notes));
+                if ($normalizedNotes !== '') {
+                    $linkedScheduleCount += PublicationSchedule::query()
+                        ->where('proker_id', $proker->id)
+                        ->where('id', '!=', $schedule->id)
+                        ->whereNull('ticket_id')
+                        ->whereRaw('LOWER(TRIM(notes)) = ?', [$normalizedNotes])
+                        ->update(['ticket_id' => $ticket->id]);
+                }
             }
+        }
+
+        $baseMsg = $submitNow
+            ? "Tiket \"{$ticket->title}\" diajukan ke antrean Review Medsos."
+            : "Draft tiket \"{$ticket->title}\" berhasil disimpan.";
+
+        if ($linkedScheduleCount > 1) {
+            $baseMsg .= " Otomatis ditautkan ke {$linkedScheduleCount} jadwal upload serumpun.";
         }
 
         return redirect()->route('dashboard.publications.index', ['proker_id' => $proker->id])->with([
             'type' => 'success',
-            'message' => $submitNow
-                ? "Tiket \"{$ticket->title}\" diajukan ke antrean Review Medsos."
-                : "Draft tiket \"{$ticket->title}\" berhasil disimpan.",
+            'message' => $baseMsg,
         ]);
     }
 

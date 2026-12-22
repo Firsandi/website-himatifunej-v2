@@ -79,6 +79,29 @@
                     Tegalboto, Jember, Jawa Timur,<br>
                     68121, Indonesia
                 </p>
+
+                <div class="mt-5">
+                    @auth
+                        @php
+                            $footerDashboardUrl = auth()->user()->isAdmin()
+                                ? route('dashboard.admin.index')
+                                : (auth()->user()->isExternal()
+                                    ? route('dashboard.external.index')
+                                    : route('dashboard.pengurus.index'));
+                        @endphp
+                        <a href="{{ $footerDashboardUrl }}"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#013049] hover:bg-[#02314A] text-[#FEF9F1] text-sm font-bold transition">
+                            <span>Buka Dashboard</span>
+                            <span aria-hidden="true">&rarr;</span>
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#910E19] hover:bg-[#750B14] text-white text-sm font-bold transition">
+                            <span>Masuk Portal Pengurus</span>
+                            <span aria-hidden="true">&rarr;</span>
+                        </a>
+                    @endauth
+                </div>
             </div>
 
             <!-- Latest News -->

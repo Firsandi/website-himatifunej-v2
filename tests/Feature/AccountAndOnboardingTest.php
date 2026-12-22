@@ -624,4 +624,60 @@ class AccountAndOnboardingTest extends TestCase
             ->assertSee('Rina Kasubdiv Medfo')
             ->assertDontSee('Fajar Nonaktif Medfo');
     }
+
+    public function test_bulk_import_handles_exported_csv_with_or_without_id_column_and_export_includes_period_division_position(): void
+    {
+        $pemtek = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '242410102056']);
+        PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pemtek->id, 'division_id' => $this->divPemtek->id, 'position' => DivisionPosition::KepalaSubdivisi]);
+
+        // 1. Legacy exported CSV format (starts with ID column) must import with 0 skipped
+        $legacyCsv = implode("\n", [
+            'ID,Nama,NIM,Email,Role,Status',
+            '107,Budi Santoso,262410102001,262410102001@mail.unej.ac.id,pengurus,Aktif',
+            '108,Siti Rahma,262410102002,262410102002@mail.unej.ac.id,pengurus,Aktif',
+        ]);
+
+        $this->actingAs($pemtek)
+            ->post(route('dashboard.admin.users.bulk-import'), [
+                'period_id' => $this->period->id,
+                'default_division_id' => $this->divPsdm->id,
+                'raw_lines' => $legacyCsv,
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('type', 'success');
+
+        $this->assertDatabaseHas('users', ['nim' => '262410102001', 'name' => 'Budi Santoso']);
+        $this->assertDatabaseHas('users', ['nim' => '262410102002', 'name' => 'Siti Rahma']);
+
+        // 2. Export CSV per period for Pengurus includes Nama, NIM, Email, Divisi, Jabatan, Role, Status, Periode
+        $response = $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.export', ['period_id' => $this->period->id, 'role' => 'pengurus']));
+
+        $response->assertOk();
+        $this->assertStringContainsString('pengurus-himatif-2026-2027.csv', (string) $response->headers->get('content-disposition'));
+        $csvContent = $response->streamedContent();
+        $this->assertStringContainsString('Nama,NIM,Email,Divisi,Jabatan,Role,Status,Periode', $csvContent);
+        $this->assertStringContainsString('Budi Santoso', $csvContent);
+        $this->assertStringContainsString('PSDM', $csvContent);
+        $this->assertStringContainsString('Kepala Subdivisi', $csvContent);
+
+        // 3. Export CSV for Panitia Eksternal uses tailored filename and columns
+        User::factory()->create([
+            'role' => UserRole::External,
+            'name' => 'Raka Panitia Luar',
+            'nim' => '252410109999',
+            'email' => '252410109999@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $extResponse = $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.users.export', ['role' => 'external']));
+
+        $extResponse->assertOk();
+        $this->assertStringContainsString('panitia-eksternal-himatif.csv', (string) $extResponse->headers->get('content-disposition'));
+        $extCsv = $extResponse->streamedContent();
+        $this->assertStringContainsString('Nama,NIM,Email,Role,Proker,"Divisi Panitia",Status', $extCsv);
+        $this->assertStringContainsString('Raka Panitia Luar', $extCsv);
+        $this->assertStringNotContainsString('Budi Santoso', $extCsv);
+    }
 }

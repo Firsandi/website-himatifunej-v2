@@ -328,4 +328,79 @@ class PublicationTimelineTest extends TestCase
 
         $this->assertSame(['2026-05-12', '2026-05-15', '2026-05-17', '2026-05-18'], $dates);
     }
+
+    public function test_linking_ticket_to_one_schedule_auto_links_sibling_schedules_with_same_notes(): void
+    {
+        $period = Period::query()->create(['name' => 'Periode 2026/2027', 'slug' => '2026', 'is_active' => true]);
+        $humasDiv = Division::query()->create(['name' => 'Hubungan Mahasiswa', 'short_name' => 'HUMAS', 'slug' => 'humas']);
+        $coHumas = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'must_change_password' => false]);
+        $coHumas->periods()->attach($period->id, ['division_id' => $humasDiv->id, 'position' => DivisionPosition::Anggota->value]);
+
+        $proker = Proker::query()->create(['period_id' => $period->id, 'name' => 'IT Dev', 'slug' => 'it-dev', 'status' => true]);
+        $pDiv = ProkerDivision::query()->create(['proker_id' => $proker->id, 'name' => 'Humas', 'slug' => 'humas']);
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $coHumas->id,
+            'name' => $coHumas->name,
+            'nim' => '242410102088',
+            'proker_division_id' => $pDiv->id,
+            'level' => ProkerMemberLevel::Co,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        // 3 sibling schedules with same notes + 1 unrelated schedule
+        $s1 = PublicationSchedule::query()->create([
+            'proker_id' => $proker->id,
+            'created_by' => $coHumas->id,
+            'channel' => 'instagram',
+            'publish_date' => '2026-05-12',
+            'content_type' => 'STORY',
+            'notes' => 'Poster Oprec IT Dev',
+            'status' => 'pending',
+        ]);
+        $s2 = PublicationSchedule::query()->create([
+            'proker_id' => $proker->id,
+            'created_by' => $coHumas->id,
+            'channel' => 'instagram',
+            'publish_date' => '2026-05-15',
+            'content_type' => 'STORY',
+            'notes' => 'Poster Oprec IT Dev',
+            'status' => 'pending',
+        ]);
+        $s3 = PublicationSchedule::query()->create([
+            'proker_id' => $proker->id,
+            'created_by' => $coHumas->id,
+            'channel' => 'whatsapp',
+            'publish_date' => '2026-05-17',
+            'content_type' => 'SHARE STORY WA',
+            'target_divisions' => ['HUMAS'],
+            'notes' => 'poster oprec it dev',
+            'status' => 'pending',
+        ]);
+        $other = PublicationSchedule::query()->create([
+            'proker_id' => $proker->id,
+            'created_by' => $coHumas->id,
+            'channel' => 'instagram',
+            'publish_date' => '2026-05-20',
+            'content_type' => 'FEED',
+            'notes' => 'Pengumuman Juara',
+            'status' => 'pending',
+        ]);
+
+        // Create ticket linked to s1 -> s2 and s3 must auto-link too, while $other stays null
+        $this->actingAs($coHumas)->post(route('dashboard.publications.store'), [
+            'proker_id' => $proker->id,
+            'schedule_id' => $s1->id,
+            'title' => 'Poster Oprec IT Dev',
+            'content_type' => 'Poster',
+            'script_content' => 'Yuk daftar IT Dev!',
+            'submit_now' => 0,
+        ])->assertRedirect();
+
+        $ticket = PublicationTicket::query()->firstOrFail();
+        $this->assertSame($ticket->id, $s1->fresh()->ticket_id);
+        $this->assertSame($ticket->id, $s2->fresh()->ticket_id);
+        $this->assertSame($ticket->id, $s3->fresh()->ticket_id);
+        $this->assertNull($other->fresh()->ticket_id);
+    }
 }

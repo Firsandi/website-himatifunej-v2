@@ -6,21 +6,46 @@
         createOpen: {{ $errors->any() && old('notes') && ! old('_method') ? 'true' : 'false' }},
         channelInput: '{{ old('channel', 'instagram') }}',
         createProkerId: '{{ old('proker_id', $creatableProkers->first()?->id ?? '') }}',
-        dateDraft: '{{ old('publish_date', '') }}',
-        selectedDates: @js(array_values(array_filter((array) old('publish_dates', [])))),
+        selectedDates: @js(array_values(array_filter((array) old('publish_dates', old('publish_date') ? [old('publish_date')] : [])))),
+        calYear: (new Date()).getFullYear(),
+        calMonth: (new Date()).getMonth(),
+        dateError: '',
         editModal: null,
         editChannel: 'instagram',
         revisionModal: null,
         contentModal: null,
         copiedId: null,
-        addScheduleDate() {
-            const val = (this.dateDraft || '').trim();
-            if (!val) return;
-            if (!this.selectedDates.includes(val) && this.selectedDates.length < 31) {
-                this.selectedDates.push(val);
+        monthNames: ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],
+        shortMonths: ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'],
+        prevMonth() {
+            if (this.calMonth === 0) { this.calMonth = 11; this.calYear--; } else { this.calMonth--; }
+        },
+        nextMonth() {
+            if (this.calMonth === 11) { this.calMonth = 0; this.calYear++; } else { this.calMonth++; }
+        },
+        calendarCells() {
+            const firstDay = new Date(this.calYear, this.calMonth, 1);
+            const startOffset = (firstDay.getDay() + 6) % 7; // Monday = 0
+            const daysInMonth = new Date(this.calYear, this.calMonth + 1, 0).getDate();
+            const today = new Date();
+            const todayIso = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+            const cells = [];
+            for (let i = 0; i < startOffset; i++) cells.push(null);
+            for (let d = 1; d <= daysInMonth; d++) {
+                const iso = this.calYear + '-' + String(this.calMonth + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+                cells.push({ day: d, iso, isToday: iso === todayIso });
+            }
+            return cells;
+        },
+        toggleCalendarDate(iso) {
+            this.dateError = '';
+            const idx = this.selectedDates.indexOf(iso);
+            if (idx >= 0) {
+                this.selectedDates.splice(idx, 1);
+            } else if (this.selectedDates.length < 31) {
+                this.selectedDates.push(iso);
                 this.selectedDates.sort();
             }
-            this.dateDraft = '';
         },
         removeScheduleDate(idx) {
             this.selectedDates.splice(idx, 1);
@@ -29,14 +54,14 @@
             if (!iso) return '';
             const parts = iso.split('-');
             if (parts.length !== 3) return iso;
-            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
             const m = parseInt(parts[1], 10) - 1;
-            return parseInt(parts[2], 10) + ' ' + (months[m] || parts[1]) + ' ' + parts[0];
+            return parseInt(parts[2], 10) + ' ' + (this.shortMonths[m] || parts[1]) + ' ' + parts[0];
         },
-        effectiveDateCount() {
-            const set = new Set(this.selectedDates);
-            if ((this.dateDraft || '').trim()) set.add(this.dateDraft.trim());
-            return set.size;
+        validateCreateDates(e) {
+            if (this.selectedDates.length === 0) {
+                e.preventDefault();
+                this.dateError = 'Pilih minimal 1 tanggal upload pada kalender di atas.';
+            }
         },
         copyText(id, text) {
             navigator.clipboard?.writeText(text);
@@ -343,7 +368,7 @@
                     <button type="button" @click="createOpen = false" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
                 </div>
 
-                <form method="POST" action="{{ route('dashboard.publications.timeline.store') }}" class="space-y-3.5">
+                <form method="POST" action="{{ route('dashboard.publications.timeline.store') }}" @submit="validateCreateDates($event)" class="space-y-3.5">
                     @csrf
                     <div>
                         <label class="block text-xs font-bold text-[#0B2538] mb-1">Program Kerja *</label>
@@ -366,24 +391,49 @@
                             </label>
                         </div>
                     </div>
-                    <div class="space-y-2">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Tanggal Upload * <span class="font-normal text-[#5F6368]">(bisa banyak tanggal)</span></label>
-                                <div class="flex items-center gap-2">
-                                    <input type="date" name="publish_date" x-model="dateDraft"
-                                        :required="selectedDates.length === 0"
-                                        @keydown.enter.prevent="addScheduleDate()"
-                                        class="dash-input w-full">
-                                    <button type="button" @click="addScheduleDate()"
-                                        class="px-3.5 py-2.5 rounded-2xl bg-[#0B2538] hover:bg-[#13344D] text-white text-xs font-bold shrink-0 cursor-pointer transition">
-                                        + Tambah
-                                    </button>
-                                </div>
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <label class="block text-xs font-bold text-[#0B2538]">Pilih Tanggal Upload * <span class="font-normal text-[#5F6368]">(klik langsung beberapa tanggal)</span></label>
+                            <div class="w-28 shrink-0">
+                                <input type="text" name="publish_time" value="{{ old('publish_time', '09.00') }}" placeholder="Jam (09.00)" aria-label="Jam Upload"
+                                    class="dash-input w-full !py-1.5 !px-3 text-xs text-center font-semibold">
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-[#0B2538] mb-1">Jam Upload</label>
-                                <input type="text" name="publish_time" value="{{ old('publish_time', '09.00') }}" placeholder="09.00" class="dash-input w-full">
+                        </div>
+
+                        <!-- Interactive Mini Calendar Multi-Date Picker -->
+                        <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF8F4] p-3.5 space-y-2.5">
+                            <div class="flex items-center justify-between">
+                                <button type="button" @click="prevMonth()"
+                                    class="w-8 h-8 rounded-full bg-white border border-[#DDD4C0] hover:bg-[#F2ECE0] text-[#0B2538] font-bold text-xs flex items-center justify-center cursor-pointer transition">
+                                    &lsaquo;
+                                </button>
+                                <div class="font-display text-sm font-bold text-[#0B2538]" x-text="monthNames[calMonth] + ' ' + calYear"></div>
+                                <button type="button" @click="nextMonth()"
+                                    class="w-8 h-8 rounded-full bg-white border border-[#DDD4C0] hover:bg-[#F2ECE0] text-[#0B2538] font-bold text-xs flex items-center justify-center cursor-pointer transition">
+                                    &rsaquo;
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-7 gap-1 text-center text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">
+                                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+                            </div>
+
+                            <div class="grid grid-cols-7 gap-1">
+                                <template x-for="(cell, cIdx) in calendarCells()" :key="cIdx">
+                                    <div>
+                                        <template x-if="cell !== null">
+                                            <button type="button" @click="toggleCalendarDate(cell.iso)"
+                                                class="w-full aspect-square rounded-xl text-xs font-bold flex items-center justify-center transition cursor-pointer"
+                                                :class="selectedDates.includes(cell.iso)
+                                                    ? 'bg-[#8C2518] text-white shadow-xs scale-[1.03]'
+                                                    : (cell.isToday
+                                                        ? 'bg-white text-[#0B2538] ring-2 ring-[#0B2538]/40 hover:bg-[#F2ECE0]'
+                                                        : 'bg-white/75 text-[#102332] hover:bg-[#EAE2D2]')"
+                                                x-text="cell.day">
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
                             </div>
                         </div>
 
@@ -391,7 +441,9 @@
                             <input type="hidden" name="publish_dates[]" :value="d">
                         </template>
 
-                        <div x-show="selectedDates.length > 0" x-cloak class="flex flex-wrap items-center gap-1.5 pt-1">
+                        <div x-show="dateError !== ''" x-cloak class="text-xs font-semibold text-[#8C2518]" x-text="dateError"></div>
+
+                        <div x-show="selectedDates.length > 0" x-cloak class="flex flex-wrap items-center gap-1.5">
                             <template x-for="(d, idx) in selectedDates" :key="'chip-' + d">
                                 <span class="inline-flex items-center gap-1.5 rounded-full bg-[#F2ECE0] border border-[#DDD4C0] px-3 py-1 text-xs font-bold text-[#0B2538]">
                                     <span x-text="formatDateChip(d)"></span>
@@ -404,10 +456,6 @@
                                 Bersihkan
                             </button>
                         </div>
-
-                        <p class="text-[11px] text-[#5F6368]">
-                            Pilih 1 tanggal lalu langsung simpan, atau klik <strong>+ Tambah</strong> beberapa kali untuk menjadwalkan konten yang sama di tanggal bebas (mis. tgl 12, 15, 17, 18).
-                        </p>
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-[#0B2538] mb-1">Jenis Konten *</label>
@@ -451,7 +499,7 @@
                     <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
                         <button type="button" @click="createOpen = false" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
                         <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer"
-                            x-text="effectiveDateCount() > 1 ? ('Simpan ' + effectiveDateCount() + ' Jadwal Sekaligus') : 'Simpan Jadwal'">
+                            x-text="selectedDates.length > 1 ? ('Simpan ' + selectedDates.length + ' Jadwal Sekaligus') : 'Simpan Jadwal'">
                             Simpan Jadwal
                         </button>
                     </div>

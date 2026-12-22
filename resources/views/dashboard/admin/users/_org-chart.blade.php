@@ -162,7 +162,16 @@
                 @endif
 
                 <!-- LEVEL 2: DIVISI INDUK -->
-                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5 items-start">
+                @php
+                    $divisionCount = count($orgChart['divisions']);
+                    $divisionGridClass = match (true) {
+                        $divisionCount === 1 => 'grid-cols-1 max-w-2xl mx-auto',
+                        $divisionCount === 2 => 'grid-cols-1 md:grid-cols-2',
+                        $divisionCount === 3 => 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3',
+                        default => 'grid-cols-1 md:grid-cols-2 2xl:grid-cols-4',
+                    };
+                @endphp
+                <div class="grid {{ $divisionGridClass }} gap-5 items-start">
                     @foreach ($orgChart['divisions'] as $node)
                         @php
                             $div = $node['division'];

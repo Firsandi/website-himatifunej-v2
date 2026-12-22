@@ -194,40 +194,209 @@
     background-color: rgba(255, 255, 255, 0.34);
 }
 
-/* Unified Dashboard Dropdowns (consistent PDH sand/cream surface & custom chevron) */
-main select {
-    appearance: none;
-    -webkit-appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3E%3Cpath stroke='%235F6368' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.8' d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
-    background-position: right 0.7rem center;
-    background-repeat: no-repeat;
-    background-size: 1rem 1rem;
-    padding-right: 2.25rem;
-    cursor: pointer;
+/* Unified Custom Dropdown Component (consistent across all browsers) */
+.dash-cselect-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
 }
 
-main select:not([data-preserve-bg]) {
-    background-color: rgba(242, 236, 224, 0.65);
-    border-color: #DDD4C0;
+.dash-cselect-wrap.w-full {
+    display: flex;
+    width: 100%;
+}
+
+.dash-cselect-native {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    white-space: nowrap !important;
+    border: 0 !important;
+    pointer-events: none !important;
+}
+
+.dash-cselect-trigger {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.625rem;
+    border-radius: 1rem;
+    border: 1px solid #DDD4C0;
+    background-color: #F2ECE0;
     color: #102332;
+    padding: 0.6rem 0.9rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }
 
-main select:not([data-preserve-bg]):hover:not(:disabled) {
-    background-color: rgba(242, 236, 224, 0.9);
+.dash-cselect-trigger.is-compact {
+    padding: 0.425rem 0.8rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+    border-radius: 0.875rem;
+}
+
+.dash-cselect-trigger.is-pill {
+    border-radius: 9999px;
+}
+
+.dash-cselect-trigger:hover:not(:disabled) {
+    background-color: #EAE2D2;
     border-color: #C7BC9F;
 }
 
-main select:not([data-preserve-bg]):focus {
-    background-color: #ffffff;
+.dash-cselect-trigger.is-open,
+.dash-cselect-trigger:focus-visible {
+    background-color: #FAF5EB;
     border-color: #0B2538;
+    box-shadow: 0 0 0 4px rgba(11, 37, 56, 0.1);
+    outline: none;
 }
 
-main select option {
+.dash-cselect-trigger.is-disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.dash-cselect-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
+    flex: 1;
+}
+
+.dash-cselect-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #0B2538;
+    flex-shrink: 0;
+    transition: transform 160ms ease;
+}
+
+.dash-cselect-trigger.is-open .dash-cselect-chevron {
+    transform: rotate(180deg);
+}
+
+.dash-cselect-menu {
+    position: fixed;
+    z-index: 9999;
+    border-radius: 1.125rem;
+    border: 1px solid #DDD4C0;
+    background-color: #FAF5EB;
+    color: #102332;
+    padding: 0.375rem;
+    box-shadow: 0 20px 44px -16px rgba(11, 37, 56, 0.28), 0 4px 12px -4px rgba(11, 37, 56, 0.1);
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+    transition: opacity 130ms ease, transform 130ms ease;
+}
+
+.dash-cselect-menu.is-visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+.dash-cselect-search-wrap {
+    padding: 0.25rem 0.25rem 0.45rem;
+    border-bottom: 1px solid #E6DEC8;
+    margin-bottom: 0.25rem;
+}
+
+.dash-cselect-search {
+    width: 100%;
+    border-radius: 0.75rem;
+    border: 1px solid #DDD4C0;
     background-color: #ffffff;
     color: #102332;
+    padding: 0.4rem 0.75rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    outline: none;
 }
 
-main select:disabled {
-    opacity: 0.6;
+.dash-cselect-search:focus {
+    border-color: #0B2538;
+    box-shadow: 0 0 0 3px rgba(11, 37, 56, 0.1);
+}
+
+.dash-cselect-list {
+    max-height: 240px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(11, 37, 56, 0.2) transparent;
+}
+
+.dash-cselect-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    border-radius: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.2;
+    font-weight: 500;
+    color: #102332;
+    background: transparent;
+    border: 0;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 110ms ease, color 110ms ease;
+}
+
+.dash-cselect-item:hover:not(:disabled) {
+    background-color: #EAE2D2;
+    color: #0B2538;
+}
+
+.dash-cselect-item.is-selected {
+    background-color: #0B2538;
+    color: #FEF9F1;
+    font-weight: 700;
+}
+
+.dash-cselect-item.is-selected:hover {
+    background-color: #13344D;
+    color: #FEF9F1;
+}
+
+.dash-cselect-item:disabled {
+    opacity: 0.45;
     cursor: not-allowed;
+}
+
+.dash-cselect-item-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dash-cselect-check {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    color: #FEF9F1;
+}
+
+.dash-cselect-empty {
+    padding: 0.75rem;
+    text-align: center;
+    font-size: 0.75rem;
+    color: #5F6368;
 }

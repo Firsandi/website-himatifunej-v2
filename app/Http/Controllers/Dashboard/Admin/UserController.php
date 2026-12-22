@@ -529,6 +529,8 @@ class UserController extends Controller
         $skipped = 0;
 
         DB::transaction(function () use ($lines, $period, $divisions, $defaultDivisionId, &$created, &$updated, &$skipped): void {
+            $headerMap = null;
+
             foreach ($lines as $idx => $line) {
                 $line = trim($line);
                 if ($line === '') {
@@ -538,33 +540,76 @@ class UserController extends Controller
                 $delimiter = str_contains($line, "\t") ? "\t" : (str_contains($line, ';') ? ';' : ',');
                 $cols = array_map(fn ($v): string => trim((string) $v, " \t\"'"), str_getcsv($line, $delimiter));
 
-                // Skip header row if detected
-                $firstLower = mb_strtolower($cols[0] ?? '');
-                if ($idx === 0 && (str_contains($firstLower, 'nama') || str_contains($firstLower, 'name'))) {
-                    continue;
+                // Detect header row (supports "Nama, NIM, ..." and legacy exported "ID, Nama, NIM, Email, ...")
+                if ($idx === 0) {
+                    $lowerCols = array_map(fn (string $c): string => mb_strtolower(trim($c)), $cols);
+                    $hasHeaderKeyword = collect($lowerCols)->contains(
+                        fn (string $c): bool => in_array($c, ['nama', 'name', 'nim', 'email'], true)
+                    );
+
+                    if ($hasHeaderKeyword) {
+                        $headerMap = [
+                            'name' => null,
+                            'nim' => null,
+                            'email' => null,
+                            'division' => null,
+                            'position' => null,
+                        ];
+                        foreach ($lowerCols as $ci => $colLabel) {
+                            if ($headerMap['name'] === null && (str_contains($colLabel, 'nama') || str_contains($colLabel, 'name'))) {
+                                $headerMap['name'] = $ci;
+                            } elseif ($headerMap['nim'] === null && str_contains($colLabel, 'nim')) {
+                                $headerMap['nim'] = $ci;
+                            } elseif ($headerMap['email'] === null && str_contains($colLabel, 'email')) {
+                                $headerMap['email'] = $ci;
+                            } elseif ($headerMap['division'] === null && (str_contains($colLabel, 'divisi') || str_contains($colLabel, 'division'))) {
+                                $headerMap['division'] = $ci;
+                            } elseif ($headerMap['position'] === null && (str_contains($colLabel, 'jabatan') || str_contains($colLabel, 'posisi') || str_contains($colLabel, 'position'))) {
+                                $headerMap['position'] = $ci;
+                            }
+                        }
+
+                        continue;
+                    }
                 }
 
-                $name = $cols[0] ?? '';
-                $nim = preg_replace('/\s+/', '', $cols[1] ?? '') ?? '';
-                $col2 = $cols[2] ?? '';
+                if ($headerMap !== null) {
+                    $name = $headerMap['name'] !== null ? ($cols[$headerMap['name']] ?? '') : '';
+                    $nim = $headerMap['nim'] !== null ? (preg_replace('/\s+/', '', $cols[$headerMap['nim']] ?? '') ?? '') : '';
+                    $rawEmail = $headerMap['email'] !== null ? ($cols[$headerMap['email']] ?? '') : '';
+                    $divRaw = $headerMap['division'] !== null ? ($cols[$headerMap['division']] ?? '') : '';
+                    $posRaw = $headerMap['position'] !== null ? ($cols[$headerMap['position']] ?? '') : '';
 
-                // Support both "Nama, NIM, Email, Divisi, Jabatan" and "Nama, NIM, Divisi, Jabatan"
-                if ($col2 !== '' && filter_var($col2, FILTER_VALIDATE_EMAIL)) {
-                    $email = mb_strtolower($col2);
-                    $divRaw = $cols[3] ?? '';
-                    $posRaw = $cols[4] ?? '';
-                } elseif ($col2 === '' && $nim !== '' && ctype_digit($nim)) {
-                    $email = mb_strtolower($nim.'@mail.unej.ac.id');
-                    $divRaw = $cols[3] ?? '';
-                    $posRaw = $cols[4] ?? '';
-                } elseif ($nim !== '' && ctype_digit($nim)) {
-                    $email = mb_strtolower($nim.'@mail.unej.ac.id');
-                    $divRaw = $col2;
-                    $posRaw = $cols[3] ?? '';
+                    if ($rawEmail !== '' && filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) {
+                        $email = mb_strtolower($rawEmail);
+                    } elseif ($nim !== '' && ctype_digit($nim)) {
+                        $email = mb_strtolower($nim.'@mail.unej.ac.id');
+                    } else {
+                        $email = '';
+                    }
                 } else {
-                    $email = '';
-                    $divRaw = $cols[3] ?? '';
-                    $posRaw = $cols[4] ?? '';
+                    $name = $cols[0] ?? '';
+                    $nim = preg_replace('/\s+/', '', $cols[1] ?? '') ?? '';
+                    $col2 = $cols[2] ?? '';
+
+                    // Support both "Nama, NIM, Email, Divisi, Jabatan" and "Nama, NIM, Divisi, Jabatan"
+                    if ($col2 !== '' && filter_var($col2, FILTER_VALIDATE_EMAIL)) {
+                        $email = mb_strtolower($col2);
+                        $divRaw = $cols[3] ?? '';
+                        $posRaw = $cols[4] ?? '';
+                    } elseif ($col2 === '' && $nim !== '' && ctype_digit($nim)) {
+                        $email = mb_strtolower($nim.'@mail.unej.ac.id');
+                        $divRaw = $cols[3] ?? '';
+                        $posRaw = $cols[4] ?? '';
+                    } elseif ($nim !== '' && ctype_digit($nim)) {
+                        $email = mb_strtolower($nim.'@mail.unej.ac.id');
+                        $divRaw = $col2;
+                        $posRaw = $cols[3] ?? '';
+                    } else {
+                        $email = '';
+                        $divRaw = $cols[3] ?? '';
+                        $posRaw = $cols[4] ?? '';
+                    }
                 }
 
                 if ($name === '' || $email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -650,7 +695,8 @@ class UserController extends Controller
 
     public function exportCsv(Request $request): StreamedResponse
     {
-        $roleFilter = (string) $request->query('role', 'pengurus');
+        $rawRole = (string) $request->query('role', 'pengurus');
+        $roleFilter = in_array($rawRole, ['pengurus', 'external', 'all'], true) ? $rawRole : 'pengurus';
         $statusFilter = (string) $request->query('status', 'all');
         $search = trim((string) $request->query('q', ''));
         $periodId = $request->query('period_id');
@@ -663,12 +709,20 @@ class UserController extends Controller
             )
             : [];
 
+        $selectedPeriod = $periodId ? Period::query()->find((int) $periodId) : null;
+
         $users = User::query()
             ->where('role', '!=', UserRole::Admin)
             ->when($roleFilter === 'pengurus', fn ($q) => $q->where('role', UserRole::Pengurus))
             ->when($roleFilter === 'external', fn ($q) => $q->where('role', UserRole::External))
             ->when($statusFilter === 'active', fn ($q) => $q->where('is_active', true))
             ->when($statusFilter === 'inactive', fn ($q) => $q->where('is_active', false))
+            ->with([
+                'periodAssignments.period',
+                'periodAssignments.division',
+                'prokerAssignments.proker:id,name',
+                'prokerAssignments.prokerDivision:id,name',
+            ])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('name', 'like', "%{$search}%")
@@ -676,8 +730,8 @@ class UserController extends Controller
                         ->orWhere('email', 'like', "%{$search}%");
                 });
             })
-            ->when($periodId, fn ($q) => $q->whereHas('periodAssignments', fn ($p) => $p->where('period_id', (int) $periodId)))
-            ->when($divisionFilterIds !== [], function ($q) use ($divisionFilterIds, $periodId): void {
+            ->when($periodId && $roleFilter !== 'external', fn ($q) => $q->whereHas('periodAssignments', fn ($p) => $p->where('period_id', (int) $periodId)))
+            ->when($divisionFilterIds !== [] && $roleFilter !== 'external', function ($q) use ($divisionFilterIds, $periodId): void {
                 $q->whereHas('periodAssignments', function ($p) use ($divisionFilterIds, $periodId): void {
                     $p->whereIn('division_id', $divisionFilterIds)
                         ->when($periodId, fn ($pq) => $pq->where('period_id', (int) $periodId));
@@ -686,21 +740,91 @@ class UserController extends Controller
             ->orderBy('name')
             ->get();
 
-        return response()->streamDownload(function () use ($users): void {
+        $periodSuffix = $selectedPeriod && $roleFilter !== 'external'
+            ? '-'.Str::slug($selectedPeriod->slug ?: $selectedPeriod->name)
+            : '';
+        $filename = match ($roleFilter) {
+            'external' => 'panitia-eksternal-himatif.csv',
+            'all' => "keanggotaan-semua-himatif{$periodSuffix}.csv",
+            default => "pengurus-himatif{$periodSuffix}.csv",
+        };
+
+        return response()->streamDownload(function () use ($users, $periodId, $roleFilter): void {
             $handle = fopen('php://output', 'w');
-            fputcsv($handle, ['ID', 'Nama', 'NIM', 'Email', 'Role', 'Status']);
-            foreach ($users as $user) {
-                fputcsv($handle, [
-                    $user->id,
-                    $this->sanitizeSpreadsheetCell((string) $user->name),
-                    $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
-                    $this->sanitizeSpreadsheetCell((string) $user->email),
-                    $user->role?->value,
-                    $user->is_active ? 'Aktif' : 'Nonaktif',
-                ]);
+
+            if ($roleFilter === 'external') {
+                fputcsv($handle, ['Nama', 'NIM', 'Email', 'Role', 'Proker', 'Divisi Panitia', 'Status']);
+                foreach ($users as $user) {
+                    $prokerNames = $user->prokerAssignments
+                        ->map(fn ($pa): ?string => $pa->proker?->name)
+                        ->filter()
+                        ->unique()
+                        ->implode(' | ');
+                    $sieNames = $user->prokerAssignments
+                        ->map(fn ($pa): ?string => $pa->prokerDivision?->name)
+                        ->filter()
+                        ->unique()
+                        ->implode(' | ');
+
+                    fputcsv($handle, [
+                        $this->sanitizeSpreadsheetCell((string) $user->name),
+                        $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
+                        $this->sanitizeSpreadsheetCell((string) $user->email),
+                        'Panitia Eksternal',
+                        $this->sanitizeSpreadsheetCell($prokerNames),
+                        $this->sanitizeSpreadsheetCell($sieNames),
+                        $user->is_active ? 'Aktif' : 'Nonaktif',
+                    ]);
+                }
+            } else {
+                fputcsv($handle, ['Nama', 'NIM', 'Email', 'Divisi', 'Jabatan', 'Role', 'Status', 'Periode']);
+                foreach ($users as $user) {
+                    if ($user->role === UserRole::External) {
+                        $prokerNames = $user->prokerAssignments
+                            ->map(fn ($pa): ?string => $pa->proker?->name)
+                            ->filter()
+                            ->unique()
+                            ->implode(' | ');
+                        $sieNames = $user->prokerAssignments
+                            ->map(fn ($pa): ?string => $pa->prokerDivision?->name)
+                            ->filter()
+                            ->unique()
+                            ->implode(' | ');
+
+                        fputcsv($handle, [
+                            $this->sanitizeSpreadsheetCell((string) $user->name),
+                            $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
+                            $this->sanitizeSpreadsheetCell((string) $user->email),
+                            $this->sanitizeSpreadsheetCell($prokerNames !== '' ? $prokerNames : 'Panitia Eksternal'),
+                            $this->sanitizeSpreadsheetCell($sieNames !== '' ? $sieNames : 'Anggota'),
+                            'Panitia Eksternal',
+                            $user->is_active ? 'Aktif' : 'Nonaktif',
+                            '',
+                        ]);
+
+                        continue;
+                    }
+
+                    $assignment = $periodId
+                        ? $user->periodAssignments->firstWhere('period_id', (int) $periodId)
+                        : ($user->periodAssignments->first(fn (PeriodUser $pa): bool => (bool) $pa->period?->is_active)
+                            ?? $user->periodAssignments->sortByDesc('period_id')->first());
+
+                    fputcsv($handle, [
+                        $this->sanitizeSpreadsheetCell((string) $user->name),
+                        $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
+                        $this->sanitizeSpreadsheetCell((string) $user->email),
+                        $this->sanitizeSpreadsheetCell((string) ($assignment?->division?->name ?? '')),
+                        $this->sanitizeSpreadsheetCell((string) ($assignment?->position?->value ?? '')),
+                        'Pengurus',
+                        $user->is_active ? 'Aktif' : 'Nonaktif',
+                        $this->sanitizeSpreadsheetCell((string) ($assignment?->period?->name ?? '')),
+                    ]);
+                }
             }
+
             fclose($handle);
-        }, 'keanggotaan-himatif.csv');
+        }, $filename);
     }
 
     /**

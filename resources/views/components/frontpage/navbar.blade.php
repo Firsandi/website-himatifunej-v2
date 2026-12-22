@@ -9,6 +9,13 @@
     $isPemilu = request()->routeIs('frontpage.pemilu*');
     $isCertificates = request()->routeIs('frontpage.certificates*');
     $isLainnya = $isNimChecker || $isPemilu || $isCertificates;
+    $dashboardHomeUrl = auth()->check()
+        ? (auth()->user()->isAdmin()
+            ? route('dashboard.admin.index')
+            : (auth()->user()->isExternal()
+                ? route('dashboard.external.index')
+                : route('dashboard.pengurus.index')))
+        : route('login');
 @endphp
 
 <nav class="bg-[#FEF9F1] relative z-40 px-8 pt-0 pb-4"
@@ -45,8 +52,29 @@
             </div>
         </div>
 
+        <!-- Desktop Login / Dashboard CTA -->
+        <div class="hidden xl:flex items-center mt-4">
+            @auth
+                <a href="{{ $dashboardHomeUrl }}"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#013049] hover:bg-[#02314A] text-[#FEF9F1] text-sm font-bold shadow-xs transition">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                    </svg>
+                    <span>Dashboard</span>
+                </a>
+            @else
+                <a href="{{ route('login') }}"
+                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#910E19] hover:bg-[#750B14] text-white text-sm font-bold shadow-xs transition">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                    </svg>
+                    <span>Masuk</span>
+                </a>
+            @endauth
+        </div>
+
         <!-- Mobile Menu Button -->
-        <div class="xl:hidden">
+        <div class="xl:hidden mt-4">
             <button id="mobileMenuToggle" type="button" @click="mobileOpen = !mobileOpen"
                 class="w-10 h-10 flex items-center justify-center bg-[#00101A] text-white rounded-full">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
@@ -112,6 +140,21 @@
                             </a>
                         </div>
                     </div>
+                </div>
+
+                <!-- Mobile Login / Dashboard CTA -->
+                <div class="pt-2 border-t border-white/15">
+                    @auth
+                        <a href="{{ $dashboardHomeUrl }}"
+                            class="flex items-center justify-center gap-2 w-full px-6 py-3 rounded-full bg-[#FEF9F1] text-[#013049] font-bold text-sm transition hover:opacity-90">
+                            <span>Buka Dashboard</span>
+                        </a>
+                    @else
+                        <a href="{{ route('login') }}"
+                            class="flex items-center justify-center gap-2 w-full px-6 py-3 rounded-full bg-[#910E19] hover:bg-[#750B14] text-white font-bold text-sm transition">
+                            <span>Masuk Dashboard</span>
+                        </a>
+                    @endauth
                 </div>
             </div>
         </div>

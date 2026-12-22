@@ -197,17 +197,37 @@ class PublicationScheduleController extends Controller
             $resubmitted = true;
         }
 
+        $previousTicketId = $schedule->ticket_id;
         $schedule->update($updates);
+
+        $linkedSiblings = 0;
+        $newTicketId = $validated['ticket_id'] ?? null;
+        if (! empty($newTicketId) && (int) $newTicketId !== (int) $previousTicketId) {
+            $normalizedNotes = mb_strtolower(trim((string) $schedule->notes));
+            if ($normalizedNotes !== '') {
+                $linkedSiblings = PublicationSchedule::query()
+                    ->where('proker_id', $schedule->proker_id)
+                    ->where('id', '!=', $schedule->id)
+                    ->whereNull('ticket_id')
+                    ->whereRaw('LOWER(TRIM(notes)) = ?', [$normalizedNotes])
+                    ->update(['ticket_id' => (int) $newTicketId]);
+            }
+        }
 
         if ($resubmitted) {
             $notifications->notifyScheduleSubmitted($schedule->fresh(), $user);
         }
 
+        $msg = $resubmitted
+            ? 'Revisi jadwal telah diajukan ulang ke Tim Medsos.'
+            : 'Jadwal upload berhasil diperbarui.';
+        if ($linkedSiblings > 0) {
+            $msg .= " {$linkedSiblings} jadwal serumpun ikut ditautkan ke tiket yang sama.";
+        }
+
         return back()->with([
             'type' => 'success',
-            'message' => $resubmitted
-                ? 'Revisi jadwal telah diajukan ulang ke Tim Medsos.'
-                : 'Jadwal Timeline Share berhasil diperbarui.',
+            'message' => $msg,
         ]);
     }
 
