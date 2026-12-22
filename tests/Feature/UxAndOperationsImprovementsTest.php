@@ -11,6 +11,7 @@ use App\Models\CustomForm;
 use App\Models\CustomFormField;
 use App\Models\CustomFormSubmission;
 use App\Models\Division;
+use App\Models\Election;
 use App\Models\Period;
 use App\Models\PlottingWindow;
 use App\Models\PortalNotification;
@@ -366,5 +367,95 @@ class UxAndOperationsImprovementsTest extends TestCase
             ->assertSee('Keseimbangan Kuota (Supply vs Demand)')
             ->assertSee('Total Slot Internal Dibuka')
             ->assertSee('Total Slot Panitia Eksternal');
+    }
+
+    public function test_form_builder_syncs_full_proker_timeline_when_enabled_and_preserves_when_disabled(): void
+    {
+        $env = $this->seedWorkspace();
+        $proker = $env['proker'];
+        $proker->update([
+            'timeline' => [['Sosialisasi', '2026-09-01', '2026-09-05']],
+            'is_timeline_open' => false,
+        ]);
+
+        // 1. Saving with sync_proker_timeline=0 must NOT touch existing proker timeline
+        $this->actingAs($env['bphUmum'])
+            ->post(route('dashboard.admin.forms.store'), [
+                'title' => 'Form Presensi IT Dev',
+                'proker_id' => $proker->id,
+                'is_active' => 1,
+                'sync_proker_timeline' => 0,
+                'fields_json' => json_encode([
+                    ['label' => 'Nama', 'type' => 'short_text', 'is_required' => true],
+                ]),
+            ])
+            ->assertRedirect();
+
+        $proker->refresh();
+        $this->assertSame([['Sosialisasi', '2026-09-01', '2026-09-05']], $proker->timeline);
+        $this->assertFalse($proker->is_timeline_open);
+
+        // 2. Saving with sync_proker_timeline=1 updates full multi-stage timeline & visibility
+        $this->actingAs($env['bphUmum'])
+            ->post(route('dashboard.admin.forms.store'), [
+                'title' => 'Pendaftaran IT Dev 2026',
+                'proker_id' => $proker->id,
+                'is_active' => 1,
+                'sync_proker_timeline' => 1,
+                'proker_is_timeline_open' => 1,
+                'proker_timeline_titles' => ['Sosialisasi', 'Pendaftaran', 'Pelaksanaan'],
+                'proker_timeline_starts' => ['2026-09-01', '2026-09-10', '2026-09-25'],
+                'proker_timeline_ends' => ['2026-09-05', '2026-09-20', '2026-09-26'],
+                'fields_json' => json_encode([
+                    ['label' => 'Nama Lengkap', 'type' => 'short_text', 'is_required' => true],
+                ]),
+            ])
+            ->assertRedirect();
+
+        $proker->refresh();
+        $this->assertTrue($proker->is_timeline_open);
+        $this->assertSame([
+            ['Sosialisasi', '2026-09-01', '2026-09-05'],
+            ['Pendaftaran', '2026-09-10', '2026-09-20'],
+            ['Pelaksanaan', '2026-09-25', '2026-09-26'],
+        ], $proker->timeline);
+    }
+
+    public function test_form_linked_to_pemilu_proker_auto_connects_active_election(): void
+    {
+        $env = $this->seedWorkspace();
+        $pemiluProker = Proker::query()->create([
+            'period_id' => $env['period']->id,
+            'name' => 'PEMILU HIMATIF 2026',
+            'slug' => 'pemilu-himatif-2026',
+            'status' => true,
+        ]);
+        $election = Election::query()->create([
+            'year' => 2026,
+            'theme' => 'Pemilu Raya HIMATIF 2026',
+            'is_active' => true,
+            'campaign_start_at' => now()->subDays(5),
+            'campaign_end_at' => now()->subDays(2),
+            'voting_start_at' => now()->addDay(),
+            'voting_end_at' => now()->addDays(2),
+        ]);
+
+        // Linking to Proker Pemilu with nim + voting_mode fields auto-assigns active election_id
+        $this->actingAs($env['bphUmum'])
+            ->post(route('dashboard.admin.forms.store'), [
+                'title' => 'Konfirmasi Mode Voting Pemilu 2026',
+                'proker_id' => $pemiluProker->id,
+                'is_active' => 1,
+                'fields_json' => json_encode([
+                    ['label' => 'NIM', 'type' => 'short_text', 'election_role' => 'nim', 'is_required' => true],
+                    ['label' => 'Mode Voting', 'type' => 'radio', 'election_role' => 'voting_mode', 'options' => ['Online', 'Offline'], 'is_required' => true],
+                ]),
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('custom_forms', [
+            'proker_id' => $pemiluProker->id,
+            'election_id' => $election->id,
+        ]);
     }
 }

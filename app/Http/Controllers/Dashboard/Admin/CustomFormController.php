@@ -12,6 +12,7 @@ use App\Models\Proker;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -63,6 +64,19 @@ class CustomFormController extends Controller
             : ($scopedProkerIds !== null && count($scopedProkerIds) === 1 ? $scopedProkerIds[0] : null);
 
         $canManagePemilu = (bool) $request->user()?->canManagePemilu();
+        $prokers = Proker::query()
+            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'timeline', 'is_timeline_open']);
+
+        if ($defaultProkerId === null && $template === 'pemilu_mode') {
+            $pemiluProker = $prokers->first(fn (Proker $p): bool => $this->isPemiluProker($p));
+            $defaultProkerId = $pemiluProker?->id;
+        }
+
+        $defaultElectionId = $canManagePemilu
+            ? Election::query()->orderByDesc('is_active')->orderByDesc('year')->value('id')
+            : null;
 
         return view('dashboard.admin.forms.builder', [
             'form' => new CustomForm([
@@ -76,13 +90,10 @@ class CustomFormController extends Controller
             'fieldTypes' => CustomFormField::TYPES,
             'electionRoles' => CustomFormField::ELECTION_ROLES,
             'accentColors' => CustomForm::ACCENT_COLORS,
-            'prokers' => Proker::query()
-                ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
-                ->orderBy('name')
-                ->get(['id', 'name']),
-            'elections' => $canManagePemilu
-                ? Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active'])
-                : collect(),
+            'prokers' => $prokers,
+            'prokerMeta' => $this->buildProkerMeta($prokers),
+            'canManagePemilu' => $canManagePemilu,
+            'defaultElectionId' => $defaultElectionId,
             'initialFields' => $preset['fields'],
         ]);
     }
@@ -91,7 +102,8 @@ class CustomFormController extends Controller
     {
         $validated = $this->validateForm($request);
         $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
-        $this->authorizeElectionLink($request->user(), $validated['election_id'] ?? null);
+        $resolvedElectionId = $this->resolveElectionId($request->user(), $validated);
+        $this->authorizeElectionLink($request->user(), $resolvedElectionId);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -101,10 +113,10 @@ class CustomFormController extends Controller
             ? $request->file('banner_image')->store('forms/banners', 'public')
             : null;
 
-        $form = DB::transaction(function () use ($validated, $request, $slug, $bannerPath): CustomForm {
+        $form = DB::transaction(function () use ($validated, $request, $slug, $bannerPath, $resolvedElectionId): CustomForm {
             $form = CustomForm::query()->create([
                 'proker_id' => $validated['proker_id'] ?? null,
-                'election_id' => $validated['election_id'] ?? null,
+                'election_id' => $resolvedElectionId,
                 'title' => $validated['title'],
                 'slug' => $slug,
                 'description' => $validated['description'] ?? null,
@@ -120,6 +132,7 @@ class CustomFormController extends Controller
             ]);
 
             $this->syncFields($form, $validated['fields']);
+            $this->syncLinkedProkerTimeline($request, $validated['proker_id'] ?? null);
 
             return $form;
         });
@@ -146,18 +159,24 @@ class CustomFormController extends Controller
             'is_required' => (bool) $field->is_required,
         ])->values()->all();
 
+        $canManagePemilu = (bool) $request->user()?->canManagePemilu();
+        $prokers = Proker::query()
+            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->orderBy('name')
+            ->get(['id', 'name', 'slug', 'timeline', 'is_timeline_open']);
+        $defaultElectionId = $canManagePemilu
+            ? ($customForm->election_id ?: Election::query()->orderByDesc('is_active')->orderByDesc('year')->value('id'))
+            : null;
+
         return view('dashboard.admin.forms.builder', [
             'form' => $customForm,
             'fieldTypes' => CustomFormField::TYPES,
             'electionRoles' => CustomFormField::ELECTION_ROLES,
             'accentColors' => CustomForm::ACCENT_COLORS,
-            'prokers' => Proker::query()
-                ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
-                ->orderBy('name')
-                ->get(['id', 'name']),
-            'elections' => $request->user()?->canManagePemilu()
-                ? Election::query()->orderByDesc('is_active')->orderByDesc('year')->get(['id', 'year', 'theme', 'is_active'])
-                : collect(),
+            'prokers' => $prokers,
+            'prokerMeta' => $this->buildProkerMeta($prokers),
+            'canManagePemilu' => $canManagePemilu,
+            'defaultElectionId' => $defaultElectionId,
             'initialFields' => $initialFields,
         ]);
     }
@@ -167,7 +186,8 @@ class CustomFormController extends Controller
         $this->authorizeFormAccess($request->user(), $customForm);
         $validated = $this->validateForm($request, $customForm);
         $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
-        $this->authorizeElectionLink($request->user(), $validated['election_id'] ?? null, $customForm->election_id);
+        $resolvedElectionId = $this->resolveElectionId($request->user(), $validated);
+        $this->authorizeElectionLink($request->user(), $resolvedElectionId, $customForm->election_id);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -185,10 +205,10 @@ class CustomFormController extends Controller
             $bannerPath = $request->file('banner_image')->store('forms/banners', 'public');
         }
 
-        DB::transaction(function () use ($customForm, $validated, $request, $slug, $bannerPath): void {
+        DB::transaction(function () use ($customForm, $validated, $request, $slug, $bannerPath, $resolvedElectionId): void {
             $customForm->update([
                 'proker_id' => $validated['proker_id'] ?? null,
-                'election_id' => $validated['election_id'] ?? null,
+                'election_id' => $resolvedElectionId,
                 'title' => $validated['title'],
                 'slug' => $slug,
                 'description' => $validated['description'] ?? null,
@@ -203,6 +223,7 @@ class CustomFormController extends Controller
             ]);
 
             $this->syncFields($customForm, $validated['fields']);
+            $this->syncLinkedProkerTimeline($request, $validated['proker_id'] ?? null);
         });
 
         return redirect()->route('dashboard.admin.forms.edit', $customForm)->with([
@@ -684,6 +705,116 @@ class CustomFormController extends Controller
         }
 
         return $slug;
+    }
+
+    private function isPemiluProker(?Proker $proker): bool
+    {
+        if (! $proker) {
+            return false;
+        }
+
+        $haystack = mb_strtolower(($proker->name ?? '').' '.($proker->slug ?? ''));
+
+        return str_contains($haystack, 'pemilu');
+    }
+
+    /**
+     * @param  Collection<int, Proker>  $prokers
+     * @return array<string, array{name: string, is_pemilu: bool, is_timeline_open: bool, timeline: array<int, array{title: string, start: string, end: string}>}>
+     */
+    private function buildProkerMeta(Collection $prokers): array
+    {
+        $meta = [];
+
+        foreach ($prokers as $proker) {
+            $rawTimeline = is_array($proker->timeline) ? array_values($proker->timeline) : [];
+            $rows = [];
+            foreach ($rawTimeline as $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $title = trim((string) ($item[0] ?? ''));
+                if ($title === '') {
+                    continue;
+                }
+                $rows[] = [
+                    'title' => $title,
+                    'start' => (string) ($item[1] ?? ''),
+                    'end' => (string) ($item[2] ?? ''),
+                ];
+            }
+
+            $meta[(string) $proker->id] = [
+                'name' => $proker->name,
+                'is_pemilu' => $this->isPemiluProker($proker),
+                'is_timeline_open' => (bool) $proker->is_timeline_open,
+                'timeline' => $rows,
+            ];
+        }
+
+        return $meta;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function resolveElectionId(?User $user, array $validated): ?int
+    {
+        if (! empty($validated['election_id'])) {
+            return (int) $validated['election_id'];
+        }
+
+        if (empty($validated['proker_id']) || ! $user?->canManagePemilu()) {
+            return null;
+        }
+
+        $proker = Proker::query()->find((int) $validated['proker_id'], ['id', 'name', 'slug']);
+        if (! $this->isPemiluProker($proker)) {
+            return null;
+        }
+
+        $mappedRoles = collect($validated['fields'] ?? [])->pluck('election_role')->filter();
+        if (! $mappedRoles->contains('nim') || ! $mappedRoles->contains('voting_mode')) {
+            return null;
+        }
+
+        $electionId = Election::query()->orderByDesc('is_active')->orderByDesc('year')->value('id');
+
+        return $electionId ? (int) $electionId : null;
+    }
+
+    private function syncLinkedProkerTimeline(Request $request, ?int $prokerId): void
+    {
+        if (! $prokerId || ! $request->boolean('sync_proker_timeline')) {
+            return;
+        }
+
+        $proker = Proker::query()->find($prokerId);
+        if (! $proker) {
+            return;
+        }
+
+        $titles = (array) $request->input('proker_timeline_titles', []);
+        $starts = (array) $request->input('proker_timeline_starts', []);
+        $ends = (array) $request->input('proker_timeline_ends', []);
+        $timeline = [];
+
+        foreach ($titles as $idx => $title) {
+            $cleanTitle = trim((string) $title);
+            if ($cleanTitle === '') {
+                continue;
+            }
+            $timeline[] = [
+                $cleanTitle,
+                trim((string) ($starts[$idx] ?? '')),
+                trim((string) ($ends[$idx] ?? '')),
+            ];
+        }
+
+        $proker->update([
+            'timeline' => $timeline !== [] ? $timeline : null,
+            'is_timeline_open' => $request->boolean('proker_is_timeline_open'),
+        ]);
     }
 
     /**

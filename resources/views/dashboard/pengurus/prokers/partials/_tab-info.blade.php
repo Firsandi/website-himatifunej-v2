@@ -34,6 +34,12 @@
                                 <span class="dash-badge dash-badge-success">Terintegrasi HIMATIF Forms</span>
                             @endif
                             @if (auth()->user()?->canManageFormsAndCertificates())
+                                @if (! ($activeRegistrationForm ?? null))
+                                    <a href="{{ route('dashboard.admin.forms.create', ['proker_id' => $proker->id]) }}"
+                                        class="dash-btn-sm dash-btn-primary">
+                                        + Buat Formulir
+                                    </a>
+                                @endif
                                 <a href="{{ route('dashboard.admin.forms.index', ['proker_id' => $proker->id]) }}"
                                     class="dash-btn-sm dash-btn-secondary">
                                     Kelola Formulir

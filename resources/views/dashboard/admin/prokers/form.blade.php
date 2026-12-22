@@ -148,6 +148,41 @@
                             </span>
                         </button>
                     </div>
+
+                    @if ($proker->exists && auth()->user()?->canManageFormsAndCertificates())
+                        @php $connectedForm = $proker->activeRegistrationForm(); @endphp
+                        <div class="rounded-2xl border border-[#DDD4C0]/80 bg-[#FAF8F4] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <span class="block text-xs font-extrabold text-[#0B2538]">Formulir Pendaftaran (HIMATIF Forms)</span>
+                                @if ($connectedForm)
+                                    <span class="block text-[11px] text-emerald-700 font-semibold mt-0.5">
+                                        Terhubung ke {{ $connectedForm->title }} (/f/{{ $connectedForm->slug }})
+                                    </span>
+                                @else
+                                    <span class="block text-[11px] text-[#5F6368] mt-0.5">
+                                        Belum ada formulir HIMATIF Forms aktif untuk proker ini.
+                                    </span>
+                                @endif
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if ($connectedForm)
+                                    <a href="{{ route('dashboard.admin.forms.edit', $connectedForm) }}"
+                                        class="dash-btn-sm dash-btn-secondary">
+                                        Edit Formulir
+                                    </a>
+                                    <a href="{{ route('dashboard.admin.forms.responses', $connectedForm) }}"
+                                        class="dash-btn-sm dash-btn-outline">
+                                        Respon
+                                    </a>
+                                @else
+                                    <a href="{{ route('dashboard.admin.forms.create', ['proker_id' => $proker->id]) }}"
+                                        class="dash-btn-sm dash-btn-primary">
+                                        + Buat Formulir Proker
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
                 </div>
 
                 @if ($proker->exists)
