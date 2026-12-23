@@ -69,8 +69,11 @@
                 @endif
 
                 <form action="{{ route('frontpage.forms.submit', $form->slug) }}" method="POST"
-                    enctype="multipart/form-data" class="space-y-4">
+                    enctype="multipart/form-data" class="space-y-4"
+                    x-data="{ submitting: false }"
+                    @submit="if (submitting) { $event.preventDefault(); return; } submitting = true;">
                     @csrf
+                    <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', (string) \Illuminate\Support\Str::uuid()) }}">
                     <!-- Anti-spam honeypot -->
                     <div class="hidden" aria-hidden="true">
                         <label for="website_hp">Website</label>

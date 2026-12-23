@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -286,36 +287,43 @@ class PublicationTicketController extends Controller
             ]);
         }
 
-        $fromStatus = $ticket->status;
+        $result = DB::transaction(function () use ($ticket, $user, $decision, $note): array {
+            $locked = PublicationTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            abort_unless($locked->userCanReviewCurrentStage($user), 403, 'Anda tidak memiliki wewenang review pada tahap ini.');
 
-        [$nextStatus, $action, $defaultMsg] = match ($fromStatus) {
-            PublicationTicketStatus::ReviewMedsos => $decision === 'approve'
-                ? [PublicationTicketStatus::DesignPdd, 'approved_medsos', 'Skrip di-ACC Medsos, diteruskan ke PDD Proker.']
-                : [PublicationTicketStatus::RevisionScript, 'revised_medsos', 'Medsos meminta revisi skrip.'],
-            PublicationTicketStatus::ReviewMedfo => $decision === 'approve'
-                ? [PublicationTicketStatus::ReviewKetupel, 'approved_medfo', 'Desain di-ACC Medfo, siap diajukan Ketua Pelaksana ke BPH Umum.']
-                : [PublicationTicketStatus::RevisionDesign, 'revised_medfo', 'Medfo meminta revisi desain.'],
-            PublicationTicketStatus::ReviewBph => $decision === 'approve'
-                ? [PublicationTicketStatus::ReadyToPublish, 'approved_bph', 'ACC final BPH Umum — Konten siap dipublikasikan!']
-                : [PublicationTicketStatus::RevisionDesign, 'revised_bph', 'BPH Umum meminta revisi desain.'],
-            default => abort(422, 'Tiket tidak berada pada tahap review.'),
-        };
+            $fromStatus = $locked->status;
 
-        $ticket->update(['status' => $nextStatus]);
+            [$nextStatus, $action, $defaultMsg] = match ($fromStatus) {
+                PublicationTicketStatus::ReviewMedsos => $decision === 'approve'
+                    ? [PublicationTicketStatus::DesignPdd, 'approved_medsos', 'Skrip di-ACC Medsos, diteruskan ke PDD Proker.']
+                    : [PublicationTicketStatus::RevisionScript, 'revised_medsos', 'Medsos meminta revisi skrip.'],
+                PublicationTicketStatus::ReviewMedfo => $decision === 'approve'
+                    ? [PublicationTicketStatus::ReviewKetupel, 'approved_medfo', 'Desain di-ACC Medfo, siap diajukan Ketua Pelaksana ke BPH Umum.']
+                    : [PublicationTicketStatus::RevisionDesign, 'revised_medfo', 'Medfo meminta revisi desain.'],
+                PublicationTicketStatus::ReviewBph => $decision === 'approve'
+                    ? [PublicationTicketStatus::ReadyToPublish, 'approved_bph', 'ACC final BPH Umum — Konten siap dipublikasikan!']
+                    : [PublicationTicketStatus::RevisionDesign, 'revised_bph', 'BPH Umum meminta revisi desain.'],
+                default => abort(422, 'Tiket tidak berada pada tahap review.'),
+            };
 
-        $ticket->logs()->create([
-            'user_id' => $user->id,
-            'action' => $action,
-            'from_status' => $fromStatus->value,
-            'to_status' => $nextStatus->value,
-            'note' => $note !== '' ? $note : $defaultMsg,
-        ]);
+            $locked->update(['status' => $nextStatus]);
 
-        $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user, $note !== '' ? $note : null);
+            $locked->logs()->create([
+                'user_id' => $user->id,
+                'action' => $action,
+                'from_status' => $fromStatus->value,
+                'to_status' => $nextStatus->value,
+                'note' => $note !== '' ? $note : $defaultMsg,
+            ]);
+
+            return ['ticket' => $locked, 'message' => $defaultMsg];
+        });
+
+        $notifications->notifyTicketStageChanged($result['ticket']->load('proker', 'creator'), $user, $note !== '' ? $note : null);
 
         return redirect()->back()->with([
             'type' => $decision === 'approve' ? 'success' : 'warning',
-            'message' => $defaultMsg,
+            'message' => $result['message'],
         ]);
     }
 
@@ -328,20 +336,34 @@ class PublicationTicketController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $from = $ticket->status->value;
-        $ticket->update([
-            'status' => PublicationTicketStatus::ReviewBph,
-        ]);
+        $note = trim((string) ($validated['note'] ?? ''));
 
-        $ticket->logs()->create([
-            'user_id' => $user->id,
-            'action' => 'submitted_to_bph',
-            'from_status' => $from,
-            'to_status' => PublicationTicketStatus::ReviewBph->value,
-            'note' => trim((string) ($validated['note'] ?? '')) ?: 'Diajukan oleh Ketua Pelaksana ke BPH Umum untuk ACC final.',
-        ]);
+        $locked = DB::transaction(function () use ($ticket, $user, $note): ?PublicationTicket {
+            $locked = PublicationTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            if ($locked->status === PublicationTicketStatus::ReviewBph) {
+                return null;
+            }
+            abort_unless($locked->userCanSubmitToBph($user), 403, 'Hanya Ketua Pelaksana / BPH Proker yang dapat mengajukan konten ini ke BPH Umum.');
 
-        $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user, trim((string) ($validated['note'] ?? '')) ?: null);
+            $from = $locked->status->value;
+            $locked->update([
+                'status' => PublicationTicketStatus::ReviewBph,
+            ]);
+
+            $locked->logs()->create([
+                'user_id' => $user->id,
+                'action' => 'submitted_to_bph',
+                'from_status' => $from,
+                'to_status' => PublicationTicketStatus::ReviewBph->value,
+                'note' => $note !== '' ? $note : 'Diajukan oleh Ketua Pelaksana ke BPH Umum untuk ACC final.',
+            ]);
+
+            return $locked;
+        });
+
+        if ($locked !== null) {
+            $notifications->notifyTicketStageChanged($locked->load('proker', 'creator'), $user, $note !== '' ? $note : null);
+        }
 
         return redirect()->back()->with([
             'type' => 'success',
@@ -359,25 +381,32 @@ class PublicationTicketController extends Controller
             'note' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        $from = $ticket->status->value;
-        $ticket->update([
-            'status' => PublicationTicketStatus::Published,
-            'published_url' => trim((string) ($validated['published_url'] ?? '')) ?: null,
-            'published_at' => now(),
-        ]);
+        DB::transaction(function () use ($ticket, $user, $validated): void {
+            $locked = PublicationTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            if ($locked->status === PublicationTicketStatus::Published) {
+                return;
+            }
 
-        $ticket->logs()->create([
-            'user_id' => $user->id,
-            'action' => 'published',
-            'from_status' => $from,
-            'to_status' => PublicationTicketStatus::Published->value,
-            'note' => trim((string) ($validated['note'] ?? '')) ?: 'Konten telah dipublikasikan.',
-        ]);
+            $from = $locked->status->value;
+            $locked->update([
+                'status' => PublicationTicketStatus::Published,
+                'published_url' => trim((string) ($validated['published_url'] ?? '')) ?: null,
+                'published_at' => now(),
+            ]);
 
-        // Two-way sync: update any linked Timeline Share schedule to published
-        PublicationSchedule::query()
-            ->where('ticket_id', $ticket->id)
-            ->update(['status' => 'published']);
+            $locked->logs()->create([
+                'user_id' => $user->id,
+                'action' => 'published',
+                'from_status' => $from,
+                'to_status' => PublicationTicketStatus::Published->value,
+                'note' => trim((string) ($validated['note'] ?? '')) ?: 'Konten telah dipublikasikan.',
+            ]);
+
+            // Two-way sync: update any linked Timeline Share schedule to published
+            PublicationSchedule::query()
+                ->where('ticket_id', $locked->id)
+                ->update(['status' => 'published']);
+        });
 
         return redirect()->back()->with([
             'type' => 'success',

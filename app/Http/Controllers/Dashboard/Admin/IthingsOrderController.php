@@ -221,22 +221,36 @@ class IthingsOrderController extends Controller
 
     public function quickComplete(IthingsOrder $ithingsOrder): RedirectResponse
     {
-        if ($ithingsOrder->status === IthingsOrderStatus::Cancelled) {
+        $result = DB::transaction(function () use ($ithingsOrder): array {
+            $order = IthingsOrder::query()->lockForUpdate()->findOrFail($ithingsOrder->id);
+
+            if ($order->status === IthingsOrderStatus::Cancelled) {
+                return ['ok' => false, 'code' => $order->order_code];
+            }
+
+            if ($order->status === IthingsOrderStatus::Completed) {
+                return ['ok' => true, 'code' => $order->order_code, 'already' => true];
+            }
+
+            $order->update([
+                'status' => IthingsOrderStatus::Completed,
+                'contacted_at' => $order->contacted_at ?? now(),
+                'picked_up_at' => now(),
+            ]);
+
+            return ['ok' => true, 'code' => $order->order_code, 'already' => false];
+        });
+
+        if (! $result['ok']) {
             return back()->with([
                 'type' => 'error',
                 'message' => 'Pesanan yang dibatalkan tidak dapat ditandai selesai.',
             ]);
         }
 
-        $ithingsOrder->update([
-            'status' => IthingsOrderStatus::Completed,
-            'contacted_at' => $ithingsOrder->contacted_at ?? now(),
-            'picked_up_at' => now(),
-        ]);
-
         return back()->with([
             'type' => 'success',
-            'message' => "Pesanan {$ithingsOrder->order_code} ditandai selesai / sudah diambil.",
+            'message' => "Pesanan {$result['code']} ditandai selesai / sudah diambil.",
         ]);
     }
 
@@ -381,12 +395,42 @@ class IthingsOrderController extends Controller
     {
         abort_unless($request->user()?->canManageSystem(), 403, 'Hanya Admin atau PEMTEK yang dapat menghapus data pesanan.');
 
-        if (filled($ithingsOrder->payment_proof_path)) {
-            Storage::disk('local')->delete($ithingsOrder->payment_proof_path);
-        }
-
+        $proofPath = null;
         $code = $ithingsOrder->order_code;
-        $ithingsOrder->delete();
+
+        DB::transaction(function () use ($ithingsOrder, &$proofPath, &$code): void {
+            $order = IthingsOrder::query()->with('items')->lockForUpdate()->find($ithingsOrder->id);
+            if (! $order) {
+                return;
+            }
+
+            $proofPath = $order->payment_proof_path;
+            $code = $order->order_code;
+
+            if ($order->status !== IthingsOrderStatus::Cancelled) {
+                foreach ($order->items as $item) {
+                    if ($item->product_id) {
+                        $product = IthingsProduct::query()->lockForUpdate()->find($item->product_id);
+                        if ($product && $product->order_type === 'ready' && $product->stock !== null) {
+                            $product->increment('stock', (int) $item->quantity);
+                        }
+                    }
+                }
+
+                if ($order->promo_id) {
+                    $promo = IthingsPromo::query()->lockForUpdate()->find($order->promo_id);
+                    if ($promo && $promo->used_count > 0) {
+                        $promo->decrement('used_count');
+                    }
+                }
+            }
+
+            $order->delete();
+        });
+
+        if (filled($proofPath)) {
+            Storage::disk('local')->delete($proofPath);
+        }
 
         return redirect()->route('dashboard.admin.ithings-orders.index')->with([
             'type' => 'success',

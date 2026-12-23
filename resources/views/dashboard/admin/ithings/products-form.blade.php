@@ -51,10 +51,123 @@
             </div>
 
             <div>
-                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Ukuran / Varian</label>
+                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Ukuran / Varian Ringkas</label>
                 <input type="text" name="size" value="{{ old('size', $product->size) }}" placeholder="S, M, L, XL (pisahkan dengan koma)"
                     class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm">
-                <p class="text-xs text-[#5F6368] mt-1">Pisahkan dengan koma (<code>S, M, L, XL</code>) atau rentang ukuran (<code>S - XXL</code>) agar otomatis menjadi tombol pilihan ukuran di halaman produk.</p>
+                <p class="text-xs text-[#5F6368] mt-1">Dipakai untuk varian sederhana tanpa biaya tambahan. Jika produk punya tambahan harga (misal 2XL +5k, Lengan Panjang +5k) atau pilihan isi Bundle A/B/C, gunakan <strong>Grup Opsi &amp; Tambahan Harga</strong> di bawah.</p>
+            </div>
+
+            <!-- Dynamic Option Groups Builder (Surcharges & Bundle Slots) -->
+            @php
+                $initialOptionGroups = old('option_groups_json')
+                    ? (json_decode((string) old('option_groups_json'), true) ?: [])
+                    : $product->normalizedOptionGroups();
+            @endphp
+            <div class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB]/70 p-4 space-y-3"
+                x-data="{
+                    groups: @js($initialOptionGroups),
+                    addGroup() {
+                        this.groups.push({ name: '', required: true, choices: [{ label: '', extra_price: 0 }] });
+                    },
+                    removeGroup(idx) {
+                        this.groups.splice(idx, 1);
+                    },
+                    addChoice(gIdx) {
+                        this.groups[gIdx].choices.push({ label: '', extra_price: 0 });
+                    },
+                    removeChoice(gIdx, cIdx) {
+                        this.groups[gIdx].choices.splice(cIdx, 1);
+                    },
+                    applyShirtPreset() {
+                        this.groups = [
+                            {
+                                name: 'Size',
+                                required: true,
+                                choices: [
+                                    { label: 'S', extra_price: 0 },
+                                    { label: 'M', extra_price: 0 },
+                                    { label: 'L', extra_price: 0 },
+                                    { label: 'XL', extra_price: 0 },
+                                    { label: '2XL', extra_price: 5000 },
+                                    { label: '3XL', extra_price: 10000 }
+                                ]
+                            },
+                            {
+                                name: 'Model Lengan',
+                                required: true,
+                                choices: [
+                                    { label: 'Lengan Pendek', extra_price: 0 },
+                                    { label: 'Lengan Panjang', extra_price: 5000 }
+                                ]
+                            }
+                        ];
+                    },
+                    applyBundlePreset() {
+                        this.groups = [
+                            { name: 'Desain T-Shirt', required: true, choices: [{ label: 'TS 01', extra_price: 0 }, { label: 'TS 02 B', extra_price: 0 }, { label: 'TS 02 W', extra_price: 0 }] },
+                            { name: 'Size T-Shirt', required: true, choices: [{ label: 'S', extra_price: 0 }, { label: 'M', extra_price: 0 }, { label: 'L', extra_price: 0 }, { label: 'XL', extra_price: 0 }, { label: '2XL', extra_price: 5000 }, { label: '3XL', extra_price: 10000 }] },
+                            { name: 'Model T-Shirt', required: true, choices: [{ label: 'Lengan Pendek', extra_price: 0 }, { label: 'Lengan Panjang', extra_price: 5000 }] },
+                            { name: 'Desain Tumbler', required: true, choices: [{ label: 'TR 01', extra_price: 0 }, { label: 'TR 02', extra_price: 0 }, { label: 'TR 03', extra_price: 0 }] }
+                        ];
+                    }
+                }">
+                <input type="hidden" name="option_groups_json" :value="JSON.stringify(groups)">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <div class="text-sm font-bold text-[#0B2538]">Grup Opsi, Tambahan Harga &amp; Slot Bundle (Opsional)</div>
+                        <p class="text-xs text-[#5F6368]">Tambahan harga otomatis dihitung di server dan tampil langsung saat pembeli memilih opsi.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" @click="applyShirtPreset()" class="px-2.5 py-1 rounded-full bg-white border border-[#DDD4C0] text-[11px] font-bold text-[#0B2538] hover:bg-[#F2ECE0] cursor-pointer">
+                            Preset Kaos (Size + Lengan)
+                        </button>
+                        <button type="button" @click="applyBundlePreset()" class="px-2.5 py-1 rounded-full bg-white border border-[#DDD4C0] text-[11px] font-bold text-[#0B2538] hover:bg-[#F2ECE0] cursor-pointer">
+                            Preset Bundle
+                        </button>
+                        <button type="button" @click="addGroup()" class="px-2.5 py-1 rounded-full bg-[#0B2538] text-[11px] font-bold text-white cursor-pointer">
+                            + Grup Opsi
+                        </button>
+                    </div>
+                </div>
+
+                <template x-if="groups.length === 0">
+                    <div class="text-xs text-[#5F6368] italic py-2">Belum ada grup opsi tambahan. Klik preset atau "+ Grup Opsi" untuk menambahkan.</div>
+                </template>
+
+                <div class="space-y-3">
+                    <template x-for="(group, gIdx) in groups" :key="gIdx">
+                        <div class="rounded-xl bg-white border border-[#DDD4C0] p-3.5 space-y-2.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="text" x-model="group.name" placeholder="Nama grup (mis. Size / Model Lengan / Desain Tumbler)"
+                                    class="flex-1 min-w-[180px] rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold">
+                                <label class="inline-flex items-center gap-1.5 text-xs text-[#102332] cursor-pointer">
+                                    <input type="checkbox" x-model="group.required" class="rounded border-slate-300 text-[#8C2518]">
+                                    Wajib
+                                </label>
+                                <button type="button" @click="removeGroup(gIdx)" class="text-xs font-bold text-[#8C2518] hover:underline cursor-pointer">Hapus Grup</button>
+                            </div>
+
+                            <div class="space-y-1.5 pl-2 border-l-2 border-[#DDD4C0]">
+                                <template x-for="(choice, cIdx) in group.choices" :key="cIdx">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <input type="text" x-model="choice.label" placeholder="Pilihan (mis. 2XL / Lengan Panjang / TS 01)"
+                                            class="flex-1 min-w-[140px] rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                                        <div class="flex items-center gap-1">
+                                            <span class="text-[11px] text-[#5F6368]">+Rp</span>
+                                            <input type="number" min="0" step="500" x-model.number="choice.extra_price" placeholder="0"
+                                                class="w-24 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                                        </div>
+                                        <button type="button" @click="removeChoice(gIdx, cIdx)" x-show="group.choices.length > 1"
+                                            class="text-xs text-slate-500 hover:text-red-700 cursor-pointer px-1">&times;</button>
+                                    </div>
+                                </template>
+                                <button type="button" @click="addChoice(gIdx)" class="text-[11px] font-bold text-[#0B2538] hover:underline cursor-pointer">
+                                    + Tambah Pilihan
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" x-data="{ orderType: '{{ old('order_type', $product->order_type ?? 'po') }}' }">

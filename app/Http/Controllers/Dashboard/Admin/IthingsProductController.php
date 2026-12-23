@@ -44,6 +44,7 @@ class IthingsProductController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'compare_price' => ['nullable', 'numeric', 'min:0', 'gt:price'],
             'size' => ['nullable', 'string', 'max:255'],
+            'option_groups_json' => ['nullable', 'string'],
             'order_type' => ['nullable', 'in:po,ready'],
             'stock' => ['nullable', 'integer', 'min:0'],
             'badge_label' => ['nullable', 'string', 'max:40'],
@@ -82,6 +83,7 @@ class IthingsProductController extends Controller
             'price' => $validated['price'],
             'compare_price' => filled($validated['compare_price'] ?? null) ? $validated['compare_price'] : null,
             'size' => $validated['size'] ?? null,
+            'option_groups' => $this->parseOptionGroups($validated['option_groups_json'] ?? null),
             'order_type' => $orderType,
             'stock' => $orderType === 'ready' && isset($validated['stock']) ? (int) $validated['stock'] : null,
             'badge_label' => filled($validated['badge_label'] ?? null) ? trim((string) $validated['badge_label']) : null,
@@ -111,6 +113,7 @@ class IthingsProductController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'compare_price' => ['nullable', 'numeric', 'min:0', 'gt:price'],
             'size' => ['nullable', 'string', 'max:255'],
+            'option_groups_json' => ['nullable', 'string'],
             'order_type' => ['nullable', 'in:po,ready'],
             'stock' => ['nullable', 'integer', 'min:0'],
             'badge_label' => ['nullable', 'string', 'max:40'],
@@ -178,6 +181,7 @@ class IthingsProductController extends Controller
             'price' => $validated['price'],
             'compare_price' => filled($validated['compare_price'] ?? null) ? $validated['compare_price'] : null,
             'size' => $validated['size'] ?? null,
+            'option_groups' => $this->parseOptionGroups($validated['option_groups_json'] ?? null),
             'order_type' => $orderType,
             'stock' => $orderType === 'ready' && isset($validated['stock']) ? (int) $validated['stock'] : null,
             'badge_label' => filled($validated['badge_label'] ?? null) ? trim((string) $validated['badge_label']) : null,
@@ -213,5 +217,59 @@ class IthingsProductController extends Controller
             'type' => 'success',
             'message' => 'Produk iThings berhasil dihapus.',
         ]);
+    }
+
+    /**
+     * @return array<int, array{name: string, required: bool, choices: array<int, array{label: string, extra_price: int}>}>|null
+     */
+    private function parseOptionGroups(?string $rawJson): ?array
+    {
+        if (! filled($rawJson)) {
+            return null;
+        }
+
+        $decoded = json_decode((string) $rawJson, true);
+        if (! is_array($decoded)) {
+            return null;
+        }
+
+        $clean = [];
+        foreach ($decoded as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            $name = trim((string) ($group['name'] ?? ''));
+            if ($name === '') {
+                continue;
+            }
+
+            $choices = [];
+            foreach (($group['choices'] ?? []) as $choice) {
+                if (! is_array($choice)) {
+                    continue;
+                }
+
+                $label = trim((string) ($choice['label'] ?? ''));
+                if ($label === '') {
+                    continue;
+                }
+
+                $choices[] = [
+                    'label' => $label,
+                    'extra_price' => max(0, (int) ($choice['extra_price'] ?? 0)),
+                ];
+            }
+
+            if ($choices !== []) {
+                $clean[] = [
+                    'name' => $name,
+                    'required' => (bool) ($group['required'] ?? true),
+                    'choices' => $choices,
+                ];
+            }
+        }
+
+        return $clean !== [] ? $clean : null;
     }
 }

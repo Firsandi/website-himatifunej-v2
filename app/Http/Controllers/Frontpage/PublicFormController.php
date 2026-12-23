@@ -75,7 +75,17 @@ class PublicFormController extends Controller
             }
         }
 
+        $rules['idempotency_key'] = ['nullable', 'string', 'max:64'];
         $validated = $request->validate($rules, [], $attributes);
+        $idempotencyKey = filled($validated['idempotency_key'] ?? null)
+            ? trim((string) $validated['idempotency_key'])
+            : null;
+
+        if ($idempotencyKey !== null && $form->submissions()->where('idempotency_key', $idempotencyKey)->exists()) {
+            return redirect()->route('frontpage.forms.show', $form->slug)
+                ->with('submitted', true)
+                ->with('success_message', $form->success_message ?: 'Terima kasih! Jawaban Anda telah berhasil direkam.');
+        }
 
         $electionSync = null;
         if ($form->election_id !== null) {
@@ -84,8 +94,15 @@ class PublicFormController extends Controller
 
         $webhookPayload = [];
         $syncError = null;
-        $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, &$webhookPayload, &$syncError): bool {
+        $isDuplicateSubmission = false;
+        $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, $idempotencyKey, &$webhookPayload, &$syncError, &$isDuplicateSubmission): bool {
             $lockedForm = CustomForm::query()->where('id', $form->id)->lockForUpdate()->first();
+            if ($idempotencyKey !== null && $lockedForm->submissions()->where('idempotency_key', $idempotencyKey)->exists()) {
+                $isDuplicateSubmission = true;
+
+                return false;
+            }
+
             if ($lockedForm->max_responses !== null && $lockedForm->submissions()->count() >= $lockedForm->max_responses) {
                 return true;
             }
@@ -102,6 +119,7 @@ class PublicFormController extends Controller
             }
 
             $submission = $lockedForm->submissions()->create([
+                'idempotency_key' => $idempotencyKey,
                 'ip_address' => $request->ip(),
                 'submitted_at' => now(),
             ]);
@@ -152,7 +170,7 @@ class PublicFormController extends Controller
                 ->with('error', $syncError);
         }
 
-        if ($form->google_sheet_webhook_url) {
+        if (! $isDuplicateSubmission && $form->google_sheet_webhook_url) {
             try {
                 Http::timeout(5)->post($form->google_sheet_webhook_url, $webhookPayload);
             } catch (\Throwable $e) {

@@ -732,7 +732,9 @@ class NotificationService
     }
 
     /**
-     * Notify all active iThings managers when a buyer uploads a manual payment proof.
+     * Notify active iThings managers when a buyer uploads a manual payment proof.
+     * If the initial order notification is still unread for a recipient, update it in place
+     * so the admin does not receive two redundant notifications for the same order.
      */
     public function notifyIthingsPaymentProofUploaded(IthingsOrder $order): int
     {
@@ -745,8 +747,27 @@ class NotificationService
         $url = route('dashboard.admin.ithings-orders.show', $order);
         $title = "Bukti Bayar Diunggah: {$order->order_code}";
         $body = "{$order->buyer_name} mengunggah bukti pembayaran untuk pesanan {$order->order_code}. Silakan verifikasi.";
+        $sentCount = 0;
 
         foreach ($recipients as $recipient) {
+            $unreadOrderNotif = PortalNotification::query()
+                ->where('user_id', $recipient->id)
+                ->where('type', 'ithings_order_created')
+                ->where('related_type', 'ithings_order')
+                ->where('related_id', $order->id)
+                ->whereNull('read_at')
+                ->latest('id')
+                ->first();
+
+            if ($unreadOrderNotif) {
+                $unreadOrderNotif->update([
+                    'title' => "Pesanan & Bukti Bayar: {$order->order_code}",
+                    'body' => "{$order->buyer_name} ({$order->buyerTypeLabel()}) memesan {$order->deliveryMethodLabel()} sebesar {$order->formatted_total_amount} dan sudah mengunggah bukti bayar.",
+                ]);
+
+                continue;
+            }
+
             $this->notifyUser(
                 user: $recipient,
                 type: 'ithings_payment_proof_uploaded',
@@ -756,9 +777,10 @@ class NotificationService
                 relatedType: 'ithings_order',
                 relatedId: $order->id,
             );
+            $sentCount++;
         }
 
-        return $recipients->count();
+        return $sentCount;
     }
 
     /**

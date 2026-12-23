@@ -32,22 +32,84 @@
             class="py-12 sm:py-16 bg-[#02314A] rounded-t-[2rem] sm:rounded-t-[4rem] translate-y-8 transition-all duration-1000 ease-out delay-600"
             data-animate>
             <div class="space-y-12 container-responsive sm:space-y-16">
-                {{-- DROPDOWN --}}
-                <div class="flex justify-center transition-all duration-1000 ease-out translate-y-8 mb-14 delay-800"
+                {{-- DROPDOWN PERIODE --}}
+                @php
+                    $periodItems = $periods->map(fn ($p) => [
+                        'slug' => $p->slug,
+                        'name' => $p->name,
+                        'is_active' => (bool) ($p->is_active ?? false),
+                    ])->values();
+                @endphp
+                <div class="relative z-30 flex justify-center px-3 sm:px-0 mb-10 sm:mb-14 transition-all duration-1000 ease-out translate-y-8 delay-800"
                     data-animate>
-                    <select id="yearSelect"
-                        class="w-3/4 max-w-xl bg-[#02314A] text-white font-semibold px-6 py-3 rounded-2xl shadow-lg border-2 border-[#FEF9F1] focus:outline-none focus:ring-2 focus:ring-white cursor-pointer">
-                        @foreach ($periods as $period)
-                            <option value="{{ $period->slug }}" class="text-white bg-[#02314A]"
-                                @selected($period->slug === $initialYear)>
-                                {{ $period->name }}
-                            </option>
-                        @endforeach
-                    </select>
+                    <div class="w-full sm:w-3/4 max-w-xl relative"
+                        x-data="{
+                            open: false,
+                            periods: @js($periodItems),
+                            selectedSlug: @js($initialYear),
+                            get selectedPeriod() {
+                                return this.periods.find((p) => p.slug === this.selectedSlug) || this.periods[0] || { slug: '', name: 'Pilih Periode' };
+                            },
+                            choose(period) {
+                                this.open = false;
+                                if (this.selectedSlug === period.slug) return;
+                                this.selectedSlug = period.slug;
+                                const hiddenInput = document.getElementById('yearSelect');
+                                if (hiddenInput) hiddenInput.value = period.slug;
+                                if (typeof loadPengurus === 'function') {
+                                    loadPengurus(period.slug);
+                                }
+                            }
+                        }"
+                        @click.outside="open = false"
+                        @keydown.escape.window="open = false">
+
+                        <input type="hidden" id="yearSelect" value="{{ $initialYear }}" :value="selectedSlug">
+
+                        <button type="button" @click="open = !open"
+                            :aria-expanded="open"
+                            aria-haspopup="listbox"
+                            class="w-full flex items-center justify-between gap-3 bg-[#02314A] text-white font-semibold px-4 py-3 sm:px-6 sm:py-3 rounded-2xl shadow-lg border-2 border-[#FEF9F1] focus:outline-none focus:ring-2 focus:ring-white cursor-pointer text-left transition-all duration-200">
+                            <span class="text-xs sm:text-base font-semibold leading-snug break-words flex-1 min-w-0"
+                                x-text="selectedPeriod.name"></span>
+                            <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0 text-[#FEF9F1] transition-transform duration-200"
+                                :class="open ? 'rotate-180' : ''"
+                                fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                            </svg>
+                        </button>
+
+                        <div x-show="open" x-cloak
+                            x-transition:enter="transition ease-out duration-200"
+                            x-transition:enter-start="opacity-0 -translate-y-2 scale-[0.98]"
+                            x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave="transition ease-in duration-150"
+                            x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                            x-transition:leave-end="opacity-0 -translate-y-2 scale-[0.98]"
+                            role="listbox"
+                            class="absolute left-0 right-0 mt-2 rounded-2xl bg-[#FEF9F1] shadow-2xl border border-[#013049]/15 p-1.5 sm:p-2 max-h-72 overflow-y-auto space-y-1">
+                            <template x-for="period in periods" :key="period.slug">
+                                <button type="button" role="option"
+                                    :aria-selected="selectedSlug === period.slug"
+                                    @click="choose(period)"
+                                    class="w-full flex items-center justify-between gap-3 rounded-xl px-3.5 py-2.5 sm:px-4 sm:py-3 text-left transition-all duration-150 cursor-pointer"
+                                    :class="selectedSlug === period.slug
+                                        ? 'bg-[#910E19] text-[#FEF9F1] shadow-md'
+                                        : 'text-[#013049] hover:bg-[#013049]/8'">
+                                    <span class="text-xs sm:text-sm font-bold leading-snug break-words" x-text="period.name"></span>
+                                    <span x-show="selectedSlug === period.slug" class="shrink-0">
+                                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </span>
+                                </button>
+                            </template>
+                        </div>
+                    </div>
                 </div>
 
                 {{-- CONTAINER UTAMA --}}
-                <div id="pengurus-container" class="transition-all duration-500 ease-out" aria-live="polite"
+                <div id="pengurus-container" class="relative z-10 transition-all duration-500 ease-out" aria-live="polite"
                     aria-busy="true">
                     <span class="sr-only" role="status">Memuat data pengurus...</span>
                     @foreach ($initialPengurus as $divisionName => $members)

@@ -13,6 +13,7 @@ class IthingsOrder extends Model
 {
     protected $fillable = [
         'order_code',
+        'idempotency_key',
         'batch_id',
         'promo_id',
         'promo_code',

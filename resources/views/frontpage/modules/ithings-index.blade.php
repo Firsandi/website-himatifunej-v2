@@ -11,10 +11,10 @@
         <p class="ithings-subtitle opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200" data-animate>
             PRODUK HIMATIF</p>
         <div class="theme-card opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400" data-animate>
-            <p style="font-size: 1.2rem; line-height: 1.6; font-weight: 600;">
+            <p class="text-xs sm:text-base md:text-lg leading-relaxed font-semibold text-[#013049]/85">
                 {{ $storeSettings['store_notice'] ?? 'Temukan berbagai produk eksklusif dari Himpunan Mahasiswa Teknologi Informasi' }}
             </p>
-            <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <div class="mt-3 sm:mt-4 flex flex-wrap items-center justify-center gap-2 sm:gap-2.5">
                 @if ($activeBatch)
                     @php
                         $daysLeft = null;
@@ -22,31 +22,28 @@
                             $daysLeft = (int) now()->setTimezone('Asia/Jakarta')->startOfDay()->diffInDays($activeBatch->close_date->copy()->startOfDay(), false);
                         }
                     @endphp
-                    <div class="inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-[#013049] text-[#FEF9F1] px-5 py-2.5 text-sm font-bold shadow-md">
-                        <span>Batch Aktif: {{ $activeBatch->name }}</span>
+                    <div class="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-full bg-[#013049] text-[#FEF9F1] px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-bold shadow-sm">
+                        <span>{{ $activeBatch->name }}</span>
                         @if ($activeBatch->close_date)
-                            <span class="rounded-full bg-[#910E19] px-2.5 py-0.5 text-xs">
+                            <span class="rounded-full bg-[#910E19] px-2 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]">
                                 @if ($daysLeft > 0)
-                                    Sisa {{ $daysLeft }} hari PO
+                                    Sisa {{ $daysLeft }} hari
                                 @elseif ($daysLeft === 0)
                                     Hari terakhir PO
                                 @else
-                                    Tutup PO: {{ $activeBatch->close_date->format('d M Y') }}
+                                    Tutup {{ $activeBatch->close_date->format('d M Y') }}
                                 @endif
                             </span>
-                        @endif
-                        @if ($activeBatch->pickup_schedule)
-                            <span class="rounded-full bg-white/15 px-2.5 py-0.5 text-xs">Ambil Sendiri: {{ $activeBatch->pickup_schedule }}</span>
                         @endif
                     </div>
                 @endif
                 @if (! ($storeSettings['is_open'] ?? true))
-                    <span class="inline-flex items-center rounded-full bg-[#910E19] text-[#FEF9F1] px-4 py-2 text-xs font-extrabold uppercase tracking-wider">
-                        Pemesanan Ditutup Sementara
+                    <span class="inline-flex items-center rounded-full bg-[#910E19] text-[#FEF9F1] px-3 py-1.5 sm:px-4 sm:py-2 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider">
+                        Pemesanan Ditutup
                     </span>
                 @endif
                 <a href="{{ route('frontpage.ithings.track') }}"
-                    class="inline-flex items-center rounded-full border-2 border-[#013049] bg-white text-[#013049] hover:bg-[#013049] hover:text-[#FEF9F1] px-5 py-2 text-xs font-extrabold transition">
+                    class="inline-flex items-center rounded-full border-2 border-[#013049] bg-white text-[#013049] hover:bg-[#013049] hover:text-[#FEF9F1] px-3.5 py-1.5 sm:px-5 sm:py-2 text-[11px] sm:text-xs font-extrabold transition">
                     Lacak Pesanan
                 </a>
             </div>
@@ -85,104 +82,248 @@
 
     <div class="ithings-wrapper">
         <!-- Search Section -->
-        <div class="search-section">
-            <form action="{{ route('frontpage.ithings.index') }}" method="GET"
-                class="search-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
-                <div class="search-input-wrapper">
-                    <input type="search" name="q" value="{{ $search }}" class="search-input"
-                        placeholder="Masukan Keyword Produk..." />
-                    <button type="submit" class="search-button" aria-label="Cari Produk"></button>
-                    @if ($categoryId)
-                        <input type="hidden" name="category" value="{{ $categoryId }}">
-                    @endif
+        <!-- Search & Unified Filter Popover -->
+        @php
+            $activeFilterCount = ($categoryId ? 1 : 0) + ($orderType !== '' ? 1 : 0) + ($sort !== 'latest' ? 1 : 0);
+        @endphp
+        <div class="search-section relative z-30" x-data="{ filterOpen: false }" @click.outside="filterOpen = false">
+            <div class="search-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
+                <div class="flex items-center gap-2.5 max-w-2xl mx-auto">
+                    <form id="ithings-search-form" action="{{ route('frontpage.ithings.index') }}" method="GET" class="flex-1">
+                        <div class="search-input-wrapper">
+                            <input type="search" name="q" value="{{ $search }}" class="search-input"
+                                placeholder="Cari produk iThings..." />
+                            <button type="submit" class="search-button" aria-label="Cari Produk"></button>
+                            <input type="hidden" name="category" value="{{ $categoryId ?? '' }}">
+                        </div>
+                    </form>
+
+                    <!-- Single Unified Filter Button -->
+                    <button type="button" @click="filterOpen = !filterOpen"
+                        :aria-expanded="filterOpen"
+                        aria-label="Buka Filter Produk"
+                        class="relative shrink-0 inline-flex items-center justify-center gap-2 h-[42px] sm:h-[48px] px-3 sm:px-4 rounded-full border-2 transition-all duration-200 cursor-pointer"
+                        :class="filterOpen ? 'bg-[#910E19] border-[#910E19] text-[#FEF9F1] shadow-lg' : 'bg-[#FEF9F1]/10 border-[#FEF9F1]/50 text-[#FEF9F1] hover:bg-[#FEF9F1]/20'">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                        </svg>
+                        <span class="hidden sm:inline text-xs font-extrabold uppercase tracking-wider">Filter</span>
+                        <span id="ithings-filter-badge"
+                            class="{{ $activeFilterCount > 0 ? 'inline-flex' : 'hidden' }} items-center justify-center min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-[#910E19] text-[#FEF9F1] text-[10px] sm:text-[11px] font-black">
+                            {{ $activeFilterCount }}
+                        </span>
+                    </button>
                 </div>
-            </form>
-        </div>
 
-        <!-- Category Filter & Sorting -->
-        <div class="category-section">
-            <div class="category-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
-                <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
-                    class="category-pill {{ ! $categoryId ? 'active' : '' }}">
-                    Semua Produk
-                </a>
-                @foreach ($categories as $category)
-                    <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'category' => $category->id, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
-                        class="category-pill {{ (string) $categoryId === (string) $category->id ? 'active' : '' }}">
-                        {{ $category->name }}
-                    </a>
-                @endforeach
+                <!-- Unified Filter Panel -->
+                <div x-show="filterOpen" x-cloak x-transition
+                    class="max-w-2xl mx-auto mt-2.5 sm:mt-3 rounded-2xl sm:rounded-3xl bg-[#FEF9F1] text-[#013049] p-3.5 sm:p-5 shadow-2xl border border-[#013049]/15 text-left space-y-3 sm:space-y-4">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#013049]/65">Kategori Produk</span>
+                            <button type="button" id="ithings-reset-filters"
+                                class="text-xs font-extrabold text-[#910E19] hover:underline cursor-pointer">
+                                Reset Filter
+                            </button>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
+                                data-category-pill data-category-id=""
+                                class="filter-chip {{ ! $categoryId ? 'active' : '' }}">
+                                Semua Produk
+                            </a>
+                            @foreach ($categories as $category)
+                                <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'category' => $category->id, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
+                                    data-category-pill data-category-id="{{ $category->id }}"
+                                    class="filter-chip {{ (string) $categoryId === (string) $category->id ? 'active' : '' }}">
+                                    {{ $category->name }}
+                                </a>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <form id="ithings-filter-form" action="{{ route('frontpage.ithings.index') }}" method="GET"
+                        class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#013049]/10"
+                        x-data="{
+                            openMenu: null,
+                            orderType: @js($orderType),
+                            sort: @js($sort),
+                            orderTypeOptions: [
+                                { value: '', label: 'Semua Tipe' },
+                                { value: 'po', label: 'Pre-Order' },
+                                { value: 'ready', label: 'Ready Stock' },
+                            ],
+                            sortOptions: [
+                                { value: 'latest', label: 'Terbaru' },
+                                { value: 'popular', label: 'Terlaris' },
+                                { value: 'price_asc', label: 'Harga Terendah' },
+                                { value: 'price_desc', label: 'Harga Tertinggi' },
+                            ],
+                            labelFor(options, val) {
+                                return (options.find((o) => o.value === val) || options[0]).label;
+                            },
+                            pickOrderType(val) {
+                                this.openMenu = null;
+                                if (this.orderType === val) return;
+                                this.orderType = val;
+                                this.$nextTick(() => this.$refs.orderTypeInput.dispatchEvent(new Event('change', { bubbles: true })));
+                            },
+                            pickSort(val) {
+                                this.openMenu = null;
+                                if (this.sort === val) return;
+                                this.sort = val;
+                                this.$nextTick(() => this.$refs.sortInput.dispatchEvent(new Event('change', { bubbles: true })));
+                            }
+                        }"
+                        @ithings-filter-synced.window="orderType = $event.detail.orderType; sort = $event.detail.sort; openMenu = null;"
+                        @click.outside="openMenu = null"
+                        @keydown.escape.window="openMenu = null">
+                        <input type="hidden" name="q" value="{{ $search }}">
+                        <input type="hidden" name="category" value="{{ $categoryId ?? '' }}">
+                        <input type="hidden" name="order_type" x-ref="orderTypeInput" value="{{ $orderType }}" :value="orderType">
+                        <input type="hidden" name="sort" x-ref="sortInput" value="{{ $sort }}" :value="sort">
+
+                        <!-- Tipe Pemesanan -->
+                        <div class="relative">
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-[#013049]/65 mb-1.5">Tipe Pemesanan</label>
+                            <button type="button" @click="openMenu = openMenu === 'order_type' ? null : 'order_type'"
+                                :aria-expanded="openMenu === 'order_type'"
+                                aria-haspopup="listbox"
+                                class="w-full flex items-center justify-between gap-2 rounded-2xl border bg-white px-3.5 py-2.5 text-xs font-bold text-[#013049] focus:outline-none cursor-pointer transition-all duration-200"
+                                :class="openMenu === 'order_type' ? 'border-[#910E19] ring-2 ring-[#910E19]/20' : 'border-[#DDD4C0] hover:border-[#013049]/40'">
+                                <span class="truncate" x-text="labelFor(orderTypeOptions, orderType)"></span>
+                                <svg class="w-4 h-4 shrink-0 text-[#013049]/70 transition-transform duration-200"
+                                    :class="openMenu === 'order_type' ? 'rotate-180 text-[#910E19]' : ''"
+                                    fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <div x-show="openMenu === 'order_type'" x-cloak
+                                x-transition:enter="transition ease-out duration-200"
+                                x-transition:enter-start="opacity-0 -translate-y-1.5 scale-[0.98]"
+                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave="transition ease-in duration-150"
+                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-y-1.5 scale-[0.98]"
+                                role="listbox"
+                                class="absolute left-0 right-0 z-40 mt-1.5 rounded-2xl bg-[#FEF9F1] shadow-2xl border border-[#013049]/15 p-1.5 space-y-1">
+                                <template x-for="opt in orderTypeOptions" :key="opt.value">
+                                    <button type="button" role="option"
+                                        :aria-selected="orderType === opt.value"
+                                        @click="pickOrderType(opt.value)"
+                                        class="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition-all duration-150 cursor-pointer"
+                                        :class="orderType === opt.value ? 'bg-[#910E19] text-[#FEF9F1] shadow-sm' : 'text-[#013049] hover:bg-[#013049]/8'">
+                                        <span x-text="opt.label"></span>
+                                        <svg x-show="orderType === opt.value" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Urutkan -->
+                        <div class="relative">
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wider text-[#013049]/65 mb-1.5">Urutkan</label>
+                            <button type="button" @click="openMenu = openMenu === 'sort' ? null : 'sort'"
+                                :aria-expanded="openMenu === 'sort'"
+                                aria-haspopup="listbox"
+                                class="w-full flex items-center justify-between gap-2 rounded-2xl border bg-white px-3.5 py-2.5 text-xs font-bold text-[#013049] focus:outline-none cursor-pointer transition-all duration-200"
+                                :class="openMenu === 'sort' ? 'border-[#910E19] ring-2 ring-[#910E19]/20' : 'border-[#DDD4C0] hover:border-[#013049]/40'">
+                                <span class="truncate" x-text="labelFor(sortOptions, sort)"></span>
+                                <svg class="w-4 h-4 shrink-0 text-[#013049]/70 transition-transform duration-200"
+                                    :class="openMenu === 'sort' ? 'rotate-180 text-[#910E19]' : ''"
+                                    fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <div x-show="openMenu === 'sort'" x-cloak
+                                x-transition:enter="transition ease-out duration-200"
+                                x-transition:enter-start="opacity-0 -translate-y-1.5 scale-[0.98]"
+                                x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave="transition ease-in duration-150"
+                                x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+                                x-transition:leave-end="opacity-0 -translate-y-1.5 scale-[0.98]"
+                                role="listbox"
+                                class="absolute left-0 right-0 z-40 mt-1.5 rounded-2xl bg-[#FEF9F1] shadow-2xl border border-[#013049]/15 p-1.5 space-y-1">
+                                <template x-for="opt in sortOptions" :key="opt.value">
+                                    <button type="button" role="option"
+                                        :aria-selected="sort === opt.value"
+                                        @click="pickSort(opt.value)"
+                                        class="w-full flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-bold transition-all duration-150 cursor-pointer"
+                                        :class="sort === opt.value ? 'bg-[#910E19] text-[#FEF9F1] shadow-sm' : 'text-[#013049] hover:bg-[#013049]/8'">
+                                        <span x-text="opt.label"></span>
+                                        <svg x-show="sort === opt.value" class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </form>
+                </div>
             </div>
-
-            <form action="{{ route('frontpage.ithings.index') }}" method="GET" class="mt-5 flex flex-wrap items-center justify-center gap-3 max-w-2xl mx-auto">
-                @if ($search !== '')
-                    <input type="hidden" name="q" value="{{ $search }}">
-                @endif
-                @if ($categoryId)
-                    <input type="hidden" name="category" value="{{ $categoryId }}">
-                @endif
-                <select name="order_type" onchange="this.form.submit()"
-                    class="rounded-full border-2 border-[#FEF9F1]/40 bg-[#01243a] text-[#FEF9F1] px-4 py-2 text-xs font-bold focus:outline-none">
-                    <option value="" {{ $orderType === '' ? 'selected' : '' }}>Semua Tipe</option>
-                    <option value="po" {{ $orderType === 'po' ? 'selected' : '' }}>Pre-Order</option>
-                    <option value="ready" {{ $orderType === 'ready' ? 'selected' : '' }}>Ready Stock</option>
-                </select>
-                <select name="sort" onchange="this.form.submit()"
-                    class="rounded-full border-2 border-[#FEF9F1]/40 bg-[#01243a] text-[#FEF9F1] px-4 py-2 text-xs font-bold focus:outline-none">
-                    <option value="latest" {{ $sort === 'latest' ? 'selected' : '' }}>Urutkan: Terbaru</option>
-                    <option value="popular" {{ $sort === 'popular' ? 'selected' : '' }}>Urutkan: Terlaris</option>
-                    <option value="price_asc" {{ $sort === 'price_asc' ? 'selected' : '' }}>Urutkan: Harga Terendah</option>
-                    <option value="price_desc" {{ $sort === 'price_desc' ? 'selected' : '' }}>Urutkan: Harga Tertinggi</option>
-                </select>
-            </form>
         </div>
 
+        <div id="ithings-catalog-results" class="transition-all duration-300 ease-out">
         <!-- Products Cards Grid -->
         <div class="products-cards-section">
             <div class="products-cards-grid">
                 @forelse ($products as $index => $product)
-                    <div class="product-card opacity-0 translate-y-8 transition-all duration-1000 ease-out"
-                        style="transition-delay: {{ $index * 100 }}ms" data-animate>
+                    @php
+                        $cardPhotos = $product->all_photos;
+                    @endphp
+                    <article class="product-card group opacity-0 translate-y-8 transition-all duration-700 ease-out"
+                        style="transition-delay: {{ $index * 70 }}ms" data-animate>
                         <a href="{{ route('frontpage.ithings.show', $product->slug) }}" class="product-card-link">
                             <div class="product-card-image">
-                                @if ($product->photo)
-                                    <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" />
-                                @else
-                                    <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
-                                        alt="{{ $product->name }}" />
-                                @endif
-                                <div class="product-status-badge {{ $product->isAvailableForOrder() ? 'status-available' : 'status-unavailable' }}">
-                                    {{ $product->isAvailableForOrder() ? $product->order_type_label : 'Habis / Tutup' }}
-                                </div>
+                                <img loading="lazy" decoding="async" src="{{ $cardPhotos[0] }}" alt="{{ $product->name }}" class="transition-transform duration-500 ease-out group-hover:scale-[1.03]" />
+
                                 @if ($product->badge_label)
-                                    <div class="absolute top-[15px] left-[15px] rounded-full bg-[#013049] text-[#FEF9F1] px-3 py-1 text-xs font-extrabold uppercase shadow">
+                                    <span class="absolute top-2 left-2 sm:top-3 sm:left-3 rounded-full bg-[#910E19] text-[#FEF9F1] px-2 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wide shadow-sm">
                                         {{ $product->badge_label }}
-                                    </div>
+                                    </span>
+                                @endif
+
+                                @if (! $product->isAvailableForOrder())
+                                    <span class="absolute top-2 right-2 sm:top-3 sm:right-3 rounded-full bg-slate-700/90 text-[#FEF9F1] px-2 py-0.5 sm:px-3 sm:py-1 text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wide">
+                                        Habis
+                                    </span>
                                 @endif
                             </div>
+
                             <div class="product-card-content">
-                                <h3 class="product-card-title">{{ $product->name }}</h3>
-                                @if ($product->size)
-                                    <p class="product-size">Ukuran: {{ $product->size }}</p>
-                                @endif
-                                @if (($product->sold_count ?? 0) > 0)
-                                    <p class="text-xs font-bold text-[#FEF9F1]/85 mb-2">Sudah dipesan {{ (int) $product->sold_count }} pcs</p>
-                                @endif
-                                <div class="product-price-section">
-                                    @if ($product->formatted_compare_price)
-                                        <div class="flex items-center gap-2 mb-1">
-                                            <span class="text-sm font-semibold text-[#FEF9F1]/65 line-through">{{ $product->formatted_compare_price }}</span>
-                                            <span class="rounded-full bg-[#FEF9F1] text-[#910E19] px-2 py-0.5 text-[11px] font-black">-{{ $product->discount_percent }}%</span>
-                                        </div>
-                                    @endif
-                                    <span class="product-price">{{ $product->formatted_price }}</span>
+                                <div class="flex items-center justify-between gap-1.5 sm:gap-2 text-[9px] sm:text-[11px] font-bold uppercase tracking-wider text-[#013049]/60 mb-1 sm:mb-1.5">
+                                    <span class="truncate">{{ $product->category?->name ?? 'iThings' }}</span>
+                                    <span class="shrink-0">{{ $product->order_type_label }}</span>
                                 </div>
-                                <div class="view-detail-btn">
-                                    Lihat Detail →
+
+                                <h3 class="product-card-title group-hover:text-[#910E19] transition-colors">
+                                    {{ $product->name }}
+                                </h3>
+
+                                <div class="mt-auto pt-2 sm:pt-3 flex flex-wrap items-end justify-between gap-1 sm:gap-2">
+                                    <div>
+                                        @if ($product->formatted_compare_price)
+                                            <div class="flex items-center gap-1 sm:gap-1.5 mb-0.5">
+                                                <span class="text-[10px] sm:text-xs font-semibold text-[#013049]/45 line-through">{{ $product->formatted_compare_price }}</span>
+                                                <span class="text-[9px] sm:text-[11px] font-extrabold text-[#910E19]">-{{ $product->discount_percent }}%</span>
+                                            </div>
+                                        @endif
+                                        <span class="product-price">{{ $product->formatted_price }}</span>
+                                    </div>
+
+                                    @if (($product->sold_count ?? 0) > 0)
+                                        <span class="text-[10px] sm:text-xs font-bold text-[#013049]/55 shrink-0">
+                                            Terjual {{ (int) $product->sold_count }}
+                                        </span>
+                                    @endif
                                 </div>
                             </div>
                         </a>
-                    </div>
+                    </article>
                 @empty
                     <div class="no-products text-center py-16 text-[#FEF9F1] w-full">
                         <h3 class="text-2xl font-bold mb-2">Tidak ada produk ditemukan</h3>
@@ -214,6 +355,7 @@
                 </div>
             </div>
         @endif
+        </div>
 
         <!-- Footer Image -->
         <div class="footer-image-section">
@@ -261,56 +403,58 @@
             }
             .carousel-product-name { color: #FEF9F1; font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
             .carousel-product-price { color: #FEF9F1; font-size: 1.5rem; font-weight: 800; }
-            .search-section { padding: 60px 0 30px 0; text-align: center; background-color: #013049; }
+            .search-section { padding: 48px 0 18px 0; text-align: center; background-color: #013049; }
             .search-container { max-width: 1000px; margin: 0 auto; width: 100%; }
             .search-input-wrapper { display: flex; justify-content: center; align-items: center; width: 100%; position: relative; }
             .search-input {
-                flex: 1; padding: 10px 55px 10px 24px; border: 3px solid #FEF9F1; border-radius: 999px;
-                font-size: 1.1rem; background: rgba(254, 249, 241, 0.05); color: #FEF9F1; outline: none;
+                flex: 1; height: 48px; padding: 10px 50px 10px 22px; border: 2px solid rgba(254, 249, 241, 0.5); border-radius: 999px;
+                font-size: 0.95rem; background: rgba(254, 249, 241, 0.08); color: #FEF9F1; outline: none;
+                transition: border-color 0.2s ease, background-color 0.2s ease;
             }
-            .search-input::placeholder { color: #FEF9F1; font-size: 1.05rem; text-align: center; }
+            .search-input:focus { border-color: #FEF9F1; background: rgba(254, 249, 241, 0.14); }
+            .search-input::placeholder { color: rgba(254, 249, 241, 0.72); font-size: 0.95rem; }
             .search-button {
-                position: absolute; right: 10px; top: 50%; transform: translateY(-50%);
+                position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
                 background: none; border: none; cursor: pointer; width: 36px; height: 36px;
                 display: flex; align-items: center; justify-content: center;
             }
             .search-button::before {
-                content: ''; display: inline-block; width: 22px; height: 22px;
+                content: ''; display: inline-block; width: 20px; height: 20px;
                 background-image: url('data:image/svg+xml;utf8,<svg fill="none" stroke="%23FEF9F1" stroke-width="2" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>');
                 background-size: contain; background-repeat: no-repeat;
             }
-            .category-section { padding: 20px 0 40px 0; text-align: center; background-color: #013049; }
-            .category-container { display: flex; gap: 12px; max-width: 1200px; margin: 0 auto; flex-wrap: wrap; justify-content: center; }
-            .category-pill {
-                background: rgba(254, 249, 241, 0.1); color: #FEF9F1; padding: 12px 28px; border-radius: 50px;
-                text-decoration: none; font-weight: 600; font-size: 0.95rem; transition: all 0.3s ease;
+            .filter-chip {
+                background: #fff; color: #013049; padding: 8px 16px; border-radius: 999px;
+                text-decoration: none; font-weight: 700; font-size: 0.8rem;
+                border: 1.5px solid #DDD4C0;
+                transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+                cursor: pointer;
             }
-            .category-pill.active { background: #910E19; color: #FEF9F1; box-shadow: 0 8px 20px rgba(145, 14, 25, 0.3); }
-            .products-cards-section { padding: 40px 0; background-color: #013049; }
-            .products-cards-grid { display: flex; flex-wrap: wrap; gap: 30px; max-width: 1400px; margin: 0 auto; justify-content: center; }
+            .filter-chip:hover {
+                background: #F2ECE0;
+                border-color: #013049;
+                transform: translateY(-1px);
+            }
+            .filter-chip:active { transform: scale(0.96); }
+            .filter-chip.active {
+                background: #910E19; border-color: #910E19; color: #FEF9F1;
+                box-shadow: 0 6px 14px rgba(145, 14, 25, 0.25);
+            }
+            .products-cards-section { padding: 36px 0; background-color: #013049; }
+            .products-cards-grid { display: flex; flex-wrap: wrap; gap: 24px; max-width: 1200px; margin: 0 auto; justify-content: center; }
             .product-card {
-                width: 350px; flex: 0 0 350px; background: #910E19; border-radius: 20px;
-                overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); transition: all 0.3s ease;
+                width: 340px; flex: 0 0 340px; background: #FEF9F1; border-radius: 24px;
+                border: 1px solid rgba(254, 249, 241, 0.25);
+                overflow: hidden; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+                transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
             }
-            .product-card:hover { transform: translateY(-10px); }
-            .product-card-link { display: block; text-decoration: none; color: inherit; height: 100%; }
-            .product-card-image { position: relative; height: 280px; overflow: hidden; }
+            .product-card:hover { transform: translateY(-6px); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.32); }
+            .product-card-link { display: flex; flex-direction: column; text-decoration: none; color: inherit; height: 100%; }
+            .product-card-image { position: relative; height: 255px; overflow: hidden; background: #f3ece0; }
             .product-card-image img { width: 100%; height: 100%; object-fit: cover; }
-            .product-status-badge {
-                position: absolute; top: 15px; right: 15px; padding: 8px 16px; border-radius: 20px;
-                font-size: 0.85rem; font-weight: 700; text-transform: uppercase;
-            }
-            .status-available { background: #28a745; color: #FEF9F1; }
-            .status-unavailable { background: #6c757d; color: #FEF9F1; }
-            .product-card-content { padding: 25px; display: flex; flex-direction: column; }
-            .product-card-title { font-size: 1.4rem; font-weight: 700; color: #FEF9F1; margin-bottom: 12px; min-height: 55px; }
-            .product-size { color: rgba(254, 249, 241, 0.8); font-size: 0.9rem; margin-bottom: 15px; }
-            .product-price-section { margin-bottom: 20px; padding: 15px 0; border-top: 2px solid rgba(254, 249, 241, 0.2); border-bottom: 2px solid rgba(254, 249, 241, 0.2); }
-            .product-price { color: #FEF9F1; font-size: 2rem; font-weight: 800; display: block; }
-            .view-detail-btn {
-                color: #910E19; font-weight: 700; font-size: 0.95rem; text-align: center;
-                background: #FEF9F1; padding: 12px 20px; border-radius: 10px; margin-top: auto;
-            }
+            .product-card-content { padding: 20px 22px 22px; display: flex; flex-direction: column; flex: 1; }
+            .product-card-title { font-size: 1.15rem; font-weight: 800; color: #013049; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+            .product-price { color: #910E19; font-size: 1.4rem; font-weight: 900; display: block; line-height: 1.1; }
             .pagination-section { text-align: center; padding: 60px 0; background-color: #013049; }
             .pagination-wrapper { display: flex; align-items: center; justify-content: center; gap: 8px; }
             .pagination-btn {
@@ -337,9 +481,32 @@
             .whatsapp-float:hover { transform: scale(1.05); }
             @media (max-width: 768px) {
                 .footer-image-section { display: none; }
-                .ithings-title { font-size: 2.2rem; padding: 15px 30px; }
-                .ithings-subtitle { font-size: 1.8rem; }
-                .product-card { width: 100%; flex: 1 1 100%; max-width: 380px; }
+                .ithings-header { padding: 28px 16px 36px; border-radius: 0 0 36px 36px; }
+                .ithings-title { font-size: 1.35rem; padding: 8px 22px; margin: 0 0 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+                .ithings-subtitle { font-size: 1.15rem; margin-bottom: 12px; }
+                .ithings-wrapper { padding: 0 12px 72px; }
+                .carousel-section-fullwidth { padding: 24px 0; }
+                .carousel-track-fullwidth { gap: 14px; }
+                .carousel-slide-fullwidth { flex: 0 0 210px; height: 220px; }
+                .carousel-image-wrapper { border-radius: 16px; }
+                .carousel-overlay { padding: 14px 14px; }
+                .carousel-product-name { font-size: 0.875rem; margin-bottom: 2px; }
+                .carousel-product-price { font-size: 1rem; }
+                .search-section { padding: 20px 0 12px; }
+                .search-input { height: 42px; padding: 8px 42px 8px 16px; font-size: 0.85rem; }
+                .search-input::placeholder { font-size: 0.85rem; }
+                .filter-chip { padding: 6px 12px; font-size: 0.75rem; }
+                .products-cards-section { padding: 14px 0 24px; }
+                .products-cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+                .product-card { width: 100%; flex: unset; max-width: none; border-radius: 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); }
+                .product-card:hover { transform: none; }
+                .product-card-image { height: auto; aspect-ratio: 1 / 1; }
+                .product-card-content { padding: 10px 11px 12px; }
+                .product-card-title { font-size: 0.85rem; line-height: 1.3; }
+                .product-price { font-size: 0.95rem; }
+                .pagination-section { padding: 24px 0 32px; }
+                .pagination-btn { width: 34px; height: 34px; font-size: 1.4rem; }
+                .page-info { height: 34px; min-width: 48px; font-size: 0.85rem; }
             }
         </style>
     @endpush
@@ -361,6 +528,161 @@
                         el.classList.add('opacity-100', 'translate-x-0');
                     });
                 }, 300);
+
+                // Smooth AJAX category, filter, search, and pagination without full page reload
+                const baseCatalogUrl = @json(route('frontpage.ithings.index'));
+                const resultsContainer = document.getElementById('ithings-catalog-results');
+                const searchForm = document.getElementById('ithings-search-form');
+                const filterForm = document.getElementById('ithings-filter-form');
+                const filterBadge = document.getElementById('ithings-filter-badge');
+                const resetBtn = document.getElementById('ithings-reset-filters');
+                const pills = Array.from(document.querySelectorAll('[data-category-pill]'));
+                let activeFetchController = null;
+
+                function syncFormStateFromUrl(urlObj) {
+                    const cat = urlObj.searchParams.get('category') || '';
+                    const q = urlObj.searchParams.get('q') || '';
+                    const orderType = urlObj.searchParams.get('order_type') || '';
+                    const sort = urlObj.searchParams.get('sort') || 'latest';
+
+                    pills.forEach((pill) => {
+                        pill.classList.toggle('active', (pill.dataset.categoryId || '') === cat);
+                    });
+
+                    const activeCount = (cat ? 1 : 0) + (orderType ? 1 : 0) + (sort !== 'latest' ? 1 : 0);
+                    if (filterBadge) {
+                        filterBadge.textContent = String(activeCount);
+                        filterBadge.classList.toggle('hidden', activeCount === 0);
+                        filterBadge.classList.toggle('inline-flex', activeCount > 0);
+                    }
+
+                    if (searchForm) {
+                        const catInput = searchForm.querySelector('input[name="category"]');
+                        const qInput = searchForm.querySelector('input[name="q"]');
+                        if (catInput) catInput.value = cat;
+                        if (qInput && qInput.value !== q) qInput.value = q;
+                    }
+
+                    if (filterForm) {
+                        const catInput = filterForm.querySelector('input[name="category"]');
+                        const qInput = filterForm.querySelector('input[name="q"]');
+                        const typeInput = filterForm.querySelector('[name="order_type"]');
+                        const sortInput = filterForm.querySelector('[name="sort"]');
+                        if (catInput) catInput.value = cat;
+                        if (qInput) qInput.value = q;
+                        if (typeInput) typeInput.value = orderType;
+                        if (sortInput) sortInput.value = sort;
+                    }
+                    window.dispatchEvent(new CustomEvent('ithings-filter-synced', { detail: { orderType, sort } }));
+                }
+
+                function buildCatalogUrl(overrides = {}) {
+                    const url = new URL(baseCatalogUrl, window.location.origin);
+                    const q = overrides.q !== undefined ? overrides.q : (searchForm?.querySelector('input[name="q"]')?.value.trim() || '');
+                    const cat = overrides.category !== undefined ? overrides.category : (filterForm?.querySelector('input[name="category"]')?.value || '');
+                    const orderType = overrides.order_type !== undefined ? overrides.order_type : (filterForm?.querySelector('[name="order_type"]')?.value || '');
+                    const sort = overrides.sort !== undefined ? overrides.sort : (filterForm?.querySelector('[name="sort"]')?.value || 'latest');
+
+                    if (q) url.searchParams.set('q', q);
+                    if (cat) url.searchParams.set('category', cat);
+                    if (orderType) url.searchParams.set('order_type', orderType);
+                    if (sort && sort !== 'latest') url.searchParams.set('sort', sort);
+                    if (overrides.page && overrides.page !== '1') url.searchParams.set('page', overrides.page);
+
+                    return url;
+                }
+
+                async function loadCatalog(targetUrl, pushHistory = true) {
+                    if (!resultsContainer) return;
+
+                    const urlObj = targetUrl instanceof URL ? targetUrl : new URL(targetUrl, window.location.origin);
+                    syncFormStateFromUrl(urlObj);
+
+                    if (activeFetchController) activeFetchController.abort();
+                    activeFetchController = new AbortController();
+
+                    resultsContainer.style.opacity = '0.4';
+                    resultsContainer.style.transform = 'translateY(6px)';
+
+                    try {
+                        const res = await fetch(urlObj.toString(), {
+                            signal: activeFetchController.signal,
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+                        const html = await res.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const nextResults = doc.getElementById('ithings-catalog-results');
+                        if (!nextResults) {
+                            window.location.href = urlObj.toString();
+                            return;
+                        }
+
+                        resultsContainer.innerHTML = nextResults.innerHTML;
+                        resultsContainer.querySelectorAll('[data-animate]').forEach((el) => {
+                            el.classList.remove('opacity-0', 'translate-y-8');
+                            el.classList.add('opacity-100', 'translate-y-0');
+                        });
+
+                        if (pushHistory) {
+                            window.history.pushState({ catalogUrl: urlObj.toString() }, '', urlObj.toString());
+                        }
+                    } catch (err) {
+                        if (err.name === 'AbortError') return;
+                        window.location.href = urlObj.toString();
+                        return;
+                    }
+
+                    requestAnimationFrame(() => {
+                        resultsContainer.style.opacity = '1';
+                        resultsContainer.style.transform = 'translateY(0)';
+                    });
+                }
+
+                pills.forEach((pill) => {
+                    pill.addEventListener('click', (e) => {
+                        e.preventDefault();
+                        const catId = pill.dataset.categoryId || '';
+                        loadCatalog(buildCatalogUrl({ category: catId, page: null }));
+                    });
+                });
+
+                if (searchForm) {
+                    searchForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        loadCatalog(buildCatalogUrl({ page: null }));
+                    });
+                }
+
+                if (filterForm) {
+                    filterForm.querySelectorAll('[name="order_type"], [name="sort"]').forEach((el) => {
+                        el.addEventListener('change', () => {
+                            loadCatalog(buildCatalogUrl({ page: null }));
+                        });
+                    });
+                }
+
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', () => {
+                        loadCatalog(buildCatalogUrl({ category: '', order_type: '', sort: 'latest', page: null }));
+                    });
+                }
+
+                if (resultsContainer) {
+                    resultsContainer.addEventListener('click', (e) => {
+                        const pageLink = e.target.closest('.pagination-btn');
+                        if (pageLink && pageLink.getAttribute('href')) {
+                            e.preventDefault();
+                            loadCatalog(pageLink.getAttribute('href'));
+                            resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    });
+                }
+
+                window.addEventListener('popstate', () => {
+                    loadCatalog(window.location.href, false);
+                });
             });
         </script>
     @endpush

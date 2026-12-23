@@ -13,6 +13,7 @@ use App\Models\IthingsProduct;
 use App\Services\IthingsPromoService;
 use App\Services\IthingsSettingsService;
 use App\Services\NotificationService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -120,12 +121,16 @@ class IthingsController extends Controller
                     : asset('img/placeholder/product-image-default.svg'),
                 'available' => $product->isAvailableForOrder(),
                 'variant_options' => $product->variant_options,
+                'option_groups' => $product->normalizedOptionGroups(),
             ]);
+
+        $idempotencyKey = (string) Str::uuid();
 
         return view('frontpage.modules.ithings-checkout', compact(
             'activeBatch',
             'storeSettings',
-            'availableProducts'
+            'availableProducts',
+            'idempotencyKey'
         ));
     }
 
@@ -142,14 +147,20 @@ class IthingsController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:ithings_products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
+            'items.*.variant' => ['nullable', 'string', 'max:255'],
+            'items.*.selected_options' => ['nullable', 'array'],
         ]);
 
-        // Compute subtotal strictly from database prices
+        // Compute subtotal strictly from database prices + server-validated option surcharges
         $subtotal = 0.0;
         foreach ($validated['items'] as $rawItem) {
             $product = IthingsProduct::query()->find((int) $rawItem['product_id']);
             if ($product && $product->status) {
-                $subtotal += (float) $product->price * (int) $rawItem['quantity'];
+                $resolved = $product->resolveSelectedOptions(
+                    is_array($rawItem['selected_options'] ?? null) ? $rawItem['selected_options'] : [],
+                    $rawItem['variant'] ?? null
+                );
+                $subtotal += $resolved['unit_price'] * (int) $rawItem['quantity'];
             }
         }
 
@@ -197,6 +208,7 @@ class IthingsController extends Controller
         }
 
         $validated = $request->validate([
+            'idempotency_key' => ['nullable', 'string', 'max:64'],
             'buyer_type' => ['required', 'in:ti,umum'],
             'buyer_name' => ['required', 'string', 'max:150'],
             'buyer_whatsapp' => ['required', 'string', 'max:30'],
@@ -213,10 +225,26 @@ class IthingsController extends Controller
             'buyer_notes' => ['nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:ithings_products,id'],
-            'items.*.variant' => ['nullable', 'string', 'max:100'],
+            'items.*.variant' => ['nullable', 'string', 'max:255'],
+            'items.*.selected_options' => ['nullable', 'array'],
             'items.*.quantity' => ['required', 'integer', 'min:1', 'max:100'],
             'items.*.item_notes' => ['nullable', 'string', 'max:255'],
         ]);
+
+        $idempotencyKey = filled($validated['idempotency_key'] ?? null)
+            ? trim((string) $validated['idempotency_key'])
+            : null;
+
+        if ($idempotencyKey !== null) {
+            $existingOrder = IthingsOrder::query()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existingOrder) {
+                $this->rememberRecentOrder($existingOrder->order_code);
+
+                return redirect()
+                    ->route('frontpage.ithings.order.success', $existingOrder->order_code)
+                    ->with('clear_ithings_cart', true);
+            }
+        }
 
         $normalizedWa = $settingsService->normalizeWhatsapp($validated['buyer_whatsapp']);
         if (strlen($normalizedWa) < 9 || strlen($normalizedWa) > 16) {
@@ -226,118 +254,155 @@ class IthingsController extends Controller
         }
 
         $activeBatch = IthingsBatch::query()->active()->latest('id')->first();
-
-        $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService): IthingsOrder {
-            $subtotal = 0.0;
-            $preparedItems = [];
-
-            foreach ($validated['items'] as $rawItem) {
-                $product = IthingsProduct::query()->lockForUpdate()->findOrFail((int) $rawItem['product_id']);
-                $qty = (int) $rawItem['quantity'];
-
-                if (! $product->status) {
-                    throw ValidationException::withMessages([
-                        'items' => "Produk \"{$product->name}\" saat ini sedang tidak tersedia.",
-                    ]);
-                }
-
-                if ($product->order_type === 'ready' && $product->stock !== null) {
-                    if ($product->stock < $qty) {
-                        throw ValidationException::withMessages([
-                            'items' => "Stok untuk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}).",
-                        ]);
-                    }
-                    $product->decrement('stock', $qty);
-                }
-
-                // Always trust database price, never client payload
-                $unitPrice = (float) $product->price;
-                $lineSubtotal = $unitPrice * $qty;
-                $subtotal += $lineSubtotal;
-
-                $preparedItems[] = [
-                    'product_id' => $product->id,
-                    'product_name' => $product->name,
-                    'variant' => filled($rawItem['variant'] ?? null) ? trim((string) $rawItem['variant']) : null,
-                    'unit_price' => $unitPrice,
-                    'quantity' => $qty,
-                    'subtotal' => $lineSubtotal,
-                    'item_notes' => filled($rawItem['item_notes'] ?? null) ? trim((string) $rawItem['item_notes']) : null,
-                ];
-            }
-
-            $promo = null;
-            $discountAmount = 0.0;
-            if (filled($validated['promo_code'] ?? null)) {
-                $eval = $promoService->evaluate(
-                    rawCode: (string) $validated['promo_code'],
-                    subtotal: $subtotal,
-                    buyerType: $validated['buyer_type'],
-                    normalizedWhatsapp: $normalizedWa,
-                    buyerNim: $validated['buyer_type'] === 'ti' ? ($validated['buyer_nim'] ?? null) : null,
-                    forUpdate: true,
-                );
-
-                if (! $eval['valid'] || ! $eval['promo']) {
-                    throw ValidationException::withMessages([
-                        'promo_code' => $eval['message'],
-                    ]);
-                }
-
-                $promo = $eval['promo'];
-                $discountAmount = $eval['discount'];
-                $promo->increment('used_count');
-            }
-
-            $order = IthingsOrder::query()->create([
-                'order_code' => IthingsOrder::generateUniqueCode(),
-                'batch_id' => $activeBatch?->id,
-                'promo_id' => $promo?->id,
-                'promo_code' => $promo?->code,
-                'buyer_type' => $validated['buyer_type'],
-                'buyer_name' => trim($validated['buyer_name']),
-                'buyer_whatsapp' => $normalizedWa,
-                'buyer_email' => filled($validated['buyer_email'] ?? null) ? trim((string) $validated['buyer_email']) : null,
-                'buyer_nim' => $validated['buyer_type'] === 'ti' && filled($validated['buyer_nim'] ?? null) ? trim((string) $validated['buyer_nim']) : null,
-                'buyer_angkatan' => $validated['buyer_type'] === 'ti' && filled($validated['buyer_angkatan'] ?? null) ? trim((string) $validated['buyer_angkatan']) : null,
-                'buyer_affiliation' => $validated['buyer_type'] === 'umum' && filled($validated['buyer_affiliation'] ?? null) ? trim((string) $validated['buyer_affiliation']) : null,
-                'delivery_method' => $validated['delivery_method'],
-                'shipping_address' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_address'] ?? '')) : null,
-                'shipping_city' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_city'] ?? '')) : null,
-                'shipping_postal_code' => $validated['delivery_method'] === 'shipping' && filled($validated['shipping_postal_code'] ?? null) ? trim((string) $validated['shipping_postal_code']) : null,
-                'courier_preference' => $validated['delivery_method'] === 'shipping' && filled($validated['courier_preference'] ?? null) ? trim((string) $validated['courier_preference']) : null,
-                'shipping_cost' => 0,
-                'buyer_notes' => filled($validated['buyer_notes'] ?? null) ? trim((string) $validated['buyer_notes']) : null,
-                'subtotal' => $subtotal,
-                'discount_amount' => $discountAmount,
-                'total_amount' => max(0.0, $subtotal - $discountAmount),
-                'status' => IthingsOrderStatus::Pending,
-                'payment_status' => IthingsPaymentStatus::Unpaid,
-            ]);
-
-            $order->items()->createMany($preparedItems);
-
-            return $order;
-        });
-
-        $recent = session()->get('ithings_recent_orders', []);
-        if (! is_array($recent)) {
-            $recent = [];
-        }
-        $recent[] = $order->order_code;
-        session()->put('ithings_recent_orders', array_slice(array_unique($recent), -20));
-
-        $notificationService->notifyIthingsOrderCreated($order);
+        $isDuplicate = false;
 
         try {
-            $order->loadMissing(['items', 'batch']);
-            Mail::to($order->buyer_email)->send(new IthingsOrderConfirmationMail($order));
-        } catch (\Throwable $e) {
-            Log::warning('Failed to send iThings order confirmation email.', [
-                'order_code' => $order->order_code,
-                'email' => $order->buyer_email,
-                'error' => $e->getMessage(),
-            ]);
+            $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService, $idempotencyKey, &$isDuplicate): IthingsOrder {
+                if ($idempotencyKey !== null) {
+                    $lockedExisting = IthingsOrder::query()
+                        ->where('idempotency_key', $idempotencyKey)
+                        ->lockForUpdate()
+                        ->first();
+                    if ($lockedExisting) {
+                        $isDuplicate = true;
+
+                        return $lockedExisting;
+                    }
+                }
+
+                $subtotal = 0.0;
+                $preparedItems = [];
+
+                foreach ($validated['items'] as $rawItem) {
+                    $product = IthingsProduct::query()->lockForUpdate()->findOrFail((int) $rawItem['product_id']);
+                    $qty = (int) $rawItem['quantity'];
+
+                    if (! $product->status) {
+                        throw ValidationException::withMessages([
+                            'items' => "Produk \"{$product->name}\" saat ini sedang tidak tersedia.",
+                        ]);
+                    }
+
+                    $resolved = $product->resolveSelectedOptions(
+                        is_array($rawItem['selected_options'] ?? null) ? $rawItem['selected_options'] : [],
+                        $rawItem['variant'] ?? null
+                    );
+
+                    if ($resolved['errors'] !== []) {
+                        throw ValidationException::withMessages([
+                            'items' => $resolved['errors'][0],
+                        ]);
+                    }
+
+                    if ($product->order_type === 'ready' && $product->stock !== null) {
+                        if ($product->stock < $qty) {
+                            throw ValidationException::withMessages([
+                                'items' => "Stok untuk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}).",
+                            ]);
+                        }
+                        $product->decrement('stock', $qty);
+                    }
+
+                    // Always trust database price + server-validated option surcharges
+                    $unitPrice = $resolved['unit_price'];
+                    $lineSubtotal = $unitPrice * $qty;
+                    $subtotal += $lineSubtotal;
+
+                    $preparedItems[] = [
+                        'product_id' => $product->id,
+                        'product_name' => $product->name,
+                        'variant' => $resolved['variant_summary'],
+                        'unit_price' => $unitPrice,
+                        'quantity' => $qty,
+                        'subtotal' => $lineSubtotal,
+                        'item_notes' => filled($rawItem['item_notes'] ?? null) ? trim((string) $rawItem['item_notes']) : null,
+                    ];
+                }
+
+                $promo = null;
+                $discountAmount = 0.0;
+                if (filled($validated['promo_code'] ?? null)) {
+                    $eval = $promoService->evaluate(
+                        rawCode: (string) $validated['promo_code'],
+                        subtotal: $subtotal,
+                        buyerType: $validated['buyer_type'],
+                        normalizedWhatsapp: $normalizedWa,
+                        buyerNim: $validated['buyer_type'] === 'ti' ? ($validated['buyer_nim'] ?? null) : null,
+                        forUpdate: true,
+                    );
+
+                    if (! $eval['valid'] || ! $eval['promo']) {
+                        throw ValidationException::withMessages([
+                            'promo_code' => $eval['message'],
+                        ]);
+                    }
+
+                    $promo = $eval['promo'];
+                    $discountAmount = $eval['discount'];
+                    $promo->increment('used_count');
+                }
+
+                $order = IthingsOrder::query()->create([
+                    'order_code' => IthingsOrder::generateUniqueCode(),
+                    'idempotency_key' => $idempotencyKey,
+                    'batch_id' => $activeBatch?->id,
+                    'promo_id' => $promo?->id,
+                    'promo_code' => $promo?->code,
+                    'buyer_type' => $validated['buyer_type'],
+                    'buyer_name' => trim($validated['buyer_name']),
+                    'buyer_whatsapp' => $normalizedWa,
+                    'buyer_email' => filled($validated['buyer_email'] ?? null) ? trim((string) $validated['buyer_email']) : null,
+                    'buyer_nim' => $validated['buyer_type'] === 'ti' && filled($validated['buyer_nim'] ?? null) ? trim((string) $validated['buyer_nim']) : null,
+                    'buyer_angkatan' => $validated['buyer_type'] === 'ti' && filled($validated['buyer_angkatan'] ?? null) ? trim((string) $validated['buyer_angkatan']) : null,
+                    'buyer_affiliation' => $validated['buyer_type'] === 'umum' && filled($validated['buyer_affiliation'] ?? null) ? trim((string) $validated['buyer_affiliation']) : null,
+                    'delivery_method' => $validated['delivery_method'],
+                    'shipping_address' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_address'] ?? '')) : null,
+                    'shipping_city' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_city'] ?? '')) : null,
+                    'shipping_postal_code' => $validated['delivery_method'] === 'shipping' && filled($validated['shipping_postal_code'] ?? null) ? trim((string) $validated['shipping_postal_code']) : null,
+                    'courier_preference' => $validated['delivery_method'] === 'shipping' && filled($validated['courier_preference'] ?? null) ? trim((string) $validated['courier_preference']) : null,
+                    'shipping_cost' => 0,
+                    'buyer_notes' => filled($validated['buyer_notes'] ?? null) ? trim((string) $validated['buyer_notes']) : null,
+                    'subtotal' => $subtotal,
+                    'discount_amount' => $discountAmount,
+                    'total_amount' => max(0.0, $subtotal - $discountAmount),
+                    'status' => IthingsOrderStatus::Pending,
+                    'payment_status' => IthingsPaymentStatus::Unpaid,
+                ]);
+
+                $order->items()->createMany($preparedItems);
+
+                return $order;
+            });
+        } catch (QueryException $e) {
+            if ($idempotencyKey !== null && ($e->getCode() === '23000' || str_contains($e->getMessage(), 'idempotency_key'))) {
+                $existing = IthingsOrder::query()->where('idempotency_key', $idempotencyKey)->first();
+                if ($existing) {
+                    $this->rememberRecentOrder($existing->order_code);
+
+                    return redirect()
+                        ->route('frontpage.ithings.order.success', $existing->order_code)
+                        ->with('clear_ithings_cart', true);
+                }
+            }
+
+            throw $e;
+        }
+
+        $this->rememberRecentOrder($order->order_code);
+
+        if (! $isDuplicate) {
+            $notificationService->notifyIthingsOrderCreated($order);
+
+            try {
+                $order->loadMissing(['items', 'batch']);
+                Mail::to($order->buyer_email)->send(new IthingsOrderConfirmationMail($order));
+            } catch (\Throwable $e) {
+                Log::warning('Failed to send iThings order confirmation email.', [
+                    'order_code' => $order->order_code,
+                    'email' => $order->buyer_email,
+                    'error' => $e->getMessage(),
+                ]);
+            }
         }
 
         return redirect()
@@ -435,7 +500,8 @@ class IthingsController extends Controller
         NotificationService $notificationService
     ): RedirectResponse {
         $validated = $request->validate([
-            'wa_last4' => ['required', 'digits:4'],
+            'wa_last4' => ['nullable', 'digits:4'],
+            'redirect_to' => ['nullable', 'in:success,track'],
             'payment_proof' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
         ]);
 
@@ -443,7 +509,12 @@ class IthingsController extends Controller
             ->where('order_code', Str::upper(trim($orderCode)))
             ->firstOrFail();
 
-        if (! hash_equals($order->whatsappLast4(), $validated['wa_last4'])) {
+        $recent = session()->get('ithings_recent_orders', []);
+        $sessionAuthorized = is_array($recent) && in_array($order->order_code, $recent, true);
+        $waAuthorized = filled($validated['wa_last4'] ?? null)
+            && hash_equals($order->whatsappLast4(), (string) $validated['wa_last4']);
+
+        if (! $sessionAuthorized && ! $waAuthorized) {
             abort(403, 'Verifikasi nomor WhatsApp tidak sesuai.');
         }
 
@@ -466,8 +537,24 @@ class IthingsController extends Controller
 
         $notificationService->notifyIthingsPaymentProofUploaded($order);
 
+        if (($validated['redirect_to'] ?? 'track') === 'success') {
+            return redirect()
+                ->route('frontpage.ithings.order.success', $order->order_code)
+                ->with('success', 'Bukti pembayaran berhasil diunggah! Silakan klik tombol WhatsApp di bawah untuk konfirmasi ke panitia.');
+        }
+
         return redirect()
             ->route('frontpage.ithings.track', ['order_code' => $order->order_code])
             ->with('success', 'Bukti pembayaran berhasil diunggah. Tim iThings akan segera memverifikasi.');
+    }
+
+    private function rememberRecentOrder(string $orderCode): void
+    {
+        $recent = session()->get('ithings_recent_orders', []);
+        if (! is_array($recent)) {
+            $recent = [];
+        }
+        $recent[] = $orderCode;
+        session()->put('ithings_recent_orders', array_slice(array_unique($recent), -20));
     }
 }

@@ -6,6 +6,7 @@
 .env
 .env.*
 !.env.example
+.env.production
 assets.zip
 header form.png
 .phpactor.json
@@ -22,6 +23,7 @@ header form.png
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+/public/img
 /storage/*.key
 /storage/backups
 /storage/pail

@@ -5,7 +5,7 @@
         description="Atur status buka/tutup pemesanan, nomor WhatsApp narahubung, pengumuman toko, dan template pesan follow-up." />
 
     <div class="max-w-3xl dash-card p-6">
-        <form method="POST" action="{{ route('dashboard.admin.ithings-settings.update') }}" class="space-y-5">
+        <form method="POST" action="{{ route('dashboard.admin.ithings-settings.update') }}" enctype="multipart/form-data" class="space-y-5">
             @csrf
             @method('PUT')
 
@@ -31,8 +31,35 @@
             </div>
 
             <div>
-                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Pengumuman Toko (Tampil di Katalog & Checkout)</label>
+                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Pengumuman Toko (Tampil di Katalog &amp; Checkout)</label>
                 <textarea name="store_notice" rows="2" class="dash-input w-full">{{ old('store_notice', $settings['store_notice']) }}</textarea>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] space-y-3">
+                <div>
+                    <div class="text-sm font-bold text-[#0B2538]">Pembayaran QRIS Resmi HIMATIF (Opsional)</div>
+                    <p class="text-xs text-[#5F6368] mt-0.5">
+                        Jika foto QRIS diunggah, pembeli metode <strong>Ambil Sendiri</strong> dapat langsung memindai QRIS &amp; mengunggah bukti transfer di halaman sukses pesanan.
+                    </p>
+                </div>
+
+                @if (! empty($settings['qris_image']))
+                    <div class="flex flex-wrap items-center gap-4">
+                        <img src="{{ asset('storage/' . $settings['qris_image']) }}" alt="QRIS HIMATIF"
+                            class="w-36 h-auto rounded-xl border border-[#DDD4C0] bg-white p-2 object-contain">
+                        <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#8C2518] cursor-pointer">
+                            <input type="checkbox" name="remove_qris_image" value="1" class="rounded border-slate-300 text-[#8C2518]">
+                            Hapus foto QRIS saat ini
+                        </label>
+                    </div>
+                @endif
+
+                <x-dashboard.file-input name="qris_image" accept="image/jpeg,image/png,image/webp" button-label="Unggah Foto QRIS" hint="JPG/PNG/WebP maks 4 MB (tetap tersimpan lintas periode)" />
+
+                <div>
+                    <label class="block text-xs font-bold text-[#102332] mb-1">Instruksi Pembayaran QRIS</label>
+                    <textarea name="payment_instruction" rows="2" class="dash-input w-full text-xs">{{ old('payment_instruction', $settings['payment_instruction'] ?? '') }}</textarea>
+                </div>
             </div>
 
             <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#5F6368]">

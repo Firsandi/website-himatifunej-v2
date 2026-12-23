@@ -10,9 +10,11 @@ use App\Models\PlottingWindow;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
+use App\Models\User;
 use App\Services\PlottingEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PlottingController extends Controller
@@ -131,81 +133,83 @@ class PlottingController extends Controller
             ]);
         }
 
-        $quota = $proker->quotas()
-            ->where('proker_division_id', $division->id)
-            ->first();
+        $errorMessage = DB::transaction(function () use ($proker, $division, $user, $periodId, $window): ?string {
+            // Lock user & division quota rows to prevent concurrent double-apply / quota oversubscription
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
 
-        if (! $quota || $quota->quota <= 0) {
-            return redirect()->back()->withErrors([
-                'plotting' => "Divisi {$division->name} tidak dibuka pada proker {$proker->name}.",
+            $quota = $proker->quotas()
+                ->where('proker_division_id', $division->id)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $quota || $quota->quota <= 0) {
+                return "Divisi {$division->name} tidak dibuka pada proker {$proker->name}.";
+            }
+
+            $alreadyInProker = ProkerUser::query()
+                ->where('proker_id', $proker->id)
+                ->where('user_id', $user->id)
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                ->exists();
+
+            if ($alreadyInProker) {
+                return "Anda sudah terdaftar atau mengajukan diri pada proker {$proker->name}.";
+            }
+
+            $takenSlots = ProkerUser::query()
+                ->where('proker_id', $proker->id)
+                ->where('proker_division_id', $division->id)
+                ->where(function ($query): void {
+                    $query->whereNull('assigned_by')
+                        ->orWhere('assigned_by', '!=', 'external');
+                })
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                ->count();
+
+            if ($takenSlots >= $quota->quota) {
+                return "Kuota divisi {$division->name} pada proker {$proker->name} sudah penuh.";
+            }
+
+            $periodAssignments = ProkerUser::query()
+                ->where('user_id', $user->id)
+                ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($periodId): void {
+                    $sub->where('period_id', $periodId)->orWhereNull('period_id');
+                }))
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                ->get();
+
+            $counted = ! $window->count_bph_proker_toward_limit
+                ? $periodAssignments->reject(fn (ProkerUser $pu) => $pu->level === ProkerMemberLevel::BphProker)
+                : $periodAssignments;
+
+            if ($counted->count() >= $window->max_prokers) {
+                return "Anda sudah mencapai batas maksimal {$window->max_prokers} proker pada periode ini.";
+            }
+
+            $sameDivisionCount = $counted->where('proker_division_id', $division->id)->count();
+
+            if ($sameDivisionCount >= $window->max_same_division) {
+                return "Anda sudah memilih divisi {$division->name} sebanyak {$sameDivisionCount} kali (maksimal {$window->max_same_division} kali). Silakan pilih divisi lain.";
+            }
+
+            ProkerUser::query()->create([
+                'proker_id' => $proker->id,
+                'proker_division_id' => $division->id,
+                'user_id' => $user->id,
+                'level' => ProkerMemberLevel::Anggota,
+                'status' => ProkerAssignmentStatus::Diajukan,
+                'assigned_by' => 'self',
+                'name' => $user->name,
+                'nim' => $user->nim ?: '-',
+                'phone' => $user->phone,
             ]);
+
+            return null;
+        });
+
+        if ($errorMessage !== null) {
+            return redirect()->back()->withErrors(['plotting' => $errorMessage]);
         }
-
-        $alreadyInProker = ProkerUser::query()
-            ->where('proker_id', $proker->id)
-            ->where('user_id', $user->id)
-            ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
-            ->exists();
-
-        if ($alreadyInProker) {
-            return redirect()->back()->withErrors([
-                'plotting' => "Anda sudah terdaftar atau mengajukan diri pada proker {$proker->name}.",
-            ]);
-        }
-
-        $takenSlots = ProkerUser::query()
-            ->where('proker_id', $proker->id)
-            ->where('proker_division_id', $division->id)
-            ->where(function ($query): void {
-                $query->whereNull('assigned_by')
-                    ->orWhere('assigned_by', '!=', 'external');
-            })
-            ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
-            ->count();
-
-        if ($takenSlots >= $quota->quota) {
-            return redirect()->back()->withErrors([
-                'plotting' => "Kuota divisi {$division->name} pada proker {$proker->name} sudah penuh.",
-            ]);
-        }
-
-        $periodAssignments = ProkerUser::query()
-            ->where('user_id', $user->id)
-            ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($periodId): void {
-                $sub->where('period_id', $periodId)->orWhereNull('period_id');
-            }))
-            ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
-            ->get();
-
-        $counted = ! $window->count_bph_proker_toward_limit
-            ? $periodAssignments->reject(fn (ProkerUser $pu) => $pu->level === ProkerMemberLevel::BphProker)
-            : $periodAssignments;
-
-        if ($counted->count() >= $window->max_prokers) {
-            return redirect()->back()->withErrors([
-                'plotting' => "Anda sudah mencapai batas maksimal {$window->max_prokers} proker pada periode ini.",
-            ]);
-        }
-
-        $sameDivisionCount = $counted->where('proker_division_id', $division->id)->count();
-
-        if ($sameDivisionCount >= $window->max_same_division) {
-            return redirect()->back()->withErrors([
-                'plotting' => "Anda sudah memilih divisi {$division->name} sebanyak {$sameDivisionCount} kali (maksimal {$window->max_same_division} kali). Silakan pilih divisi lain.",
-            ]);
-        }
-
-        ProkerUser::query()->create([
-            'proker_id' => $proker->id,
-            'proker_division_id' => $division->id,
-            'user_id' => $user->id,
-            'level' => ProkerMemberLevel::Anggota,
-            'status' => ProkerAssignmentStatus::Diajukan,
-            'assigned_by' => 'self',
-            'name' => $user->name,
-            'nim' => $user->nim ?: '-',
-            'phone' => $user->phone,
-        ]);
 
         return redirect()->back()->with([
             'type' => 'success',

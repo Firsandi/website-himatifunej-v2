@@ -26,6 +26,8 @@ class IthingsSettingsService
             'whatsapp_number' => '6289503739107',
             'cp_name' => 'Admin iThings HIMATIF',
             'store_notice' => 'Tersedia opsi Ambil Sendiri (COD / area kampus UNEJ) maupun kirim ekspedisi ke seluruh Indonesia.',
+            'qris_image' => null,
+            'payment_instruction' => 'Pindai kode QRIS resmi HIMATIF sesuai nominal total pesanan, lalu unggah bukti transfer di halaman ini agar segera diverifikasi panitia.',
             'wa_template_confirm' => "Halo {nama},\nTerima kasih sudah memesan di iThings HIMATIF.\n\nKode Pesanan: {kode}\nRincian:\n{rincian}\n\nSubtotal: {subtotal}\nOngkir: {ongkir}\nTotal: {total}\n\nMetode: {info_pengiriman}\n\nMohon konfirmasi pesanan di atas agar kami dapat mengirimkan detail pembayaran. Terima kasih!",
             'wa_template_ready' => "Halo {nama},\nUpdate pesanan iThings HIMATIF Anda:\n\nKode Pesanan: {kode}\n{info_ambil_atau_resi}\n\nRincian:\n{rincian}\n\nTerima kasih telah berbelanja di iThings HIMATIF!",
         ];
@@ -68,6 +70,8 @@ class IthingsSettingsService
             'whatsapp_number' => $this->normalizeWhatsapp((string) ($data['whatsapp_number'] ?? $defaults['whatsapp_number'])),
             'cp_name' => trim((string) ($data['cp_name'] ?? $defaults['cp_name'])) ?: $defaults['cp_name'],
             'store_notice' => trim((string) ($data['store_notice'] ?? $defaults['store_notice'])),
+            'qris_image' => array_key_exists('qris_image', $data) ? $data['qris_image'] : ($this->get()['qris_image'] ?? null),
+            'payment_instruction' => trim((string) ($data['payment_instruction'] ?? $defaults['payment_instruction'])) ?: $defaults['payment_instruction'],
             'wa_template_confirm' => trim((string) ($data['wa_template_confirm'] ?? $defaults['wa_template_confirm'])) ?: $defaults['wa_template_confirm'],
             'wa_template_ready' => trim((string) ($data['wa_template_ready'] ?? $defaults['wa_template_ready'])) ?: $defaults['wa_template_ready'],
         ];
@@ -133,15 +137,42 @@ class IthingsSettingsService
         $order->loadMissing(['items', 'batch']);
 
         $itemsText = $this->formatItemsList($order);
-        $message = "Halo Admin iThings HIMATIF,\nSaya baru saja membuat pesanan melalui website:\n\n"
-            ."Kode Pesanan: {$order->order_code}\n"
-            ."Nama: {$order->buyer_name}\n"
-            ."Metode: {$order->deliveryMethodLabel()}\n\n"
-            ."Rincian:\n{$itemsText}\n\n"
-            ."Subtotal: {$order->formatted_subtotal}\n"
-            .'Mohon bantuannya untuk konfirmasi pesanan. Terima kasih!';
+        $lines = [
+            'Halo Admin iThings HIMATIF,',
+            'Saya baru saja membuat pesanan melalui website:',
+            '',
+            "Kode Pesanan: {$order->order_code}",
+            "Nama: {$order->buyer_name}",
+        ];
 
-        return $this->buildAdminWhatsappUrl($message);
+        if ($order->buyer_type === 'ti' && filled($order->buyer_angkatan)) {
+            $lines[] = "Angkatan: {$order->buyer_angkatan}".(filled($order->buyer_nim) ? " (NIM: {$order->buyer_nim})" : '');
+        } elseif ($order->buyer_type === 'umum' && filled($order->buyer_affiliation)) {
+            $lines[] = "Instansi: {$order->buyer_affiliation}";
+        }
+
+        $lines[] = "Metode: {$order->deliveryMethodLabel()}";
+        $lines[] = '';
+        $lines[] = "Rincian:\n{$itemsText}";
+        $lines[] = '';
+        $lines[] = "Subtotal: {$order->formatted_subtotal}";
+
+        if ((float) $order->discount_amount > 0) {
+            $promoLabel = filled($order->promo_code) ? " ({$order->promo_code})" : '';
+            $lines[] = "Diskon Promo{$promoLabel}: -{$order->formatted_discount_amount}";
+        }
+
+        $lines[] = "Total Akhir: {$order->formatted_total_amount}"
+            .($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0 ? ' (belum termasuk ongkir)' : '');
+
+        if (filled($order->payment_proof_path)) {
+            $lines[] = 'Status Bukti Bayar: Sudah diunggah di website.';
+        }
+
+        $lines[] = '';
+        $lines[] = 'Mohon bantuannya untuk konfirmasi pesanan. Terima kasih!';
+
+        return $this->buildAdminWhatsappUrl(implode("\n", $lines));
     }
 
     private function interpolateOrderTemplate(string $template, IthingsOrder $order): string

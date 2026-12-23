@@ -19,6 +19,7 @@ class IthingsProduct extends Model
         'price',
         'compare_price',
         'size',
+        'option_groups',
         'description',
         'status',
         'order_type',
@@ -33,6 +34,7 @@ class IthingsProduct extends Model
             'price' => 'decimal:2',
             'compare_price' => 'decimal:2',
             'gallery_photos' => 'array',
+            'option_groups' => 'array',
             'status' => 'boolean',
             'stock' => 'integer',
             'is_featured' => 'boolean',
@@ -166,5 +168,127 @@ class IthingsProduct extends Model
         }
 
         return true;
+    }
+
+    /**
+     * Normalize structured option groups (surcharges & bundle slots) stored on this product.
+     *
+     * @return array<int, array{name: string, required: bool, choices: array<int, array{label: string, extra_price: float}>}>
+     */
+    public function normalizedOptionGroups(): array
+    {
+        $raw = is_array($this->option_groups) ? $this->option_groups : [];
+        $normalized = [];
+
+        foreach ($raw as $group) {
+            if (! is_array($group)) {
+                continue;
+            }
+
+            $groupName = trim((string) ($group['name'] ?? ''));
+            if ($groupName === '') {
+                continue;
+            }
+
+            $choices = [];
+            foreach (($group['choices'] ?? []) as $choice) {
+                if (! is_array($choice)) {
+                    continue;
+                }
+
+                $label = trim((string) ($choice['label'] ?? ''));
+                if ($label === '') {
+                    continue;
+                }
+
+                $extra = max(0.0, (float) ($choice['extra_price'] ?? 0));
+                $choices[] = [
+                    'label' => $label,
+                    'extra_price' => $extra,
+                ];
+            }
+
+            if ($choices !== []) {
+                $normalized[] = [
+                    'name' => $groupName,
+                    'required' => (bool) ($group['required'] ?? true),
+                    'choices' => $choices,
+                ];
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Strictly compute unit price (base price + server-validated option surcharges) and variant summary.
+     *
+     * @param  array<string, mixed>  $selectedOptions
+     * @return array{unit_price: float, extra_price: float, variant_summary: ?string, errors: array<int, string>}
+     */
+    public function resolveSelectedOptions(array $selectedOptions, ?string $fallbackVariant = null): array
+    {
+        $groups = $this->normalizedOptionGroups();
+        $basePrice = (float) $this->price;
+
+        if ($groups === []) {
+            $variant = filled($fallbackVariant) ? trim((string) $fallbackVariant) : null;
+
+            return [
+                'unit_price' => $basePrice,
+                'extra_price' => 0.0,
+                'variant_summary' => $variant,
+                'errors' => [],
+            ];
+        }
+
+        $extraTotal = 0.0;
+        $parts = [];
+        $errors = [];
+
+        foreach ($groups as $group) {
+            $groupName = $group['name'];
+            $chosenRaw = $selectedOptions[$groupName] ?? null;
+            $chosenLabel = is_string($chosenRaw) ? trim($chosenRaw) : '';
+
+            if ($chosenLabel === '') {
+                if ($group['required']) {
+                    $errors[] = "Opsi \"{$groupName}\" untuk \"{$this->name}\" wajib dipilih.";
+                }
+
+                continue;
+            }
+
+            $matched = null;
+            foreach ($group['choices'] as $choice) {
+                if (strcasecmp($choice['label'], $chosenLabel) === 0) {
+                    $matched = $choice;
+                    break;
+                }
+            }
+
+            if (! $matched) {
+                $errors[] = "Pilihan \"{$chosenLabel}\" pada opsi \"{$groupName}\" untuk \"{$this->name}\" tidak valid.";
+
+                continue;
+            }
+
+            $extra = (float) $matched['extra_price'];
+            $extraTotal += $extra;
+            $parts[] = $extra > 0
+                ? "{$groupName}: {$matched['label']} (+Rp ".number_format($extra, 0, ',', '.').')'
+                : "{$groupName}: {$matched['label']}";
+        }
+
+        $summary = $parts !== []
+            ? implode(' | ', $parts)
+            : (filled($fallbackVariant) ? trim((string) $fallbackVariant) : null);
+
+        return [
+            'unit_price' => round($basePrice + $extraTotal, 2),
+            'extra_price' => round($extraTotal, 2),
+            'variant_summary' => $summary,
+            'errors' => $errors,
+        ];
     }
 }

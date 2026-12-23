@@ -10,7 +10,7 @@ use Illuminate\Support\Collection;
 class PengurusService
 {
     /**
-     * Get all periods ordered from newest to oldest.
+     * Get available periods for frontpage directory (from 2023/2024 onwards), ordered newest to oldest.
      *
      * @return Collection<int, Period>
      */
@@ -19,7 +19,9 @@ class PengurusService
         return Period::query()
             ->orderByDesc('is_active')
             ->orderByDesc('slug')
-            ->get();
+            ->get()
+            ->filter(fn (Period $period): bool => ($period->startYear() ?? (int) $period->slug) >= 2023)
+            ->values();
     }
 
     /**
@@ -52,26 +54,34 @@ class PengurusService
         $assignments = PeriodUser::query()
             ->with(['user', 'division'])
             ->where('period_id', $period->id)
-            ->whereHas('user', fn ($q) => $q->where('is_active', true))
+            ->whereHas('user', function ($q) use ($period): void {
+                if ($period->is_active) {
+                    $q->where('is_active', true);
+                }
+            })
             ->get();
 
         $sorted = $assignments
             ->map(function (PeriodUser $assignment): array {
                 $position = $assignment->position ?? DivisionPosition::Anggota;
                 $division = $assignment->division;
+                $user = $assignment->user;
+                $angkatan = $this->resolveAngkatan($user->year_entry, $user->nim);
 
                 return [
                     'user_id' => $assignment->user_id,
-                    'name' => $assignment->user->name,
+                    'name' => $user->name,
                     'division' => $division?->name ?? 'Tanpa Divisi',
                     'division_logo' => $division?->logo,
                     'division_sort' => $division?->sort_order ?? 999,
                     'position' => $position->value,
+                    'position_priority' => $position->priority(),
+                    'angkatan' => $angkatan,
                     'position_sort' => $assignment->sort_order ?: $position->priority(),
-                    'photo' => $assignment->user->photo,
-                    'instagram' => $assignment->user->instagram,
-                    'linkedin' => $assignment->user->linkedin,
-                    'profile_video' => $assignment->user->profile_video,
+                    'photo' => $user->photo,
+                    'instagram' => $user->instagram,
+                    'linkedin' => $user->linkedin,
+                    'profile_video' => $user->profile_video,
                 ];
             })
             ->sort(function (array $a, array $b): int {
@@ -79,13 +89,39 @@ class PengurusService
                     return $a['division_sort'] <=> $b['division_sort'];
                 }
 
-                return $a['position_sort'] <=> $b['position_sort'];
+                if ($a['position_priority'] !== $b['position_priority']) {
+                    return $a['position_priority'] <=> $b['position_priority'];
+                }
+
+                if ($a['angkatan'] !== $b['angkatan']) {
+                    return $a['angkatan'] <=> $b['angkatan'];
+                }
+
+                if ($a['position_sort'] !== $b['position_sort']) {
+                    return $a['position_sort'] <=> $b['position_sort'];
+                }
+
+                return strcasecmp($a['name'], $b['name']);
             })
+            ->values()
             ->groupBy('division');
 
         return [
             'requested_year' => $period->slug,
             'data' => $sorted,
         ];
+    }
+
+    private function resolveAngkatan(mixed $yearEntry, ?string $nim): int
+    {
+        if (is_numeric($yearEntry) && (int) $yearEntry >= 2000) {
+            return (int) $yearEntry;
+        }
+
+        if ($nim !== null && preg_match('/^([1-9]\d)\d{6,}$/', trim($nim), $matches)) {
+            return 2000 + (int) $matches[1];
+        }
+
+        return 9999;
     }
 }

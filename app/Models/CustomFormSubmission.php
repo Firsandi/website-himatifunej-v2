@@ -10,6 +10,7 @@ class CustomFormSubmission extends Model
 {
     protected $fillable = [
         'custom_form_id',
+        'idempotency_key',
         'ip_address',
         'submitted_at',
     ];

@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\ImageOptimizerService;
 use App\Services\IthingsSettingsService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class IthingsSettingsController extends Controller
@@ -24,6 +26,9 @@ class IthingsSettingsController extends Controller
             'whatsapp_number' => ['required', 'string', 'max:30'],
             'cp_name' => ['required', 'string', 'max:100'],
             'store_notice' => ['nullable', 'string', 'max:1000'],
+            'payment_instruction' => ['nullable', 'string', 'max:1000'],
+            'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'remove_qris_image' => ['nullable', 'boolean'],
             'wa_template_confirm' => ['required', 'string', 'max:2000'],
             'wa_template_ready' => ['required', 'string', 'max:2000'],
         ]);
@@ -35,11 +40,28 @@ class IthingsSettingsController extends Controller
             ]);
         }
 
+        $current = $settingsService->get();
+        $qrisPath = $current['qris_image'] ?? null;
+
+        if ($request->boolean('remove_qris_image') && $qrisPath) {
+            Storage::disk('public')->delete($qrisPath);
+            $qrisPath = null;
+        }
+
+        if ($request->hasFile('qris_image')) {
+            if ($qrisPath) {
+                Storage::disk('public')->delete($qrisPath);
+            }
+            $qrisPath = app(ImageOptimizerService::class)->storeOptimized($request->file('qris_image'), 'ithings/qris', 1400, 90);
+        }
+
         $settingsService->update([
             'is_open' => $request->boolean('is_open'),
             'whatsapp_number' => $normalized,
             'cp_name' => $validated['cp_name'],
             'store_notice' => $validated['store_notice'] ?? '',
+            'qris_image' => $qrisPath,
+            'payment_instruction' => $validated['payment_instruction'] ?? '',
             'wa_template_confirm' => $validated['wa_template_confirm'],
             'wa_template_ready' => $validated['wa_template_ready'],
         ]);
