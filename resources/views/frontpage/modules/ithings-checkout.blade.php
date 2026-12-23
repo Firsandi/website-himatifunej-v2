@@ -1,29 +1,28 @@
 <x-frontpage.layout title="Checkout - iThings" page-class="ithings-checkout">
-    <div class="bg-[#FEF9F1] pt-20 pb-8 px-4 rounded-b-[32px] sm:pt-28 sm:pb-16 sm:px-5 md:rounded-b-[100px] text-center">
-        <span class="inline-block bg-[#910E19] text-[#FEF9F1] px-4 py-1.5 sm:px-6 sm:py-2 rounded-full text-[11px] sm:text-sm font-extrabold tracking-widest uppercase">
+    <div class="bg-[#FEF9F1] pt-16 pb-6 px-4 rounded-b-[28px] sm:pt-24 sm:pb-10 sm:px-5 md:rounded-b-[72px] text-center">
+        <span class="inline-block bg-[#910E19] text-[#FEF9F1] px-4 py-1 sm:px-5 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold tracking-widest uppercase">
             iThings Checkout
         </span>
-        <h1 class="text-2xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Form Pemesanan</h1>
-        <p class="text-xs sm:text-sm md:text-base font-semibold text-[#013049]/80 max-w-2xl mx-auto mt-2 sm:mt-3">
-            {{ $storeSettings['store_notice'] ?? 'Pengambilan di Sekretariat dilakukan serentak sesuai jadwal batch PO.' }}
-        </p>
+        <h1 class="text-xl sm:text-3xl md:text-4xl font-black text-[#013049] mt-2 sm:mt-3">Form Pemesanan</h1>
         @if ($activeBatch)
-            <div class="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 mt-3 sm:mt-4 px-3.5 py-1.5 sm:px-5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-[#013049] text-[#FEF9F1] text-[11px] sm:text-xs md:text-sm font-bold">
-                <span>Batch Aktif: {{ $activeBatch->name }}</span>
+            <div class="inline-flex flex-wrap items-center justify-center gap-1.5 mt-2.5 px-3 py-1 rounded-full bg-[#013049] text-[#FEF9F1] text-[11px] sm:text-xs font-bold">
+                <span>{{ $activeBatch->name }}</span>
                 @if ($activeBatch->pickup_schedule)
-                    <span class="px-2 py-0.5 rounded-full bg-[#910E19]">Ambil Sendiri: {{ $activeBatch->pickup_schedule }}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-[#910E19]">{{ $activeBatch->pickup_schedule }}</span>
                 @endif
             </div>
         @endif
     </div>
 
-    <div class="bg-[#013049] py-6 px-3 sm:py-12 sm:px-5 min-h-[60vh]">
+    <div class="bg-[#013049] py-5 px-3 sm:py-8 sm:px-5 min-h-[60vh]">
         <div class="max-w-5xl mx-auto"
             x-data="{
                 products: @js($availableProducts),
                 items: [],
+                isDirectMode: new URLSearchParams(window.location.search).get('mode') === 'direct' || @js(old('checkout_source') === 'direct'),
                 buyerType: '{{ old('buyer_type', 'ti') }}',
                 deliveryMethod: '{{ old('delivery_method', 'pickup') }}',
+                paymentMethod: '{{ old('payment_method', 'qris') }}',
                 promoInput: '{{ old('promo_code', '') }}',
                 appliedPromo: null,
                 promoDiscount: 0,
@@ -31,6 +30,20 @@
                 promoError: false,
                 checkingPromo: false,
                 submitting: false,
+                provinces: [],
+                regencies: [],
+                districts: [],
+                villages: [],
+                selectedProvince: @js(old('shipping_province', '')),
+                selectedRegency: @js(old('shipping_city', '')),
+                selectedDistrict: @js(old('shipping_district', '')),
+                selectedVillage: @js(old('shipping_village', '')),
+                openRegionDropdown: null,
+                regionQuery: '',
+                loadingRegion: false,
+                postalCodes: [],
+                selectedPostalCode: @js(old('shipping_postal_code', '')),
+                loadingPostal: false,
                 computeItemPrice(live, selectedOptions, fallbackPrice) {
                     const base = live ? Number(live.price) : Number(fallbackPrice || 0);
                     if (!live || !Array.isArray(live.option_groups) || live.option_groups.length === 0) {
@@ -48,7 +61,9 @@
                 init() {
                     let stored = [];
                     try {
-                        stored = JSON.parse(localStorage.getItem('himatif_ithings_cart_v1') || '[]');
+                        const storage = this.isDirectMode ? sessionStorage : localStorage;
+                        const storageKey = this.isDirectMode ? 'himatif_ithings_direct_order_v1' : 'himatif_ithings_cart_v1';
+                        stored = JSON.parse(storage.getItem(storageKey) || '[]');
                         if (!Array.isArray(stored)) stored = [];
                     } catch (e) { stored = []; }
 
@@ -74,9 +89,138 @@
                             variant: resolvedVariant,
                         };
                     });
+
+                    if (this.deliveryMethod === 'shipping') {
+                        this.activateShippingMode();
+                    }
+                },
+                activateShippingMode() {
+                    this.loadProvinces();
+                },
+                async loadProvinces() {
+                    if (this.provinces.length > 0) return;
+                    this.loadingRegion = true;
+                    try {
+                        const res = await fetch('{{ route('frontpage.ithings.regions.provinces') }}');
+                        const data = await res.json();
+                        this.provinces = Array.isArray(data) ? data : [];
+                    } catch (e) {
+                        this.provinces = [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                },
+                filteredRegions(list) {
+                    const q = (this.regionQuery || '').trim().toLowerCase();
+                    if (!q) return list;
+                    return list.filter((item) => String(item.name || '').toLowerCase().includes(q));
+                },
+                async selectProvince(prov) {
+                    this.selectedProvince = prov.name;
+                    this.selectedRegency = '';
+                    this.selectedDistrict = '';
+                    this.selectedVillage = '';
+                    this.selectedPostalCode = '';
+                    this.regencies = [];
+                    this.districts = [];
+                    this.villages = [];
+                    this.postalCodes = [];
+                    this.openRegionDropdown = null;
+                    this.regionQuery = '';
+                    this.loadingRegion = true;
+                    try {
+                        const res = await fetch(`{{ url('/ithings/wilayah/regencies') }}/${prov.id}`);
+                        const data = await res.json();
+                        this.regencies = Array.isArray(data) ? data : [];
+                    } catch (e) {
+                        this.regencies = [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                },
+                async selectRegency(reg) {
+                    this.selectedRegency = reg.name;
+                    this.selectedDistrict = '';
+                    this.selectedVillage = '';
+                    this.selectedPostalCode = '';
+                    this.districts = [];
+                    this.villages = [];
+                    this.postalCodes = [];
+                    this.openRegionDropdown = null;
+                    this.regionQuery = '';
+                    this.loadingRegion = true;
+                    try {
+                        const res = await fetch(`{{ url('/ithings/wilayah/districts') }}/${reg.id}`);
+                        const data = await res.json();
+                        this.districts = Array.isArray(data) ? data : [];
+                    } catch (e) {
+                        this.districts = [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                },
+                async selectDistrict(dist) {
+                    this.selectedDistrict = dist.name;
+                    this.selectedVillage = '';
+                    this.selectedPostalCode = '';
+                    this.villages = [];
+                    this.postalCodes = [];
+                    this.openRegionDropdown = null;
+                    this.regionQuery = '';
+                    this.loadingRegion = true;
+                    try {
+                        const res = await fetch(`{{ url('/ithings/wilayah/villages') }}/${dist.id}`);
+                        const data = await res.json();
+                        this.villages = Array.isArray(data) ? data : [];
+                    } catch (e) {
+                        this.villages = [];
+                    } finally {
+                        this.loadingRegion = false;
+                    }
+                    this.loadPostalCodes();
+                },
+                selectVillage(vil) {
+                    this.selectedVillage = vil.name;
+                    this.selectedPostalCode = '';
+                    this.openRegionDropdown = null;
+                    this.regionQuery = '';
+                    this.loadPostalCodes();
+                },
+                async loadPostalCodes() {
+                    if (!this.selectedRegency && !this.selectedDistrict && !this.selectedVillage) return;
+                    this.loadingPostal = true;
+                    try {
+                        const params = new URLSearchParams({
+                            province: this.selectedProvince || '',
+                            city: this.selectedRegency || '',
+                            district: this.selectedDistrict || '',
+                            village: this.selectedVillage || '',
+                        });
+                        const res = await fetch(`{{ route('frontpage.ithings.regions.postal-codes') }}?${params.toString()}`);
+                        const data = await res.json();
+                        this.postalCodes = Array.isArray(data) ? data : [];
+                        if (this.postalCodes.length === 1 && !this.selectedPostalCode) {
+                            this.selectedPostalCode = this.postalCodes[0].kodepos;
+                        }
+                    } catch (e) {
+                        this.postalCodes = [];
+                    } finally {
+                        this.loadingPostal = false;
+                    }
+                },
+                filteredPostalCodes() {
+                    const q = (this.regionQuery || '').trim().toLowerCase();
+                    if (!q) return this.postalCodes;
+                    return this.postalCodes.filter((item) =>
+                        String(item.kodepos || '').includes(q)
+                        || String(item.desakel || '').toLowerCase().includes(q)
+                        || String(item.kecamatan || '').toLowerCase().includes(q)
+                    );
                 },
                 saveCart() {
-                    localStorage.setItem('himatif_ithings_cart_v1', JSON.stringify(this.items));
+                    const storage = this.isDirectMode ? sessionStorage : localStorage;
+                    const storageKey = this.isDirectMode ? 'himatif_ithings_direct_order_v1' : 'himatif_ithings_cart_v1';
+                    storage.setItem(storageKey, JSON.stringify(this.items));
                 },
                 get subtotal() {
                     return this.items.reduce((sum, i) => sum + (Number(i.price) || 0) * (parseInt(i.quantity, 10) || 0), 0);
@@ -150,7 +294,7 @@
                 },
                 remove(idx) {
                     this.items.splice(idx, 1);
-                    localStorage.setItem('himatif_ithings_cart_v1', JSON.stringify(this.items));
+                    this.saveCart();
                 }
             }">
 
@@ -184,11 +328,11 @@
                     </div>
                 </template>
 
-                <form id="ithings-checkout-form" x-show="items.length > 0" x-cloak method="POST" action="{{ route('frontpage.ithings.checkout.store') }}"
-                    @submit="if (submitting) { $event.preventDefault(); return; } submitting = true;"
-                    class="pb-24 lg:pb-0">
+                <form id="ithings-checkout-form" x-show="items.length > 0" x-cloak method="POST" action="{{ route('frontpage.ithings.checkout.preview') }}"
+                    @submit="if (submitting) { $event.preventDefault(); return; } submitting = true;">
                     @csrf
                     <input type="hidden" name="idempotency_key" value="{{ old('idempotency_key', $idempotencyKey) }}">
+                    <input type="hidden" name="checkout_source" :value="isDirectMode ? 'direct' : 'cart'">
 
                     <!-- Honeypot anti-spam -->
                     <div class="hidden" aria-hidden="true">
@@ -210,57 +354,56 @@
                         </template>
                     </div>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-6 items-start">
+                    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4 sm:gap-5 items-start">
                     <!-- Left: Buyer & Delivery Form -->
-                    <div class="lg:col-span-3 bg-[#FEF9F1] rounded-2xl sm:rounded-3xl p-4 sm:p-6 md:p-8 shadow-xl space-y-4 sm:space-y-6 text-[#013049]">
+                    <div class="lg:col-span-3 bg-[#FEF9F1] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xl space-y-4 text-[#013049]">
                         <div>
-                            <h2 class="text-base sm:text-xl font-black border-b-2 border-[#910E19]/20 pb-1.5 sm:pb-2">1. Data Pembeli</h2>
-                            <div class="grid grid-cols-2 gap-2 sm:gap-2.5 mt-3 sm:mt-4">
+                            <h2 class="text-sm sm:text-lg font-black border-b border-[#910E19]/20 pb-1.5">1. Data Pembeli</h2>
+                            <div class="grid grid-cols-2 gap-2 mt-3">
                                 <button type="button" @click="buyerType = 'ti'"
                                     :class="buyerType === 'ti' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"
-                                    class="rounded-xl sm:rounded-2xl border-2 py-2 px-2.5 sm:py-2.5 sm:px-3 text-xs sm:text-sm font-extrabold transition cursor-pointer">
+                                    class="rounded-xl border-2 py-2 px-2.5 text-xs sm:text-sm font-extrabold transition cursor-pointer">
                                     Mahasiswa TI UNEJ
                                 </button>
                                 <button type="button" @click="buyerType = 'umum'"
                                     :class="buyerType === 'umum' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"
-                                    class="rounded-xl sm:rounded-2xl border-2 py-2 px-2.5 sm:py-2.5 sm:px-3 text-xs sm:text-sm font-extrabold transition cursor-pointer">
+                                    class="rounded-xl border-2 py-2 px-2.5 text-xs sm:text-sm font-extrabold transition cursor-pointer">
                                     Umum / Luar TI
                                 </button>
                             </div>
                             <input type="hidden" name="buyer_type" :value="buyerType">
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3 sm:mt-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 mt-3">
                                 <div class="sm:col-span-2">
-                                    <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">Nama Lengkap *</label>
+                                    <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Nama Lengkap *</label>
                                     <input type="text" name="buyer_name" value="{{ old('buyer_name') }}" required
                                         placeholder="Masukkan nama lengkap"
-                                        class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                        class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">No. WhatsApp Aktif *</label>
+                                    <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">No. WhatsApp Aktif *</label>
                                     <input type="tel" name="buyer_whatsapp" value="{{ old('buyer_whatsapp') }}" required
                                         placeholder="081234567890"
-                                        class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                        class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                                 </div>
                                 <div>
-                                    <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">Email Aktif *</label>
+                                    <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Email Aktif *</label>
                                     <input type="email" name="buyer_email" value="{{ old('buyer_email') }}" required
                                         placeholder="nama@email.com"
-                                        class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
-                                    <p class="text-[11px] font-semibold text-[#013049]/65 mt-1">Kode pesanan &amp; ringkasan akan dikirim ke email ini.</p>
+                                        class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                                 </div>
 
                                 <template x-if="buyerType === 'ti'">
-                                    <div class="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+                                    <div class="sm:col-span-2 grid grid-cols-2 gap-2.5 sm:gap-3">
                                         <div>
-                                            <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">NIM (Opsional)</label>
-                                            <input type="text" name="buyer_nim" value="{{ old('buyer_nim') }}" placeholder="Contoh: 242410102001"
-                                                class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                            <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">NIM (Opsional)</label>
+                                            <input type="text" name="buyer_nim" value="{{ old('buyer_nim') }}" placeholder="242410102001"
+                                                class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                                         </div>
                                         <div>
-                                            <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">Angkatan (Opsional)</label>
-                                            <input type="text" name="buyer_angkatan" value="{{ old('buyer_angkatan') }}" placeholder="Contoh: 2024"
-                                                class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                            <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Angkatan (Opsional)</label>
+                                            <input type="text" name="buyer_angkatan" value="{{ old('buyer_angkatan') }}" placeholder="2024"
+                                                class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                                         </div>
                                     </div>
                                 </template>
@@ -268,56 +411,231 @@
                         </div>
 
                         <div>
-                            <h2 class="text-base sm:text-xl font-black border-b-2 border-[#910E19]/20 pb-1.5 sm:pb-2">2. Metode Penerimaan</h2>
-                            <div class="grid grid-cols-2 gap-2 sm:gap-2.5 mt-3 sm:mt-4">
+                            <h2 class="text-sm sm:text-lg font-black border-b border-[#910E19]/20 pb-1.5">2. Penerimaan &amp; Pembayaran</h2>
+                            <div class="grid grid-cols-2 gap-2 mt-3">
                                 <button type="button" @click="deliveryMethod = 'pickup'"
                                     :class="deliveryMethod === 'pickup' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"
-                                    class="rounded-xl sm:rounded-2xl border-2 py-2.5 px-3 sm:py-3 sm:px-4 text-left transition cursor-pointer">
+                                    class="rounded-xl border-2 py-2 px-3 text-left transition cursor-pointer">
                                     <div class="text-xs sm:text-sm font-extrabold">Ambil Sendiri</div>
-                                    <div class="text-[10px] sm:text-[11px] opacity-80 leading-snug mt-0.5">Area Kampus UNEJ (tanpa ongkir)</div>
+                                    <div class="text-[10px] opacity-80">Area Kampus UNEJ</div>
                                 </button>
-                                <button type="button" @click="deliveryMethod = 'shipping'"
+                                <button type="button" @click="deliveryMethod = 'shipping'; paymentMethod = 'qris'; activateShippingMode()"
                                     :class="deliveryMethod === 'shipping' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"
-                                    class="rounded-xl sm:rounded-2xl border-2 py-2.5 px-3 sm:py-3 sm:px-4 text-left transition cursor-pointer">
+                                    class="rounded-xl border-2 py-2 px-3 text-left transition cursor-pointer">
                                     <div class="text-xs sm:text-sm font-extrabold">Kirim Ekspedisi</div>
-                                    <div class="text-[10px] sm:text-[11px] opacity-80 leading-snug mt-0.5">Seluruh Indonesia (ongkir via WA)</div>
+                                    <div class="text-[10px] opacity-80">Bayar QRIS, ongkir via WA</div>
                                 </button>
                             </div>
                             <input type="hidden" name="delivery_method" :value="deliveryMethod">
+                            <input type="hidden" name="payment_method" :value="deliveryMethod === 'shipping' ? 'qris' : paymentMethod">
 
-                            <div x-show="deliveryMethod === 'pickup'" class="mt-3 sm:mt-4 rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3 sm:p-4 text-[11px] sm:text-xs font-semibold text-[#013049]/85">
-                                <div class="font-extrabold text-[#013049]">Informasi Ambil Sendiri:</div>
-                                @if ($activeBatch)
-                                    <p class="mt-1">Jadwal: <strong>{{ $activeBatch->pickup_schedule ?: 'Akan diumumkan panitia setelah produksi selesai' }}</strong></p>
-                                    <p>Lokasi: <strong>{{ $activeBatch->pickup_location ?: 'Area Kampus UNEJ / sesuai kesepakatan WA' }}</strong></p>
-                                @else
-                                    <p class="mt-1">Lokasi &amp; jadwal pengambilan akan dikoordinasikan bersama tim iThings melalui WhatsApp.</p>
-                                @endif
+                            <div class="mt-2.5">
+                                <div x-show="deliveryMethod === 'pickup'" class="grid grid-cols-2 gap-2">
+                                    <button type="button" @click="paymentMethod = 'qris'"
+                                        :class="paymentMethod === 'qris' ? 'bg-[#910E19] text-[#FEF9F1] border-[#910E19]' : 'bg-white text-[#013049] border-[#013049]/20'"
+                                        class="rounded-xl border-2 py-2 px-3 text-left transition cursor-pointer">
+                                        <div class="text-xs sm:text-sm font-extrabold">Bayar QRIS</div>
+                                        <div class="text-[10px] opacity-80">Scan / unggah bukti</div>
+                                    </button>
+                                    <button type="button" @click="paymentMethod = 'cash'"
+                                        :class="paymentMethod === 'cash' ? 'bg-[#910E19] text-[#FEF9F1] border-[#910E19]' : 'bg-white text-[#013049] border-[#013049]/20'"
+                                        class="rounded-xl border-2 py-2 px-3 text-left transition cursor-pointer">
+                                        <div class="text-xs sm:text-sm font-extrabold">Bayar Tunai</div>
+                                        <div class="text-[10px] opacity-80">Cash ke penjual</div>
+                                    </button>
+                                </div>
+                                <div x-show="deliveryMethod === 'shipping'" x-cloak class="rounded-xl bg-white border border-[#013049]/15 px-3 py-2 text-[11px] font-semibold text-[#013049]/80 leading-relaxed">
+                                    Untuk pengiriman ekspedisi, Anda membayar <strong>nominal produk via QRIS</strong> di website terlebih dahulu. Biaya ongkos kirim akan dibahas dan dikonfirmasi terpisah melalui WhatsApp admin.
+                                </div>
                             </div>
 
-                            <div x-show="deliveryMethod === 'shipping'" x-cloak class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mt-3 sm:mt-4">
-                                <div class="sm:col-span-2">
-                                    <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">Alamat Lengkap *</label>
-                                    <textarea name="shipping_address" rows="3" :required="deliveryMethod === 'shipping'"
-                                        placeholder="Jalan, nomor rumah, RT/RW, kelurahan"
-                                        class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">{{ old('shipping_address') }}</textarea>
+                            <div x-show="deliveryMethod === 'shipping'" x-cloak class="space-y-3 mt-3" @click.outside="openRegionDropdown = null">
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                    <!-- Provinsi -->
+                                    <div class="relative">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Provinsi *</label>
+                                        <input type="hidden" name="shipping_province" :value="selectedProvince" :required="deliveryMethod === 'shipping'">
+                                        <button type="button"
+                                            @click="loadProvinces(); openRegionDropdown = (openRegionDropdown === 'province' ? null : 'province'); regionQuery = ''"
+                                            class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer">
+                                            <span class="truncate" :class="selectedProvince ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedProvince || 'Pilih Provinsi'"></span>
+                                            <svg class="w-4 h-4 shrink-0 text-[#013049]/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+                                        <div x-show="openRegionDropdown === 'province'" x-cloak
+                                            class="absolute left-0 right-0 mt-1 z-30 rounded-xl border border-[#013049]/20 bg-white shadow-xl overflow-hidden">
+                                            <div class="p-2 border-b border-[#013049]/10">
+                                                <input type="text" x-model="regionQuery" placeholder="Cari provinsi..."
+                                                    class="w-full rounded-lg border border-[#013049]/20 px-2.5 py-1.5 text-xs font-semibold focus:border-[#910E19] focus:outline-none">
+                                            </div>
+                                            <div class="max-h-52 overflow-y-auto divide-y divide-[#013049]/5">
+                                                <div x-show="loadingRegion && provinces.length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Memuat daftar provinsi...</div>
+                                                <template x-for="prov in filteredRegions(provinces)" :key="prov.id">
+                                                    <button type="button" @click="selectProvince(prov)"
+                                                        :class="selectedProvince === prov.name ? 'bg-[#910E19]/10 text-[#910E19] font-extrabold' : 'text-[#013049] hover:bg-[#FEF9F1]'"
+                                                        class="w-full text-left px-3 py-2 text-xs font-semibold transition cursor-pointer" x-text="prov.name"></button>
+                                                </template>
+                                                <div x-show="!loadingRegion && filteredRegions(provinces).length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Wilayah tidak ditemukan.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Kabupaten / Kota -->
+                                    <div class="relative">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kabupaten / Kota *</label>
+                                        <input type="hidden" name="shipping_city" :value="selectedRegency" :required="deliveryMethod === 'shipping'">
+                                        <button type="button" :disabled="!selectedProvince"
+                                            @click="openRegionDropdown = (openRegionDropdown === 'regency' ? null : 'regency'); regionQuery = ''"
+                                            class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white disabled:bg-[#013049]/5 px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer disabled:cursor-not-allowed">
+                                            <span class="truncate" :class="selectedRegency ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedRegency || (selectedProvince ? 'Pilih Kab / Kota' : 'Pilih provinsi dulu')"></span>
+                                            <svg class="w-4 h-4 shrink-0 text-[#013049]/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+                                        <div x-show="openRegionDropdown === 'regency'" x-cloak
+                                            class="absolute left-0 right-0 mt-1 z-30 rounded-xl border border-[#013049]/20 bg-white shadow-xl overflow-hidden">
+                                            <div class="p-2 border-b border-[#013049]/10">
+                                                <input type="text" x-model="regionQuery" placeholder="Cari kabupaten / kota..."
+                                                    class="w-full rounded-lg border border-[#013049]/20 px-2.5 py-1.5 text-xs font-semibold focus:border-[#910E19] focus:outline-none">
+                                            </div>
+                                            <div class="max-h-52 overflow-y-auto divide-y divide-[#013049]/5">
+                                                <div x-show="loadingRegion && regencies.length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Memuat kabupaten/kota...</div>
+                                                <template x-for="reg in filteredRegions(regencies)" :key="reg.id">
+                                                    <button type="button" @click="selectRegency(reg)"
+                                                        :class="selectedRegency === reg.name ? 'bg-[#910E19]/10 text-[#910E19] font-extrabold' : 'text-[#013049] hover:bg-[#FEF9F1]'"
+                                                        class="w-full text-left px-3 py-2 text-xs font-semibold transition cursor-pointer" x-text="reg.name"></button>
+                                                </template>
+                                                <div x-show="!loadingRegion && filteredRegions(regencies).length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Wilayah tidak ditemukan.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Kecamatan -->
+                                    <div class="relative">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kecamatan *</label>
+                                        <input type="hidden" name="shipping_district" :value="selectedDistrict" :required="deliveryMethod === 'shipping'">
+                                        <button type="button" :disabled="!selectedRegency"
+                                            @click="openRegionDropdown = (openRegionDropdown === 'district' ? null : 'district'); regionQuery = ''"
+                                            class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white disabled:bg-[#013049]/5 px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer disabled:cursor-not-allowed">
+                                            <span class="truncate" :class="selectedDistrict ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedDistrict || (selectedRegency ? 'Pilih Kecamatan' : 'Pilih kab/kota dulu')"></span>
+                                            <svg class="w-4 h-4 shrink-0 text-[#013049]/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+                                        <div x-show="openRegionDropdown === 'district'" x-cloak
+                                            class="absolute left-0 right-0 mt-1 z-30 rounded-xl border border-[#013049]/20 bg-white shadow-xl overflow-hidden">
+                                            <div class="p-2 border-b border-[#013049]/10">
+                                                <input type="text" x-model="regionQuery" placeholder="Cari kecamatan..."
+                                                    class="w-full rounded-lg border border-[#013049]/20 px-2.5 py-1.5 text-xs font-semibold focus:border-[#910E19] focus:outline-none">
+                                            </div>
+                                            <div class="max-h-52 overflow-y-auto divide-y divide-[#013049]/5">
+                                                <div x-show="loadingRegion && districts.length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Memuat kecamatan...</div>
+                                                <template x-for="dist in filteredRegions(districts)" :key="dist.id">
+                                                    <button type="button" @click="selectDistrict(dist)"
+                                                        :class="selectedDistrict === dist.name ? 'bg-[#910E19]/10 text-[#910E19] font-extrabold' : 'text-[#013049] hover:bg-[#FEF9F1]'"
+                                                        class="w-full text-left px-3 py-2 text-xs font-semibold transition cursor-pointer" x-text="dist.name"></button>
+                                                </template>
+                                                <div x-show="!loadingRegion && filteredRegions(districts).length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Wilayah tidak ditemukan.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Kelurahan / Desa -->
+                                    <div class="relative">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kelurahan / Desa *</label>
+                                        <input type="hidden" name="shipping_village" :value="selectedVillage" :required="deliveryMethod === 'shipping'">
+                                        <button type="button" :disabled="!selectedDistrict"
+                                            @click="openRegionDropdown = (openRegionDropdown === 'village' ? null : 'village'); regionQuery = ''"
+                                            class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white disabled:bg-[#013049]/5 px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer disabled:cursor-not-allowed">
+                                            <span class="truncate" :class="selectedVillage ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedVillage || (selectedDistrict ? 'Pilih Kelurahan / Desa' : 'Pilih kecamatan dulu')"></span>
+                                            <svg class="w-4 h-4 shrink-0 text-[#013049]/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </button>
+                                        <div x-show="openRegionDropdown === 'village'" x-cloak
+                                            class="absolute left-0 right-0 mt-1 z-30 rounded-xl border border-[#013049]/20 bg-white shadow-xl overflow-hidden">
+                                            <div class="p-2 border-b border-[#013049]/10">
+                                                <input type="text" x-model="regionQuery" placeholder="Cari kelurahan / desa..."
+                                                    class="w-full rounded-lg border border-[#013049]/20 px-2.5 py-1.5 text-xs font-semibold focus:border-[#910E19] focus:outline-none">
+                                            </div>
+                                            <div class="max-h-52 overflow-y-auto divide-y divide-[#013049]/5">
+                                                <div x-show="loadingRegion && villages.length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Memuat kelurahan/desa...</div>
+                                                <template x-for="vil in filteredRegions(villages)" :key="vil.id">
+                                                    <button type="button" @click="selectVillage(vil)"
+                                                        :class="selectedVillage === vil.name ? 'bg-[#910E19]/10 text-[#910E19] font-extrabold' : 'text-[#013049] hover:bg-[#FEF9F1]'"
+                                                        class="w-full text-left px-3 py-2 text-xs font-semibold transition cursor-pointer" x-text="vil.name"></button>
+                                                </template>
+                                                <div x-show="!loadingRegion && filteredRegions(villages).length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">Wilayah tidak ditemukan.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Kode Pos (Dropdown per Wilayah + Input Manual) -->
+                                    <div class="relative">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kode Pos *</label>
+                                        <div class="flex gap-1.5">
+                                            <input type="text" name="shipping_postal_code" x-model="selectedPostalCode"
+                                                @focus="if (postalCodes.length > 0) { openRegionDropdown = 'postal'; regionQuery = ''; }"
+                                                :required="deliveryMethod === 'shipping'"
+                                                maxlength="5" inputmode="numeric" pattern="\d{5}"
+                                                :placeholder="loadingPostal ? 'Mencari kode pos...' : 'Pilih atau ketik 5 digit'"
+                                                class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                            <button type="button"
+                                                @click="if (postalCodes.length === 0) { loadPostalCodes(); } openRegionDropdown = (openRegionDropdown === 'postal' ? null : 'postal'); regionQuery = ''"
+                                                class="shrink-0 rounded-xl border border-[#013049]/20 bg-white px-2.5 text-[#013049]/70 hover:bg-[#FEF9F1] cursor-pointer"
+                                                aria-label="Pilih kode pos dari wilayah">
+                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                        <div x-show="openRegionDropdown === 'postal'" x-cloak
+                                            class="absolute left-0 right-0 mt-1 z-30 rounded-xl border border-[#013049]/20 bg-white shadow-xl overflow-hidden">
+                                            <div class="p-2 border-b border-[#013049]/10">
+                                                <input type="text" x-model="regionQuery" placeholder="Cari kode pos atau kelurahan..."
+                                                    class="w-full rounded-lg border border-[#013049]/20 px-2.5 py-1.5 text-xs font-semibold focus:border-[#910E19] focus:outline-none">
+                                            </div>
+                                            <div class="max-h-52 overflow-y-auto divide-y divide-[#013049]/5">
+                                                <div x-show="loadingPostal" class="px-3 py-2.5 text-xs text-[#013049]/60">Memuat kode pos wilayah...</div>
+                                                <template x-for="pc in filteredPostalCodes()" :key="pc.kodepos + '-' + pc.desakel">
+                                                    <button type="button" @click="selectedPostalCode = pc.kodepos; openRegionDropdown = null; regionQuery = ''"
+                                                        :class="selectedPostalCode === pc.kodepos ? 'bg-[#910E19]/10 text-[#910E19] font-extrabold' : 'text-[#013049] hover:bg-[#FEF9F1]'"
+                                                        class="w-full text-left px-3 py-2 text-xs font-semibold transition cursor-pointer">
+                                                        <span class="font-extrabold" x-text="pc.kodepos"></span>
+                                                        <span class="text-[#013049]/70" x-text="pc.desakel ? ' - ' + pc.desakel + (pc.kecamatan ? ', ' + pc.kecamatan : '') : ''"></span>
+                                                    </button>
+                                                </template>
+                                                <div x-show="!loadingPostal && filteredPostalCodes().length === 0" class="px-3 py-2.5 text-xs text-[#013049]/60">
+                                                    Pilih kecamatan/kelurahan dulu atau ketik langsung 5 digit kode pos.
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Patokan -->
+                                    <div>
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Patokan (Opsional)</label>
+                                        <input type="text" name="shipping_landmark" value="{{ old('shipping_landmark') }}"
+                                            placeholder="Misal: Rumah pagar hitam depan masjid"
+                                            class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                    </div>
+
+                                    <!-- Alamat Lengkap -->
+                                    <div class="sm:col-span-2">
+                                        <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Nama Jalan, Gedung, No. Rumah, RT/RW *</label>
+                                        <textarea name="shipping_address" rows="2" :required="deliveryMethod === 'shipping'"
+                                            placeholder="Contoh: Jl. Kalimantan No. 37, RT 02 / RW 04, Perumahan Kampus"
+                                            class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">{{ old('shipping_address') }}</textarea>
+                                    </div>
                                 </div>
-                                <div class="sm:col-span-2">
-                                    <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">Kota / Kecamatan *</label>
-                                    <input type="text" name="shipping_city" value="{{ old('shipping_city') }}" :required="deliveryMethod === 'shipping'"
-                                        placeholder="Contoh: Sumbersari, Jember"
-                                        class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
-                                </div>
-                                <p class="sm:col-span-2 text-[11px] sm:text-xs font-semibold text-[#910E19]">
-                                    Ongkos kirim dan pilihan kurir akan dikonfirmasi admin lewat WhatsApp.
-                                </p>
                             </div>
                         </div>
 
                         <div>
-                            <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">Catatan Pesanan (Opsional)</label>
-                            <textarea name="buyer_notes" rows="2" placeholder="Catatan tambahan untuk tim iThings"
-                                class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">{{ old('buyer_notes') }}</textarea>
+                            <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Catatan (Opsional)</label>
+                            <input type="text" name="buyer_notes" value="{{ old('buyer_notes') }}" placeholder="Catatan tambahan untuk penjual"
+                                class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
                         </div>
                     </div>
 
@@ -331,24 +649,10 @@
                                         <img :src="item.photo_url" :alt="item.name" class="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl object-cover bg-slate-100 shrink-0">
                                         <div class="flex-1 min-w-0">
                                             <div class="text-xs sm:text-sm font-extrabold truncate" x-text="item.name"></div>
-                                            <template x-if="item.variant_options && item.variant_options.length > 1">
-                                                <div class="mt-1 flex items-center gap-2">
-                                                    <label class="text-[11px] font-bold text-[#013049]/70">Ukuran:</label>
-                                                    <select x-model="item.variant" @change="saveCart()"
-                                                        class="rounded-lg border border-[#013049]/25 bg-white px-2 py-0.5 text-[11px] sm:text-xs font-extrabold text-[#013049] focus:border-[#910E19] focus:outline-none">
-                                                        <template x-for="opt in item.variant_options" :key="opt">
-                                                            <option :value="opt" :selected="item.variant === opt" x-text="opt"></option>
-                                                        </template>
-                                                    </select>
-                                                    <span class="text-[11px] sm:text-xs text-[#013049]/70" x-text="item.quantity + ' pcs'"></span>
-                                                </div>
-                                            </template>
-                                            <template x-if="!item.variant_options || item.variant_options.length <= 1">
-                                                <div class="text-[11px] sm:text-xs text-[#013049]/70">
-                                                    <span x-show="item.variant" x-text="item.variant + ' | '"></span>
-                                                    <span x-text="item.quantity + ' pcs'"></span>
-                                                </div>
-                                            </template>
+                                            <div class="text-[11px] sm:text-xs text-[#013049]/75 font-semibold mt-0.5">
+                                                <span x-show="item.variant" x-text="'Ukuran / Varian: ' + item.variant + ' | '"></span>
+                                                <span x-text="item.quantity + ' pcs'"></span>
+                                            </div>
                                             <div class="text-[11px] sm:text-xs text-[#910E19] font-bold" x-show="!item.available">Produk sedang tidak tersedia</div>
                                             <div class="text-xs sm:text-sm font-black text-[#910E19] mt-0.5" x-text="formatRupiah(item.price * item.quantity)"></div>
                                         </div>
@@ -389,21 +693,22 @@
                                 </div>
                                 <div class="flex justify-between font-bold text-[#013049]/75">
                                     <span>Ongkos Kirim</span>
-                                    <span x-text="deliveryMethod === 'shipping' ? 'Dikonfirmasi via WA' : 'Gratis'"></span>
+                                    <span x-text="deliveryMethod === 'shipping' ? 'Dibahas via WA' : 'Gratis'"></span>
                                 </div>
                                 <div class="flex justify-between text-base sm:text-lg font-black text-[#910E19] pt-2 border-t border-[#013049]/10">
-                                    <span>Estimasi Total</span>
+                                    <span x-text="deliveryMethod === 'shipping' ? 'Total Bayar Produk' : 'Total Bayar'"></span>
                                     <span x-text="formatRupiah(netTotal)"></span>
                                 </div>
                             </div>
 
-                            <div class="mt-3 sm:mt-4 rounded-xl bg-[#013049]/5 p-2.5 sm:p-3 text-[11px] sm:text-xs font-semibold text-[#013049]/80">
-                                Pembayaran &amp; konfirmasi pesanan dilakukan di halaman berikutnya setelah Anda klik Buat Pesanan.
+                            <div class="mt-3 sm:mt-4 rounded-xl bg-[#013049]/5 p-2.5 sm:p-3 text-[11px] sm:text-xs font-semibold text-[#013049]/80 leading-relaxed">
+                                Pembayaran dilakukan di halaman berikutnya setelah Anda klik <strong>Lanjut ke Pembayaran</strong>.
+                                <span x-show="deliveryMethod === 'shipping'" x-cloak>Ongkos kirim ekspedisi akan dibahas bersama admin lewat WhatsApp.</span>
                             </div>
 
                             <button type="submit" :disabled="submitting"
-                                class="hidden lg:block w-full mt-5 rounded-full bg-[#910E19] hover:bg-[#740a13] disabled:opacity-60 text-[#FEF9F1] font-extrabold py-3.5 text-sm shadow-lg transition cursor-pointer">
-                                <span x-text="submitting ? 'Memproses Pesanan...' : 'Buat Pesanan Sekarang'"></span>
+                                class="block w-full mt-4 sm:mt-5 rounded-full bg-[#910E19] hover:bg-[#740a13] disabled:opacity-60 text-[#FEF9F1] font-extrabold py-3 sm:py-3.5 text-xs sm:text-sm shadow-lg transition cursor-pointer">
+                                <span x-text="submitting ? 'Memproses...' : 'Lanjut ke Pembayaran'"></span>
                             </button>
                             <a href="{{ route('frontpage.ithings.index') }}" class="block text-center mt-3 text-xs font-extrabold text-[#013049]/70 hover:text-[#013049]">
                                 Kembali ke Katalog
@@ -411,22 +716,10 @@
                         </div>
                     </div>
                     </div>
-
-                    <!-- Mobile Sticky Checkout Summary Bar -->
-                    <div class="lg:hidden fixed inset-x-0 bottom-0 z-40 bg-[#FEF9F1]/95 backdrop-blur-md border-t border-[#013049]/15 px-3.5 py-2.5 shadow-[0_-6px_20px_rgba(1,48,73,0.16)]">
-                        <div class="max-w-lg mx-auto flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="text-[10px] font-bold uppercase text-[#013049]/65">Estimasi Total</div>
-                                <div class="text-sm sm:text-base font-black text-[#910E19] truncate" x-text="formatRupiah(netTotal)"></div>
-                            </div>
-                            <button type="submit" :disabled="submitting"
-                                class="px-4 py-2.5 rounded-full bg-[#910E19] hover:bg-[#740a13] disabled:opacity-60 text-[#FEF9F1] text-xs font-extrabold shadow-md cursor-pointer shrink-0">
-                                <span x-text="submitting ? 'Memproses...' : 'Buat Pesanan'"></span>
-                            </button>
-                        </div>
-                    </div>
                 </form>
             @endif
         </div>
     </div>
+
+    @include('frontpage.modules._ithings-modal')
 </x-frontpage.layout>

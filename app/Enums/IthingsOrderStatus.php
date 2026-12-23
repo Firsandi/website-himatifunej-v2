@@ -15,11 +15,11 @@ enum IthingsOrderStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'Menunggu Konfirmasi',
-            self::Confirmed => 'Dikonfirmasi / Menunggu Bayar',
-            self::Processing => 'Diproses / Produksi',
+            self::Pending => 'Pesanan Baru',
+            self::Confirmed => 'Dikonfirmasi',
+            self::Processing => 'Sedang Diproses',
             self::ReadyPickup => 'Siap Diambil',
-            self::Shipped => 'Dikirim',
+            self::Shipped => 'Dalam Pengiriman',
             self::Completed => 'Selesai',
             self::Cancelled => 'Dibatalkan',
         };

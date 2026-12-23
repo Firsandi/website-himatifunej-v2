@@ -84,14 +84,21 @@
 
     <!-- Floating Action Stack -->
     <div class="ithings-cart-fab fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[9990] flex flex-col items-end gap-2">
+        <a href="{{ route('frontpage.ithings.track') }}"
+            class="inline-flex items-center gap-1.5 rounded-full border-2 border-[#013049]/20 bg-[#FEF9F1] hover:bg-white text-[#013049] px-3.5 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-extrabold shadow-xl transition leading-none">
+            <svg class="w-4 h-4 shrink-0 block" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />
+            </svg>
+            <span class="leading-none">Lacak Pesanan</span>
+        </a>
         <button type="button" @click="sync(); open = true"
-            class="inline-flex items-center gap-2 sm:gap-2.5 rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-3.5 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-extrabold shadow-xl transition cursor-pointer">
-            <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            class="inline-flex items-center gap-2 sm:gap-2.5 rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-3.5 py-2.5 sm:px-5 sm:py-3 text-xs sm:text-sm font-extrabold shadow-xl transition cursor-pointer leading-none">
+            <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0 block" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
-            <span>Keranjang</span>
+            <span class="leading-none">Keranjang</span>
             <span x-show="count > 0" x-text="count"
-                class="min-w-[18px] h-[18px] sm:min-w-[22px] sm:h-[22px] px-1 sm:px-1.5 rounded-full bg-[#FEF9F1] text-[#910E19] text-[10px] sm:text-xs font-black flex items-center justify-center"></span>
+                class="min-w-[18px] h-[18px] sm:min-w-[22px] sm:h-[22px] px-1 sm:px-1.5 rounded-full bg-[#FEF9F1] text-[#910E19] text-[10px] sm:text-xs font-black flex items-center justify-center leading-none"></span>
         </button>
     </div>
 
@@ -158,7 +165,7 @@
                 <span class="text-base sm:text-lg font-black text-[#910E19]" x-text="window.ithingsFormatRupiah(subtotal)"></span>
             </div>
             <p class="text-[11px] text-[#013049]/65 leading-relaxed">
-                Belum termasuk ongkir jika memilih kirim ekspedisi. Pembayaran dikonfirmasi manual oleh tim iThings via WhatsApp.
+                Belum termasuk ongkir jika memilih kirim ekspedisi. Pembayaran dikonfirmasi oleh admin melalui WhatsApp.
             </p>
             <a href="{{ route('frontpage.ithings.checkout') }}"
                 class="block w-full text-center rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] font-extrabold py-2.5 sm:py-3.5 text-xs sm:text-sm shadow-md transition">

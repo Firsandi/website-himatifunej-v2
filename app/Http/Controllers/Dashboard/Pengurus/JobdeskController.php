@@ -12,6 +12,8 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -37,17 +39,36 @@ class JobdeskController extends Controller
         $section = isset($validated['section']) && trim($validated['section']) !== ''
             ? trim($validated['section'])
             : null;
+        $cleanTitle = trim($validated['title']);
 
-        $proker->jobdesks()->create([
-            'proker_division_id' => $validated['proker_division_id'],
-            'section' => $section,
-            'title' => trim($validated['title']),
-            'description' => $validated['description'] ?? null,
-            'deadline_at' => $validated['deadline_at'] ?? null,
-            'status' => JobdeskStatus::Pending,
-            'is_from_template' => false,
-            'created_by' => $request->user()->id,
-        ]);
+        $lockKey = 'jobdesk-store:'.sha1($proker->id.'|'.$validated['proker_division_id'].'|'.mb_strtolower($cleanTitle));
+
+        Cache::lock($lockKey, 5)->block(5, function () use ($proker, $validated, $section, $cleanTitle, $request): void {
+            DB::transaction(function () use ($proker, $validated, $section, $cleanTitle, $request): void {
+                Proker::query()->whereKey($proker->id)->lockForUpdate()->first();
+
+                $duplicate = $proker->jobdesks()
+                    ->where('proker_division_id', (int) $validated['proker_division_id'])
+                    ->whereRaw('LOWER(title) = ?', [mb_strtolower($cleanTitle)])
+                    ->where('created_at', '>=', now()->subSeconds(30))
+                    ->exists();
+
+                if ($duplicate) {
+                    return;
+                }
+
+                $proker->jobdesks()->create([
+                    'proker_division_id' => $validated['proker_division_id'],
+                    'section' => $section,
+                    'title' => $cleanTitle,
+                    'description' => $validated['description'] ?? null,
+                    'deadline_at' => $validated['deadline_at'] ?? null,
+                    'status' => JobdeskStatus::Pending,
+                    'is_from_template' => false,
+                    'created_by' => $request->user()->id,
+                ]);
+            });
+        });
 
         return redirect()->route('dashboard.pengurus.prokers.edit', [
             'proker' => $proker,
@@ -88,30 +109,34 @@ class JobdeskController extends Controller
         $added = 0;
         $skipped = 0;
 
-        foreach ($lines as $title) {
-            $title = mb_substr($title, 0, 255);
-            $exists = $proker->jobdesks()
-                ->where('proker_division_id', $divisionId)
-                ->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])
-                ->exists();
+        DB::transaction(function () use ($proker, $divisionId, $lines, $section, $validated, $request, &$added, &$skipped): void {
+            Proker::query()->whereKey($proker->id)->lockForUpdate()->first();
 
-            if ($exists) {
-                $skipped++;
+            foreach ($lines as $title) {
+                $title = mb_substr($title, 0, 255);
+                $exists = $proker->jobdesks()
+                    ->where('proker_division_id', $divisionId)
+                    ->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])
+                    ->exists();
 
-                continue;
+                if ($exists) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $proker->jobdesks()->create([
+                    'proker_division_id' => $divisionId,
+                    'section' => $section,
+                    'title' => $title,
+                    'deadline_at' => $validated['deadline_at'] ?? null,
+                    'status' => JobdeskStatus::Pending,
+                    'is_from_template' => false,
+                    'created_by' => $request->user()->id,
+                ]);
+                $added++;
             }
-
-            $proker->jobdesks()->create([
-                'proker_division_id' => $divisionId,
-                'section' => $section,
-                'title' => $title,
-                'deadline_at' => $validated['deadline_at'] ?? null,
-                'status' => JobdeskStatus::Pending,
-                'is_from_template' => false,
-                'created_by' => $request->user()->id,
-            ]);
-            $added++;
-        }
+        });
 
         $suffix = $skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.';
 
@@ -255,78 +280,82 @@ class JobdeskController extends Controller
         $skipped = 0;
         $carrySection = $defaultSection;
 
-        foreach (array_slice($rows, 0, 300) as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
+        DB::transaction(function () use ($proker, $divisionId, $rows, $titleCol, $sectionCol, $deadlineCol, $statusCol, $urlCol, $defaultSection, $request, &$added, &$skipped, &$carrySection): void {
+            Proker::query()->whereKey($proker->id)->lockForUpdate()->first();
 
-            $title = trim((string) ($row[$titleCol] ?? ''));
-            if ($title === '') {
-                continue;
-            }
-            $title = mb_substr($title, 0, 255);
+            foreach (array_slice($rows, 0, 300) as $row) {
+                if (! is_array($row)) {
+                    continue;
+                }
 
-            $rawSection = $sectionCol !== null ? trim((string) ($row[$sectionCol] ?? '')) : '';
-            if ($rawSection !== '') {
-                $carrySection = mb_substr($rawSection, 0, 120);
-            }
-            $section = $sectionCol !== null ? ($rawSection !== '' ? mb_substr($rawSection, 0, 120) : $carrySection) : $defaultSection;
+                $title = trim((string) ($row[$titleCol] ?? ''));
+                if ($title === '') {
+                    continue;
+                }
+                $title = mb_substr($title, 0, 255);
 
-            $exists = $proker->jobdesks()
-                ->where('proker_division_id', $divisionId)
-                ->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])
-                ->exists();
+                $rawSection = $sectionCol !== null ? trim((string) ($row[$sectionCol] ?? '')) : '';
+                if ($rawSection !== '') {
+                    $carrySection = mb_substr($rawSection, 0, 120);
+                }
+                $section = $sectionCol !== null ? ($rawSection !== '' ? mb_substr($rawSection, 0, 120) : $carrySection) : $defaultSection;
 
-            if ($exists) {
-                $skipped++;
+                $exists = $proker->jobdesks()
+                    ->where('proker_division_id', $divisionId)
+                    ->whereRaw('LOWER(title) = ?', [mb_strtolower($title)])
+                    ->exists();
 
-                continue;
-            }
+                if ($exists) {
+                    $skipped++;
 
-            $deadline = null;
-            if ($deadlineCol !== null) {
-                $rawDate = trim((string) ($row[$deadlineCol] ?? ''));
-                if ($rawDate !== '') {
-                    try {
-                        $deadline = Carbon::parse($rawDate)->toDateString();
-                    } catch (Throwable) {
-                        $deadline = null;
+                    continue;
+                }
+
+                $deadline = null;
+                if ($deadlineCol !== null) {
+                    $rawDate = trim((string) ($row[$deadlineCol] ?? ''));
+                    if ($rawDate !== '') {
+                        try {
+                            $deadline = Carbon::parse($rawDate)->toDateString();
+                        } catch (Throwable) {
+                            $deadline = null;
+                        }
                     }
                 }
-            }
 
-            $status = JobdeskStatus::Pending;
-            if ($statusCol !== null) {
-                $rawStatus = mb_strtolower(trim((string) ($row[$statusCol] ?? '')));
-                if (preg_match('/done|selesai|beres|ok|100%|sudah/', $rawStatus)) {
-                    $status = JobdeskStatus::Done;
-                } elseif (preg_match('/progress|berjalan|proses|dikerjakan|ongoing/', $rawStatus)) {
-                    $status = JobdeskStatus::InProgress;
+                $status = JobdeskStatus::Pending;
+                if ($statusCol !== null) {
+                    $rawStatus = mb_strtolower(trim((string) ($row[$statusCol] ?? '')));
+                    if (preg_match('/done|selesai|beres|ok|100%|sudah/', $rawStatus)) {
+                        $status = JobdeskStatus::Done;
+                    } elseif (preg_match('/progress|berjalan|proses|dikerjakan|ongoing/', $rawStatus)) {
+                        $status = JobdeskStatus::InProgress;
+                    }
                 }
-            }
 
-            $url = null;
-            if ($urlCol !== null) {
-                $rawUrl = trim((string) ($row[$urlCol] ?? ''));
-                if (preg_match('#^https?://#i', $rawUrl)) {
-                    $url = mb_substr($rawUrl, 0, 2048);
+                $url = null;
+                if ($urlCol !== null) {
+                    $rawUrl = trim((string) ($row[$urlCol] ?? ''));
+                    if (preg_match('#^https?://#i', $rawUrl)) {
+                        $url = mb_substr($rawUrl, 0, 2048);
+                    }
                 }
-            }
 
-            $proker->jobdesks()->create([
-                'proker_division_id' => $divisionId,
-                'section' => $section,
-                'title' => $title,
-                'deadline_at' => $deadline,
-                'status' => $status,
-                'submission_url' => $url,
-                'submitted_by' => $url !== null ? $request->user()->id : null,
-                'submitted_at' => $url !== null ? now() : null,
-                'is_from_template' => false,
-                'created_by' => $request->user()->id,
-            ]);
-            $added++;
-        }
+                $proker->jobdesks()->create([
+                    'proker_division_id' => $divisionId,
+                    'section' => $section,
+                    'title' => $title,
+                    'deadline_at' => $deadline,
+                    'status' => $status,
+                    'submission_url' => $url,
+                    'submitted_by' => $url !== null ? $request->user()->id : null,
+                    'submitted_at' => $url !== null ? now() : null,
+                    'is_from_template' => false,
+                    'created_by' => $request->user()->id,
+                ]);
+                $added++;
+            }
+        });
 
         $suffix = $skipped > 0 ? " ({$skipped} duplikat dilewati)." : '.';
 
@@ -401,41 +430,50 @@ class JobdeskController extends Controller
             ? trim($validated['submission_note'])
             : null;
 
-        $filePath = $jobdesk->submission_file_path;
-        $fileName = $jobdesk->submission_file_name;
+        $hasDeliverable = false;
+        $hasAnySubmission = false;
 
-        if ($request->boolean('remove_file') && $filePath) {
-            $jobdesk->deleteSubmissionFile();
-            $filePath = null;
-            $fileName = null;
-        }
+        $jobdesk = DB::transaction(function () use ($request, $jobdesk, $url, $note, &$hasDeliverable, &$hasAnySubmission): ProkerJobdesk {
+            $locked = ProkerJobdesk::query()->whereKey($jobdesk->id)->lockForUpdate()->firstOrFail();
 
-        if ($request->hasFile('submission_file')) {
-            if ($filePath) {
-                $jobdesk->deleteSubmissionFile();
+            $filePath = $locked->submission_file_path;
+            $fileName = $locked->submission_file_name;
+
+            if ($request->boolean('remove_file') && $filePath) {
+                $locked->deleteSubmissionFile();
+                $filePath = null;
+                $fileName = null;
             }
 
-            $file = $request->file('submission_file');
-            $filePath = $file->store('jobdesks/submissions', 'local');
-            $fileName = $file->getClientOriginalName();
-        }
+            if ($request->hasFile('submission_file')) {
+                if ($filePath) {
+                    $locked->deleteSubmissionFile();
+                }
 
-        $hasDeliverable = $url !== null || $filePath !== null;
-        $hasAnySubmission = $hasDeliverable || $note !== null;
-        $nextStatus = $jobdesk->status;
-        if ($hasDeliverable && $jobdesk->status === JobdeskStatus::Pending) {
-            $nextStatus = JobdeskStatus::InProgress;
-        }
+                $file = $request->file('submission_file');
+                $filePath = $file->store('jobdesks/submissions', 'local');
+                $fileName = $file->getClientOriginalName();
+            }
 
-        $jobdesk->update([
-            'submission_url' => $url,
-            'submission_file_path' => $filePath,
-            'submission_file_name' => $fileName,
-            'submission_note' => $note,
-            'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
-            'submitted_at' => $hasAnySubmission ? now() : null,
-            'status' => $nextStatus,
-        ]);
+            $hasDeliverable = $url !== null || $filePath !== null;
+            $hasAnySubmission = $hasDeliverable || $note !== null;
+            $nextStatus = $locked->status;
+            if ($hasDeliverable && $locked->status === JobdeskStatus::Pending) {
+                $nextStatus = JobdeskStatus::InProgress;
+            }
+
+            $locked->update([
+                'submission_url' => $url,
+                'submission_file_path' => $filePath,
+                'submission_file_name' => $fileName,
+                'submission_note' => $note,
+                'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
+                'submitted_at' => $hasAnySubmission ? now() : null,
+                'status' => $nextStatus,
+            ]);
+
+            return $locked->fresh();
+        });
 
         if ($hasDeliverable) {
             $notifications->notifyJobdeskSubmitted($jobdesk, $request->user());
@@ -470,22 +508,35 @@ class JobdeskController extends Controller
 
         $decision = $validated['decision'];
         $reviewNote = trim((string) ($validated['review_note'] ?? '')) ?: null;
+        $shouldNotify = true;
 
-        if ($decision === 'approve') {
-            $jobdesk->update([
-                'status' => JobdeskStatus::Done,
-            ]);
-        } else {
-            $existingNote = trim((string) ($jobdesk->submission_note ?? ''));
-            $combinedNote = trim("[Revisi CO]: {$reviewNote}".($existingNote !== '' ? "\n{$existingNote}" : ''));
+        $jobdesk = DB::transaction(function () use ($jobdesk, $decision, $reviewNote, &$shouldNotify): ProkerJobdesk {
+            $locked = ProkerJobdesk::query()->whereKey($jobdesk->id)->lockForUpdate()->firstOrFail();
 
-            $jobdesk->update([
-                'status' => JobdeskStatus::InProgress,
-                'submission_note' => mb_substr($combinedNote, 0, 1000),
-            ]);
+            if ($decision === 'approve') {
+                if ($locked->status === JobdeskStatus::Done) {
+                    $shouldNotify = false;
+                } else {
+                    $locked->update([
+                        'status' => JobdeskStatus::Done,
+                    ]);
+                }
+            } else {
+                $existingNote = trim((string) ($locked->submission_note ?? ''));
+                $combinedNote = trim("[Revisi CO]: {$reviewNote}".($existingNote !== '' ? "\n{$existingNote}" : ''));
+
+                $locked->update([
+                    'status' => JobdeskStatus::InProgress,
+                    'submission_note' => mb_substr($combinedNote, 0, 1000),
+                ]);
+            }
+
+            return $locked->fresh();
+        });
+
+        if ($shouldNotify) {
+            $notifications->notifyJobdeskReviewed($jobdesk, $request->user(), $decision, $reviewNote);
         }
-
-        $notifications->notifyJobdeskReviewed($jobdesk, $request->user(), $decision, $reviewNote);
 
         return redirect()->route('dashboard.pengurus.prokers.edit', [
             'proker' => $proker,

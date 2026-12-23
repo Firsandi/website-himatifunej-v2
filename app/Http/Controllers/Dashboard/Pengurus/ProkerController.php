@@ -16,6 +16,7 @@ use App\Services\HtmlSanitizer;
 use App\Services\PlottingEligibilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -192,23 +193,36 @@ class ProkerController extends Controller
                 ]);
             }
 
-            $quota = $proker->quotas()->where('proker_division_id', $division->id)->first();
-            if ($quota && $quota->external_quota > 0) {
-                $externalTaken = ProkerUser::query()
-                    ->where('proker_id', $proker->id)
+            $quotaError = null;
+            $result = DB::transaction(function () use ($proker, $division, $validated, $request, $externalService, &$quotaError): ?array {
+                $quota = $proker->quotas()
                     ->where('proker_division_id', $division->id)
-                    ->where('assigned_by', 'external')
-                    ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
-                    ->count();
+                    ->lockForUpdate()
+                    ->first();
 
-                if ($externalTaken >= $quota->external_quota) {
-                    return redirect()->back()->withErrors([
-                        'committee' => "Kuota panitia eksternal untuk {$division->name} sudah penuh ({$externalTaken} / {$quota->external_quota}).",
-                    ]);
+                if ($quota && $quota->external_quota > 0) {
+                    $externalTaken = ProkerUser::query()
+                        ->where('proker_id', $proker->id)
+                        ->where('proker_division_id', $division->id)
+                        ->where('assigned_by', 'external')
+                        ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                        ->count();
+
+                    if ($externalTaken >= $quota->external_quota) {
+                        $quotaError = "Kuota panitia eksternal untuk {$division->name} sudah penuh ({$externalTaken} / {$quota->external_quota}).";
+
+                        return null;
+                    }
                 }
-            }
 
-            $result = $externalService->provisionForProker($proker, $division, $validated, $request->user());
+                return $externalService->provisionForProker($proker, $division, $validated, $request->user());
+            });
+
+            if ($quotaError !== null || $result === null) {
+                return redirect()->back()->withErrors([
+                    'committee' => $quotaError ?? 'Gagal menambahkan panitia eksternal.',
+                ]);
+            }
 
             return redirect()->back()->with([
                 'type' => 'success',
@@ -246,18 +260,6 @@ class ProkerController extends Controller
             ]);
         }
 
-        $existingBph = ProkerUser::query()
-            ->where('proker_id', $proker->id)
-            ->where('user_id', $targetUser->id)
-            ->where('level', ProkerMemberLevel::BphProker)
-            ->exists();
-
-        if ($existingBph) {
-            return redirect()->back()->withErrors([
-                'committee' => "{$targetUser->name} sudah ditetapkan sebagai BPH Proker pada {$proker->name}.",
-            ]);
-        }
-
         $requestedLevel = isset($validated['level'])
             ? ProkerMemberLevel::from($validated['level'])
             : ProkerMemberLevel::Anggota;
@@ -265,20 +267,43 @@ class ProkerController extends Controller
             ? ProkerMemberLevel::Co
             : ProkerMemberLevel::Anggota;
 
-        ProkerUser::query()->updateOrCreate(
-            ['proker_id' => $proker->id, 'user_id' => $targetUser->id],
-            [
-                'proker_division_id' => $division->id,
-                'level' => $level,
-                'status' => ProkerAssignmentStatus::Ditetapkan,
-                'assigned_by' => 'bph_proker',
-                'approved_by' => $request->user()->id,
-                'approved_at' => now(),
-                'name' => $targetUser->name,
-                'nim' => $targetUser->nim ?: '-',
-                'phone' => $targetUser->phone,
-            ]
-        );
+        $bphError = DB::transaction(function () use ($proker, $targetUser, $division, $level, $request): ?string {
+            User::query()->whereKey($targetUser->id)->lockForUpdate()->first();
+
+            $existingBph = ProkerUser::query()
+                ->where('proker_id', $proker->id)
+                ->where('user_id', $targetUser->id)
+                ->where('level', ProkerMemberLevel::BphProker)
+                ->lockForUpdate()
+                ->exists();
+
+            if ($existingBph) {
+                return "{$targetUser->name} sudah ditetapkan sebagai BPH Proker pada {$proker->name}.";
+            }
+
+            ProkerUser::query()->updateOrCreate(
+                ['proker_id' => $proker->id, 'user_id' => $targetUser->id],
+                [
+                    'proker_division_id' => $division->id,
+                    'level' => $level,
+                    'status' => ProkerAssignmentStatus::Ditetapkan,
+                    'assigned_by' => 'bph_proker',
+                    'approved_by' => $request->user()->id,
+                    'approved_at' => now(),
+                    'name' => $targetUser->name,
+                    'nim' => $targetUser->nim ?: '-',
+                    'phone' => $targetUser->phone,
+                ]
+            );
+
+            return null;
+        });
+
+        if ($bphError !== null) {
+            return redirect()->back()->withErrors([
+                'committee' => $bphError,
+            ]);
+        }
 
         return redirect()->back()->with([
             'type' => 'success',
@@ -468,34 +493,39 @@ class ProkerController extends Controller
             ]);
         }
 
-        $quota = $proker->quotas()->where('proker_division_id', $division->id)->first();
-        $maxExternal = $quota && $quota->external_quota > 0 ? $quota->external_quota : null;
-        $currentTaken = ProkerUser::query()
-            ->where('proker_id', $proker->id)
-            ->where('proker_division_id', $division->id)
-            ->where('assigned_by', 'external')
-            ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
-            ->count();
-
         $added = 0;
         $skipped = 0;
         $addedEmails = [];
 
-        foreach ($candidates as $candidate) {
-            if ($maxExternal !== null && ($currentTaken + $added) >= $maxExternal) {
-                $skipped++;
+        DB::transaction(function () use ($proker, $division, $candidates, $request, $externalService, &$added, &$skipped, &$addedEmails): void {
+            $quota = $proker->quotas()
+                ->where('proker_division_id', $division->id)
+                ->lockForUpdate()
+                ->first();
+            $maxExternal = $quota && $quota->external_quota > 0 ? $quota->external_quota : null;
+            $currentTaken = ProkerUser::query()
+                ->where('proker_id', $proker->id)
+                ->where('proker_division_id', $division->id)
+                ->where('assigned_by', 'external')
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                ->count();
 
-                continue;
-            }
+            foreach ($candidates as $candidate) {
+                if ($maxExternal !== null && ($currentTaken + $added) >= $maxExternal) {
+                    $skipped++;
 
-            try {
-                $result = $externalService->provisionForProker($proker, $division, $candidate, $request->user());
-                $added++;
-                $addedEmails[] = $result['user']->email;
-            } catch (ValidationException) {
-                $skipped++;
+                    continue;
+                }
+
+                try {
+                    $result = $externalService->provisionForProker($proker, $division, $candidate, $request->user());
+                    $added++;
+                    $addedEmails[] = $result['user']->email;
+                } catch (ValidationException) {
+                    $skipped++;
+                }
             }
-        }
+        });
 
         return redirect()->back()->with([
             'type' => $added > 0 ? 'success' : 'warning',

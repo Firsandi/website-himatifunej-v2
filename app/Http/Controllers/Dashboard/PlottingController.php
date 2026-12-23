@@ -450,53 +450,58 @@ class PlottingController extends Controller
         ]);
 
         $window = PlottingWindow::query()->firstOrCreate(['period_id' => $validated['period_id']]);
-        $window->update([
-            'is_open' => false,
-            'is_finalized' => true,
-            'finalized_at' => now(),
-            'finalized_by' => $request->user()->id,
-        ]);
 
-        // Generate jobdesk template bawaan untuk tiap divisi yang memiliki panitia resmi pada proker aktif
-        $prokers = Proker::query()
-            ->active()
-            ->where(function ($query) use ($validated): void {
-                $query->where('period_id', $validated['period_id'])
-                    ->orWhereNull('period_id');
-            })
-            ->with(['quotas', 'prokerUsers' => fn ($q) => $q->where('status', ProkerAssignmentStatus::Ditetapkan)->with('prokerDivision')])
-            ->get();
+        DB::transaction(function () use ($validated, $request, $window): void {
+            $lockedWindow = PlottingWindow::query()->whereKey($window->id)->lockForUpdate()->firstOrFail();
 
-        foreach ($prokers as $proker) {
-            $quotasByDiv = $proker->quotas->keyBy('proker_division_id');
-            $divisionIds = $proker->prokerUsers->pluck('proker_division_id')->unique();
+            $lockedWindow->update([
+                'is_open' => false,
+                'is_finalized' => true,
+                'finalized_at' => now(),
+                'finalized_by' => $request->user()->id,
+            ]);
 
-            foreach ($divisionIds as $divisionId) {
-                $division = $proker->prokerUsers->firstWhere('proker_division_id', $divisionId)?->prokerDivision;
-                $rawTemplate = $quotasByDiv->get($divisionId)?->custom_jobdesk ?: $division?->default_jobdesk;
+            // Generate jobdesk template bawaan untuk tiap divisi yang memiliki panitia resmi pada proker aktif
+            $prokers = Proker::query()
+                ->active()
+                ->where(function ($query) use ($validated): void {
+                    $query->where('period_id', $validated['period_id'])
+                        ->orWhereNull('period_id');
+                })
+                ->with(['quotas', 'prokerUsers' => fn ($q) => $q->where('status', ProkerAssignmentStatus::Ditetapkan)->with('prokerDivision')])
+                ->get();
 
-                if (! $rawTemplate) {
-                    continue;
-                }
+            foreach ($prokers as $proker) {
+                $quotasByDiv = $proker->quotas->keyBy('proker_division_id');
+                $divisionIds = $proker->prokerUsers->pluck('proker_division_id')->unique();
 
-                $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $rawTemplate) ?: [])));
+                foreach ($divisionIds as $divisionId) {
+                    $division = $proker->prokerUsers->firstWhere('proker_division_id', $divisionId)?->prokerDivision;
+                    $rawTemplate = $quotasByDiv->get($divisionId)?->custom_jobdesk ?: $division?->default_jobdesk;
 
-                foreach ($lines as $title) {
-                    ProkerJobdesk::query()->firstOrCreate(
-                        [
-                            'proker_id' => $proker->id,
-                            'proker_division_id' => $divisionId,
-                            'title' => $title,
-                            'is_from_template' => true,
-                        ],
-                        [
-                            'status' => JobdeskStatus::Pending,
-                            'created_by' => $request->user()->id,
-                        ]
-                    );
+                    if (! $rawTemplate) {
+                        continue;
+                    }
+
+                    $lines = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $rawTemplate) ?: [])));
+
+                    foreach ($lines as $title) {
+                        ProkerJobdesk::query()->firstOrCreate(
+                            [
+                                'proker_id' => $proker->id,
+                                'proker_division_id' => $divisionId,
+                                'title' => $title,
+                                'is_from_template' => true,
+                            ],
+                            [
+                                'status' => JobdeskStatus::Pending,
+                                'created_by' => $request->user()->id,
+                            ]
+                        );
+                    }
                 }
             }
-        }
+        });
 
         return redirect()->back()->with([
             'type' => 'success',

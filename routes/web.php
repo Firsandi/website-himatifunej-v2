@@ -45,6 +45,7 @@ use App\Http\Controllers\Dashboard\PublicationTicketController;
 use App\Http\Controllers\Frontpage\BeritaController;
 use App\Http\Controllers\Frontpage\CertificateController as FrontpageCertificateController;
 use App\Http\Controllers\Frontpage\HomeController;
+use App\Http\Controllers\Frontpage\IndonesiaRegionController;
 use App\Http\Controllers\Frontpage\IthingsController;
 use App\Http\Controllers\Frontpage\NimCheckerController;
 use App\Http\Controllers\Frontpage\PemiluController;
@@ -419,7 +420,24 @@ Route::name('frontpage.')->group(function (): void {
     Route::post('/ithings/checkout', [IthingsController::class, 'storeOrder'])
         ->middleware('throttle:10,1')
         ->name('ithings.checkout.store');
+    Route::post('/ithings/checkout/preview', [IthingsController::class, 'checkoutPreview'])
+        ->middleware('throttle:15,1')
+        ->name('ithings.checkout.preview');
+    Route::get('/ithings/pembayaran', [IthingsController::class, 'paymentPage'])
+        ->name('ithings.payment');
+    Route::post('/ithings/pembayaran/pesan', [IthingsController::class, 'placeDraftOrder'])
+        ->middleware('throttle:10,1')
+        ->name('ithings.payment.place');
+    Route::post('/ithings/pembayaran/batal', [IthingsController::class, 'cancelDraftOrder'])
+        ->middleware('throttle:15,1')
+        ->name('ithings.payment.cancel');
     Route::get('/ithings/pesanan/{orderCode}', [IthingsController::class, 'orderSuccess'])->name('ithings.order.success');
+    Route::post('/ithings/pesanan/{orderCode}/konfirmasi', [IthingsController::class, 'confirmOrder'])
+        ->middleware('throttle:10,1')
+        ->name('ithings.order.confirm');
+    Route::post('/ithings/pesanan/{orderCode}/batal', [IthingsController::class, 'cancelOrder'])
+        ->middleware('throttle:10,1')
+        ->name('ithings.order.cancel');
     Route::get('/ithings/lacak', [IthingsController::class, 'track'])->name('ithings.track');
     Route::post('/ithings/lacak', [IthingsController::class, 'trackLookup'])
         ->middleware('throttle:15,1')
@@ -427,6 +445,11 @@ Route::name('frontpage.')->group(function (): void {
     Route::post('/ithings/lacak/{orderCode}/bukti-bayar', [IthingsController::class, 'uploadPaymentProof'])
         ->middleware('throttle:10,1')
         ->name('ithings.track.payment-proof');
+    Route::get('/ithings/wilayah/provinces', [IndonesiaRegionController::class, 'provinces'])->name('ithings.regions.provinces');
+    Route::get('/ithings/wilayah/regencies/{provinceId}', [IndonesiaRegionController::class, 'regencies'])->name('ithings.regions.regencies');
+    Route::get('/ithings/wilayah/districts/{regencyId}', [IndonesiaRegionController::class, 'districts'])->name('ithings.regions.districts');
+    Route::get('/ithings/wilayah/villages/{districtId}', [IndonesiaRegionController::class, 'villages'])->name('ithings.regions.villages');
+    Route::get('/ithings/wilayah/postal-codes', [IndonesiaRegionController::class, 'postalCodes'])->name('ithings.regions.postal-codes');
     Route::get('/ithings/{slug}', [IthingsController::class, 'show'])->name('ithings.show');
 
     Route::get('/nim-checker', [NimCheckerController::class, 'index'])->name('nim-checker');

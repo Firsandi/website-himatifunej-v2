@@ -60,7 +60,7 @@
                     Halo {{ $order->buyer_name }},
                 </p>
                 <p style="margin:0 0 20px 0; font-size:14px; line-height:1.6; color:#334155;">
-                    Pesanan kamu sudah kami terima. Panitia iThings akan segera menghubungi nomor WhatsApp <strong>{{ $order->buyer_whatsapp }}</strong> untuk konfirmasi lebih lanjut.
+                    Pesanan kamu sudah kami terima. Admin iThings akan segera menghubungi nomor WhatsApp <strong>{{ $order->buyer_whatsapp }}</strong> untuk konfirmasi lebih lanjut.
                 </p>
 
                 <!-- Order Code -->
@@ -98,7 +98,10 @@
                         <tr>
                             <td style="padding:6px 0; color:#5F6368;">Alamat Tujuan</td>
                             <td style="padding:6px 0; font-weight:700; color:#013049;">
-                                {{ $order->shipping_address }}{{ $order->shipping_city ? ', ' . $order->shipping_city : '' }}
+                                {{ $order->fullShippingAddress() }}
+                                @if ($order->shippingMapsUrl())
+                                    <br><a href="{{ $order->shippingMapsUrl() }}" style="color:#910E19; font-size:12px;">Lihat Pin Lokasi di Google Maps</a>
+                                @endif
                             </td>
                         </tr>
                     @endif
@@ -141,14 +144,14 @@
 
                 @if ($order->delivery_method === 'shipping')
                     <p style="margin:0 0 18px 0; font-size:12px; color:#5F6368;">
-                        Ongkos kirim ekspedisi akan diinformasikan panitia melalui WhatsApp sebelum pembayaran.
+                        Ongkos kirim ekspedisi akan diinformasikan admin melalui WhatsApp sebelum pembayaran.
                     </p>
                 @endif
 
                 <div style="text-align:center; margin:22px 0 6px 0;">
                     <a href="{{ route('frontpage.ithings.track', ['order_code' => $order->order_code]) }}"
                         style="display:inline-block; background-color:#910E19; color:#FEF9F1; text-decoration:none; font-size:13px; font-weight:800; padding:12px 26px; border-radius:999px;">
-                        Cek Status &amp; Unggah Bukti Bayar
+                        Cek Status Pesanan
                     </a>
                 </div>
             </td>

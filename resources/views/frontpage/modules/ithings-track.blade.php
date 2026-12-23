@@ -5,7 +5,7 @@
         </span>
         <h1 class="text-2xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Status Pesanan iThings</h1>
         <p class="text-xs sm:text-sm md:text-base font-semibold text-[#013049]/80 max-w-xl mx-auto mt-2 sm:mt-3">
-            Masukkan Kode Pesanan dan 4 digit terakhir nomor WhatsApp Anda untuk melihat status pesanan atau mengunggah bukti transfer.
+            Masukkan Kode Pesanan dan 4 digit terakhir nomor WhatsApp Anda untuk melihat status pesanan.
         </p>
     </div>
 
@@ -38,7 +38,7 @@
                     </div>
                     <div class="sm:col-span-2">
                         <label class="block text-[11px] sm:text-xs font-extrabold uppercase tracking-wide mb-1">4 Digit Terakhir WA</label>
-                        <input type="text" name="wa_last4" value="{{ old('wa_last4') }}" required maxlength="4" inputmode="numeric" pattern="\d{4}"
+                        <input type="text" name="wa_last4" value="{{ old('wa_last4', $waLast4 ?? '') }}" required maxlength="4" inputmode="numeric" pattern="\d{4}"
                             placeholder="Contoh: 7890"
                             class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-3 py-2 sm:px-4 sm:py-2.5 text-xs sm:text-sm font-bold focus:border-[#910E19] focus:outline-none">
                     </div>
@@ -62,7 +62,7 @@
                                 {{ $order->status->label() }}
                             </span>
                             <span class="px-2.5 py-1 sm:px-3.5 sm:py-1.5 rounded-full bg-[#910E19] text-[#FEF9F1] text-[11px] sm:text-xs font-extrabold">
-                                Bayar: {{ $order->payment_status->label() }}
+                                {{ $order->payment_status->label() }} ({{ $order->paymentMethodLabel() }})
                             </span>
                         </div>
                     </div>
@@ -76,10 +76,18 @@
                             </p>
                         </div>
                     @else
-                        <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3 sm:p-4 text-xs sm:text-sm">
+                        <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3 sm:p-4 text-xs sm:text-sm space-y-1">
                             <div class="font-extrabold text-[#013049]">Pengiriman Ekspedisi</div>
-                            <p class="text-[#013049]/80 mt-1">Tujuan: {{ $order->shipping_address }} - {{ $order->shipping_city }}</p>
-                            <p class="text-[#013049]/80 mt-1">
+                            <p class="text-[#013049]/80">Tujuan: {{ $order->fullShippingAddress() }}</p>
+                            <p class="text-[#013049]/80">
+                                Ongkos Kirim:
+                                @if ((float) $order->shipping_cost > 0)
+                                    <strong>{{ $order->formatted_shipping_cost }}</strong>
+                                @else
+                                    <strong>Dibahas &amp; dikonfirmasi via WhatsApp admin</strong>
+                                @endif
+                            </p>
+                            <p class="text-[#013049]/80">
                                 No. Resi:
                                 <strong>{{ $order->tracking_number ?: 'Belum dikirim / menunggu input resi' }}</strong>
                                 @if ($order->courier_preference) ({{ $order->courier_preference }}) @endif
@@ -116,36 +124,66 @@
                             @endif
                             <div class="flex justify-between font-bold text-[#013049]/75">
                                 <span>Ongkos Kirim</span>
-                                <span>{{ $order->formatted_shipping_cost }}</span>
+                                @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0)
+                                    <span>Dibahas via WA</span>
+                                @elseif ($order->delivery_method === 'pickup')
+                                    <span>Gratis</span>
+                                @else
+                                    <span>{{ $order->formatted_shipping_cost }}</span>
+                                @endif
                             </div>
                             <div class="flex justify-between text-base sm:text-lg font-black text-[#910E19] pt-1">
-                                <span>Total</span>
+                                <span>{{ $order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0 ? 'Total Bayar Produk' : 'Total' }}</span>
                                 <span>{{ $order->formatted_total_amount }}</span>
                             </div>
                         </div>
                     </div>
 
                     @if ($order->status !== \App\Enums\IthingsOrderStatus::Cancelled)
-                        <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3.5 sm:p-5">
-                            <h3 class="text-xs sm:text-sm font-black text-[#013049]">Unggah Bukti Pembayaran</h3>
-                            <p class="text-[11px] sm:text-xs text-[#013049]/70 mt-1">
-                                Unggah foto bukti transfer setelah melakukan pembayaran agar segera diverifikasi panitia.
-                            </p>
-                            @if ($order->payment_proof_path)
-                                <div class="mt-2.5 sm:mt-3 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 sm:px-3.5 sm:py-2.5 text-[11px] sm:text-xs font-bold text-emerald-800">
-                                    Bukti pembayaran sudah diterima pada {{ $order->payment_proof_uploaded_at?->format('d M Y, H:i') }} WIB. Anda dapat mengunggah ulang jika perlu mengganti foto.
-                                </div>
-                            @endif
-                            <form method="POST" action="{{ route('frontpage.ithings.track.payment-proof', $order->order_code) }}" enctype="multipart/form-data" class="mt-3 sm:mt-4 flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch sm:items-center">
-                                @csrf
-                                <input type="hidden" name="wa_last4" value="{{ $order->whatsappLast4() }}">
-                                <input type="file" name="payment_proof" accept="image/jpeg,image/png,image/webp" required
-                                    class="w-full sm:w-auto rounded-xl border border-[#013049]/20 bg-[#FEF9F1] px-2.5 py-1.5 text-[11px] sm:text-xs font-semibold text-[#013049] file:mr-2.5 sm:file:mr-3 file:rounded-full file:border-0 file:bg-[#013049] file:px-3 sm:file:px-4 file:py-1.5 sm:file:py-2 file:text-[11px] sm:file:text-xs file:font-bold file:text-white">
-                                <button type="submit" class="w-full sm:w-auto rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-4 py-2 sm:px-5 text-xs font-extrabold cursor-pointer">
-                                    Unggah Bukti
-                                </button>
-                            </form>
-                        </div>
+                        @if ($order->payment_status === \App\Enums\IthingsPaymentStatus::Paid)
+                            <div class="rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 sm:p-4 text-[11px] sm:text-xs font-bold text-emerald-800 space-y-1">
+                                <div>Pembayaran Lunas ({{ $order->paymentMethodLabel() }})</div>
+                                @if ($order->payment_proof_path)
+                                    <div class="font-semibold text-emerald-700">
+                                        Bukti pembayaran telah diverifikasi (diunggah pada {{ $order->payment_proof_uploaded_at?->format('d M Y, H:i') }} WIB).
+                                    </div>
+                                @else
+                                    <div class="font-semibold text-emerald-700">
+                                        Pembayaran Anda telah dikonfirmasi Lunas oleh admin.
+                                    </div>
+                                @endif
+                                @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0 && ! in_array($order->status, [\App\Enums\IthingsOrderStatus::Shipped, \App\Enums\IthingsOrderStatus::Completed], true))
+                                    <div class="font-semibold text-emerald-700">
+                                        Jika ongkos kirim ekspedisi belum disepakati, silakan koordinasi melalui WhatsApp admin di bawah.
+                                    </div>
+                                @endif
+                            </div>
+                        @elseif ($order->payment_method === 'cash')
+                            <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3.5 sm:p-5">
+                                <h3 class="text-xs sm:text-sm font-black text-[#013049]">Pembayaran Tunai</h3>
+                                <p class="text-[11px] sm:text-xs text-[#013049]/75 mt-1 leading-relaxed">
+                                    Pembayaran sebesar <strong>{{ $order->formatted_total_amount }}</strong> dilakukan secara tunai langsung ke penjual sesuai kesepakatan via WhatsApp.
+                                </p>
+                            </div>
+                        @elseif ($order->payment_proof_path)
+                            <div class="rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 sm:p-4 text-[11px] sm:text-xs font-bold text-emerald-800 space-y-1">
+                                <div>Bukti pembayaran produk sudah diterima pada {{ $order->payment_proof_uploaded_at?->format('d M Y, H:i') }} WIB (menunggu verifikasi admin).</div>
+                                @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0)
+                                    <div class="font-semibold text-emerald-700">Untuk konfirmasi biaya ongkos kirim ekspedisi, silakan lanjutkan melalui tombol WhatsApp di bawah.</div>
+                                @endif
+                            </div>
+                        @else
+                            <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3.5 sm:p-5">
+                                <h3 class="text-xs sm:text-sm font-black text-[#013049]">Status Pembayaran {{ $order->paymentMethodLabel() }}</h3>
+                                <p class="text-[11px] sm:text-xs text-[#013049]/75 mt-1 leading-relaxed">
+                                    @if ($order->delivery_method === 'shipping')
+                                        Belum ada bukti pembayaran yang tercatat. Silakan kirimkan bukti transfer produk serta bahas ongkos kirim dengan admin melalui tombol WhatsApp di bawah.
+                                    @else
+                                        Belum ada bukti pembayaran yang tercatat. Silakan kirimkan bukti transfer ke admin melalui tombol WhatsApp di bawah.
+                                    @endif
+                                </p>
+                            </div>
+                        @endif
                     @endif
 
                     <div class="flex flex-col sm:flex-row gap-2.5 sm:gap-3">

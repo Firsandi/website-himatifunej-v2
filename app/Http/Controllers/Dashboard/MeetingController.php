@@ -9,6 +9,8 @@ use App\Models\Proker;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -81,26 +83,64 @@ class MeetingController extends Controller
             abort_unless(in_array((int) $validated['proker_id'], $myBphProkerIds, true), 403, 'Anda hanya dapat membuat rapat untuk proker yang Anda pimpin.');
         }
 
-        $meeting = Meeting::query()->create([
-            'title' => trim($validated['title']),
-            'scope' => $validated['scope'],
-            'division_id' => $validated['scope'] === 'division' ? (int) $validated['division_id'] : null,
-            'proker_id' => $validated['scope'] === 'proker' ? (int) $validated['proker_id'] : null,
-            'created_by' => $user->id,
-            'scheduled_at' => $validated['scheduled_at'],
-            'ends_at' => $validated['ends_at'] ?? null,
-            'location_type' => $validated['location_type'],
-            'location' => trim((string) ($validated['location'] ?? '')) ?: null,
-            'meeting_url' => trim((string) ($validated['meeting_url'] ?? '')) ?: null,
-            'agenda' => trim((string) ($validated['agenda'] ?? '')) ?: null,
-            'notulensi_url' => trim((string) ($validated['notulensi_url'] ?? '')) ?: null,
-        ]);
+        $cleanTitle = trim($validated['title']);
+        $divisionId = $validated['scope'] === 'division' ? (int) $validated['division_id'] : null;
+        $prokerId = $validated['scope'] === 'proker' ? (int) $validated['proker_id'] : null;
+        $lockKey = 'meeting-store:'.sha1(implode('|', [
+            (string) $user->id,
+            mb_strtolower($cleanTitle),
+            $validated['scope'],
+            (string) ($divisionId ?? ''),
+            (string) ($prokerId ?? ''),
+            (string) $validated['scheduled_at'],
+        ]));
 
-        $notified = $notifications->notifyMeetingScheduled($meeting->load(['division', 'proker']), $user);
+        $isDuplicate = false;
+        $meeting = Cache::lock($lockKey, 5)->block(5, function () use ($validated, $cleanTitle, $divisionId, $prokerId, $user, &$isDuplicate): Meeting {
+            return DB::transaction(function () use ($validated, $cleanTitle, $divisionId, $prokerId, $user, &$isDuplicate): Meeting {
+                $existing = Meeting::query()
+                    ->where('created_by', $user->id)
+                    ->where('title', $cleanTitle)
+                    ->where('scope', $validated['scope'])
+                    ->where('division_id', $divisionId)
+                    ->where('proker_id', $prokerId)
+                    ->where('scheduled_at', $validated['scheduled_at'])
+                    ->where('created_at', '>=', now()->subSeconds(30))
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    $isDuplicate = true;
+
+                    return $existing;
+                }
+
+                return Meeting::query()->create([
+                    'title' => $cleanTitle,
+                    'scope' => $validated['scope'],
+                    'division_id' => $divisionId,
+                    'proker_id' => $prokerId,
+                    'created_by' => $user->id,
+                    'scheduled_at' => $validated['scheduled_at'],
+                    'ends_at' => $validated['ends_at'] ?? null,
+                    'location_type' => $validated['location_type'],
+                    'location' => trim((string) ($validated['location'] ?? '')) ?: null,
+                    'meeting_url' => trim((string) ($validated['meeting_url'] ?? '')) ?: null,
+                    'agenda' => trim((string) ($validated['agenda'] ?? '')) ?: null,
+                    'notulensi_url' => trim((string) ($validated['notulensi_url'] ?? '')) ?: null,
+                ]);
+            });
+        });
+
+        $notified = $isDuplicate
+            ? 0
+            : $notifications->notifyMeetingScheduled($meeting->load(['division', 'proker']), $user);
 
         return redirect()->route('dashboard.meetings.index')->with([
             'type' => 'success',
-            'message' => "Rapat \"{$meeting->title}\" berhasil dijadwalkan ({$notified} peserta mendapat notifikasi).",
+            'message' => $isDuplicate
+                ? "Rapat \"{$meeting->title}\" sudah dijadwalkan."
+                : "Rapat \"{$meeting->title}\" berhasil dijadwalkan ({$notified} peserta mendapat notifikasi).",
         ]);
     }
 

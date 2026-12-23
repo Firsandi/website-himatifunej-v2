@@ -97,11 +97,6 @@
                                         ? 'bg-[#910E19] text-[#FEF9F1] shadow-md'
                                         : 'text-[#013049] hover:bg-[#013049]/8'">
                                     <span class="text-xs sm:text-sm font-bold leading-snug break-words" x-text="period.name"></span>
-                                    <span x-show="selectedSlug === period.slug" class="shrink-0">
-                                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                                        </svg>
-                                    </span>
                                 </button>
                             </template>
                         </div>

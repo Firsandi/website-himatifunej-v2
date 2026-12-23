@@ -10,6 +10,8 @@ use App\Models\IthingsBatch;
 use App\Models\IthingsCategory;
 use App\Models\IthingsOrder;
 use App\Models\IthingsProduct;
+use App\Models\IthingsPromo;
+use App\Models\PortalNotification;
 use App\Services\IthingsPromoService;
 use App\Services\IthingsSettingsService;
 use App\Services\NotificationService;
@@ -17,6 +19,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -84,10 +87,8 @@ class IthingsController extends Controller
 
         $relatedProducts = IthingsProduct::query()
             ->available()
-            ->where('category_id', $product->category_id)
             ->where('id', '!=', $product->id)
             ->latest('id')
-            ->take(4)
             ->get();
 
         $activeBatch = IthingsBatch::query()->active()->latest('id')->first();
@@ -189,15 +190,13 @@ class IthingsController extends Controller
         ], $result['valid'] ? 200 : 422);
     }
 
-    public function storeOrder(
+    public function checkoutPreview(
         Request $request,
         IthingsSettingsService $settingsService,
         IthingsPromoService $promoService,
-        NotificationService $notificationService
     ): RedirectResponse {
-        // Simple anti-spam honeypot
         if (filled($request->input('website'))) {
-            abort(422, 'Permintaan tidak valid.');
+            return redirect()->route('frontpage.ithings.index');
         }
 
         $storeSettings = $settingsService->get();
@@ -207,6 +206,202 @@ class IthingsController extends Controller
             ]);
         }
 
+        $validated = $this->validateCheckoutPayload($request, $settingsService);
+        $normalizedWa = $settingsService->normalizeWhatsapp($validated['buyer_whatsapp']);
+        $paymentMethod = $validated['delivery_method'] === 'shipping'
+            ? 'qris'
+            : (($validated['payment_method'] ?? 'qris') === 'cash' ? 'cash' : 'qris');
+
+        $subtotal = 0.0;
+        $previewItems = [];
+
+        foreach ($validated['items'] as $rawItem) {
+            $product = IthingsProduct::query()->findOrFail((int) $rawItem['product_id']);
+            $qty = (int) $rawItem['quantity'];
+
+            if (! $product->status) {
+                return back()->withInput()->withErrors([
+                    'items' => "Produk \"{$product->name}\" saat ini sedang tidak tersedia.",
+                ]);
+            }
+
+            $resolved = $product->resolveSelectedOptions(
+                is_array($rawItem['selected_options'] ?? null) ? $rawItem['selected_options'] : [],
+                $rawItem['variant'] ?? null
+            );
+
+            if ($resolved['errors'] !== []) {
+                return back()->withInput()->withErrors([
+                    'items' => $resolved['errors'][0],
+                ]);
+            }
+
+            if ($product->order_type === 'ready' && $product->stock !== null && $product->stock < $qty) {
+                return back()->withInput()->withErrors([
+                    'items' => "Stok untuk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}).",
+                ]);
+            }
+
+            $unitPrice = $resolved['unit_price'];
+            $lineSubtotal = $unitPrice * $qty;
+            $subtotal += $lineSubtotal;
+
+            $previewItems[] = [
+                'product_id' => $product->id,
+                'product_name' => $product->name,
+                'variant' => $resolved['variant_summary'],
+                'unit_price' => $unitPrice,
+                'quantity' => $qty,
+                'subtotal' => $lineSubtotal,
+                'item_notes' => filled($rawItem['item_notes'] ?? null) ? trim((string) $rawItem['item_notes']) : null,
+            ];
+        }
+
+        $discountAmount = 0.0;
+        if (filled($validated['promo_code'] ?? null)) {
+            $eval = $promoService->evaluate(
+                rawCode: (string) $validated['promo_code'],
+                subtotal: $subtotal,
+                buyerType: $validated['buyer_type'],
+                normalizedWhatsapp: $normalizedWa,
+                buyerNim: $validated['buyer_type'] === 'ti' ? ($validated['buyer_nim'] ?? null) : null,
+                forUpdate: false,
+            );
+
+            if (! $eval['valid'] || ! $eval['promo']) {
+                return back()->withInput()->withErrors([
+                    'promo_code' => $eval['message'],
+                ]);
+            }
+
+            $discountAmount = (float) $eval['discount'];
+        }
+
+        $validated['payment_method'] = $paymentMethod;
+
+        session()->put('ithings_pending_checkout', [
+            'payload' => $validated,
+            'preview_items' => $previewItems,
+            'subtotal' => $subtotal,
+            'discount_amount' => $discountAmount,
+            'total_amount' => max(0.0, $subtotal - $discountAmount),
+            'payment_method' => $paymentMethod,
+            'checkout_source' => $request->input('checkout_source') === 'direct' ? 'direct' : 'cart',
+        ]);
+
+        return redirect()->route('frontpage.ithings.payment');
+    }
+
+    public function paymentPage(IthingsSettingsService $settingsService): View|RedirectResponse
+    {
+        $draft = session()->get('ithings_pending_checkout');
+        if (! is_array($draft) || empty($draft['payload'])) {
+            return redirect()
+                ->route('frontpage.ithings.checkout')
+                ->with('info', 'Sesi checkout belum ada atau sudah berakhir. Silakan isi form pemesanan terlebih dahulu.');
+        }
+
+        return view('frontpage.modules.ithings-payment', [
+            'draft' => $draft,
+            'storeSettings' => $settingsService->get(),
+            'activeBatch' => IthingsBatch::query()->active()->latest('id')->first(),
+        ]);
+    }
+
+    public function placeDraftOrder(
+        Request $request,
+        IthingsSettingsService $settingsService,
+        IthingsPromoService $promoService,
+        NotificationService $notificationService,
+    ): RedirectResponse {
+        $draft = session()->get('ithings_pending_checkout');
+        if (! is_array($draft) || empty($draft['payload'])) {
+            return redirect()
+                ->route('frontpage.ithings.checkout')
+                ->with('info', 'Sesi pembayaran sudah berakhir. Silakan ulangi pemesanan.');
+        }
+
+        $request->validate([
+            'payment_proof' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:3072'],
+        ], [
+            'payment_proof.image' => 'Bukti pembayaran harus berupa gambar (JPG, PNG, atau WebP).',
+            'payment_proof.max' => 'Ukuran gambar bukti pembayaran maksimal 3 MB.',
+        ]);
+
+        $payload = $draft['payload'];
+        $proofFile = $request->hasFile('payment_proof') ? $request->file('payment_proof') : null;
+        $isDuplicate = false;
+
+        try {
+            $order = $this->persistValidatedOrder(
+                $payload,
+                $settingsService,
+                $promoService,
+                $notificationService,
+                $proofFile,
+                $isDuplicate
+            );
+        } catch (ValidationException $e) {
+            return back()->withErrors($e->errors());
+        }
+
+        $isDirect = ($draft['checkout_source'] ?? 'cart') === 'direct';
+        session()->forget('ithings_pending_checkout');
+        $this->rememberRecentOrder($order->order_code);
+
+        return redirect()
+            ->route('frontpage.ithings.order.success', $order->order_code)
+            ->with($isDirect ? 'clear_ithings_direct' : 'clear_ithings_cart', true);
+    }
+
+    public function cancelDraftOrder(): RedirectResponse
+    {
+        session()->forget('ithings_pending_checkout');
+
+        return redirect()
+            ->route('frontpage.ithings.index')
+            ->with('info', 'Pemesanan telah dibatalkan. Data pesanan Anda tidak disimpan ke sistem, silakan pilih kembali produk yang diinginkan.');
+    }
+
+    public function storeOrder(
+        Request $request,
+        IthingsSettingsService $settingsService,
+        IthingsPromoService $promoService,
+        NotificationService $notificationService
+    ): RedirectResponse {
+        // Silent honeypot check for automated bots
+        if (filled($request->input('website'))) {
+            return redirect()->route('frontpage.ithings.index');
+        }
+
+        $storeSettings = $settingsService->get();
+        if (! $storeSettings['is_open']) {
+            return back()->withInput()->withErrors([
+                'store' => 'Mohon maaf, pemesanan iThings sedang ditutup sementara.',
+            ]);
+        }
+
+        $validated = $this->validateCheckoutPayload($request, $settingsService);
+        $isDuplicate = false;
+
+        $order = $this->persistValidatedOrder(
+            $validated,
+            $settingsService,
+            $promoService,
+            $notificationService,
+            null,
+            $isDuplicate
+        );
+
+        $this->rememberRecentOrder($order->order_code);
+
+        return redirect()
+            ->route('frontpage.ithings.order.success', $order->order_code)
+            ->with('clear_ithings_cart', true);
+    }
+
+    private function validateCheckoutPayload(Request $request, IthingsSettingsService $settingsService): array
+    {
         $validated = $request->validate([
             'idempotency_key' => ['nullable', 'string', 'max:64'],
             'buyer_type' => ['required', 'in:ti,umum'],
@@ -217,9 +412,16 @@ class IthingsController extends Controller
             'buyer_angkatan' => ['nullable', 'string', 'max:10'],
             'buyer_affiliation' => ['nullable', 'string', 'max:150'],
             'delivery_method' => ['required', 'in:pickup,shipping'],
-            'shipping_address' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:1000'],
-            'shipping_city' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:150'],
-            'shipping_postal_code' => ['nullable', 'string', 'max:20'],
+            'payment_method' => ['nullable', 'in:qris,cash'],
+            'shipping_province' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:100'],
+            'shipping_city' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:100'],
+            'shipping_district' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:100'],
+            'shipping_village' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:100'],
+            'shipping_postal_code' => ['required_if:delivery_method,shipping', 'nullable', 'digits:5'],
+            'shipping_address' => ['required_if:delivery_method,shipping', 'nullable', 'string', 'max:500'],
+            'shipping_landmark' => ['nullable', 'string', 'max:255'],
+            'shipping_lat' => ['nullable', 'numeric', 'between:-90,90'],
+            'shipping_lng' => ['nullable', 'numeric', 'between:-180,180'],
             'courier_preference' => ['nullable', 'string', 'max:50'],
             'promo_code' => ['nullable', 'string', 'max:40'],
             'buyer_notes' => ['nullable', 'string', 'max:1000'],
@@ -231,21 +433,6 @@ class IthingsController extends Controller
             'items.*.item_notes' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $idempotencyKey = filled($validated['idempotency_key'] ?? null)
-            ? trim((string) $validated['idempotency_key'])
-            : null;
-
-        if ($idempotencyKey !== null) {
-            $existingOrder = IthingsOrder::query()->where('idempotency_key', $idempotencyKey)->first();
-            if ($existingOrder) {
-                $this->rememberRecentOrder($existingOrder->order_code);
-
-                return redirect()
-                    ->route('frontpage.ithings.order.success', $existingOrder->order_code)
-                    ->with('clear_ithings_cart', true);
-            }
-        }
-
         $normalizedWa = $settingsService->normalizeWhatsapp($validated['buyer_whatsapp']);
         if (strlen($normalizedWa) < 9 || strlen($normalizedWa) > 16) {
             throw ValidationException::withMessages([
@@ -253,11 +440,40 @@ class IthingsController extends Controller
             ]);
         }
 
+        return $validated;
+    }
+
+    private function persistValidatedOrder(
+        array $validated,
+        IthingsSettingsService $settingsService,
+        IthingsPromoService $promoService,
+        NotificationService $notificationService,
+        ?UploadedFile $proofFile = null,
+        bool &$isDuplicate = false,
+    ): IthingsOrder {
+        $idempotencyKey = filled($validated['idempotency_key'] ?? null)
+            ? trim((string) $validated['idempotency_key'])
+            : null;
+
+        if ($idempotencyKey !== null) {
+            $existingOrder = IthingsOrder::query()->where('idempotency_key', $idempotencyKey)->first();
+            if ($existingOrder) {
+                $isDuplicate = true;
+
+                return $existingOrder;
+            }
+        }
+
+        $normalizedWa = $settingsService->normalizeWhatsapp($validated['buyer_whatsapp']);
         $activeBatch = IthingsBatch::query()->active()->latest('id')->first();
-        $isDuplicate = false;
+        $paymentMethod = $validated['delivery_method'] === 'shipping'
+            ? 'qris'
+            : (($validated['payment_method'] ?? 'qris') === 'cash' ? 'cash' : 'qris');
+
+        $proofPath = $proofFile ? $proofFile->store('ithings/payment-proofs', 'local') : null;
 
         try {
-            $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService, $idempotencyKey, &$isDuplicate): IthingsOrder {
+            $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService, $idempotencyKey, $paymentMethod, $proofPath, &$isDuplicate): IthingsOrder {
                 if ($idempotencyKey !== null) {
                     $lockedExisting = IthingsOrder::query()
                         ->where('idempotency_key', $idempotencyKey)
@@ -303,7 +519,6 @@ class IthingsController extends Controller
                         $product->decrement('stock', $qty);
                     }
 
-                    // Always trust database price + server-validated option surcharges
                     $unitPrice = $resolved['unit_price'];
                     $lineSubtotal = $unitPrice * $qty;
                     $subtotal += $lineSubtotal;
@@ -356,15 +571,24 @@ class IthingsController extends Controller
                     'buyer_angkatan' => $validated['buyer_type'] === 'ti' && filled($validated['buyer_angkatan'] ?? null) ? trim((string) $validated['buyer_angkatan']) : null,
                     'buyer_affiliation' => $validated['buyer_type'] === 'umum' && filled($validated['buyer_affiliation'] ?? null) ? trim((string) $validated['buyer_affiliation']) : null,
                     'delivery_method' => $validated['delivery_method'],
+                    'payment_method' => $paymentMethod,
+                    'shipping_province' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_province'] ?? '')) : null,
                     'shipping_address' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_address'] ?? '')) : null,
                     'shipping_city' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_city'] ?? '')) : null,
+                    'shipping_district' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_district'] ?? '')) : null,
+                    'shipping_village' => $validated['delivery_method'] === 'shipping' ? trim((string) ($validated['shipping_village'] ?? '')) : null,
+                    'shipping_landmark' => $validated['delivery_method'] === 'shipping' && filled($validated['shipping_landmark'] ?? null) ? trim((string) $validated['shipping_landmark']) : null,
                     'shipping_postal_code' => $validated['delivery_method'] === 'shipping' && filled($validated['shipping_postal_code'] ?? null) ? trim((string) $validated['shipping_postal_code']) : null,
+                    'shipping_lat' => $validated['delivery_method'] === 'shipping' && filled($validated['shipping_lat'] ?? null) ? (float) $validated['shipping_lat'] : null,
+                    'shipping_lng' => $validated['delivery_method'] === 'shipping' && filled($validated['shipping_lng'] ?? null) ? (float) $validated['shipping_lng'] : null,
                     'courier_preference' => $validated['delivery_method'] === 'shipping' && filled($validated['courier_preference'] ?? null) ? trim((string) $validated['courier_preference']) : null,
                     'shipping_cost' => 0,
                     'buyer_notes' => filled($validated['buyer_notes'] ?? null) ? trim((string) $validated['buyer_notes']) : null,
                     'subtotal' => $subtotal,
                     'discount_amount' => $discountAmount,
                     'total_amount' => max(0.0, $subtotal - $discountAmount),
+                    'payment_proof_path' => $proofPath,
+                    'payment_proof_uploaded_at' => $proofPath ? now() : null,
                     'status' => IthingsOrderStatus::Pending,
                     'payment_status' => IthingsPaymentStatus::Unpaid,
                 ]);
@@ -374,21 +598,27 @@ class IthingsController extends Controller
                 return $order;
             });
         } catch (QueryException $e) {
+            if ($proofPath) {
+                Storage::disk('local')->delete($proofPath);
+            }
+
             if ($idempotencyKey !== null && ($e->getCode() === '23000' || str_contains($e->getMessage(), 'idempotency_key'))) {
                 $existing = IthingsOrder::query()->where('idempotency_key', $idempotencyKey)->first();
                 if ($existing) {
-                    $this->rememberRecentOrder($existing->order_code);
+                    $isDuplicate = true;
 
-                    return redirect()
-                        ->route('frontpage.ithings.order.success', $existing->order_code)
-                        ->with('clear_ithings_cart', true);
+                    return $existing;
                 }
             }
 
             throw $e;
-        }
+        } catch (\Throwable $e) {
+            if ($proofPath) {
+                Storage::disk('local')->delete($proofPath);
+            }
 
-        $this->rememberRecentOrder($order->order_code);
+            throw $e;
+        }
 
         if (! $isDuplicate) {
             $notificationService->notifyIthingsOrderCreated($order);
@@ -405,9 +635,7 @@ class IthingsController extends Controller
             }
         }
 
-        return redirect()
-            ->route('frontpage.ithings.order.success', $order->order_code)
-            ->with('clear_ithings_cart', true);
+        return $order;
     }
 
     public function orderSuccess(Request $request, string $orderCode, IthingsSettingsService $settingsService): View|RedirectResponse
@@ -451,6 +679,7 @@ class IthingsController extends Controller
         return view('frontpage.modules.ithings-track', [
             'order' => $order,
             'orderCode' => $orderCode,
+            'waLast4' => $order?->whatsappLast4() ?? '',
             'storeSettings' => $settingsService->get(),
             'waAdminUrl' => $order
                 ? $settingsService->buildBuyerToAdminOrderUrl($order)
@@ -473,7 +702,7 @@ class IthingsController extends Controller
 
         if (! $order || ! hash_equals($order->whatsappLast4(), $validated['wa_last4'])) {
             return back()
-                ->withInput($request->only('order_code'))
+                ->withInput($request->only('order_code', 'wa_last4'))
                 ->withErrors([
                     'order_code' => 'Kode pesanan atau 4 digit terakhir nomor WhatsApp tidak cocok.',
                 ]);
@@ -489,6 +718,7 @@ class IthingsController extends Controller
         return view('frontpage.modules.ithings-track', [
             'order' => $order,
             'orderCode' => $order->order_code,
+            'waLast4' => $validated['wa_last4'],
             'storeSettings' => $settingsService->get(),
             'waAdminUrl' => $settingsService->buildBuyerToAdminOrderUrl($order),
         ]);
@@ -538,14 +768,109 @@ class IthingsController extends Controller
         $notificationService->notifyIthingsPaymentProofUploaded($order);
 
         if (($validated['redirect_to'] ?? 'track') === 'success') {
+            session()->put("ithings_payment_confirmed_{$order->order_code}", true);
+
             return redirect()
                 ->route('frontpage.ithings.order.success', $order->order_code)
-                ->with('success', 'Bukti pembayaran berhasil diunggah! Silakan klik tombol WhatsApp di bawah untuk konfirmasi ke panitia.');
+                ->with('success', 'Bukti pembayaran berhasil dikirim dan disimpan. Lanjutkan konfirmasi melalui WhatsApp agar pesanan segera diproses.');
         }
 
         return redirect()
             ->route('frontpage.ithings.track', ['order_code' => $order->order_code])
-            ->with('success', 'Bukti pembayaran berhasil diunggah. Tim iThings akan segera memverifikasi.');
+            ->with('success', 'Bukti pembayaran berhasil diunggah. Admin akan segera memverifikasi pembayaran Anda.');
+    }
+
+    public function confirmOrder(string $orderCode): RedirectResponse
+    {
+        $order = IthingsOrder::query()
+            ->where('order_code', Str::upper(trim($orderCode)))
+            ->firstOrFail();
+
+        $recent = session()->get('ithings_recent_orders', []);
+        if (! is_array($recent) || ! in_array($order->order_code, $recent, true)) {
+            abort(403, 'Sesi pesanan tidak ditemukan.');
+        }
+
+        session()->put("ithings_payment_confirmed_{$order->order_code}", true);
+
+        return redirect()
+            ->route('frontpage.ithings.order.success', $order->order_code)
+            ->with('success', 'Pesanan berhasil disimpan. Silakan lanjutkan konfirmasi melalui WhatsApp ke admin.');
+    }
+
+    public function cancelOrder(string $orderCode): RedirectResponse
+    {
+        $normalizedCode = Str::upper(trim($orderCode));
+        $recent = session()->get('ithings_recent_orders', []);
+        if (! is_array($recent) || ! in_array($normalizedCode, $recent, true)) {
+            abort(403, 'Sesi pesanan tidak ditemukan.');
+        }
+
+        $cancelError = DB::transaction(function () use ($normalizedCode): ?string {
+            $order = IthingsOrder::query()
+                ->with('items')
+                ->where('order_code', $normalizedCode)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $order) {
+                return null;
+            }
+
+            if ($order->status !== IthingsOrderStatus::Pending) {
+                return 'Pesanan sudah diproses oleh admin dan tidak dapat dibatalkan langsung. Silakan hubungi admin melalui WhatsApp.';
+            }
+
+            foreach ($order->items as $item) {
+                $product = IthingsProduct::query()->whereKey($item->product_id)->lockForUpdate()->first();
+                if (! $product) {
+                    continue;
+                }
+
+                if ($product->order_type === 'ready' && $product->stock !== null) {
+                    $product->increment('stock', $item->quantity);
+                }
+                if ((int) $product->sold_count > 0) {
+                    $product->update([
+                        'sold_count' => max(0, (int) $product->sold_count - (int) $item->quantity),
+                    ]);
+                }
+            }
+
+            if ($order->promo_id) {
+                $promo = IthingsPromo::query()->whereKey($order->promo_id)->lockForUpdate()->first();
+                if ($promo && (int) $promo->used_count > 0) {
+                    $promo->update([
+                        'used_count' => max(0, (int) $promo->used_count - 1),
+                    ]);
+                }
+            }
+
+            if (filled($order->payment_proof_path)) {
+                Storage::disk('local')->delete($order->payment_proof_path);
+            }
+
+            PortalNotification::query()
+                ->where('related_type', 'ithings_order')
+                ->where('related_id', $order->id)
+                ->delete();
+
+            $order->items()->delete();
+            $order->delete();
+
+            return null;
+        });
+
+        if ($cancelError !== null) {
+            return back()->withErrors(['order' => $cancelError]);
+        }
+
+        session()->put('ithings_recent_orders', array_values(array_diff($recent, [$normalizedCode])));
+        session()->forget("ithings_payment_confirmed_{$normalizedCode}");
+
+        return redirect()
+            ->route('frontpage.ithings.index')
+            ->with('info', "Pesanan {$normalizedCode} telah dibatalkan dan tidak disimpan.");
     }
 
     private function rememberRecentOrder(string $orderCode): void

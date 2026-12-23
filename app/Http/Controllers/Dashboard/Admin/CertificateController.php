@@ -16,6 +16,8 @@ use App\Models\ProkerUser;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -254,22 +256,52 @@ class CertificateController extends Controller
             ? $request->file('file')->store('certificates', 'public')
             : null;
         $nimValue = isset($validated['nim']) ? trim($validated['nim']) : null;
+        $normalizedNim = $nimValue !== '' ? $nimValue : null;
+        $cleanTitle = trim($validated['title']);
+        $cleanRecipient = trim($validated['recipient_name']);
 
-        Certificate::query()->create([
-            'proker_id' => $validated['proker_id'] ?? null,
-            'certificate_template_id' => $templateId,
-            'title' => trim($validated['title']),
-            'category' => $validated['category'],
-            'recipient_name' => trim($validated['recipient_name']),
-            'recipient_role' => isset($validated['recipient_role']) && trim($validated['recipient_role']) !== '' ? trim($validated['recipient_role']) : null,
-            'nim' => $nimValue !== '' ? $nimValue : null,
-            'institution' => isset($validated['institution']) && trim($validated['institution']) !== '' ? trim($validated['institution']) : null,
-            'recipient_email' => isset($validated['recipient_email']) && trim($validated['recipient_email']) !== '' ? trim($validated['recipient_email']) : null,
-            'certificate_number' => isset($validated['certificate_number']) && trim($validated['certificate_number']) !== '' ? trim($validated['certificate_number']) : null,
-            'file_path' => $path,
-            'issued_at' => $validated['issued_at'] ?? null,
-            'created_by' => $user?->id,
-        ]);
+        $lockKey = 'cert-store:'.sha1(implode('|', [
+            (string) ($user?->id ?? 0),
+            (string) ($validated['proker_id'] ?? ''),
+            (string) ($templateId ?? ''),
+            mb_strtolower($cleanTitle),
+            mb_strtolower($cleanRecipient),
+            (string) ($normalizedNim ?? ''),
+        ]));
+
+        Cache::lock($lockKey, 5)->block(5, function () use ($validated, $templateId, $cleanTitle, $cleanRecipient, $normalizedNim, $path, $user): void {
+            DB::transaction(function () use ($validated, $templateId, $cleanTitle, $cleanRecipient, $normalizedNim, $path, $user): void {
+                $duplicate = Certificate::query()
+                    ->where('proker_id', $validated['proker_id'] ?? null)
+                    ->where('certificate_template_id', $templateId)
+                    ->where('title', $cleanTitle)
+                    ->where('recipient_name', $cleanRecipient)
+                    ->where('nim', $normalizedNim)
+                    ->where('created_at', '>=', now()->subSeconds(30))
+                    ->lockForUpdate()
+                    ->exists();
+
+                if ($duplicate) {
+                    return;
+                }
+
+                Certificate::query()->create([
+                    'proker_id' => $validated['proker_id'] ?? null,
+                    'certificate_template_id' => $templateId,
+                    'title' => $cleanTitle,
+                    'category' => $validated['category'],
+                    'recipient_name' => $cleanRecipient,
+                    'recipient_role' => isset($validated['recipient_role']) && trim($validated['recipient_role']) !== '' ? trim($validated['recipient_role']) : null,
+                    'nim' => $normalizedNim,
+                    'institution' => isset($validated['institution']) && trim($validated['institution']) !== '' ? trim($validated['institution']) : null,
+                    'recipient_email' => isset($validated['recipient_email']) && trim($validated['recipient_email']) !== '' ? trim($validated['recipient_email']) : null,
+                    'certificate_number' => isset($validated['certificate_number']) && trim($validated['certificate_number']) !== '' ? trim($validated['certificate_number']) : null,
+                    'file_path' => $path,
+                    'issued_at' => $validated['issued_at'] ?? null,
+                    'created_by' => $user?->id,
+                ]);
+            });
+        });
 
         return redirect()->route('dashboard.admin.certificates.index')->with([
             'type' => 'success',
@@ -343,64 +375,69 @@ class CertificateController extends Controller
         }
 
         $prefix = trim((string) ($validated['number_prefix'] ?? ''));
-        $existingKeys = Certificate::query()
-            ->where('proker_id', $proker->id)
-            ->where('certificate_template_id', $template->id)
-            ->get(['recipient_name', 'nim'])
-            ->map(fn (Certificate $c): string => mb_strtolower(trim($c->recipient_name)).'|'.trim((string) $c->nim))
-            ->flip();
-
         $created = 0;
         $skipped = 0;
-        $seq = Certificate::query()
-            ->where('proker_id', $proker->id)
-            ->where('certificate_template_id', $template->id)
-            ->count();
 
-        foreach ($members as $member) {
-            $name = trim((string) ($member->user?->name ?: $member->name));
-            $nim = trim((string) ($member->user?->nim ?: $member->nim));
-            if ($nim === '-') {
-                $nim = '';
-            }
-            $dedupeKey = mb_strtolower($name).'|'.$nim;
-            if ($name === '' || $existingKeys->has($dedupeKey)) {
-                $skipped++;
+        Cache::lock("cert-sync-proker:{$proker->id}:{$template->id}", 10)->block(5, function () use ($proker, $template, $members, $prefix, $validated, $user, &$created, &$skipped): void {
+            DB::transaction(function () use ($proker, $template, $members, $prefix, $validated, $user, &$created, &$skipped): void {
+                CertificateTemplate::query()->whereKey($template->id)->lockForUpdate()->first();
 
-                continue;
-            }
+                $existingKeys = Certificate::query()
+                    ->where('proker_id', $proker->id)
+                    ->where('certificate_template_id', $template->id)
+                    ->lockForUpdate()
+                    ->get(['recipient_name', 'nim'])
+                    ->map(fn (Certificate $c): string => mb_strtolower(trim($c->recipient_name)).'|'.trim((string) $c->nim))
+                    ->flip();
 
-            $divName = $member->prokerDivision?->name ?? 'Panitia';
-            $roleLabel = match ($member->level) {
-                ProkerMemberLevel::BphProker => $divName,
-                ProkerMemberLevel::Co => "Koordinator {$divName}",
-                default => "Anggota {$divName}",
-            };
+                $seq = $existingKeys->count();
 
-            $seq++;
-            $certNumber = $prefix !== ''
-                ? str_pad((string) $seq, 3, '0', STR_PAD_LEFT).'/'.ltrim($prefix, '/')
-                : null;
+                foreach ($members as $member) {
+                    $name = trim((string) ($member->user?->name ?: $member->name));
+                    $nim = trim((string) ($member->user?->nim ?: $member->nim));
+                    if ($nim === '-') {
+                        $nim = '';
+                    }
+                    $dedupeKey = mb_strtolower($name).'|'.$nim;
+                    if ($name === '' || $existingKeys->has($dedupeKey)) {
+                        $skipped++;
 
-            Certificate::query()->create([
-                'proker_id' => $proker->id,
-                'certificate_template_id' => $template->id,
-                'title' => trim($validated['title']),
-                'category' => $validated['category'],
-                'recipient_name' => $name,
-                'recipient_role' => $roleLabel,
-                'nim' => $nim !== '' ? $nim : null,
-                'institution' => 'Universitas Jember',
-                'recipient_email' => $member->user?->email,
-                'certificate_number' => $certNumber,
-                'file_path' => null,
-                'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
-                'created_by' => $user?->id,
-            ]);
+                        continue;
+                    }
 
-            $existingKeys->put($dedupeKey, true);
-            $created++;
-        }
+                    $divName = $member->prokerDivision?->name ?? 'Panitia';
+                    $roleLabel = match ($member->level) {
+                        ProkerMemberLevel::BphProker => $divName,
+                        ProkerMemberLevel::Co => "Koordinator {$divName}",
+                        default => "Anggota {$divName}",
+                    };
+
+                    $seq++;
+                    $certNumber = $prefix !== ''
+                        ? str_pad((string) $seq, 3, '0', STR_PAD_LEFT).'/'.ltrim($prefix, '/')
+                        : null;
+
+                    Certificate::query()->create([
+                        'proker_id' => $proker->id,
+                        'certificate_template_id' => $template->id,
+                        'title' => trim($validated['title']),
+                        'category' => $validated['category'],
+                        'recipient_name' => $name,
+                        'recipient_role' => $roleLabel,
+                        'nim' => $nim !== '' ? $nim : null,
+                        'institution' => 'Universitas Jember',
+                        'recipient_email' => $member->user?->email,
+                        'certificate_number' => $certNumber,
+                        'file_path' => null,
+                        'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
+                        'created_by' => $user?->id,
+                    ]);
+
+                    $existingKeys->put($dedupeKey, true);
+                    $created++;
+                }
+            });
+        });
 
         return redirect()->route('dashboard.admin.certificates.index', ['proker_id' => $proker->id])->with([
             'type' => $created > 0 ? 'success' : 'warning',
@@ -461,73 +498,78 @@ class CertificateController extends Controller
         }
 
         $prefix = trim((string) ($validated['number_prefix'] ?? ''));
-        $existingKeys = Certificate::query()
-            ->whereNull('proker_id')
-            ->where('certificate_template_id', $template->id)
-            ->get(['recipient_name', 'nim'])
-            ->map(fn (Certificate $c): string => mb_strtolower(trim($c->recipient_name)).'|'.trim((string) $c->nim))
-            ->flip();
-
         $created = 0;
         $skipped = 0;
-        $seq = Certificate::query()
-            ->whereNull('proker_id')
-            ->where('certificate_template_id', $template->id)
-            ->count();
 
-        foreach ($assignments as $assignment) {
-            $name = trim((string) ($assignment->user?->name ?? ''));
-            $nim = trim((string) ($assignment->user?->nim ?? ''));
-            if ($nim === '-') {
-                $nim = '';
-            }
+        Cache::lock("cert-sync-period:{$period->id}:{$template->id}", 10)->block(5, function () use ($template, $assignments, $prefix, $validated, $user, &$created, &$skipped): void {
+            DB::transaction(function () use ($template, $assignments, $prefix, $validated, $user, &$created, &$skipped): void {
+                CertificateTemplate::query()->whereKey($template->id)->lockForUpdate()->first();
 
-            $dedupeKey = mb_strtolower($name).'|'.$nim;
-            if ($name === '' || $existingKeys->has($dedupeKey)) {
-                $skipped++;
+                $existingKeys = Certificate::query()
+                    ->whereNull('proker_id')
+                    ->where('certificate_template_id', $template->id)
+                    ->lockForUpdate()
+                    ->get(['recipient_name', 'nim'])
+                    ->map(fn (Certificate $c): string => mb_strtolower(trim($c->recipient_name)).'|'.trim((string) $c->nim))
+                    ->flip();
 
-                continue;
-            }
+                $seq = $existingKeys->count();
 
-            $positionLabel = $assignment->position instanceof DivisionPosition
-                ? $assignment->position->label()
-                : trim((string) $assignment->position);
-            $divisionName = trim((string) ($assignment->division?->name ?? ''));
+                foreach ($assignments as $assignment) {
+                    $name = trim((string) ($assignment->user?->name ?? ''));
+                    $nim = trim((string) ($assignment->user?->nim ?? ''));
+                    if ($nim === '-') {
+                        $nim = '';
+                    }
 
-            if ($positionLabel !== '' && $divisionName !== '') {
-                $roleLabel = "{$positionLabel} - {$divisionName}";
-            } elseif ($positionLabel !== '') {
-                $roleLabel = $positionLabel;
-            } elseif ($divisionName !== '') {
-                $roleLabel = $divisionName;
-            } else {
-                $roleLabel = 'Pengurus HIMATIF';
-            }
+                    $dedupeKey = mb_strtolower($name).'|'.$nim;
+                    if ($name === '' || $existingKeys->has($dedupeKey)) {
+                        $skipped++;
 
-            $seq++;
-            $certNumber = $prefix !== ''
-                ? str_pad((string) $seq, 3, '0', STR_PAD_LEFT).'/'.ltrim($prefix, '/')
-                : null;
+                        continue;
+                    }
 
-            Certificate::query()->create([
-                'proker_id' => null,
-                'certificate_template_id' => $template->id,
-                'title' => trim($validated['title']),
-                'category' => $validated['category'],
-                'recipient_name' => $name,
-                'recipient_role' => $roleLabel,
-                'nim' => $nim !== '' ? $nim : null,
-                'institution' => 'Universitas Jember',
-                'recipient_email' => $assignment->user?->email,
-                'certificate_number' => $certNumber,
-                'file_path' => null,
-                'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
-                'created_by' => $user->id,
-            ]);
+                    $positionLabel = $assignment->position instanceof DivisionPosition
+                        ? $assignment->position->label()
+                        : trim((string) $assignment->position);
+                    $divisionName = trim((string) ($assignment->division?->name ?? ''));
 
-            $existingKeys->put($dedupeKey, true);
-            $created++;
-        }
+                    if ($positionLabel !== '' && $divisionName !== '') {
+                        $roleLabel = "{$positionLabel} - {$divisionName}";
+                    } elseif ($positionLabel !== '') {
+                        $roleLabel = $positionLabel;
+                    } elseif ($divisionName !== '') {
+                        $roleLabel = $divisionName;
+                    } else {
+                        $roleLabel = 'Pengurus HIMATIF';
+                    }
+
+                    $seq++;
+                    $certNumber = $prefix !== ''
+                        ? str_pad((string) $seq, 3, '0', STR_PAD_LEFT).'/'.ltrim($prefix, '/')
+                        : null;
+
+                    Certificate::query()->create([
+                        'proker_id' => null,
+                        'certificate_template_id' => $template->id,
+                        'title' => trim($validated['title']),
+                        'category' => $validated['category'],
+                        'recipient_name' => $name,
+                        'recipient_role' => $roleLabel,
+                        'nim' => $nim !== '' ? $nim : null,
+                        'institution' => 'Universitas Jember',
+                        'recipient_email' => $assignment->user?->email,
+                        'certificate_number' => $certNumber,
+                        'file_path' => null,
+                        'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
+                        'created_by' => $user->id,
+                    ]);
+
+                    $existingKeys->put($dedupeKey, true);
+                    $created++;
+                }
+            });
+        });
 
         $scopeText = $selectedDivision ? "{$selectedDivision->name} ({$period->name})" : $period->name;
 
@@ -575,51 +617,74 @@ class CertificateController extends Controller
 
         $created = 0;
         $skipped = 0;
+        $lockKey = 'cert-bulk:'.$template->id.':'.sha1($rawContent);
 
-        foreach ($lines as $line) {
-            $line = trim($line);
-            if ($line === '') {
-                continue;
-            }
+        Cache::lock($lockKey, 10)->block(5, function () use ($lines, $defaultRole, $template, $validated, $user, &$created, &$skipped): void {
+            DB::transaction(function () use ($lines, $defaultRole, $template, $validated, $user, &$created, &$skipped): void {
+                CertificateTemplate::query()->whereKey($template->id)->lockForUpdate()->first();
 
-            $delimiter = str_contains($line, ';') ? ';' : (str_contains($line, "\t") ? "\t" : ',');
-            $cols = array_map('trim', str_getcsv($line, $delimiter));
-            $firstLower = mb_strtolower($cols[0] ?? '');
-            if (in_array($firstLower, ['nama', 'name', 'nama lengkap', 'recipient_name'], true)) {
-                continue;
-            }
+                $existingKeys = Certificate::query()
+                    ->where('proker_id', $validated['proker_id'] ?? null)
+                    ->where('certificate_template_id', $template->id)
+                    ->lockForUpdate()
+                    ->get(['recipient_name', 'nim'])
+                    ->map(fn (Certificate $c): string => mb_strtolower(trim($c->recipient_name)).'|'.trim((string) $c->nim))
+                    ->flip();
 
-            $name = $cols[0] ?? '';
-            if ($name === '') {
-                $skipped++;
+                foreach ($lines as $line) {
+                    $line = trim($line);
+                    if ($line === '') {
+                        continue;
+                    }
 
-                continue;
-            }
+                    $delimiter = str_contains($line, ';') ? ';' : (str_contains($line, "\t") ? "\t" : ',');
+                    $cols = array_map('trim', str_getcsv($line, $delimiter));
+                    $firstLower = mb_strtolower($cols[0] ?? '');
+                    if (in_array($firstLower, ['nama', 'name', 'nama lengkap', 'recipient_name'], true)) {
+                        continue;
+                    }
 
-            $nim = ($cols[1] ?? '') !== '' ? $cols[1] : null;
-            $role = ($cols[2] ?? '') !== '' ? $cols[2] : $defaultRole;
-            $institution = ($cols[3] ?? '') !== '' ? $cols[3] : null;
-            $email = ($cols[4] ?? '') !== '' && filter_var($cols[4], FILTER_VALIDATE_EMAIL) ? $cols[4] : null;
-            $certNumber = ($cols[5] ?? '') !== '' ? $cols[5] : null;
+                    $name = $cols[0] ?? '';
+                    if ($name === '') {
+                        $skipped++;
 
-            Certificate::query()->create([
-                'proker_id' => $validated['proker_id'] ?? null,
-                'certificate_template_id' => $template->id,
-                'title' => trim($validated['title']),
-                'category' => $validated['category'],
-                'recipient_name' => $name,
-                'recipient_role' => $role,
-                'nim' => $nim,
-                'institution' => $institution,
-                'recipient_email' => $email,
-                'certificate_number' => $certNumber,
-                'file_path' => null,
-                'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
-                'created_by' => $user?->id,
-            ]);
+                        continue;
+                    }
 
-            $created++;
-        }
+                    $nim = ($cols[1] ?? '') !== '' ? $cols[1] : null;
+                    $dedupeKey = mb_strtolower($name).'|'.trim((string) ($nim ?? ''));
+                    if ($existingKeys->has($dedupeKey)) {
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    $role = ($cols[2] ?? '') !== '' ? $cols[2] : $defaultRole;
+                    $institution = ($cols[3] ?? '') !== '' ? $cols[3] : null;
+                    $email = ($cols[4] ?? '') !== '' && filter_var($cols[4], FILTER_VALIDATE_EMAIL) ? $cols[4] : null;
+                    $certNumber = ($cols[5] ?? '') !== '' ? $cols[5] : null;
+
+                    Certificate::query()->create([
+                        'proker_id' => $validated['proker_id'] ?? null,
+                        'certificate_template_id' => $template->id,
+                        'title' => trim($validated['title']),
+                        'category' => $validated['category'],
+                        'recipient_name' => $name,
+                        'recipient_role' => $role,
+                        'nim' => $nim,
+                        'institution' => $institution,
+                        'recipient_email' => $email,
+                        'certificate_number' => $certNumber,
+                        'file_path' => null,
+                        'issued_at' => $validated['issued_at'] ?? now()->toDateString(),
+                        'created_by' => $user?->id,
+                    ]);
+
+                    $existingKeys->put($dedupeKey, true);
+                    $created++;
+                }
+            });
+        });
 
         if ($created === 0) {
             return redirect()->back()->withErrors([

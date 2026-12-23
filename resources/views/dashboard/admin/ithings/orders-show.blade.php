@@ -61,15 +61,22 @@
                             <dd class="font-semibold text-[#0B2538] mt-0.5">{{ $order->buyer_affiliation ?: '-' }}</dd>
                         </div>
                     @endif
-                    <div class="sm:col-span-2">
+                    <div>
                         <dt class="text-xs font-semibold text-[#5F6368] uppercase">Metode Penerimaan</dt>
                         <dd class="font-bold text-[#0B2538] mt-0.5">{{ $order->deliveryMethodLabel() }}</dd>
                         @if ($order->delivery_method === 'shipping')
-                            <dd class="text-xs text-[#5F6368] mt-1">
-                                {{ $order->shipping_address }}
-                                @if ($order->shipping_city) - {{ $order->shipping_city }} @endif
-                                @if ($order->shipping_postal_code) ({{ $order->shipping_postal_code }}) @endif
-                                @if ($order->courier_preference) | Kurir pilihan: {{ $order->courier_preference }} @endif
+                            <dd class="text-xs text-[#5F6368] mt-1 space-y-1">
+                                <div>{{ $order->fullShippingAddress() }}</div>
+                                @if ($order->courier_preference)
+                                    <div>Kurir pilihan: {{ $order->courier_preference }}</div>
+                                @endif
+                                @if ($order->shippingMapsUrl())
+                                    <div>
+                                        <a href="{{ $order->shippingMapsUrl() }}" target="_blank" rel="noopener noreferrer" class="font-bold text-[#910E19] hover:underline">
+                                            Buka Pin Lokasi di Google Maps ↗
+                                        </a>
+                                    </div>
+                                @endif
                             </dd>
                         @elseif ($order->batch)
                             <dd class="text-xs text-[#5F6368] mt-1">
@@ -78,6 +85,10 @@
                                 @if ($order->batch->pickup_location) | Lokasi: {{ $order->batch->pickup_location }} @endif
                             </dd>
                         @endif
+                    </div>
+                    <div>
+                        <dt class="text-xs font-semibold text-[#5F6368] uppercase">Metode Pembayaran</dt>
+                        <dd class="font-bold text-[#0B2538] mt-0.5">{{ $order->paymentMethodLabel() }}</dd>
                     </div>
                     @if ($order->buyer_notes)
                         <div class="sm:col-span-2">

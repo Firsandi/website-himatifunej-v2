@@ -188,7 +188,8 @@
                                             return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
                                         },
                                         add(goCheckout = false) {
-                                            window.ithingsAddToCart({
+                                            const itemPayload = {
+                                                key: `${{{ $product->id }}}::${this.resolvedVariantLabel || ''}::${this.notes || ''}`,
                                                 product_id: {{ $product->id }},
                                                 name: @js($product->name),
                                                 variant: this.resolvedVariantLabel,
@@ -198,10 +199,15 @@
                                                 item_notes: this.notes,
                                                 photo_url: @js($photoUrl),
                                                 order_type: @js($product->order_type),
-                                            }, !goCheckout);
+                                            };
+
                                             if (goCheckout) {
-                                                window.location.href = '{{ route('frontpage.ithings.checkout') }}';
+                                                try {
+                                                    sessionStorage.setItem('himatif_ithings_direct_order_v1', JSON.stringify([itemPayload]));
+                                                } catch (e) {}
+                                                window.location.href = '{{ route('frontpage.ithings.checkout', ['mode' => 'direct']) }}';
                                             } else {
+                                                window.ithingsAddToCart(itemPayload, true);
                                                 this.added = true;
                                                 setTimeout(() => this.added = false, 2000);
                                             }
@@ -332,9 +338,9 @@
                             @endforelse
                         </div>
 
-                        <div class="mt-6 text-center">
+                        <div class="mt-5 text-center">
                             <a href="{{ route('frontpage.ithings.index') }}" class="view-all-link">
-                                Tampilkan Semua Produk →
+                                Tampilkan Semua Produk
                             </a>
                         </div>
                     </div>

@@ -27,7 +27,7 @@ class IthingsSettingsService
             'cp_name' => 'Admin iThings HIMATIF',
             'store_notice' => 'Tersedia opsi Ambil Sendiri (COD / area kampus UNEJ) maupun kirim ekspedisi ke seluruh Indonesia.',
             'qris_image' => null,
-            'payment_instruction' => 'Pindai kode QRIS resmi HIMATIF sesuai nominal total pesanan, lalu unggah bukti transfer di halaman ini agar segera diverifikasi panitia.',
+            'payment_instruction' => 'Pindai atau unduh kode QRIS resmi iThings HIMATIF di samping, bayar sesuai nominal total pesanan, lalu unggah bukti transfer pada kolom di bawah ini sebelum menekan tombol Pesan agar pembayaran dapat segera kami verifikasi.',
             'wa_template_confirm' => "Halo {nama},\nTerima kasih sudah memesan di iThings HIMATIF.\n\nKode Pesanan: {kode}\nRincian:\n{rincian}\n\nSubtotal: {subtotal}\nOngkir: {ongkir}\nTotal: {total}\n\nMetode: {info_pengiriman}\n\nMohon konfirmasi pesanan di atas agar kami dapat mengirimkan detail pembayaran. Terima kasih!",
             'wa_template_ready' => "Halo {nama},\nUpdate pesanan iThings HIMATIF Anda:\n\nKode Pesanan: {kode}\n{info_ambil_atau_resi}\n\nRincian:\n{rincian}\n\nTerima kasih telah berbelanja di iThings HIMATIF!",
         ];
@@ -152,6 +152,12 @@ class IthingsSettingsService
         }
 
         $lines[] = "Metode: {$order->deliveryMethodLabel()}";
+        if ($order->delivery_method === 'shipping') {
+            $fullAddr = $order->fullShippingAddress();
+            if ($fullAddr !== '') {
+                $lines[] = "Alamat Pengiriman: {$fullAddr}";
+            }
+        }
         $lines[] = '';
         $lines[] = "Rincian:\n{$itemsText}";
         $lines[] = '';
@@ -162,8 +168,9 @@ class IthingsSettingsService
             $lines[] = "Diskon Promo{$promoLabel}: -{$order->formatted_discount_amount}";
         }
 
-        $lines[] = "Total Akhir: {$order->formatted_total_amount}"
-            .($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0 ? ' (belum termasuk ongkir)' : '');
+        $lines[] = ($order->delivery_method === 'shipping' ? 'Total Produk' : 'Total Akhir').": {$order->formatted_total_amount}"
+            .($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0 ? ' (belum termasuk ongkir - mohon info ongkos kirimnya ya Admin)' : '');
+        $lines[] = "Metode Bayar: {$order->paymentMethodLabel()}";
 
         if (filled($order->payment_proof_path)) {
             $lines[] = 'Status Bukti Bayar: Sudah diunggah di website.';
@@ -190,7 +197,7 @@ class IthingsSettingsService
                     .($order->courier_preference ? " ({$order->courier_preference})" : '')
                 : 'Pesanan Anda sedang dipersiapkan untuk pengiriman ekspedisi.';
         } else {
-            $schedule = $order->batch?->pickup_schedule ?: 'sesuai jadwal yang diumumkan panitia';
+            $schedule = $order->batch?->pickup_schedule ?: 'sesuai jadwal pengambilan dari penjual';
             $location = $order->batch?->pickup_location ?: 'Sekretariat HIMATIF UNEJ';
             $readyInfo = "Pesanan Anda siap diambil!\nJadwal: {$schedule}\nLokasi: {$location}";
         }

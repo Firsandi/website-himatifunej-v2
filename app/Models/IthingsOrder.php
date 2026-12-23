@@ -25,9 +25,15 @@ class IthingsOrder extends Model
         'buyer_angkatan',
         'buyer_affiliation',
         'delivery_method',
+        'shipping_province',
         'shipping_address',
         'shipping_city',
+        'shipping_district',
+        'shipping_village',
+        'shipping_landmark',
         'shipping_postal_code',
+        'shipping_lat',
+        'shipping_lng',
         'courier_preference',
         'shipping_cost',
         'tracking_number',
@@ -109,11 +115,54 @@ class IthingsOrder extends Model
             : 'Ambil Sendiri';
     }
 
+    public function paymentMethodLabel(): string
+    {
+        $method = strtolower(trim((string) $this->payment_method));
+
+        if ($method === 'cash' || $method === 'tunai') {
+            return 'Tunai';
+        }
+
+        if ($method === '' || $method === 'qris') {
+            return 'QRIS';
+        }
+
+        return (string) $this->payment_method;
+    }
+
     public function buyerTypeLabel(): string
     {
         return $this->buyer_type === 'umum'
             ? 'Umum / Luar TI'
             : 'Mahasiswa TI UNEJ';
+    }
+
+    public function fullShippingAddress(): string
+    {
+        $parts = array_filter([
+            $this->shipping_address,
+            $this->shipping_village ? 'Kel. '.$this->shipping_village : null,
+            $this->shipping_district ? 'Kec. '.$this->shipping_district : null,
+            $this->shipping_city,
+            $this->shipping_province,
+            $this->shipping_postal_code ? 'Kode Pos '.$this->shipping_postal_code : null,
+        ]);
+
+        $base = implode(', ', $parts);
+        if (filled($this->shipping_landmark)) {
+            $base .= ($base !== '' ? ' ' : '').'(Patokan: '.$this->shipping_landmark.')';
+        }
+
+        return $base;
+    }
+
+    public function shippingMapsUrl(): ?string
+    {
+        if ($this->shipping_lat === null || $this->shipping_lng === null) {
+            return null;
+        }
+
+        return 'https://maps.google.com/?q='.$this->shipping_lat.','.$this->shipping_lng;
     }
 
     public static function generateUniqueCode(): string
