@@ -66,11 +66,15 @@
         </div>
 
         <!-- Filter Bar -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <form action="{{ route('dashboard.admin.forms.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
-                <input type="text" name="q" value="{{ $search }}" placeholder="Cari judul atau slug formulir..."
-                    class="w-full sm:w-64 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm">
-                <select name="proker_id" class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+        <x-dashboard.filter-bar
+            :action="route('dashboard.admin.forms.index')"
+            :search-value="$search"
+            search-placeholder="Cari judul atau kode formulir..."
+            :reset-url="route('dashboard.admin.forms.index')"
+            :active-count="$prokerId ? 1 : 0">
+            <div>
+                <label class="dash-label">Program Kerja</label>
+                <select name="proker_id" class="dash-select w-full">
                     <option value="">Semua Proker / Mandiri</option>
                     @foreach ($prokers as $proker)
                         <option value="{{ $proker->id }}" @selected((string) $prokerId === (string) $proker->id)>
@@ -78,19 +82,78 @@
                         </option>
                     @endforeach
                 </select>
-                <button type="submit"
-                    class="px-4 py-2 rounded-xl bg-[#0B2538] text-white text-sm font-bold cursor-pointer">
-                    Filter
-                </button>
-                @if ($search !== '' || $prokerId)
-                    <a href="{{ route('dashboard.admin.forms.index') }}"
-                        class="px-3 py-2 rounded-xl bg-slate-100 text-[#102332] text-sm font-semibold">Reset</a>
-                @endif
-            </form>
+            </div>
+        </x-dashboard.filter-bar>
+
+        <!-- Mobile Stacked Cards (< md) -->
+        <div class="md:hidden space-y-3 mb-4">
+            @forelse ($forms as $form)
+                @php
+                    $status = $form->statusLabel();
+                    $publicUrl = $form->publicUrl();
+                    $badgeClass = match ($status) {
+                        'Dibuka' => 'bg-emerald-100 text-emerald-700',
+                        'Belum Dibuka' => 'bg-amber-100 text-amber-800',
+                        'Kuota Penuh' => 'bg-red-100 text-red-700',
+                        default => 'bg-slate-100 text-[#5F6368]',
+                    };
+                @endphp
+                <div class="dash-card p-3.5 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-start gap-2 min-w-0">
+                            <span class="w-2.5 h-2.5 rounded-full mt-1.5 shrink-0" style="background: {{ $form->accent_color ?? '#8C2518' }}"></span>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-[#102332] leading-snug">{{ $form->title }}</div>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                                    <span class="text-[11px] text-[#5F6368]">{{ $form->fields_count }} pertanyaan</span>
+                                    @if ($form->proker)
+                                        <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold">
+                                            Proker: {{ $form->proker->name }}
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+                        </div>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 {{ $badgeClass }}">{{ $status }}</span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 rounded-xl bg-[#FAF5EB] px-3 py-2 border border-[#DDD4C0]/60">
+                        <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer"
+                            class="font-mono text-xs font-bold text-[#8C2518] hover:underline truncate">
+                            /f/{{ $form->slug }}
+                        </a>
+                        <button type="button"
+                            @click="navigator.clipboard.writeText('{{ $publicUrl }}'); copiedSlug = '{{ $form->slug }}'; setTimeout(() => { if (copiedSlug === '{{ $form->slug }}') copiedSlug = null; }, 2000)"
+                            class="px-2.5 py-1 rounded-lg bg-white border border-[#DDD4C0] text-[#0B2538] text-[11px] font-bold shrink-0 cursor-pointer">
+                            <span x-show="copiedSlug !== '{{ $form->slug }}'">Salin</span>
+                            <span x-show="copiedSlug === '{{ $form->slug }}'" x-cloak class="text-emerald-700">Tersalin!</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#F2ECE0]">
+                        <a href="{{ route('dashboard.admin.forms.responses', $form) }}"
+                            class="inline-flex items-center px-2.5 py-1 rounded-lg bg-sky-50 text-sky-800 text-xs font-bold">
+                            {{ $form->submissions_count }}@if($form->max_responses) / {{ $form->max_responses }}@endif Respon
+                        </a>
+                        <div class="flex items-center gap-1.5">
+                            <a href="{{ route('dashboard.admin.forms.edit', $form) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
+                            <form action="{{ route('dashboard.admin.forms.destroy', $form) }}" method="POST" class="inline"
+                                data-confirm="Hapus formulir ini beserta seluruh jawabannya?">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="dash-card p-6 text-center text-sm text-[#5F6368]">
+                    Belum ada formulir. Pilih salah satu template di atas untuk memulai.
+                </div>
+            @endforelse
         </div>
 
-        <!-- Forms Table -->
-        <div class="dash-table-wrap">
+        <!-- Forms Table (Desktop >= md) -->
+        <div class="hidden md:block dash-table-wrap">
             <div class="overflow-x-auto">
                 <table class="dash-table">
                     <thead class="dash-thead">

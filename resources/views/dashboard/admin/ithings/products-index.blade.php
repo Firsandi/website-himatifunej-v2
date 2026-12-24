@@ -10,18 +10,66 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="dash-card p-4 mb-5">
-        <form method="GET" class="flex flex-wrap items-center gap-2.5">
-            <input type="text" name="q" value="{{ $search }}" placeholder="Cari produk..."
-                class="flex-1 min-w-[220px] dash-input py-2">
-            <button type="submit" class="dash-btn dash-btn-secondary py-2">Cari</button>
-            @if ($search !== '')
-                <a href="{{ route('dashboard.admin.ithings-products.index') }}" class="dash-btn dash-btn-soft py-2">Reset</a>
-            @endif
-        </form>
+    <x-dashboard.filter-bar
+        :action="route('dashboard.admin.ithings-products.index')"
+        :search-value="$search"
+        search-placeholder="Cari nama produk..."
+        :reset-url="route('dashboard.admin.ithings-products.index')"
+        :has-filters="false" />
+
+    <!-- Mobile Stacked Cards (< md) -->
+    <div class="md:hidden space-y-3 mb-4">
+        @forelse ($products as $product)
+            <div class="dash-card p-3.5 space-y-2.5">
+                <div class="flex items-start gap-3">
+                    @if ($product->photo)
+                        <img src="{{ asset('storage/'.$product->photo) }}" alt="{{ $product->name }}"
+                            class="w-12 h-12 rounded-xl object-cover border border-[#DDD4C0]/70 shrink-0">
+                    @else
+                        <div class="w-12 h-12 rounded-xl bg-[#FAF5EB] text-[#8C2518] text-xs font-extrabold flex items-center justify-center border border-[#DDD4C0] shrink-0">
+                            IT
+                        </div>
+                    @endif
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="font-bold text-sm text-[#0B2538] leading-snug">{{ $product->name }}</div>
+                            <span class="dash-badge {{ $product->status ? 'dash-badge-success' : 'dash-badge-neutral' }} shrink-0">
+                                {{ $product->status ? 'Tersedia' : 'Habis' }}
+                            </span>
+                        </div>
+                        <div class="text-xs font-extrabold text-[#8C2518] mt-0.5">{{ $product->formatted_price }}</div>
+                        <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                            @if ($product->category?->name)
+                                <span class="dash-badge dash-badge-neutral">{{ $product->category->name }}</span>
+                            @endif
+                            <span class="dash-badge {{ $product->order_type === 'ready' ? 'dash-badge-info' : 'dash-badge-warning' }}">
+                                {{ $product->order_type_label }}
+                            </span>
+                            @if ($product->order_type === 'ready' && $product->stock !== null)
+                                <span class="text-[11px] font-semibold text-[#5F6368]">Stok: {{ $product->stock }}</span>
+                            @endif
+                            @if ($product->size)
+                                <span class="text-[11px] text-[#5F6368]">Ukuran: {{ $product->size }}</span>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+                <div class="flex items-center justify-end gap-1.5 pt-2 border-t border-[#F2ECE0]">
+                    <a href="{{ route('dashboard.admin.ithings-products.edit', $product) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
+                    <form method="POST" action="{{ route('dashboard.admin.ithings-products.destroy', $product) }}" class="inline"
+                        data-confirm="Hapus produk ini?">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                    </form>
+                </div>
+            </div>
+        @empty
+            <div class="dash-card p-6 text-center text-sm text-[#5F6368]">Belum ada produk iThings.</div>
+        @endforelse
     </div>
 
-    <div class="dash-table-wrap">
+    <div class="hidden md:block dash-table-wrap">
         <div class="overflow-x-auto">
             <table class="dash-table">
                 <thead class="dash-thead">

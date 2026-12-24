@@ -258,7 +258,7 @@
 
             @if (auth()->user()?->canManageSystem())
                 <div class="dash-card p-5 border-red-200">
-                    <div class="text-xs font-bold uppercase text-red-700 mb-2">Area Superadmin (Admin / PEMTEK)</div>
+                    <div class="text-xs font-bold uppercase text-red-700 mb-2">Khusus Pengelola Sistem (Admin / PEMTEK)</div>
                     <form method="POST" action="{{ route('dashboard.admin.ithings-orders.destroy', $order) }}"
                         data-confirm="Hapus permanen pesanan {{ $order->order_code }}?">
                         @csrf

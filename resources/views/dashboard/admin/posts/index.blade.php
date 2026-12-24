@@ -10,29 +10,58 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-5 sm:mb-6">
         <x-dashboard.stat-card label="Total Berita" :value="$counts['all']" accent="navy" />
-        <x-dashboard.stat-card label="Terbit (Publish)" :value="$counts['published']" accent="emerald" />
-        <x-dashboard.stat-card label="Draft" :value="$counts['draft']" accent="amber" />
+        <x-dashboard.stat-card label="Terbit" :value="$counts['published']" accent="emerald" />
+        <x-dashboard.stat-card label="Draf" :value="$counts['draft']" accent="amber" />
     </div>
 
-    <div class="dash-card p-4 mb-5">
-        <form method="GET" action="{{ route('dashboard.admin.posts.index') }}" class="flex flex-wrap items-center gap-2.5">
-            <input type="search" name="q" value="{{ $search }}" placeholder="Cari judul berita..."
-                class="flex-1 min-w-[220px] dash-input py-2">
-            <select name="status" class="dash-select py-2">
+    <x-dashboard.filter-bar
+        :action="route('dashboard.admin.posts.index')"
+        :search-value="$search"
+        search-placeholder="Cari judul berita..."
+        :reset-url="route('dashboard.admin.posts.index')"
+        :active-count="$statusFilter !== '' ? 1 : 0">
+        <div>
+            <label class="dash-label">Status Publikasi</label>
+            <select name="status" class="dash-select w-full">
                 <option value="">Semua Status</option>
-                <option value="1" @selected($statusFilter === '1')>Published</option>
-                <option value="0" @selected($statusFilter === '0')>Draft</option>
+                <option value="1" @selected($statusFilter === '1')>Terbit</option>
+                <option value="0" @selected($statusFilter === '0')>Draf</option>
             </select>
-            <button type="submit" class="dash-btn dash-btn-secondary py-2">Filter</button>
-            @if ($search !== '' || $statusFilter !== '')
-                <a href="{{ route('dashboard.admin.posts.index') }}" class="dash-btn dash-btn-soft py-2">Reset</a>
-            @endif
-        </form>
+        </div>
+    </x-dashboard.filter-bar>
+
+    <!-- Mobile Stacked Cards (< md) -->
+    <div class="md:hidden space-y-3 mb-4">
+        @forelse ($posts as $post)
+            <div class="dash-card p-4 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-bold text-sm text-[#0B2538] leading-snug">{{ $post->title }}</div>
+                        <div class="text-[11px] text-[#5F6368] mt-0.5">
+                            {{ $post->category?->name ?? 'Tanpa Kategori' }} | {{ $post->created_at?->format('d M Y') }}
+                        </div>
+                    </div>
+                    <span class="dash-badge shrink-0 {{ $post->status === \App\Enums\PostStatus::Published ? 'dash-badge-success' : 'dash-badge-warning' }}">
+                        {{ $post->status?->label() }}
+                    </span>
+                </div>
+                <div class="pt-2 border-t border-[#F2ECE0] flex items-center justify-end gap-1.5">
+                    <a href="{{ route('dashboard.admin.posts.edit', $post) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
+                    <form action="{{ route('dashboard.admin.posts.destroy', $post) }}" method="POST" class="inline"
+                        data-confirm="Hapus berita ini?">
+                        @csrf @method('DELETE')
+                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                    </form>
+                </div>
+            </div>
+        @empty
+            <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada berita.</div>
+        @endforelse
     </div>
 
-    <div class="dash-table-wrap">
+    <div class="hidden md:block dash-table-wrap">
         <div class="overflow-x-auto">
             <table class="dash-table">
                 <thead class="dash-thead">

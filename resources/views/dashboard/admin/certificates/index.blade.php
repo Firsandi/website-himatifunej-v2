@@ -770,43 +770,133 @@
 
         <!-- TAB 3: DAFTAR SERTIFIKAT -->
         <div x-show="activeTab === 'list'" x-cloak class="space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <form action="{{ route('dashboard.admin.certificates.index') }}" method="GET" class="flex flex-wrap items-center gap-2">
+            @php
+                $certFilterCount = collect([$category, $prokerId])->filter(fn ($v) => $v !== null && $v !== '')->count();
+            @endphp
+            <x-dashboard.filter-bar
+                :action="route('dashboard.admin.certificates.index')"
+                :search-value="$search"
+                search-placeholder="Cari nama, NIM, atau kegiatan..."
+                :reset-url="route('dashboard.admin.certificates.index', ['tab' => 'list'])"
+                :active-count="$certFilterCount">
+                <x-slot:hidden>
                     <input type="hidden" name="tab" value="list">
-                    <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama, NIM, atau kegiatan..."
-                        class="w-full sm:w-64 rounded-xl border border-[#DDD4C0] bg-white px-4 py-2 text-sm">
-                    <select name="category" class="rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                </x-slot:hidden>
+                <div>
+                    <label class="dash-label">Kategori</label>
+                    <select name="category" class="dash-select w-full">
                         <option value="">Semua Kategori</option>
                         @foreach ($categories as $cat)
                             <option value="{{ $cat }}" @selected($category === $cat)>{{ $cat }}</option>
                         @endforeach
                     </select>
-                    <select name="proker_id" class="rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="dash-label">Program Kerja</label>
+                    <select name="proker_id" class="dash-select w-full">
                         <option value="">Semua Proker</option>
                         @foreach ($prokers as $p)
                             <option value="{{ $p->id }}" @selected((string) $prokerId === (string) $p->id)>{{ $p->name }}</option>
                         @endforeach
                     </select>
-                    <button type="submit" class="dash-btn-sm dash-btn-secondary">Filter</button>
-                    @if ($search !== '' || $prokerId || $category !== '')
-                        <a href="{{ route('dashboard.admin.certificates.index', ['tab' => 'list']) }}" class="dash-btn-sm dash-btn-soft">Reset</a>
-                    @endif
-                </form>
+                </div>
+            </x-dashboard.filter-bar>
 
-                <form x-show="selectedCertIds.length > 0" x-cloak action="{{ route('dashboard.admin.certificates.bulk-destroy') }}" method="POST"
-                    data-confirm="Hapus seluruh E-Sertifikat yang dipilih? Tindakan ini tidak dapat dibatalkan."
-                    class="flex items-center gap-2">
-                    @csrf
-                    @method('DELETE')
-                    <template x-for="id in selectedCertIds" :key="id">
-                        <input type="hidden" name="certificate_ids[]" :value="id">
-                    </template>
-                    <span class="text-xs font-bold text-[#0B2538]" x-text="selectedCertIds.length + ' dipilih'"></span>
-                    <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus Terpilih</button>
-                </form>
+            <form x-show="selectedCertIds.length > 0" x-cloak action="{{ route('dashboard.admin.certificates.bulk-destroy') }}" method="POST"
+                data-confirm="Hapus seluruh E-Sertifikat yang dipilih? Tindakan ini tidak dapat dibatalkan."
+                class="flex items-center justify-between gap-2 rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] px-4 py-2.5">
+                @csrf
+                @method('DELETE')
+                <template x-for="id in selectedCertIds" :key="id">
+                    <input type="hidden" name="certificate_ids[]" :value="id">
+                </template>
+                <span class="text-xs font-bold text-[#0B2538]" x-text="selectedCertIds.length + ' sertifikat dipilih'"></span>
+                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus Terpilih</button>
+            </form>
+
+            <!-- Mobile Stacked Cards (< md) -->
+            <div class="md:hidden space-y-3">
+                @if ($certificates->isNotEmpty())
+                    <label class="inline-flex items-center gap-2 text-xs font-bold text-[#0B2538] cursor-pointer px-1">
+                        <input type="checkbox" @click="toggleAllCerts()"
+                            :checked="pageCertIds.length > 0 && selectedCertIds.length === pageCertIds.length"
+                            class="rounded border-[#DDD4C0] cursor-pointer">
+                        <span>Pilih semua di halaman ini</span>
+                    </label>
+                @endif
+                @forelse ($certificates as $cert)
+                    <div class="dash-card p-3.5 space-y-2.5">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-start gap-2.5 min-w-0">
+                                <input type="checkbox" :value="{{ $cert->id }}" x-model.number="selectedCertIds"
+                                    class="mt-1 rounded border-[#DDD4C0] cursor-pointer shrink-0">
+                                <div class="min-w-0">
+                                    <div class="font-bold text-sm text-[#102332] leading-snug">{{ $cert->recipient_name }}</div>
+                                    <div class="text-xs text-[#5F6368] mt-0.5 break-words">
+                                        @if ($cert->recipient_role)
+                                            <span class="font-semibold text-[#8C2518]">{{ $cert->recipient_role }}</span>
+                                        @endif
+                                        @if ($cert->recipient_role && ($cert->nim || $cert->institution))
+                                            <span> — </span>
+                                        @endif
+                                        @if ($cert->nim)
+                                            <span class="font-mono">{{ $cert->nim }}</span>
+                                        @endif
+                                        @if ($cert->nim && $cert->institution)
+                                            <span> | </span>
+                                        @endif
+                                        @if ($cert->institution)
+                                            <span>{{ $cert->institution }}</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            </div>
+                            @if ($cert->usesTemplate())
+                                <span class="dash-badge dash-badge-success shrink-0">Dinamis</span>
+                            @else
+                                <span class="dash-badge dash-badge-neutral shrink-0">Upload</span>
+                            @endif
+                        </div>
+
+                        <div class="rounded-xl bg-[#FAF5EB] px-3 py-2 border border-[#DDD4C0]/60 text-xs">
+                            <div class="font-semibold text-[#102332]">{{ $cert->title }}</div>
+                            <div class="text-[11px] text-[#5F6368] mt-0.5">
+                                {{ $cert->proker?->name ?? 'Umum' }}
+                                @if ($cert->certificate_number)
+                                    — <span class="font-mono">{{ $cert->certificate_number }}</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-[#F2ECE0]">
+                            <button type="button" @click="openCertPreview(@js($cert->renderPayload()))"
+                                class="dash-btn-sm dash-btn-secondary">Preview</button>
+                            <button type="button" @click="copyLink({{ $cert->id }}, @js($cert->downloadPageUrl()))"
+                                class="dash-btn-sm dash-btn-soft"
+                                x-text="copiedCertId === {{ $cert->id }} ? 'Tersalin!' : 'Salin Link'"></button>
+                            <button type="button"
+                                @click="editCertModal = @js([
+                                    'action' => route('dashboard.admin.certificates.update', $cert),
+                                    'recipient_name' => $cert->recipient_name,
+                                    'recipient_role' => $cert->recipient_role ?? '',
+                                    'nim' => $cert->nim ?? '',
+                                    'institution' => $cert->institution ?? '',
+                                    'certificate_number' => $cert->certificate_number ?? '',
+                                ])"
+                                class="dash-btn-sm dash-btn-outline">Edit</button>
+                            <form action="{{ route('dashboard.admin.certificates.destroy', $cert) }}" method="POST" class="inline"
+                                data-confirm="Hapus sertifikat ini?">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                            </form>
+                        </div>
+                    </div>
+                @empty
+                    <div class="dash-card p-6 text-center text-sm text-[#5F6368]">Belum ada data E-Sertifikat.</div>
+                @endforelse
             </div>
 
-            <div class="dash-table-wrap">
+            <div class="hidden md:block dash-table-wrap">
                 <div class="overflow-x-auto">
                     <table class="dash-table">
                         <thead class="dash-thead">

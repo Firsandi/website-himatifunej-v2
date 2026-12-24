@@ -80,7 +80,8 @@ class SimpleXlsxExportService
         // Pass 1: Compute final column widths across headers, rows, and totalRow
         $colWidths = [];
         foreach ($headers as $colIdx => $header) {
-            $colWidths[$colIdx] = max(10, min(52, mb_strlen((string) $header) + 5));
+            // Extra +8 padding prevents AutoFilter dropdown arrows from clipping header labels
+            $colWidths[$colIdx] = max(12, min(56, mb_strlen((string) $header) + 8));
         }
 
         $normalizedRows = [];
@@ -125,11 +126,11 @@ class SimpleXlsxExportService
         $sheetRowsXml = [];
         $currentRow = 1;
 
-        $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $reportHeading, 1, 28);
+        $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $colCount, $reportHeading, 1, 28);
         $currentRow++;
 
         foreach ($metaLines as $line) {
-            $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $line, 2, 20);
+            $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $colCount, $line, 2, 20);
             $currentRow++;
         }
 
@@ -217,9 +218,7 @@ class SimpleXlsxExportService
 
         $worksheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<sheetViews><sheetView workbookViewId="0">'
-            .'<pane ySplit="'.$headerRowNum.'" topLeftCell="A'.($headerRowNum + 1).'" activePane="bottomLeft" state="frozen"/>'
-            .'</sheetView></sheetViews>'
+            .'<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
             .'<sheetFormatPr defaultRowHeight="22"/>'
             .$colsXml
             .'<sheetData>'.implode('', $sheetRowsXml).'</sheetData>'
@@ -256,10 +255,15 @@ class SimpleXlsxExportService
         return ['type' => 'text', 'value' => (string) ($cellDef ?? '')];
     }
 
-    private function buildSingleBannerRow(int $rowNum, string $text, int $style, int $height): string
+    private function buildSingleBannerRow(int $rowNum, int $colCount, string $text, int $style, int $height): string
     {
+        $cells = [$this->xmlTextCell('A'.$rowNum, $text, $style)];
+        for ($c = 2; $c <= $colCount; $c++) {
+            $cells[] = '<c r="'.$this->columnLetter($c).$rowNum.'" s="'.$style.'"/>';
+        }
+
         return '<row r="'.$rowNum.'" ht="'.$height.'" customHeight="1">'
-            .$this->xmlTextCell('A'.$rowNum, $text, $style)
+            .implode('', $cells)
             .'</row>';
     }
 
@@ -349,8 +353,8 @@ class SimpleXlsxExportService
             .'<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
             .'<cellXfs count="13">'
             .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-            .'<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment vertical="center"/></xf>'
-            .'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="center"/></xf>'
+            .'<xf numFmtId="0" fontId="1" fillId="3" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>'
+            .'<xf numFmtId="0" fontId="0" fillId="3" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="center"/></xf>'
             .'<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>'
             .'<xf numFmtId="49" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
             .'<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>'

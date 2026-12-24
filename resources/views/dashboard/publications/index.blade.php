@@ -97,36 +97,41 @@
         </div>
 
         <!-- Filter Bar -->
-        <form method="GET" action="{{ route('dashboard.publications.index') }}"
-            class="dash-card rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8] self-start">
-                <a href="{{ route('dashboard.publications.index', ['scope' => 'all', 'proker_id' => $prokerId, 'status' => $statusFilter]) }}"
-                    class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $scope !== 'action' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]' }}">
-                    Semua Tiket
-                </a>
-                <a href="{{ route('dashboard.publications.index', ['scope' => 'action', 'proker_id' => $prokerId, 'status' => $statusFilter]) }}"
-                    class="px-4 py-1.5 rounded-full text-xs font-bold transition {{ $scope === 'action' ? 'bg-white text-[#8C2518] shadow-xs' : 'text-[#5F6368]' }}">
-                    Perlu Tindakan ({{ $actionRequiredCount }})
-                </a>
+        @php
+            $pubTicketFilters = ($scope === 'action' ? 1 : 0) + ($prokerId ? 1 : 0) + ($statusFilter !== '' ? 1 : 0);
+        @endphp
+        <x-dashboard.filter-bar
+            :action="route('dashboard.publications.index')"
+            :search-value="$search ?? ''"
+            search-placeholder="Cari judul konten, jenis, atau proker..."
+            :reset-url="route('dashboard.publications.index')"
+            :active-count="$pubTicketFilters">
+            <div>
+                <label class="dash-label">Tampilkan Tiket</label>
+                <select name="scope" class="dash-select w-full">
+                    <option value="all" @selected($scope !== 'action')>Semua Tiket</option>
+                    <option value="action" @selected($scope === 'action')>Perlu Tindakan Saya ({{ $actionRequiredCount }})</option>
+                </select>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-                <input type="hidden" name="scope" value="{{ $scope }}">
-                <select name="proker_id" onchange="this.form.submit()" class="rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-3.5 py-1.5 text-xs font-semibold text-[#102332]">
+            <div>
+                <label class="dash-label">Program Kerja</label>
+                <select name="proker_id" class="dash-select w-full">
                     <option value="">Semua Proker</option>
                     @foreach ($prokers as $pk)
                         <option value="{{ $pk->id }}" @selected((int) $prokerId === $pk->id)>{{ $pk->name }}</option>
                     @endforeach
                 </select>
-
-                <select name="status" onchange="this.form.submit()" class="rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-3.5 py-1.5 text-xs font-semibold text-[#102332]">
+            </div>
+            <div>
+                <label class="dash-label">Tahap Persetujuan</label>
+                <select name="status" class="dash-select w-full">
                     <option value="">Semua Tahap</option>
                     @foreach (\App\Enums\PublicationTicketStatus::cases() as $st)
                         <option value="{{ $st->value }}" @selected($statusFilter === $st->value)>{{ $st->label() }}</option>
                     @endforeach
                 </select>
             </div>
-        </form>
+        </x-dashboard.filter-bar>
 
         <!-- Daftar Tiket Publikasi -->
         <div class="space-y-4">

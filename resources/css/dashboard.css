@@ -194,6 +194,42 @@
     background-color: rgba(255, 255, 255, 0.34);
 }
 
+/* Compact proportional mobile controls across all admin pages (< 640px) */
+@media (max-width: 639px) {
+    .dash-input,
+    .dash-select {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.8125rem;
+        line-height: 1.15rem;
+        border-radius: 0.875rem;
+    }
+
+    .dash-cselect-trigger {
+        padding: 0.45rem 0.75rem;
+        font-size: 0.8125rem;
+        line-height: 1.15rem;
+        border-radius: 0.875rem;
+        gap: 0.4rem;
+    }
+
+    .dash-btn {
+        padding: 0.45rem 0.85rem;
+        font-size: 0.75rem;
+        line-height: 1.1rem;
+    }
+
+    .dash-btn-sm {
+        padding: 0.32rem 0.65rem;
+        font-size: 0.7rem;
+        line-height: 1rem;
+    }
+
+    .dash-badge {
+        padding: 0.15rem 0.55rem;
+        font-size: 0.6875rem;
+    }
+}
+
 /* Unified Custom Dropdown Component (consistent across all browsers) */
 .dash-cselect-wrap {
     position: relative;

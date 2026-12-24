@@ -28,6 +28,7 @@ class PublicationTicketController extends Controller
             'Hanya Admin, BPH, Medsos, Medfo, BPH Proker, dan CO Humas/PDD yang dapat mengakses Approval Publikasi.'
         );
 
+        $search = trim((string) $request->query('q', ''));
         $prokerId = $request->query('proker_id');
         $statusFilter = (string) $request->query('status', '');
         $scope = (string) $request->query('scope', 'all');
@@ -43,6 +44,13 @@ class PublicationTicketController extends Controller
                 'logs.parent.user:id,name',
             ])
             ->when(! $canSeeAll, fn ($q) => $q->whereIn('proker_id', $myProkerIds))
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('title', 'like', "%{$search}%")
+                        ->orWhere('content_type', 'like', "%{$search}%")
+                        ->orWhereHas('proker', fn ($p) => $p->where('name', 'like', "%{$search}%"));
+                });
+            })
             ->when($prokerId, fn ($q) => $q->where('proker_id', (int) $prokerId))
             ->when($statusFilter !== '', fn ($q) => $q->where('status', $statusFilter))
             ->latest('updated_at');
@@ -86,6 +94,7 @@ class PublicationTicketController extends Controller
             'prokers',
             'creatableProkers',
             'prefillSchedule',
+            'search',
             'prokerId',
             'statusFilter',
             'scope',

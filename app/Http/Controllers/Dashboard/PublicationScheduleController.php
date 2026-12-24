@@ -29,6 +29,7 @@ class PublicationScheduleController extends Controller
             'Hanya Admin, BPH, Medsos, Medfo, BPH Proker, dan CO Humas/PDD yang dapat mengakses Timeline Share.'
         );
 
+        $search = trim((string) $request->query('q', ''));
         $channel = in_array($request->query('channel'), ['instagram', 'whatsapp'], true)
             ? (string) $request->query('channel')
             : '';
@@ -45,6 +46,14 @@ class PublicationScheduleController extends Controller
                 'approver:id,name',
                 'ticket:id,proker_id,title,status,content_type,script_content,script_url,design_url,design_note,published_url',
             ])
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('notes', 'like', "%{$search}%")
+                        ->orWhere('content_type', 'like', "%{$search}%")
+                        ->orWhereHas('proker', fn ($p) => $p->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('ticket', fn ($t) => $t->where('title', 'like', "%{$search}%"));
+                });
+            })
             ->when($channel !== '', fn ($q) => $q->where('channel', $channel))
             ->when($prokerId, fn ($q) => $q->where('proker_id', (int) $prokerId))
             ->when($statusFilter !== '', fn ($q) => $q->where('status', $statusFilter))
@@ -100,6 +109,7 @@ class PublicationScheduleController extends Controller
             'canReview',
             'isReadOnlyBph',
             'linkableTickets',
+            'search',
             'channel',
             'month',
             'prokerId',

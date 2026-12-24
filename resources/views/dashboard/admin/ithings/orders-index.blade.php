@@ -13,94 +13,64 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
-        <a href="{{ route('dashboard.admin.ithings-orders.index', ['status' => 'pending', 'batch_id' => $batchFilter]) }}"
-            class="group dash-card p-4 flex items-end justify-between gap-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg cursor-pointer">
-            <div>
-                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Menunggu Konfirmasi</div>
-                <div class="text-2xl font-extrabold text-[#B45309] mt-1">{{ $stats['pending'] }}</div>
-                <div class="text-xs text-[#5F6368] mt-1">Perlu segera dihubungi WA</div>
-            </div>
-            <span aria-hidden="true"
-                class="w-9 h-9 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-12 group-hover:bg-[#0B2538] group-hover:text-white group-hover:border-[#0B2538]">
-                <svg class="w-4 h-4 transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17L7 7M7 7H17M7 7V17" />
-                </svg>
-            </span>
-        </a>
-        <a href="{{ route('dashboard.admin.ithings-orders.index', ['status' => 'processing', 'batch_id' => $batchFilter]) }}"
-            class="group dash-card p-4 flex items-end justify-between gap-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg cursor-pointer">
-            <div>
-                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Dikonfirmasi / Produksi</div>
-                <div class="text-2xl font-extrabold text-[#0B2538] mt-1">{{ $stats['processing'] }}</div>
-                <div class="text-xs text-[#5F6368] mt-1">Dalam proses PO / persiapan</div>
-            </div>
-            <span aria-hidden="true"
-                class="w-9 h-9 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-12 group-hover:bg-[#0B2538] group-hover:text-white group-hover:border-[#0B2538]">
-                <svg class="w-4 h-4 transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17L7 7M7 7H17M7 7V17" />
-                </svg>
-            </span>
-        </a>
-        <a href="{{ route('dashboard.admin.ithings-orders.index', ['status' => 'ready_pickup', 'batch_id' => $batchFilter]) }}"
-            class="group dash-card p-4 flex items-end justify-between gap-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg cursor-pointer">
-            <div>
-                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Siap Diambil</div>
-                <div class="text-2xl font-extrabold text-emerald-700 mt-1">{{ $stats['ready'] }}</div>
-                <div class="text-xs text-[#5F6368] mt-1">Menunggu pengambilan serentak</div>
-            </div>
-            <span aria-hidden="true"
-                class="w-9 h-9 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-12 group-hover:bg-[#0B2538] group-hover:text-white group-hover:border-[#0B2538]">
-                <svg class="w-4 h-4 transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17L7 7M7 7H17M7 7V17" />
-                </svg>
-            </span>
-        </a>
-        <a href="{{ route('dashboard.admin.ithings-orders.index', ['payment_status' => 'paid', 'batch_id' => $batchFilter]) }}"
-            class="group dash-card p-4 flex items-end justify-between gap-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg cursor-pointer">
-            <div>
-                <div class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Total DP / Lunas</div>
-                <div class="text-2xl font-extrabold text-[#8C2518] mt-1">Rp {{ number_format($stats['revenue'], 0, ',', '.') }}</div>
-                <div class="text-xs text-[#5F6368] mt-1">Pesanan aktif terbayar</div>
-            </div>
-            <span aria-hidden="true"
-                class="w-9 h-9 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shrink-0 transition-all duration-300 group-hover:scale-110 group-hover:-rotate-12 group-hover:bg-[#0B2538] group-hover:text-white group-hover:border-[#0B2538]">
-                <svg class="w-4 h-4 transition-transform duration-300 group-hover:-translate-x-0.5 group-hover:-translate-y-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 17L7 7M7 7H17M7 7V17" />
-                </svg>
-            </span>
-        </a>
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 mb-5">
+        <div class="dash-card p-3.5 sm:p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368] truncate">Menunggu Konfirmasi</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#B45309] mt-1">{{ $stats['pending'] }}</div>
+            <div class="text-[11px] text-[#5F6368] mt-1 hidden sm:block">Perlu segera dihubungi WA</div>
+        </div>
+        <div class="dash-card p-3.5 sm:p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368] truncate">Diproses / Produksi</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-[#0B2538] mt-1">{{ $stats['processing'] }}</div>
+            <div class="text-[11px] text-[#5F6368] mt-1 hidden sm:block">Dalam proses PO / persiapan</div>
+        </div>
+        <div class="dash-card p-3.5 sm:p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368] truncate">Siap Diambil</div>
+            <div class="text-xl sm:text-2xl font-extrabold text-emerald-700 mt-1">{{ $stats['ready'] }}</div>
+            <div class="text-[11px] text-[#5F6368] mt-1 hidden sm:block">Menunggu pengambilan</div>
+        </div>
+        <div class="dash-card p-3.5 sm:p-4 border-amber-300/80">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700 truncate">Sudah DP</div>
+            <div class="text-base sm:text-xl font-extrabold text-[#0B2538] mt-1 truncate">Rp {{ number_format($stats['dp_revenue'], 0, ',', '.') }}</div>
+            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">{{ $stats['dp_count'] }} pesanan</div>
+        </div>
+        <div class="dash-card p-3.5 sm:p-4 border-emerald-300/80 col-span-2 sm:col-span-1">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 truncate">Sudah Lunas</div>
+            <div class="text-base sm:text-xl font-extrabold text-[#8C2518] mt-1 truncate">Rp {{ number_format($stats['paid_revenue'], 0, ',', '.') }}</div>
+            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">{{ $stats['paid_count'] }} pesanan</div>
+        </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2 mb-4">
-        <a href="{{ route('dashboard.admin.ithings-orders.index', array_merge(request()->except('page'), ['view' => 'all'])) }}"
-            class="px-4 py-2 rounded-full text-xs font-bold border transition {{ $viewMode === 'all' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:bg-[#FAF5EB]' }}">
-            Semua Pesanan
-        </a>
-        <a href="{{ route('dashboard.admin.ithings-orders.index', array_merge(request()->except('page'), ['view' => 'pickup'])) }}"
-            class="px-4 py-2 rounded-full text-xs font-bold border transition {{ $viewMode === 'pickup' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:bg-[#FAF5EB]' }}">
-            Checklist Ambil Sendiri
-        </a>
-        <a href="{{ route('dashboard.admin.ithings-orders.index', array_merge(request()->except('page'), ['view' => 'recap'])) }}"
-            class="px-4 py-2 rounded-full text-xs font-bold border transition {{ $viewMode === 'recap' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:bg-[#FAF5EB]' }}">
-            Rekap Produksi Vendor
-        </a>
-        @if ($activeBatch)
-            <span class="ml-auto text-xs font-semibold text-[#5F6368] bg-[#FAF5EB] border border-[#DDD4C0] rounded-full px-3.5 py-1.5">
+    @if ($activeBatch)
+        <div class="mb-3 flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-[#5F6368] bg-[#FAF5EB] border border-[#DDD4C0] rounded-full px-3.5 py-1.5">
                 Batch Aktif: <strong class="text-[#0B2538]">{{ $activeBatch->name }}</strong>
                 @if ($activeBatch->pickup_schedule)
                     | Ambil: {{ $activeBatch->pickup_schedule }}
                 @endif
             </span>
-        @endif
-    </div>
+        </div>
+    @endif
 
-    <div class="dash-card p-4 mb-5">
-        <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
-            <input type="hidden" name="view" value="{{ $viewMode }}">
-            <input type="text" name="q" value="{{ $search }}" placeholder="Kode, nama, WA, atau NIM..."
-                class="lg:col-span-2 dash-input py-2">
-            <select name="batch_id" class="dash-input py-2">
+    @php
+        $activeOrderFilters = ($viewMode !== 'all' ? 1 : 0) + collect([$batchFilter, $deliveryFilter, $statusFilter, $paymentFilter])->filter(fn ($v) => filled($v))->count();
+    @endphp
+    <x-dashboard.filter-bar
+        :search-value="$search"
+        search-placeholder="Cari kode pesanan, nama, WA, atau NIM..."
+        :reset-url="route('dashboard.admin.ithings-orders.index')"
+        :active-count="$activeOrderFilters">
+        <div>
+            <label class="dash-label">Tampilan Data</label>
+            <select name="view" class="dash-select w-full">
+                <option value="all" {{ $viewMode === 'all' ? 'selected' : '' }}>Semua Pesanan</option>
+                <option value="pickup" {{ $viewMode === 'pickup' ? 'selected' : '' }}>Checklist Ambil Sendiri</option>
+                <option value="recap" {{ $viewMode === 'recap' ? 'selected' : '' }}>Rekap Produksi Vendor</option>
+            </select>
+        </div>
+        <div>
+            <label class="dash-label">Batch PO</label>
+            <select name="batch_id" class="dash-select w-full">
                 <option value="">Semua Batch</option>
                 @foreach ($batches as $batch)
                     <option value="{{ $batch->id }}" {{ (string) $batchFilter === (string) $batch->id ? 'selected' : '' }}>
@@ -108,12 +78,18 @@
                     </option>
                 @endforeach
             </select>
-            <select name="delivery_method" class="dash-input py-2">
+        </div>
+        <div>
+            <label class="dash-label">Metode Penerimaan</label>
+            <select name="delivery_method" class="dash-select w-full">
                 <option value="">Semua Metode</option>
                 <option value="pickup" {{ $deliveryFilter === 'pickup' ? 'selected' : '' }}>Ambil Sendiri</option>
                 <option value="shipping" {{ $deliveryFilter === 'shipping' ? 'selected' : '' }}>Kirim Ekspedisi</option>
             </select>
-            <select name="status" class="dash-input py-2">
+        </div>
+        <div>
+            <label class="dash-label">Status Pesanan</label>
+            <select name="status" class="dash-select w-full">
                 <option value="">Semua Status</option>
                 @foreach ($statuses as $status)
                     <option value="{{ $status->value }}" {{ $statusFilter === $status->value ? 'selected' : '' }}>
@@ -121,20 +97,19 @@
                     </option>
                 @endforeach
             </select>
-            <select name="payment_status" class="dash-input py-2">
-                <option value="">Semua Bayar</option>
+        </div>
+        <div>
+            <label class="dash-label">Status Pembayaran</label>
+            <select name="payment_status" class="dash-input w-full">
+                <option value="">Semua Status Bayar</option>
                 @foreach ($paymentStatuses as $payment)
                     <option value="{{ $payment->value }}" {{ $paymentFilter === $payment->value ? 'selected' : '' }}>
                         {{ $payment->label() }}
                     </option>
                 @endforeach
             </select>
-            <div class="flex gap-2">
-                <button type="submit" class="dash-btn dash-btn-secondary py-2 flex-1">Filter</button>
-                <a href="{{ route('dashboard.admin.ithings-orders.index', ['view' => $viewMode]) }}" class="dash-btn dash-btn-soft py-2">Reset</a>
-            </div>
-        </form>
-    </div>
+        </div>
+    </x-dashboard.filter-bar>
 
     @if ($viewMode === 'recap')
         <div class="dash-table-wrap">
@@ -146,7 +121,7 @@
                             <th class="dash-th">Ukuran / Varian</th>
                             <th class="dash-th text-right">Jumlah Pesanan</th>
                             <th class="dash-th text-right">Total Pcs</th>
-                            <th class="dash-th text-right">Estimasi Nilai</th>
+                            <th class="dash-th text-right">Total Nilai Produk</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#F2ECE0]">
@@ -170,7 +145,62 @@
             </div>
         </div>
     @else
-        <div class="dash-table-wrap">
+        <!-- Mobile Stacked Cards (< md) -->
+        <div class="md:hidden space-y-3 mb-4">
+            @forelse ($orders as $order)
+                <div class="dash-card p-4 space-y-3">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <a href="{{ route('dashboard.admin.ithings-orders.show', $order) }}" class="font-extrabold text-sm text-[#0B2538] hover:text-[#8C2518]">
+                                {{ $order->order_code }}
+                            </a>
+                            <div class="text-[11px] text-[#5F6368]">{{ $order->created_at?->format('d/m/Y H:i') }}</div>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <span class="dash-badge {{ $order->status->badgeClass() }}">{{ $order->status->label() }}</span>
+                            <span class="dash-badge {{ $order->payment_status->badgeClass() }}">{{ $order->payment_status->label() }}</span>
+                        </div>
+                    </div>
+                    <div class="text-xs space-y-1">
+                        <div class="font-bold text-[#0B2538]">{{ $order->buyer_name }} <span class="font-normal text-[#5F6368]">({{ $order->buyer_whatsapp }})</span></div>
+                        <div class="text-[#5F6368]">
+                            {{ $order->deliveryMethodLabel() }} | {{ $order->items->sum('quantity') }} item
+                            @if ($order->items->first())
+                                - {{ $order->items->first()->product_name }}{{ $order->items->count() > 1 ? ' (+'.($order->items->count() - 1).' lainnya)' : '' }}
+                            @endif
+                        </div>
+                        @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0)
+                            <div class="text-[11px] font-semibold text-amber-700">Ongkir belum diinput (via WA)</div>
+                        @endif
+                    </div>
+                    <div class="pt-2.5 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-extrabold text-[#8C2518]">{{ $order->formatted_total_amount }}</div>
+                            @if ($order->payment_proof_path)
+                                <div class="text-[10px] font-semibold text-emerald-700">Bukti bayar ada</div>
+                            @endif
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <a href="{{ $settingsService->buildOrderFollowUpUrl($order, $viewMode === 'pickup' ? 'ready' : 'confirm') }}"
+                                target="_blank" rel="noopener noreferrer"
+                                class="dash-btn-sm bg-emerald-600 hover:bg-emerald-700 text-white">WA</a>
+                            @if ($viewMode === 'pickup' && $order->status !== \App\Enums\IthingsOrderStatus::Completed)
+                                <form method="POST" action="{{ route('dashboard.admin.ithings-orders.complete', $order) }}" class="inline">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="dash-btn-sm dash-btn-primary">Diambil</button>
+                                </form>
+                            @endif
+                            <a href="{{ route('dashboard.admin.ithings-orders.show', $order) }}" class="dash-btn-sm dash-btn-outline">Detail</a>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada pesanan iThings yang sesuai filter.</div>
+            @endforelse
+        </div>
+
+        <div class="hidden md:block dash-table-wrap">
             <div class="overflow-x-auto">
                 <table class="dash-table">
                     <thead class="dash-thead">

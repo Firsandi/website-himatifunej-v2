@@ -11,6 +11,7 @@ use App\Models\Election;
 use App\Models\ElectionVoter;
 use App\Models\NimRecord;
 use App\Services\ElectionService;
+use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -344,35 +345,58 @@ class ElectionVoterController extends Controller
         return $this->sendBatchByStatus($election, EmailStatus::Failed, 'Gagal');
     }
 
-    public function exportCsv(Election $election): StreamedResponse
+    public function exportCsv(Election $election, SimpleXlsxExportService $xlsx): StreamedResponse
     {
-        $fileName = "dpt-pemilu-{$election->year}.csv";
+        $headers = [
+            'No',
+            'NIM',
+            'Email Kampus',
+            'Token Voting',
+            'Mode Pilih',
+            'Status Vote',
+            'Channel Vote',
+            'Status Email Token',
+            'Waktu Vote (WIB)',
+        ];
 
-        return response()->streamDownload(function () use ($election): void {
-            $handle = fopen('php://output', 'w');
-            if ($handle === false) {
-                return;
+        $rows = [];
+        $votedCount = 0;
+
+        $voters = $election->voters()->orderBy('nim')->get();
+        foreach ($voters as $index => $voter) {
+            if ($voter->has_voted) {
+                $votedCount++;
             }
 
-            fputcsv($handle, ['nim', 'email', 'token', 'mode_pilih', 'status_vote', 'channel_vote', 'status_email', 'waktu_vote']);
+            $rows[] = [
+                ['value' => $index + 1, 'type' => 'int'],
+                $voter->nim,
+                $voter->nim.'@mail.unej.ac.id',
+                $voter->token ?: '-',
+                $voter->voting_mode?->label() ?? 'Online (Email)',
+                $voter->has_voted ? 'Sudah Memilih' : 'Belum Memilih',
+                $voter->vote_channel ?: '-',
+                $voter->email_status?->label() ?? 'Pending',
+                $voter->voted_at?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-',
+            ];
+        }
 
-            $election->voters()->orderBy('nim')->chunk(200, function ($voters) use ($handle): void {
-                foreach ($voters as $voter) {
-                    fputcsv($handle, [
-                        $voter->nim,
-                        $voter->nim.'@mail.unej.ac.id',
-                        $voter->token,
-                        $voter->voting_mode?->label() ?? 'Online (Email)',
-                        $voter->has_voted ? 'Sudah Vote' : 'Belum Vote',
-                        $voter->vote_channel ?? '-',
-                        $voter->email_status?->label() ?? 'Pending',
-                        $voter->voted_at?->format('Y-m-d H:i:s') ?? '-',
-                    ]);
-                }
-            });
+        $totalRow = array_fill(0, count($headers), '');
+        $totalRow[1] = 'TOTAL DPT: '.count($rows).' Pemilih';
+        $totalRow[5] = 'Sudah Memilih: '.$votedCount;
 
-            fclose($handle);
-        }, $fileName, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return $xlsx->download(
+            filename: "dpt-pemilu-{$election->year}.xlsx",
+            sheetTitle: "DPT Pemilu {$election->year}",
+            reportHeading: "DAFTAR PEMILIH TETAP (DPT) PEMILU HIMATIF {$election->year}",
+            metaLines: [
+                'Diekspor pada: '.now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
+                'Ringkasan: '.count($rows).' Pemilih Terdaftar | '.$votedCount.' Sudah Memilih',
+            ],
+            headers: $headers,
+            rows: $rows,
+            totalRow: $totalRow,
+        );
     }
 
     public function downloadTemplate(): StreamedResponse

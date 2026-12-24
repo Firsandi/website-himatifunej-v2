@@ -16,7 +16,43 @@
         @endif
     </x-dashboard.page-header>
 
-    <div class="bg-white rounded-[28px] shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] overflow-hidden">
+    <!-- Mobile Stacked Cards (< md) -->
+    <div class="md:hidden space-y-3 mb-4">
+        @forelse ($elections as $election)
+            <div class="dash-card p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="font-display text-base font-extrabold text-[#0B2538]">Pemilu {{ $election->year }}</div>
+                        <div class="text-xs text-[#5F6368] truncate">{{ $election->theme ?? '-' }}</div>
+                    </div>
+                    <span class="dash-badge shrink-0 {{ $election->is_active ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                        {{ $election->is_active ? 'Aktif' : 'Nonaktif' }}
+                    </span>
+                </div>
+                <div class="text-[11px] text-[#5F6368] space-y-0.5">
+                    <div>Voting: <strong class="text-[#102332]">{{ $election->voting_start_at?->format('d M Y H:i') }}</strong> s/d {{ $election->voting_end_at?->format('d M Y H:i') }}</div>
+                    <div>Kandidat: <strong class="text-[#102332]">{{ $election->candidates_count }}</strong> | Suara: <strong class="text-[#0B2538]">{{ $election->ballots_count }}/{{ $election->voters_count }}</strong></div>
+                </div>
+                <div class="pt-2.5 border-t border-[#F2ECE0] flex flex-wrap items-center justify-end gap-1.5">
+                    <a href="{{ route('dashboard.admin.elections.show', $election) }}" class="dash-btn-sm dash-btn-secondary">Kelola</a>
+                    <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}" class="dash-btn-sm dash-btn-primary">DPT</a>
+                    @if ($canManageFull)
+                        @if (! $election->is_active)
+                            <form method="POST" action="{{ route('dashboard.admin.elections.activate', $election) }}" class="inline">
+                                @csrf
+                                <button type="submit" class="dash-btn-sm dash-btn-success">Aktifkan</button>
+                            </form>
+                        @endif
+                        <a href="{{ route('dashboard.admin.elections.edit', $election) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
+                    @endif
+                </div>
+            </div>
+        @empty
+            <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada data pemilu.</div>
+        @endforelse
+    </div>
+
+    <div class="hidden md:block bg-white rounded-[28px] shadow-[0_1px_2px_rgba(11,32,56,0.04),0_18px_40px_-26px_rgba(11,32,56,0.22)] overflow-hidden">
         <div class="overflow-x-auto">
             <table class="dash-table">
                 <thead class="dash-thead">

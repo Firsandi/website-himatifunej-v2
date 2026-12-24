@@ -10,6 +10,7 @@ use App\Models\CustomFormSubmission;
 use App\Models\Election;
 use App\Models\Proker;
 use App\Models\User;
+use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -307,7 +308,7 @@ class CustomFormController extends Controller
         return view('dashboard.admin.forms.responses', compact('customForm', 'submissions', 'summary', 'totalResponses', 'tsvPayload'));
     }
 
-    public function exportResponses(Request $request, CustomForm $customForm): StreamedResponse
+    public function exportResponses(Request $request, CustomForm $customForm, SimpleXlsxExportService $xlsx): StreamedResponse
     {
         $this->authorizeFormAccess($request->user(), $customForm);
         $format = strtolower((string) $request->query('format', 'csv'));
@@ -334,31 +335,41 @@ class CustomFormController extends Controller
             }, $filename, ['Content-Type' => 'application/json; charset=UTF-8']);
         }
 
-        if ($format === 'excel') {
-            $filename = "responden-{$customForm->slug}-{$timestamp}.xls";
+        if ($format === 'excel' || $format === 'xlsx') {
+            $headers = ['No', 'Waktu Submit (WIB)'];
+            foreach ($fields as $field) {
+                $headers[] = $field->label;
+            }
 
-            return response()->streamDownload(function () use ($fields, $submissions, $customForm): void {
-                echo "\xEF\xBB\xBF";
-                echo '<html><head><meta charset="UTF-8"></head><body>';
-                echo '<table border="1"><thead><tr style="background:#002F49;color:#ffffff;font-weight:bold;">';
-                echo '<th>No</th><th>Waktu Submit (WIB)</th>';
+            $rows = [];
+            foreach ($submissions as $index => $submission) {
+                $answersByField = $submission->answers->keyBy('field_id');
+                $row = [
+                    ['value' => $index + 1, 'type' => 'int'],
+                    $submission->submitted_at?->setTimezone('Asia/Jakarta')->format('d/m/Y H:i') ?? '-',
+                ];
                 foreach ($fields as $field) {
-                    echo '<th>'.e($field->label).'</th>';
+                    $ans = $answersByField->get($field->id);
+                    $row[] = $ans ? $ans->formattedValue($customForm->id) : '-';
                 }
-                echo '</tr></thead><tbody>';
-                foreach ($submissions as $index => $submission) {
-                    $answersByField = $submission->answers->keyBy('field_id');
-                    echo '<tr>';
-                    echo '<td>'.($index + 1).'</td>';
-                    echo '<td>'.e($submission->submitted_at?->format('Y-m-d H:i:s') ?? '-').'</td>';
-                    foreach ($fields as $field) {
-                        $ans = $answersByField->get($field->id);
-                        echo '<td>'.e($this->sanitizeSpreadsheetCell($ans ? $ans->formattedValue($customForm->id) : '-')).'</td>';
-                    }
-                    echo '</tr>';
-                }
-                echo '</tbody></table></body></html>';
-            }, $filename, ['Content-Type' => 'application/vnd.ms-excel; charset=UTF-8']);
+                $rows[] = $row;
+            }
+
+            $totalRow = array_fill(0, count($headers), '');
+            $totalRow[1] = 'TOTAL RESPONDEN: '.count($rows);
+
+            return $xlsx->download(
+                filename: "responden-{$customForm->slug}-{$timestamp}.xlsx",
+                sheetTitle: 'Responden Form',
+                reportHeading: 'DATA RESPONDEN FORMULIR: '.Str::upper($customForm->title),
+                metaLines: [
+                    'Diekspor pada: '.now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
+                    'Jumlah Responden: '.count($rows).' | Slug: '.$customForm->slug,
+                ],
+                headers: $headers,
+                rows: $rows,
+                totalRow: $totalRow,
+            );
         }
 
         $filename = "responden-{$customForm->slug}-{$timestamp}.csv";

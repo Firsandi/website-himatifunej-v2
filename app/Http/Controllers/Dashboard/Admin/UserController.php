@@ -9,6 +9,7 @@ use App\Models\Division;
 use App\Models\Period;
 use App\Models\PeriodUser;
 use App\Models\User;
+use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -693,7 +694,7 @@ class UserController extends Controller
             ]);
     }
 
-    public function exportCsv(Request $request): StreamedResponse
+    public function exportCsv(Request $request, SimpleXlsxExportService $xlsx): StreamedResponse
     {
         $rawRole = (string) $request->query('role', 'pengurus');
         $roleFilter = in_array($rawRole, ['pengurus', 'external', 'all'], true) ? $rawRole : 'pengurus';
@@ -744,17 +745,48 @@ class UserController extends Controller
             ? '-'.Str::slug($selectedPeriod->slug ?: $selectedPeriod->name)
             : '';
         $filename = match ($roleFilter) {
-            'external' => 'panitia-eksternal-himatif.csv',
-            'all' => "keanggotaan-semua-himatif{$periodSuffix}.csv",
-            default => "pengurus-himatif{$periodSuffix}.csv",
+            'external' => 'panitia-eksternal-himatif.xlsx',
+            'all' => "keanggotaan-semua-himatif{$periodSuffix}.xlsx",
+            default => "pengurus-himatif{$periodSuffix}.xlsx",
         };
 
-        return response()->streamDownload(function () use ($users, $periodId, $roleFilter): void {
-            $handle = fopen('php://output', 'w');
+        $reportTitle = match ($roleFilter) {
+            'external' => 'DATA PANITIA EKSTERNAL HIMATIF UNEJ',
+            'all' => 'DATA KEANGGOTAAN & KEPANITIAAN HIMATIF UNEJ',
+            default => 'DATA PENGURUS HIMATIF UNEJ',
+        };
 
-            if ($roleFilter === 'external') {
-                fputcsv($handle, ['Nama', 'NIM', 'Email', 'Role', 'Proker', 'Divisi Panitia', 'Status']);
-                foreach ($users as $user) {
+        if ($roleFilter === 'external') {
+            $headers = ['No', 'Nama Lengkap', 'NIM', 'Email Kampus', 'Peran', 'Proker Diikuti', 'Divisi / Sie', 'Status Akun'];
+            $rows = [];
+            foreach ($users as $index => $user) {
+                $prokerNames = $user->prokerAssignments
+                    ->map(fn ($pa): ?string => $pa->proker?->name)
+                    ->filter()
+                    ->unique()
+                    ->implode(' | ');
+                $sieNames = $user->prokerAssignments
+                    ->map(fn ($pa): ?string => $pa->prokerDivision?->name)
+                    ->filter()
+                    ->unique()
+                    ->implode(' | ');
+
+                $rows[] = [
+                    ['value' => $index + 1, 'type' => 'int'],
+                    $user->name,
+                    $user->nim ?: '-',
+                    $user->email,
+                    'Panitia Eksternal',
+                    $prokerNames !== '' ? $prokerNames : '-',
+                    $sieNames !== '' ? $sieNames : '-',
+                    $user->is_active ? 'Aktif' : 'Nonaktif',
+                ];
+            }
+        } else {
+            $headers = ['No', 'Nama Lengkap', 'NIM', 'Email Kampus', 'Divisi / Proker', 'Jabatan', 'Peran', 'Status Akun', 'Periode'];
+            $rows = [];
+            foreach ($users as $index => $user) {
+                if ($user->role === UserRole::External) {
                     $prokerNames = $user->prokerAssignments
                         ->map(fn ($pa): ?string => $pa->proker?->name)
                         ->filter()
@@ -766,65 +798,55 @@ class UserController extends Controller
                         ->unique()
                         ->implode(' | ');
 
-                    fputcsv($handle, [
-                        $this->sanitizeSpreadsheetCell((string) $user->name),
-                        $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
-                        $this->sanitizeSpreadsheetCell((string) $user->email),
+                    $rows[] = [
+                        ['value' => $index + 1, 'type' => 'int'],
+                        $user->name,
+                        $user->nim ?: '-',
+                        $user->email,
+                        $prokerNames !== '' ? $prokerNames : 'Panitia Eksternal',
+                        $sieNames !== '' ? $sieNames : 'Anggota',
                         'Panitia Eksternal',
-                        $this->sanitizeSpreadsheetCell($prokerNames),
-                        $this->sanitizeSpreadsheetCell($sieNames),
                         $user->is_active ? 'Aktif' : 'Nonaktif',
-                    ]);
+                        '-',
+                    ];
+
+                    continue;
                 }
-            } else {
-                fputcsv($handle, ['Nama', 'NIM', 'Email', 'Divisi', 'Jabatan', 'Role', 'Status', 'Periode']);
-                foreach ($users as $user) {
-                    if ($user->role === UserRole::External) {
-                        $prokerNames = $user->prokerAssignments
-                            ->map(fn ($pa): ?string => $pa->proker?->name)
-                            ->filter()
-                            ->unique()
-                            ->implode(' | ');
-                        $sieNames = $user->prokerAssignments
-                            ->map(fn ($pa): ?string => $pa->prokerDivision?->name)
-                            ->filter()
-                            ->unique()
-                            ->implode(' | ');
 
-                        fputcsv($handle, [
-                            $this->sanitizeSpreadsheetCell((string) $user->name),
-                            $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
-                            $this->sanitizeSpreadsheetCell((string) $user->email),
-                            $this->sanitizeSpreadsheetCell($prokerNames !== '' ? $prokerNames : 'Panitia Eksternal'),
-                            $this->sanitizeSpreadsheetCell($sieNames !== '' ? $sieNames : 'Anggota'),
-                            'Panitia Eksternal',
-                            $user->is_active ? 'Aktif' : 'Nonaktif',
-                            '',
-                        ]);
+                $assignment = $periodId
+                    ? $user->periodAssignments->firstWhere('period_id', (int) $periodId)
+                    : ($user->periodAssignments->first(fn (PeriodUser $pa): bool => (bool) $pa->period?->is_active)
+                        ?? $user->periodAssignments->sortByDesc('period_id')->first());
 
-                        continue;
-                    }
-
-                    $assignment = $periodId
-                        ? $user->periodAssignments->firstWhere('period_id', (int) $periodId)
-                        : ($user->periodAssignments->first(fn (PeriodUser $pa): bool => (bool) $pa->period?->is_active)
-                            ?? $user->periodAssignments->sortByDesc('period_id')->first());
-
-                    fputcsv($handle, [
-                        $this->sanitizeSpreadsheetCell((string) $user->name),
-                        $this->sanitizeSpreadsheetCell((string) ($user->nim ?? '')),
-                        $this->sanitizeSpreadsheetCell((string) $user->email),
-                        $this->sanitizeSpreadsheetCell((string) ($assignment?->division?->name ?? '')),
-                        $this->sanitizeSpreadsheetCell((string) ($assignment?->position?->value ?? '')),
-                        'Pengurus',
-                        $user->is_active ? 'Aktif' : 'Nonaktif',
-                        $this->sanitizeSpreadsheetCell((string) ($assignment?->period?->name ?? '')),
-                    ]);
-                }
+                $rows[] = [
+                    ['value' => $index + 1, 'type' => 'int'],
+                    $user->name,
+                    $user->nim ?: '-',
+                    $user->email,
+                    $assignment?->division?->name ?? '-',
+                    $assignment?->position?->value ?? '-',
+                    'Pengurus',
+                    $user->is_active ? 'Aktif' : 'Nonaktif',
+                    $assignment?->period?->name ?? '-',
+                ];
             }
+        }
 
-            fclose($handle);
-        }, $filename);
+        $totalRow = array_fill(0, count($headers), '');
+        $totalRow[1] = 'TOTAL DATA: '.count($rows).' Akun';
+
+        return $xlsx->download(
+            filename: $filename,
+            sheetTitle: 'Data Anggota',
+            reportHeading: $reportTitle,
+            metaLines: [
+                'Diekspor pada: '.now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
+                'Filter: '.($selectedPeriod?->name ?? 'Semua Periode').' | Status: '.($statusFilter === 'all' ? 'Semua' : ucfirst($statusFilter)),
+            ],
+            headers: $headers,
+            rows: $rows,
+            totalRow: $totalRow,
+        );
     }
 
     /**

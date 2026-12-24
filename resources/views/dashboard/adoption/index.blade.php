@@ -47,10 +47,15 @@
         </div>
 
         <!-- Filter & Pencarian -->
-        <form method="GET" action="{{ route('dashboard.adoption.index') }}"
-            class="dash-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div class="overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+        <x-dashboard.filter-bar
+            :action="route('dashboard.adoption.index')"
+            :search-value="$search"
+            search-placeholder="Cari nama atau NIM pengurus..."
+            :reset-url="route('dashboard.adoption.index')"
+            :active-count="$filter !== 'all' ? 1 : 0">
+            <div>
+                <label class="dash-label">Status Kesiapan Akun</label>
+                <select name="filter" class="dash-select w-full">
                     @foreach ([
                         'all' => 'Semua (' . $totalMembers . ')',
                         'never_logged_in' => 'Belum Login',
@@ -59,24 +64,76 @@
                         'no_push' => 'Belum Aktifkan Notif',
                         'ready' => 'Sudah Siap',
                     ] as $key => $label)
-                        <a href="{{ route('dashboard.adoption.index', ['filter' => $key, 'q' => $search]) }}"
-                            class="px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition {{ $filter === $key ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368]' }}">
-                            {{ $label }}
-                        </a>
+                        <option value="{{ $key }}" @selected($filter === $key)>{{ $label }}</option>
                     @endforeach
+                </select>
+            </div>
+        </x-dashboard.filter-bar>
+
+        <!-- Mobile Stacked Cards (< md) -->
+        <div class="md:hidden space-y-3">
+            @forelse ($members as $member)
+                @php
+                    $assignment = $member->periodAssignments->first();
+                @endphp
+                <div class="dash-card p-3.5 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-[#0B2538] leading-snug">{{ $member->name }}</div>
+                            <div class="text-[11px] text-[#5F6368] font-mono">{{ $member->nim ?: $member->email }}</div>
+                            <div class="text-[11px] text-[#5F6368] mt-0.5">
+                                <span class="font-semibold text-[#102332]">{{ $assignment?->division?->name ?? '-' }}</span>
+                                — {{ $assignment?->position?->label() ?? 'Pengurus' }}
+                            </div>
+                        </div>
+                        <a href="{{ route('dashboard.account.member', $member) }}" class="dash-btn-sm dash-btn-outline shrink-0">
+                            Profil
+                        </a>
+                    </div>
+                    <div class="grid grid-cols-2 gap-1.5 pt-2 border-t border-[#F2ECE0] text-[11px]">
+                        <div class="flex items-center justify-between rounded-lg bg-[#FAF5EB] px-2.5 py-1.5">
+                            <span class="text-[#5F6368] font-semibold">Login</span>
+                            @if ($member->last_login_at)
+                                <span class="font-bold text-emerald-700">&check; {{ $member->last_login_at->diffForHumans(short: true) }}</span>
+                            @else
+                                <span class="font-bold text-[#8C2518]">Belum</span>
+                            @endif
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg bg-[#FAF5EB] px-2.5 py-1.5">
+                            <span class="text-[#5F6368] font-semibold">Password</span>
+                            @if ($member->password_set_at)
+                                <span class="font-bold text-emerald-700">&check; Siap</span>
+                            @else
+                                <span class="font-bold text-[#5F6368]">Belum</span>
+                            @endif
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg bg-[#FAF5EB] px-2.5 py-1.5">
+                            <span class="text-[#5F6368] font-semibold">Kontak</span>
+                            @if ($member->hasCompletedPersonalProfile())
+                                <span class="font-bold text-emerald-700">&check; Lengkap</span>
+                            @else
+                                <span class="font-bold text-amber-700">Belum</span>
+                            @endif
+                        </div>
+                        <div class="flex items-center justify-between rounded-lg bg-[#FAF5EB] px-2.5 py-1.5">
+                            <span class="text-[#5F6368] font-semibold">Notif HP</span>
+                            @if (($member->push_subscriptions_count ?? 0) > 0)
+                                <span class="font-bold text-emerald-700">&check; Aktif</span>
+                            @else
+                                <span class="font-bold text-[#5F6368]">Belum</span>
+                            @endif
+                        </div>
+                    </div>
                 </div>
-            </div>
+            @empty
+                <div class="dash-card p-6 text-center text-sm text-[#5F6368]">
+                    Tidak ada pengurus yang cocok dengan filter ini.
+                </div>
+            @endforelse
+        </div>
 
-            <div class="flex items-center gap-2">
-                <input type="hidden" name="filter" value="{{ $filter }}">
-                <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama / NIM..."
-                    class="rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-3.5 py-1.5 text-xs text-[#102332] w-full md:w-52">
-                <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">Cari</button>
-            </div>
-        </form>
-
-        <!-- Tabel Status Adopsi -->
-        <div class="dash-table-wrap">
+        <!-- Tabel Status Adopsi (Desktop >= md) -->
+        <div class="hidden md:block dash-table-wrap">
             <div class="overflow-x-auto">
                 <table class="dash-table">
                     <thead class="dash-thead">

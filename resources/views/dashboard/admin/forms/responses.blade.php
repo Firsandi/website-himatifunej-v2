@@ -52,7 +52,7 @@
                         </a>
                         <a href="{{ route('dashboard.admin.forms.export', ['customForm' => $customForm, 'format' => 'excel']) }}"
                             class="block px-4 py-2.5 hover:bg-[#F2ECE0]/60 text-[#102332] font-semibold">
-                            Download Excel (.xls)
+                            Download Excel (.xlsx)
                         </a>
                         <a href="{{ route('dashboard.admin.forms.export', ['customForm' => $customForm, 'format' => 'json']) }}"
                             class="block px-4 py-2.5 hover:bg-[#F2ECE0]/60 text-[#102332] font-semibold">
@@ -122,7 +122,44 @@
 
         <!-- Sub-Tab 2: Tabel Individual -->
         <div x-show="viewMode === 'table'" x-cloak>
-            <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm overflow-hidden">
+            <!-- Mobile Stacked Cards (< md) -->
+            <div class="md:hidden space-y-3 mb-4">
+                @forelse ($submissions as $submission)
+                    @php $answersByField = $submission->answers->keyBy('field_id'); @endphp
+                    <div class="dash-card p-4 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#F2ECE0]">
+                            <span class="text-[11px] font-mono font-bold text-[#5F6368]">{{ $submission->submitted_at?->format('d M Y, H:i') ?? '-' }} WIB</span>
+                            <form action="{{ route('dashboard.admin.forms.submissions.destroy', [$customForm, $submission]) }}"
+                                method="POST" class="inline" data-confirm="Hapus respon ini?">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Hapus</button>
+                            </form>
+                        </div>
+                        <dl class="space-y-2 text-xs">
+                            @foreach ($customForm->fields as $field)
+                                @php $answer = $answersByField->get($field->id); @endphp
+                                <div>
+                                    <dt class="text-[10px] font-bold uppercase tracking-wide text-[#5F6368]">{{ $field->label }}</dt>
+                                    <dd class="font-semibold text-[#102332] mt-0.5 break-words">
+                                        @if ($answer && $answer->file_path)
+                                            <a href="{{ route('dashboard.admin.forms.answers.file', [$customForm, $answer]) }}" target="_blank" rel="noopener noreferrer"
+                                                class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#0B2538] text-white text-[11px] font-bold">
+                                                Lihat File ↗
+                                            </a>
+                                        @else
+                                            {{ $answer ? $answer->formattedValue($customForm->id) : '-' }}
+                                        @endif
+                                    </dd>
+                                </div>
+                            @endforeach
+                        </dl>
+                    </div>
+                @empty
+                    <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada responden yang mengisi formulir ini.</div>
+                @endforelse
+            </div>
+
+            <div class="hidden md:block bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm overflow-hidden">
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm text-left">
                         <thead class="bg-[#F2ECE0]/60 text-[#5F6368] uppercase text-xs font-bold border-b border-[#DDD4C0]/70">

@@ -10,18 +10,60 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div class="dash-card p-4 mb-5">
-        <form action="{{ route('dashboard.admin.prokers.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5">
-            <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama proker..."
-                class="flex-1 min-w-[220px] dash-input py-2">
-            <button type="submit" class="dash-btn dash-btn-secondary py-2">Cari</button>
-            @if ($search !== '')
-                <a href="{{ route('dashboard.admin.prokers.index') }}" class="dash-btn dash-btn-soft py-2">Reset</a>
-            @endif
-        </form>
+    <x-dashboard.filter-bar
+        :action="route('dashboard.admin.prokers.index')"
+        :search-value="$search"
+        search-placeholder="Cari nama proker..."
+        :reset-url="route('dashboard.admin.prokers.index')"
+        :has-filters="false" />
+
+    <!-- Mobile Stacked Cards (< md) -->
+    <div class="md:hidden space-y-3 mb-4">
+        @forelse ($prokers as $proker)
+            @php
+                $activeForm = $proker->activeRegistrationForm();
+                $isRegOpen = $proker->isEffectivelyRegistrationOpen();
+            @endphp
+            <div class="dash-card p-4 space-y-3">
+                <div class="flex items-start justify-between gap-2.5">
+                    <div class="flex items-center gap-3 min-w-0">
+                        @if ($proker->logo)
+                            <img src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }}"
+                                class="w-10 h-10 rounded-xl object-cover border border-[#DDD4C0]/70 shrink-0">
+                        @else
+                            <div class="w-10 h-10 rounded-xl bg-slate-100 text-[#5F6368] text-xs font-extrabold flex items-center justify-center shrink-0">
+                                PK
+                            </div>
+                        @endif
+                        <div class="min-w-0">
+                            <div class="font-bold text-sm text-[#0B2538] truncate">{{ $proker->name }}</div>
+                            <div class="text-[11px] text-[#5F6368]">{{ $proker->division?->name ?? '-' }} | {{ $proker->period?->name ?? '-' }}</div>
+                        </div>
+                    </div>
+                    <span class="dash-badge shrink-0 {{ $proker->status ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                        {{ $proker->status ? 'Aktif' : 'Nonaktif' }}
+                    </span>
+                </div>
+                <div class="pt-2.5 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold {{ $isRegOpen ? 'text-emerald-700' : 'text-[#5F6368]' }}">
+                        {{ $activeForm ? 'Pendaftaran Dibuka (Forms)' : ($isRegOpen ? 'Pendaftaran Dibuka' : 'Pendaftaran Tutup') }}
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <a href="{{ route('dashboard.admin.prokers.edit', $proker) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
+                        <form action="{{ route('dashboard.admin.prokers.destroy', $proker) }}" method="POST" class="inline"
+                            data-confirm="Hapus program kerja ini?">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @empty
+            <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada data program kerja.</div>
+        @endforelse
     </div>
 
-    <div class="dash-table-wrap">
+    <div class="hidden md:block dash-table-wrap">
         <div class="overflow-x-auto">
             <table class="dash-table">
                 <thead class="dash-thead">

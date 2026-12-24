@@ -42,7 +42,7 @@
             class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0] p-3.5 text-xs text-[#5F6368] space-y-1.5">
             <p><strong class="text-[#0B2538]">1.</strong> Masukkan NIM atau email kampus (<code>@mail.unej.ac.id</code>).</p>
             <p><strong class="text-[#0B2538]">2.</strong> Tautan reset (berlaku 60 menit) dikirim ke email kampus Anda.</p>
-            <p><strong class="text-[#0B2538]">3.</strong> Lebih cepat: langsung klik <strong>Masuk dengan Google</strong> di bawah tanpa perlu password.</p>
+            <p><strong class="text-[#0B2538]">3.</strong> Lebih cepat: langsung klik <strong>Masuk dengan Email Kampus UNEJ</strong> di bawah tanpa perlu password.</p>
         </div>
 
         @if (session('status'))
@@ -90,8 +90,14 @@
                 <span class="h-px flex-1 bg-[#DDD4C0]"></span>
             </div>
             <a href="{{ route('auth.google.redirect') }}"
-                class="w-full inline-flex items-center justify-center gap-2 rounded-full border border-[#DDD4C0] bg-white hover:bg-[#F2ECE0]/70 text-[#102332] font-semibold py-2.5 text-xs transition">
-                Masuk dengan Google (Email Kampus)
+                class="w-full inline-flex items-center justify-center gap-2.5 rounded-2xl bg-white hover:bg-[#F2ECE0]/70 border border-[#DDD4C0] text-[#102332] font-semibold py-3.5 px-4 text-sm transition shadow-xs">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.44a5.51 5.51 0 0 1-2.39 3.62v3h3.87c2.26-2.09 3.57-5.16 3.57-8.86z" />
+                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.9l-3.87-3c-1.07.72-2.44 1.14-4.07 1.14-3.13 0-5.78-2.11-6.73-4.96H1.27v3.1A12 12 0 0 0 12 24z" />
+                    <path fill="#FBBC05" d="M5.27 14.28A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.28V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.1z" />
+                    <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.27 6.62l4 3.1c.95-2.85 3.6-4.96 6.73-4.96z" />
+                </svg>
+                <span>Masuk dengan Email Kampus UNEJ</span>
             </a>
         @endif
 

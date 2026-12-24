@@ -84,23 +84,43 @@
     <!-- Mobile 3-Col Compact Bento Stats (< md) -->
     <div class="grid grid-cols-3 gap-2.5 mb-5 md:hidden">
         @if ($showPlottingMode ?? false)
-            <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="rounded-2xl bg-[#8C2518] text-white p-3.5 shadow-2xs">
-                <div class="font-display text-2xl font-extrabold leading-none">{{ $window ? ($plottingTakenCount . '/' . $window->max_prokers) : $plottingTakenCount }}</div>
-                <div class="text-[11px] font-semibold text-[#F9ECEA] mt-1">Plotting</div>
+            <a href="{{ route('dashboard.pengurus.plotting.index') }}" class="group rounded-2xl bg-[#8C2518] text-white p-3.5 shadow-2xs flex flex-col justify-between gap-2 transition active:scale-[0.98]">
+                <div class="flex items-start justify-between gap-1">
+                    <div class="font-display text-2xl font-extrabold leading-none">{{ $window ? ($plottingTakenCount . '/' . $window->max_prokers) : $plottingTakenCount }}</div>
+                    <span class="w-6 h-6 rounded-full bg-white/15 flex items-center justify-center shrink-0">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H7M17 7V17" /></svg>
+                    </span>
+                </div>
+                <div class="text-[11px] font-semibold text-[#F9ECEA]">Plotting</div>
             </a>
         @else
-            <a href="{{ route('dashboard.publications.index', ['scope' => 'action']) }}" class="rounded-2xl {{ ($pendingPubCount ?? 0) > 0 ? 'bg-[#8C2518] text-white' : 'bg-white border border-[#DDD4C0] text-[#0B2538]' }} p-3.5 shadow-2xs">
-                <div class="font-display text-2xl font-extrabold leading-none">{{ $pendingPubCount ?? 0 }}</div>
-                <div class="text-[11px] font-semibold {{ ($pendingPubCount ?? 0) > 0 ? 'text-[#F9ECEA]' : 'text-[#5F6368]' }} mt-1">Aksi Pub</div>
+            <a href="{{ route('dashboard.publications.index', ['scope' => 'action']) }}" class="group rounded-2xl {{ ($pendingPubCount ?? 0) > 0 ? 'bg-[#8C2518] text-white' : 'bg-white border border-[#DDD4C0] text-[#0B2538]' }} p-3.5 shadow-2xs flex flex-col justify-between gap-2 transition active:scale-[0.98]">
+                <div class="flex items-start justify-between gap-1">
+                    <div class="font-display text-2xl font-extrabold leading-none">{{ $pendingPubCount ?? 0 }}</div>
+                    <span class="w-6 h-6 rounded-full {{ ($pendingPubCount ?? 0) > 0 ? 'bg-white/15 text-white' : 'bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538]' }} flex items-center justify-center shrink-0">
+                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H7M17 7V17" /></svg>
+                    </span>
+                </div>
+                <div class="text-[11px] font-semibold {{ ($pendingPubCount ?? 0) > 0 ? 'text-[#F9ECEA]' : 'text-[#5F6368]' }}">Aksi Pub</div>
             </a>
         @endif
-        <a href="{{ route('dashboard.meetings.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
-            <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ ($upcomingMeetings ?? collect())->count() }}</div>
-            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">Rapat</div>
+        <a href="{{ route('dashboard.meetings.index') }}" class="group rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs flex flex-col justify-between gap-2 transition active:scale-[0.98]">
+            <div class="flex items-start justify-between gap-1">
+                <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ ($upcomingMeetings ?? collect())->count() }}</div>
+                <span class="w-6 h-6 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shrink-0">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H7M17 7V17" /></svg>
+                </span>
+            </div>
+            <div class="text-[11px] font-semibold text-[#5F6368]">Rapat</div>
         </a>
-        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs">
-            <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ $activeJobdeskCount }}</div>
-            <div class="text-[11px] font-semibold text-[#5F6368] mt-1">Jobdesk</div>
+        <a href="{{ route('dashboard.pengurus.prokers.index') }}" class="group rounded-2xl bg-white border border-[#DDD4C0] p-3.5 shadow-2xs flex flex-col justify-between gap-2 transition active:scale-[0.98]">
+            <div class="flex items-start justify-between gap-1">
+                <div class="font-display text-2xl font-extrabold text-[#0B2538] leading-none">{{ $activeJobdeskCount }}</div>
+                <span class="w-6 h-6 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shrink-0">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M17 7H7M17 7V17" /></svg>
+                </span>
+            </div>
+            <div class="text-[11px] font-semibold text-[#5F6368]">Jobdesk</div>
         </a>
     </div>
 
@@ -120,7 +140,7 @@
                 :value="$pendingPubCount ?? 0"
                 :accent="($pendingPubCount ?? 0) > 0 ? 'maroon' : 'navy'"
                 tag="PUBLIKASI"
-                :href="route('dashboard.publications.tickets.index')"
+                :href="route('dashboard.publications.index')"
                 hint="Tiket publikasi yang saat ini menunggu giliran Anda." />
         @endif
 

@@ -6,7 +6,7 @@
 
     <div x-data="{ editing: null, copiedCode: null }">
         <!-- Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-5 sm:mb-6">
             <x-dashboard.stat-card label="Total Short URL" :value="number_format($stats['total'])" accent="navy" />
             <x-dashboard.stat-card label="Link Aktif" :value="number_format($stats['active'])" accent="emerald" />
             <x-dashboard.stat-card label="Total Klik" :value="number_format($stats['clicks'])" accent="maroon" />
@@ -71,25 +71,74 @@
         </div>
 
         <!-- Search -->
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-            <form action="{{ route('dashboard.admin.short-urls.index') }}" method="GET" class="flex items-center gap-2">
-                <input type="text" name="q" value="{{ $search }}" placeholder="Cari alias, judul, atau URL tujuan..."
-                    class="w-full sm:w-80 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm">
-                <button type="submit"
-                    class="px-4 py-2 rounded-xl bg-[#0B2538] text-white text-sm font-bold cursor-pointer">
-                    Cari
-                </button>
-                @if ($search !== '')
-                    <a href="{{ route('dashboard.admin.short-urls.index') }}"
-                        class="px-3 py-2 rounded-xl bg-slate-100 text-[#102332] text-sm font-semibold">
-                        Reset
+        <x-dashboard.filter-bar
+            :action="route('dashboard.admin.short-urls.index')"
+            :search-value="$search"
+            search-placeholder="Cari alamat singkat, judul, atau URL tujuan..."
+            :reset-url="route('dashboard.admin.short-urls.index')"
+            :has-filters="false" />
+
+        <!-- Mobile Stacked Cards (< md) -->
+        <div class="md:hidden space-y-3 mb-4">
+            @forelse ($shortUrls as $item)
+                @php
+                    $fullShortUrl = $item->shortLink();
+                    $isExpired = $item->expires_at !== null && $item->expires_at->isPast();
+                @endphp
+                <div class="dash-card p-4 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <a href="{{ $fullShortUrl }}" target="_blank" rel="noopener noreferrer"
+                                class="font-mono text-sm font-bold text-[#8C2518] hover:underline break-all">
+                                /{{ $item->code }}
+                            </a>
+                            @if ($item->title)
+                                <div class="text-xs font-semibold text-[#0B2538] mt-0.5">{{ $item->title }}</div>
+                            @endif
+                        </div>
+                        <span class="dash-badge shrink-0 {{ ($item->is_active && ! $isExpired) ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                            {{ $isExpired ? 'Kadaluarsa' : ($item->is_active ? 'Aktif' : 'Nonaktif') }}
+                        </span>
+                    </div>
+                    <a href="{{ $item->original_url }}" target="_blank" rel="noopener noreferrer"
+                        class="text-[11px] text-[#5F6368] hover:underline block truncate">
+                        {{ $item->original_url }}
                     </a>
-                @endif
-            </form>
+                    <div class="pt-2 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-[#0B2538]">{{ number_format($item->clicks) }} klik</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button"
+                                @click="navigator.clipboard.writeText('{{ $fullShortUrl }}'); copiedCode = '{{ $item->code }}'; setTimeout(() => { if (copiedCode === '{{ $item->code }}') copiedCode = null; }, 2000)"
+                                class="dash-btn-sm dash-btn-soft cursor-pointer">
+                                <span x-show="copiedCode !== '{{ $item->code }}'">Salin</span>
+                                <span x-show="copiedCode === '{{ $item->code }}'" x-cloak class="text-emerald-700">Tersalin</span>
+                            </button>
+                            <button type="button"
+                                @click="editing = {{ \Illuminate\Support\Js::from([
+                                    'id' => $item->id,
+                                    'action' => route('dashboard.admin.short-urls.update', $item),
+                                    'code' => $item->code,
+                                    'title' => $item->title ?? '',
+                                    'original_url' => $item->original_url,
+                                    'is_active' => (bool) $item->is_active,
+                                    'expires_at' => $item->expires_at?->format('Y-m-d\TH:i') ?? '',
+                                ]) }}"
+                                class="dash-btn-sm dash-btn-warning cursor-pointer">Edit</button>
+                            <form action="{{ route('dashboard.admin.short-urls.destroy', $item) }}" method="POST" class="inline"
+                                data-confirm="Hapus short URL /{{ $item->code }}?">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Hapus</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada Short URL.</div>
+            @endforelse
         </div>
 
         <!-- Table -->
-        <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm overflow-hidden">
+        <div class="hidden md:block bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm overflow-hidden">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-left">
                     <thead class="bg-[#F2ECE0]/60 text-[#5F6368] uppercase text-xs font-bold border-b border-[#DDD4C0]/70">

@@ -46,6 +46,22 @@ class IthingsOrderController extends Controller
                 IthingsOrderStatus::Processing->value,
             ])->count(),
             'ready' => (clone $kpiBase)->where('status', IthingsOrderStatus::ReadyPickup->value)->count(),
+            'dp_count' => (clone $kpiBase)
+                ->where('status', '!=', IthingsOrderStatus::Cancelled->value)
+                ->where('payment_status', IthingsPaymentStatus::Dp->value)
+                ->count(),
+            'dp_revenue' => (float) (clone $kpiBase)
+                ->where('status', '!=', IthingsOrderStatus::Cancelled->value)
+                ->where('payment_status', IthingsPaymentStatus::Dp->value)
+                ->sum('total_amount'),
+            'paid_count' => (clone $kpiBase)
+                ->where('status', '!=', IthingsOrderStatus::Cancelled->value)
+                ->where('payment_status', IthingsPaymentStatus::Paid->value)
+                ->count(),
+            'paid_revenue' => (float) (clone $kpiBase)
+                ->where('status', '!=', IthingsOrderStatus::Cancelled->value)
+                ->where('payment_status', IthingsPaymentStatus::Paid->value)
+                ->sum('total_amount'),
             'revenue' => (float) (clone $kpiBase)
                 ->where('status', '!=', IthingsOrderStatus::Cancelled->value)
                 ->whereIn('payment_status', [
@@ -309,16 +325,11 @@ class IthingsOrderController extends Controller
             'No. WhatsApp',
             'Email',
             'Metode Penerimaan',
-            'Alamat Pengiriman Lengkap',
-            'Provinsi',
-            'Kab / Kota',
-            'Kecamatan',
-            'Kelurahan / Desa',
-            'Kode Pos',
+            'Alamat Pengiriman',
             'No. Resi',
             'Rincian Produk',
             'Total Qty',
-            'Subtotal (Rp)',
+            'Subtotal Produk (Rp)',
             'Diskon Promo (Rp)',
             'Ongkos Kirim (Rp)',
             'Total Akhir (Rp)',
@@ -340,7 +351,7 @@ class IthingsOrderController extends Controller
             $orderQty = (int) $order->items->sum('quantity');
             $itemsText = $order->items
                 ->map(function ($item): string {
-                    $line = "• {$item->product_name}";
+                    $line = "- {$item->product_name}";
                     if (filled($item->variant)) {
                         $line .= " ({$item->variant})";
                     }
@@ -375,11 +386,6 @@ class IthingsOrderController extends Controller
                 $order->buyer_email ?: '-',
                 $order->deliveryMethodLabel(),
                 $isShipping ? ($order->fullShippingAddress() ?: '-') : '-',
-                $isShipping ? ($order->shipping_province ?: '-') : '-',
-                $isShipping ? ($order->shipping_city ?: '-') : '-',
-                $isShipping ? ($order->shipping_district ?: '-') : '-',
-                $isShipping ? ($order->shipping_village ?: '-') : '-',
-                $isShipping ? ($order->shipping_postal_code ?: '-') : '-',
                 $isShipping ? ($order->tracking_number ?: '-') : '-',
                 $itemsText !== '' ? $itemsText : '-',
                 ['value' => $orderQty, 'type' => 'int'],
@@ -397,11 +403,11 @@ class IthingsOrderController extends Controller
 
         $totalRow = array_fill(0, count($headers), '');
         $totalRow[1] = 'TOTAL ('.count($orders).' Pesanan)';
-        $totalRow[20] = ['value' => $sumQty, 'type' => 'int'];
-        $totalRow[21] = ['value' => $sumSubtotal, 'type' => 'currency'];
-        $totalRow[22] = ['value' => $sumDiscount, 'type' => 'currency'];
-        $totalRow[23] = ['value' => $sumShipping, 'type' => 'currency'];
-        $totalRow[24] = ['value' => $sumTotal, 'type' => 'currency'];
+        $totalRow[15] = ['value' => $sumQty, 'type' => 'int'];
+        $totalRow[16] = ['value' => $sumSubtotal, 'type' => 'currency'];
+        $totalRow[17] = ['value' => $sumDiscount, 'type' => 'currency'];
+        $totalRow[18] = ['value' => $sumShipping, 'type' => 'currency'];
+        $totalRow[19] = ['value' => $sumTotal, 'type' => 'currency'];
 
         $batchLabel = $batchFilter
             ? (IthingsBatch::query()->find((int) $batchFilter)?->name ?? 'Batch #'.$batchFilter)

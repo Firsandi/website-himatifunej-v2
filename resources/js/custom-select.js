@@ -130,6 +130,10 @@ function openDropdown(select, trigger, labelEl) {
     }
 
     document.body.appendChild(menu);
+    // Prevent clicks inside floating menu from triggering Alpine @click.outside/@click.away on parent modals
+    menu.addEventListener('mousedown', (e) => e.stopPropagation());
+    menu.addEventListener('pointerdown', (e) => e.stopPropagation());
+    menu.addEventListener('click', (e) => e.stopPropagation());
 
     const positionMenu = () => {
         const rect = trigger.getBoundingClientRect();
@@ -156,9 +160,12 @@ function openDropdown(select, trigger, labelEl) {
     requestAnimationFrame(() => {
         positionMenu();
         menu.classList.add('is-visible');
-        if (searchInput) searchInput.focus();
+        if (searchInput) searchInput.focus({ preventScroll: true });
         const selectedEl = list.querySelector('.is-selected');
-        if (selectedEl) selectedEl.scrollIntoView({ block: 'nearest' });
+        if (selectedEl) {
+            const top = selectedEl.offsetTop - list.clientHeight / 2 + selectedEl.offsetHeight / 2;
+            list.scrollTop = Math.max(0, top);
+        }
     });
 
     trigger.setAttribute('aria-expanded', 'true');
@@ -175,7 +182,12 @@ function openDropdown(select, trigger, labelEl) {
             trigger.focus();
         }
     };
-    const onViewport = () => closeActiveDropdown();
+    const onViewport = (e) => {
+        if (e && e.target instanceof Node && menu.contains(e.target)) {
+            return;
+        }
+        closeActiveDropdown();
+    };
 
     document.addEventListener('mousedown', onOutside, true);
     document.addEventListener('keydown', onKey);
@@ -209,8 +221,19 @@ function enhanceSelect(select) {
 
     const wrapper = document.createElement('div');
     wrapper.className = 'dash-cselect-wrap';
-    if (select.classList.contains('w-full')) {
-        wrapper.classList.add('w-full');
+    for (const cls of select.classList) {
+        if (
+            cls === 'w-full' ||
+            cls === 'flex-1' ||
+            cls === 'shrink-0' ||
+            cls.includes('col-span-') ||
+            cls.includes(':w-') ||
+            cls.startsWith('w-') ||
+            cls.startsWith('min-w-') ||
+            cls.startsWith('max-w-')
+        ) {
+            wrapper.classList.add(cls);
+        }
     }
 
     const trigger = document.createElement('button');

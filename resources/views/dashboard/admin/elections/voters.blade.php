@@ -193,33 +193,114 @@
         </div>
 
         <!-- Filter & Search -->
-        <form method="GET" class="flex flex-wrap items-center gap-2.5 bg-white rounded-2xl border border-[#DDD4C0]/70 p-3.5">
-            <input type="text" name="q" value="{{ $search }}" placeholder="Cari NIM..."
-                class="w-full sm:w-52 rounded-xl border border-slate-300 px-3 py-1.5 text-sm focus:border-[#0B2538] focus:outline-none">
-            <select name="voting_mode" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
-                <option value="">Semua Mode</option>
-                <option value="online" {{ $modeFilter === 'online' ? 'selected' : '' }}>Online</option>
-                <option value="offline" {{ $modeFilter === 'offline' ? 'selected' : '' }}>Offline (TPS)</option>
-            </select>
-            <select name="voted" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
-                <option value="">Semua Status Vote</option>
-                <option value="1" {{ $votedFilter === '1' ? 'selected' : '' }}>Sudah Vote</option>
-                <option value="0" {{ $votedFilter === '0' ? 'selected' : '' }}>Belum Vote</option>
-            </select>
-            <select name="email_status" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm">
-                <option value="">Semua Status Email</option>
-                <option value="0" {{ $emailFilter === '0' ? 'selected' : '' }}>Pending</option>
-                <option value="1" {{ $emailFilter === '1' ? 'selected' : '' }}>Terkirim</option>
-                <option value="2" {{ $emailFilter === '2' ? 'selected' : '' }}>Gagal</option>
-            </select>
-            <button type="submit" class="dash-btn dash-btn-secondary py-1.5 text-xs">Filter</button>
-            @if ($search !== '' || $votedFilter !== null || $emailFilter !== null || $modeFilter !== null)
-                <a href="{{ route('dashboard.admin.elections.voters.index', $election) }}" class="dash-btn dash-btn-soft py-1.5 text-xs">Reset</a>
-            @endif
-        </form>
+        @php
+            $activeVoterFilters = ($modeFilter !== null && $modeFilter !== '' ? 1 : 0)
+                + ($votedFilter !== null && $votedFilter !== '' ? 1 : 0)
+                + ($emailFilter !== null && $emailFilter !== '' ? 1 : 0);
+        @endphp
+        <x-dashboard.filter-bar
+            :search-value="$search"
+            search-placeholder="Cari NIM pemilih..."
+            :reset-url="route('dashboard.admin.elections.voters.index', $election)"
+            :active-count="$activeVoterFilters">
+            <div>
+                <label class="dash-label">Mode Voting</label>
+                <select name="voting_mode" class="dash-select w-full">
+                    <option value="">Semua Mode</option>
+                    <option value="online" {{ $modeFilter === 'online' ? 'selected' : '' }}>Online</option>
+                    <option value="offline" {{ $modeFilter === 'offline' ? 'selected' : '' }}>Offline (TPS)</option>
+                </select>
+            </div>
+            <div>
+                <label class="dash-label">Status Vote</label>
+                <select name="voted" class="dash-select w-full">
+                    <option value="">Semua Status Vote</option>
+                    <option value="1" {{ $votedFilter === '1' ? 'selected' : '' }}>Sudah Memilih</option>
+                    <option value="0" {{ $votedFilter === '0' ? 'selected' : '' }}>Belum Memilih</option>
+                </select>
+            </div>
+            <div>
+                <label class="dash-label">Status Email Token</label>
+                <select name="email_status" class="dash-select w-full">
+                    <option value="">Semua Status Email</option>
+                    <option value="0" {{ $emailFilter === '0' ? 'selected' : '' }}>Belum Dikirim</option>
+                    <option value="1" {{ $emailFilter === '1' ? 'selected' : '' }}>Terkirim</option>
+                    <option value="2" {{ $emailFilter === '2' ? 'selected' : '' }}>Gagal</option>
+                </select>
+            </div>
+        </x-dashboard.filter-bar>
+
+        <!-- Mobile Stacked Cards (< md) -->
+        <div class="md:hidden space-y-2.5">
+            @forelse ($voters as $voter)
+                @php
+                    $isOffline = $voter->voting_mode?->value === 'offline';
+                    $emailBadge = match ($voter->email_status?->value) {
+                        1 => 'bg-emerald-50 text-emerald-700',
+                        2 => 'bg-red-50 text-red-700',
+                        default => 'bg-amber-50 text-amber-800',
+                    };
+                @endphp
+                <div class="dash-card p-3.5 space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            @if (! $voter->has_voted)
+                                <input type="checkbox" name="voter_ids[]" value="{{ $voter->id }}"
+                                    form="bulk-delete-form" x-model.number="selectedIds"
+                                    class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518] shrink-0">
+                            @endif
+                            <span class="font-mono font-bold text-sm text-[#0B2538]">{{ $voter->nim }}</span>
+                        </div>
+                        <div class="flex flex-wrap justify-end gap-1">
+                            <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold {{ $isOffline ? 'bg-amber-50 text-amber-800' : 'bg-sky-50 text-sky-700' }}">
+                                {{ $isOffline ? 'TPS' : 'Online' }}
+                            </span>
+                            @if ($voter->has_voted)
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700">Sudah Vote</span>
+                            @else
+                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-[#5F6368]">Belum</span>
+                            @endif
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 text-xs">
+                        <div class="inline-flex items-center gap-1.5">
+                            <span class="font-mono text-[11px] font-bold bg-slate-100 px-2 py-0.5 rounded-lg tracking-wider">{{ $voter->token }}</span>
+                            <button type="button"
+                                @click="navigator.clipboard.writeText('{{ $voter->token }}'); copiedId = {{ $voter->id }}; setTimeout(() => { if (copiedId === {{ $voter->id }}) copiedId = null }, 1500)"
+                                class="text-[11px] font-semibold text-[#5F6368] hover:text-[#0B2538] cursor-pointer">
+                                <span x-show="copiedId !== {{ $voter->id }}">Salin</span>
+                                <span x-show="copiedId === {{ $voter->id }}" x-cloak class="text-emerald-600">Tersalin</span>
+                            </button>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold {{ $emailBadge }}">
+                            {{ ($isOffline && $voter->email_status?->value === 0) ? 'TPS' : ($voter->email_status?->label() ?? 'Pending') }}
+                        </span>
+                    </div>
+                    <div class="pt-2 border-t border-[#F2ECE0] flex flex-wrap items-center justify-end gap-1.5">
+                        @if (! $voter->has_voted)
+                            <form method="POST" action="{{ route('dashboard.admin.elections.voters.toggle-mode', [$election, $voter]) }}" class="inline">
+                                @csrf
+                                <button type="submit" class="dash-btn-sm dash-btn-outline cursor-pointer">{{ $isOffline ? 'Ke Online' : 'Ke TPS' }}</button>
+                            </form>
+                        @endif
+                        <form method="POST" action="{{ route('dashboard.admin.elections.voters.send-token', [$election, $voter]) }}" class="inline">
+                            @csrf
+                            <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">Kirim</button>
+                        </form>
+                        <form method="POST" action="{{ route('dashboard.admin.elections.voters.destroy', [$election, $voter]) }}" class="inline"
+                            data-confirm="Hapus pemilih ini?">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Hapus</button>
+                        </form>
+                    </div>
+                </div>
+            @empty
+                <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada data pemilih.</div>
+            @endforelse
+        </div>
 
         <!-- Tabel Pemilih -->
-        <div class="dash-table-wrap">
+        <div class="hidden md:block dash-table-wrap">
             <div class="overflow-x-auto">
                 <table class="dash-table">
                     <thead class="dash-thead">

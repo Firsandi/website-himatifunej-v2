@@ -89,31 +89,41 @@
         </div>
 
         {{-- Filter Bar --}}
-        <form method="GET" class="flex flex-wrap items-center gap-2">
-            <input type="text" name="q" value="{{ $search }}" placeholder="Cari NIM / Nama / Angkatan..."
-                class="w-full sm:w-64 dash-input py-2">
-            <select name="angkatan" class="dash-select py-2">
-                <option value="">Semua Angkatan</option>
-                @foreach ($angkatans as $angk)
-                    <option value="{{ $angk }}" @selected($angkatanFilter === (string) $angk)>Angkatan {{ $angk }}</option>
-                @endforeach
-            </select>
-            <select name="status" class="dash-select py-2">
-                <option value="">Semua Status</option>
-                @foreach ($statuses as $st)
-                    <option value="{{ $st->value }}" @selected($statusFilter === $st->value)>{{ $st->value }}</option>
-                @endforeach
-            </select>
-            <select name="per_page" onchange="this.form.submit()" aria-label="Jumlah data per halaman" class="dash-select py-2">
-                @foreach ([25, 50, 100] as $size)
-                    <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }} / halaman</option>
-                @endforeach
-            </select>
-            <button type="submit" class="dash-btn dash-btn-secondary py-2">Filter</button>
-            @if ($search !== '' || $statusFilter !== '' || $angkatanFilter !== '' || $perPage !== 25)
-                <a href="{{ route('dashboard.admin.nim-records.index') }}" class="dash-btn dash-btn-soft py-2">Reset</a>
-            @endif
-        </form>
+        @php
+            $activeNimFilters = ($angkatanFilter !== '' ? 1 : 0) + ($statusFilter !== '' ? 1 : 0) + ($perPage !== 25 ? 1 : 0);
+        @endphp
+        <x-dashboard.filter-bar
+            :search-value="$search"
+            search-placeholder="Cari NIM, nama, atau angkatan..."
+            :reset-url="route('dashboard.admin.nim-records.index')"
+            :active-count="$activeNimFilters">
+            <div>
+                <label class="dash-label">Angkatan</label>
+                <select name="angkatan" class="dash-select w-full">
+                    <option value="">Semua Angkatan</option>
+                    @foreach ($angkatans as $angk)
+                        <option value="{{ $angk }}" @selected($angkatanFilter === (string) $angk)>Angkatan {{ $angk }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="dash-label">Status Mahasiswa</label>
+                <select name="status" class="dash-select w-full">
+                    <option value="">Semua Status</option>
+                    @foreach ($statuses as $st)
+                        <option value="{{ $st->value }}" @selected($statusFilter === $st->value)>{{ $st->value }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label class="dash-label">Jumlah per Halaman</label>
+                <select name="per_page" class="dash-select w-full">
+                    @foreach ([25, 50, 100] as $size)
+                        <option value="{{ $size }}" @selected($perPage === $size)>{{ $size }} data / halaman</option>
+                    @endforeach
+                </select>
+            </div>
+        </x-dashboard.filter-bar>
 
         {{-- Bulk Action Toolbar (muncul saat >= 1 baris dipilih) --}}
         <div x-show="selected.length > 0" x-cloak x-transition
@@ -163,7 +173,67 @@
             </div>
         </div>
 
-        <div class="dash-table-wrap">
+        <!-- Mobile Stacked Cards (< md) -->
+        <div class="md:hidden space-y-2.5">
+            @forelse ($records as $record)
+                @php
+                    $statusSelectClass = match ($record->status?->value) {
+                        'Aktif' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                        'Cuti' => 'bg-amber-50 text-amber-800 border-amber-200',
+                        'Lulus' => 'bg-[#E6DEC8] text-[#102332] border-[#DDD4C0]',
+                        default => 'bg-[#F2ECE0] text-[#5F6368] border-[#DDD4C0]',
+                    };
+                @endphp
+                <div class="dash-card p-3.5 space-y-2.5"
+                    :class="selected.includes({{ $record->id }}) ? 'ring-2 ring-[#0B2538]/30 bg-[#FAF5EB]' : ''">
+                    <div class="flex items-start justify-between gap-2.5">
+                        <label class="flex items-start gap-2.5 min-w-0 cursor-pointer">
+                            <input type="checkbox"
+                                :checked="selected.includes({{ $record->id }})"
+                                @change="toggleOne({{ $record->id }})"
+                                aria-label="Pilih {{ $record->name }}"
+                                class="mt-1 h-4 w-4 rounded border-[#DDD4C0] text-[#0B2538] focus:ring-[#0B2538] shrink-0">
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-[#0B2538] truncate">{{ $record->name }}</div>
+                                <div class="text-xs font-mono text-[#5F6368]">{{ $record->nim }} | Angkatan {{ $record->angkatan }}</div>
+                            </div>
+                        </label>
+                    </div>
+                    <div class="pt-2 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
+                        <div class="inline-flex items-center gap-1.5">
+                            <select name="status_mobile_{{ $record->id }}" data-preserve-bg
+                                @change="updateRowStatus({{ $record->id }}, '{{ route('dashboard.admin.nim-records.update-status', $record) }}', $event.target.value, $event.target)"
+                                aria-label="Ubah status {{ $record->name }}"
+                                class="rounded-full border px-2.5 py-1 text-xs font-semibold cursor-pointer transition {{ $statusSelectClass }}">
+                                @foreach ($statuses as $st)
+                                    <option value="{{ $st->value }}" @selected($record->status?->value === $st->value) class="bg-white text-[#102332]">
+                                        {{ $st->value }}
+                                    </option>
+                                @endforeach
+                            </select>
+                            <span x-show="rowStates[{{ $record->id }}] === 'saving'" x-cloak class="text-[11px] text-[#5F6368]">...</span>
+                            <span x-show="rowStates[{{ $record->id }}] === 'saved'" x-cloak class="text-[11px] font-bold text-emerald-700">✓</span>
+                            <span x-show="rowStates[{{ $record->id }}] === 'error'" x-cloak class="text-[11px] font-bold text-red-600">Gagal</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <a href="https://pddikti.kemdiktisaintek.go.id/search/{{ urlencode($record->nim) }}"
+                                target="_blank" rel="noopener noreferrer"
+                                class="dash-btn-sm dash-btn-soft !px-2.5">PDDikti ↗</a>
+                            <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
+                                data-confirm="Hapus data NIM ini?" class="inline">
+                                @csrf
+                                @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada data NIM yang sesuai filter.</div>
+            @endforelse
+        </div>
+
+        <div class="hidden md:block dash-table-wrap">
             <div class="overflow-x-auto">
                 <table class="dash-table">
                     <thead class="dash-thead">

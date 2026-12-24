@@ -186,7 +186,7 @@
             </div>
 
             <div x-show="!supported" x-cloak class="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5">
-                Browser ini belum mendukung Web Push API. Gunakan Chrome/Edge di Android atau Safari (Add to Home Screen) di iOS 16.4+.
+                Browser ini belum mendukung notifikasi langsung di perangkat. Gunakan Chrome/Edge di Android atau Safari (Tambahkan ke Layar Utama) di iOS 16.4+.
             </div>
 
             <div x-show="statusMsg" x-cloak

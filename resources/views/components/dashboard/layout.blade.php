@@ -557,8 +557,8 @@
                         class="px-3 py-1.5 rounded-full bg-[#8C2518] text-white text-[11px] font-bold shadow-xs cursor-pointer">
                         Install App
                     </button>
-                    <a href="{{ route('dashboard.notifications.index') }}"
-                        class="relative w-9 h-9 rounded-full bg-white border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shadow-2xs"
+                    <button type="button" @click="$dispatch('toggle-notif-drawer')"
+                        class="relative w-9 h-9 rounded-full bg-white border border-[#DDD4C0] text-[#0B2538] flex items-center justify-center shadow-2xs cursor-pointer"
                         aria-label="Notifikasi">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
@@ -568,7 +568,7 @@
                                 {{ $unreadNotifCount > 9 ? '9+' : $unreadNotifCount }}
                             </span>
                         @endif
-                    </a>
+                    </button>
                     <button type="button" @click="moduleSheetOpen = true"
                         class="w-9 h-9 rounded-full bg-[#0B2538] text-white text-xs font-bold flex items-center justify-center shadow-2xs cursor-pointer"
                         aria-label="Menu Akun dan Modul">
@@ -593,8 +593,10 @@
                         Install App
                     </button>
 
-                    <!-- Lonceng Notifikasi Desktop -->
-                    <div class="relative" x-data="{ notifOpen: false }" @keydown.escape.window="notifOpen = false">
+                    <!-- Lonceng Notifikasi Desktop & Shared Right Drawer -->
+                    <div class="relative" x-data="{ notifOpen: false }"
+                        @toggle-notif-drawer.window="notifOpen = !notifOpen"
+                        @keydown.escape.window="notifOpen = false">
                         <button type="button" @click="notifOpen = !notifOpen"
                             class="relative w-10 h-10 rounded-full bg-white border border-[#DDD4C0]/70 hover:border-[#0B2538]/40 text-[#0B2538] flex items-center justify-center shadow-[0_1px_2px_rgba(16,35,50,0.05)] transition cursor-pointer"
                             aria-label="Notifikasi">
@@ -627,7 +629,7 @@
                                     x-transition:leave="transition ease-in duration-150"
                                     x-transition:leave-start="translate-x-0"
                                     x-transition:leave-end="translate-x-full"
-                                    class="fixed inset-y-0 right-0 w-full max-w-md bg-white border-l border-[#DDD4C0] shadow-2xl flex flex-col">
+                                    class="fixed inset-y-0 right-0 w-[86vw] max-w-[340px] sm:w-full sm:max-w-md bg-white border-l border-[#DDD4C0] shadow-2xl flex flex-col">
                                     <div class="px-5 py-4 border-b border-[#F2ECE0] flex items-center justify-between gap-3 bg-[#FAF8F4] shrink-0">
                                         <div>
                                             <span class="font-display text-base font-bold text-[#0B2538]">Notifikasi ({{ $unreadNotifCount }})</span>
