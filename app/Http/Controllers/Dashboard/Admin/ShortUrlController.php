@@ -38,19 +38,38 @@ class ShortUrlController extends Controller
         return view('dashboard.admin.short-urls.index', compact('shortUrls', 'search', 'stats'));
     }
 
+    private const RESERVED_FIRST_SEGMENTS = [
+        'admin', 'dashboard', 'login', 'logout', 'auth', 'password',
+        'api', 'storage', 'img', 'build', 'up', 's', 'f',
+        'proker', 'ithings', 'berita', 'pengurus', 'pemilu',
+        'sertifikat', 'nim-checker', 'tentang', 'kontak',
+        'manifest.webmanifest', 'sw.js',
+    ];
+
     public function store(Request $request): RedirectResponse
     {
+        $rawCode = trim((string) $request->input('code', ''), "/ \t\n\r\0\x0B");
+        if ($rawCode !== (string) $request->input('code', '')) {
+            $request->merge(['code' => $rawCode === '' ? null : $rawCode]);
+        }
+
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
-            'code' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+$/', 'unique:short_urls,code'],
+            'code' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/', 'unique:short_urls,code'],
             'original_url' => ['required', 'url', 'regex:/^https?:\/\//i', 'max:2000'],
             'expires_at' => ['nullable', 'date'],
         ], [
-            'code.regex' => 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'code.regex' => 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), garis bawah (_), atau garis miring (/) seperti oprec/namalink.',
             'code.unique' => 'Alias short URL sudah dipakai, silakan pilih alias lain.',
             'original_url.required' => 'URL tujuan wajib diisi.',
             'original_url.url' => 'URL tujuan harus berupa tautan valid (diawali http:// atau https://).',
         ]);
+
+        if (! empty($validated['code']) && $this->isReservedAlias($validated['code'])) {
+            return back()->withInput()->withErrors([
+                'code' => 'Awalan alias tersebut digunakan oleh halaman sistem. Gunakan awalan lain, misalnya oprec/namalink.',
+            ]);
+        }
 
         $code = ! empty($validated['code'])
             ? $validated['code']
@@ -67,29 +86,40 @@ class ShortUrlController extends Controller
 
         return redirect()->route('dashboard.admin.short-urls.index')->with([
             'type' => 'success',
-            'message' => 'Short URL berhasil dibuat: '.url('/s/'.$code),
+            'message' => 'Short URL berhasil dibuat: '.url('/'.$code),
         ]);
     }
 
     public function update(Request $request, ShortUrl $shortUrl): RedirectResponse
     {
+        $rawCode = trim((string) $request->input('code', ''), "/ \t\n\r\0\x0B");
+        if ($rawCode !== (string) $request->input('code', '')) {
+            $request->merge(['code' => $rawCode]);
+        }
+
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
             'code' => [
                 'required',
                 'string',
                 'max:64',
-                'regex:/^[A-Za-z0-9_-]+$/',
+                'regex:/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/',
                 Rule::unique('short_urls', 'code')->ignore($shortUrl->id),
             ],
             'original_url' => ['required', 'url', 'regex:/^https?:\/\//i', 'max:2000'],
             'expires_at' => ['nullable', 'date'],
         ], [
-            'code.regex' => 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), atau garis bawah (_).',
+            'code.regex' => 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), garis bawah (_), atau garis miring (/) seperti oprec/namalink.',
             'code.unique' => 'Alias short URL sudah dipakai.',
             'original_url.required' => 'URL tujuan wajib diisi.',
             'original_url.url' => 'URL tujuan harus berupa tautan valid.',
         ]);
+
+        if ($this->isReservedAlias($validated['code'])) {
+            return back()->withInput()->withErrors([
+                'code' => 'Awalan alias tersebut digunakan oleh halaman sistem. Gunakan awalan lain, misalnya oprec/namalink.',
+            ]);
+        }
 
         $shortUrl->update([
             'code' => $validated['code'],
@@ -123,6 +153,13 @@ class ShortUrlController extends Controller
             'type' => 'success',
             'message' => 'Short URL berhasil dihapus.',
         ]);
+    }
+
+    private function isReservedAlias(string $code): bool
+    {
+        $firstSegment = strtolower(explode('/', $code)[0]);
+
+        return in_array($firstSegment, self::RESERVED_FIRST_SEGMENTS, true);
     }
 
     private function generateUniqueCode(): string

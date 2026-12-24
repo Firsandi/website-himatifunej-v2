@@ -101,17 +101,12 @@
         <!-- Right Spacious Clean Form Area -->
         <main class="lg:col-span-7 flex flex-col justify-between min-h-screen px-6 sm:px-10 py-7 bg-[#FAF5EB]">
             <!-- Top Navigation Bar -->
-            <div class="flex items-center justify-between">
-                <a href="{{ route('frontpage.homepage') }}" class="inline-flex lg:hidden items-center gap-2.5">
+            <div class="flex items-center justify-between lg:hidden">
+                <a href="{{ route('frontpage.homepage') }}" class="inline-flex items-center gap-2.5">
                     <span class="w-9 h-9 rounded-xl bg-white border border-[#DDD4C0] p-1.5 flex items-center justify-center">
                         <img src="{{ asset('img/logo.png') }}" alt="Logo HIMATIF" class="w-full h-full object-contain">
                     </span>
                     <span class="font-display font-bold text-base text-[#0B2538]">HIMATIF UNEJ</span>
-                </a>
-                <div class="hidden lg:block"></div>
-                <a href="{{ route('frontpage.homepage') }}"
-                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white border border-[#DDD4C0] hover:border-[#0B2538]/40 text-xs font-bold text-[#0B2538] shadow-2xs transition">
-                    <span>&larr; Kembali ke Beranda</span>
                 </a>
             </div>
 
@@ -212,6 +207,11 @@
                         class="w-full rounded-2xl bg-[#8C2518] hover:bg-[#721D13] text-white font-semibold py-3.5 text-sm transition cursor-pointer shadow-[0_10px_24px_-10px_rgba(140,37,24,0.6)]">
                         Masuk
                     </button>
+
+                    <a href="{{ route('frontpage.homepage') }}"
+                        class="w-full inline-flex items-center justify-center rounded-2xl bg-white hover:bg-[#F2ECE0]/70 border border-[#DDD4C0] text-[#0B2538] font-bold py-3 px-4 text-xs transition">
+                        Kembali ke Beranda
+                    </a>
                 </form>
             </div>
 

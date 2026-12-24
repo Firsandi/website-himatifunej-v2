@@ -11,6 +11,7 @@ use App\Models\IthingsOrderItem;
 use App\Models\IthingsProduct;
 use App\Models\IthingsPromo;
 use App\Services\IthingsSettingsService;
+use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -265,8 +266,10 @@ class IthingsOrderController extends Controller
         return Storage::disk('local')->response($ithingsOrder->payment_proof_path);
     }
 
-    public function exportCsv(Request $request): StreamedResponse
+    public function exportCsv(Request $request, SimpleXlsxExportService $xlsx): StreamedResponse
     {
+        $viewMode = (string) $request->query('view', 'all');
+        $search = trim((string) $request->query('q', ''));
         $batchFilter = $request->query('batch_id');
         $statusFilter = (string) $request->query('status', '');
         $paymentFilter = (string) $request->query('payment_status', '');
@@ -274,121 +277,225 @@ class IthingsOrderController extends Controller
 
         $orders = IthingsOrder::query()
             ->with(['items', 'batch'])
+            ->when($search !== '', function ($q) use ($search): void {
+                $q->where(function ($sub) use ($search): void {
+                    $sub->where('order_code', 'like', "%{$search}%")
+                        ->orWhere('buyer_name', 'like', "%{$search}%")
+                        ->orWhere('buyer_whatsapp', 'like', "%{$search}%")
+                        ->orWhere('buyer_nim', 'like', "%{$search}%");
+                });
+            })
             ->when($batchFilter, fn ($q) => $q->where('batch_id', (int) $batchFilter))
             ->when($statusFilter !== '', fn ($q) => $q->where('status', $statusFilter))
             ->when($paymentFilter !== '', fn ($q) => $q->where('payment_status', $paymentFilter))
             ->when($deliveryFilter !== '', fn ($q) => $q->where('delivery_method', $deliveryFilter))
+            ->when($viewMode === 'pickup', function ($q): void {
+                $q->where('delivery_method', 'pickup')
+                    ->where('status', '!=', IthingsOrderStatus::Cancelled->value);
+            })
             ->latest('id')
             ->get();
 
-        $filename = 'pesanan-ithings-'.now()->format('Ymd-His').'.csv';
+        $headers = [
+            'No',
+            'Kode Pesanan',
+            'Tanggal Pesan',
+            'Batch PO',
+            'Kategori Pembeli',
+            'Nama Pembeli',
+            'NIM',
+            'Angkatan',
+            'Instansi / Asal',
+            'No. WhatsApp',
+            'Email',
+            'Metode Penerimaan',
+            'Alamat Pengiriman Lengkap',
+            'Provinsi',
+            'Kab / Kota',
+            'Kecamatan',
+            'Kelurahan / Desa',
+            'Kode Pos',
+            'No. Resi',
+            'Rincian Produk',
+            'Total Qty',
+            'Subtotal (Rp)',
+            'Diskon Promo (Rp)',
+            'Ongkos Kirim (Rp)',
+            'Total Akhir (Rp)',
+            'Metode Bayar',
+            'Status Bayar',
+            'Bukti Bayar',
+            'Status Pesanan',
+            'Catatan Pembeli',
+        ];
 
-        return response()->streamDownload(function () use ($orders): void {
-            $out = fopen('php://output', 'w');
-            if ($out === false) {
-                return;
-            }
-            // UTF-8 BOM for Microsoft Excel compatibility
-            fwrite($out, "\xEF\xBB\xBF");
+        $rows = [];
+        $sumQty = 0;
+        $sumSubtotal = 0.0;
+        $sumDiscount = 0.0;
+        $sumShipping = 0.0;
+        $sumTotal = 0.0;
 
-            fputcsv($out, [
-                'Kode Pesanan',
-                'Tanggal',
-                'Batch',
-                'Tipe Pembeli',
-                'Nama',
-                'NIM',
-                'Angkatan',
-                'Instansi/Kota',
-                'WhatsApp',
-                'Metode',
-                'Alamat Pengiriman',
-                'Kurir',
-                'No Resi',
-                'Rincian Produk',
-                'Subtotal',
-                'Ongkir',
-                'Total',
-                'Status Pesanan',
-                'Status Bayar',
-                'Catatan Pembeli',
-            ]);
+        foreach ($orders as $index => $order) {
+            $orderQty = (int) $order->items->sum('quantity');
+            $itemsText = $order->items
+                ->map(function ($item): string {
+                    $line = "• {$item->product_name}";
+                    if (filled($item->variant)) {
+                        $line .= " ({$item->variant})";
+                    }
+                    $line .= " x{$item->quantity}";
+                    if (filled($item->item_notes)) {
+                        $line .= " [Catatan: {$item->item_notes}]";
+                    }
 
-            foreach ($orders as $order) {
-                $itemsText = $order->items
-                    ->map(fn ($item) => $item->product_name.($item->variant ? " ({$item->variant})" : '')." x{$item->quantity}")
-                    ->implode('; ');
+                    return $line;
+                })
+                ->implode("\n");
 
-                fputcsv($out, [
-                    $order->order_code,
-                    $order->created_at?->format('Y-m-d H:i'),
-                    $order->batch?->name ?? '-',
-                    $order->buyerTypeLabel(),
-                    $order->buyer_name,
-                    $order->buyer_nim ?? '-',
-                    $order->buyer_angkatan ?? '-',
-                    $order->buyer_affiliation ?? '-',
-                    $order->buyer_whatsapp,
-                    $order->deliveryMethodLabel(),
-                    trim(implode(', ', array_filter([$order->shipping_address, $order->shipping_city, $order->shipping_postal_code]))),
-                    $order->courier_preference ?? '-',
-                    $order->tracking_number ?? '-',
-                    $itemsText,
-                    (float) $order->subtotal,
-                    (float) $order->shipping_cost,
-                    (float) $order->total_amount,
-                    $order->status->label(),
-                    $order->payment_status->label(),
-                    $order->buyer_notes ?? '',
-                ]);
-            }
+            $sumQty += $orderQty;
+            $sumSubtotal += (float) $order->subtotal;
+            $sumDiscount += (float) $order->discount_amount;
+            $sumShipping += (float) $order->shipping_cost;
+            $sumTotal += (float) $order->total_amount;
 
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+            $isShipping = $order->delivery_method === 'shipping';
+
+            $rows[] = [
+                ['value' => $index + 1, 'type' => 'int'],
+                $order->order_code,
+                $order->created_at?->format('d/m/Y H:i') ?? '-',
+                $order->batch?->name ?? '-',
+                $order->buyerTypeLabel(),
+                $order->buyer_name,
+                $order->buyer_nim ?: '-',
+                $order->buyer_angkatan ?: '-',
+                $order->buyer_affiliation ?: '-',
+                $order->buyer_whatsapp,
+                $order->buyer_email ?: '-',
+                $order->deliveryMethodLabel(),
+                $isShipping ? ($order->fullShippingAddress() ?: '-') : '-',
+                $isShipping ? ($order->shipping_province ?: '-') : '-',
+                $isShipping ? ($order->shipping_city ?: '-') : '-',
+                $isShipping ? ($order->shipping_district ?: '-') : '-',
+                $isShipping ? ($order->shipping_village ?: '-') : '-',
+                $isShipping ? ($order->shipping_postal_code ?: '-') : '-',
+                $isShipping ? ($order->tracking_number ?: '-') : '-',
+                $itemsText !== '' ? $itemsText : '-',
+                ['value' => $orderQty, 'type' => 'int'],
+                ['value' => (float) $order->subtotal, 'type' => 'currency'],
+                ['value' => (float) $order->discount_amount, 'type' => 'currency'],
+                ['value' => (float) $order->shipping_cost, 'type' => 'currency'],
+                ['value' => (float) $order->total_amount, 'type' => 'currency'],
+                $order->paymentMethodLabel(),
+                $order->payment_status->label(),
+                $order->payment_proof_path ? 'Ada' : 'Belum',
+                $order->status->label(),
+                $order->buyer_notes ?: '-',
+            ];
+        }
+
+        $totalRow = array_fill(0, count($headers), '');
+        $totalRow[1] = 'TOTAL ('.count($orders).' Pesanan)';
+        $totalRow[20] = ['value' => $sumQty, 'type' => 'int'];
+        $totalRow[21] = ['value' => $sumSubtotal, 'type' => 'currency'];
+        $totalRow[22] = ['value' => $sumDiscount, 'type' => 'currency'];
+        $totalRow[23] = ['value' => $sumShipping, 'type' => 'currency'];
+        $totalRow[24] = ['value' => $sumTotal, 'type' => 'currency'];
+
+        $batchLabel = $batchFilter
+            ? (IthingsBatch::query()->find((int) $batchFilter)?->name ?? 'Batch #'.$batchFilter)
+            : 'Semua Batch';
+
+        return $xlsx->download(
+            filename: 'pesanan-ithings-'.now()->format('Ymd-His').'.xlsx',
+            sheetTitle: 'Pesanan iThings',
+            reportHeading: 'LAPORAN DATA PESANAN iTHINGS HIMATIF UNEJ',
+            metaLines: [
+                'Diekspor pada: '.now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB',
+                'Filter: '.$batchLabel.' | Metode: '.($deliveryFilter !== '' ? $deliveryFilter : 'Semua').' | Status: '.($statusFilter !== '' ? $statusFilter : 'Semua').' | Bayar: '.($paymentFilter !== '' ? $paymentFilter : 'Semua'),
+            ],
+            headers: $headers,
+            rows: $rows,
+            totalRow: $totalRow,
+        );
     }
 
-    public function exportProductionRecapCsv(Request $request): StreamedResponse
+    public function exportProductionRecapCsv(Request $request, SimpleXlsxExportService $xlsx): StreamedResponse
     {
         $batchFilter = $request->query('batch_id');
         $paymentFilter = (string) $request->query('payment_status', '');
         $statusFilter = (string) $request->query('status', '');
+        $deliveryFilter = (string) $request->query('delivery_method', '');
 
-        $rows = IthingsOrderItem::query()
+        $rowsData = IthingsOrderItem::query()
             ->selectRaw('product_name, COALESCE(variant, "-") as variant_label, SUM(quantity) as total_qty, SUM(subtotal) as total_amount, COUNT(DISTINCT order_id) as order_count')
-            ->whereHas('order', function ($q) use ($batchFilter, $paymentFilter, $statusFilter): void {
+            ->whereHas('order', function ($q) use ($batchFilter, $paymentFilter, $statusFilter, $deliveryFilter): void {
                 $q->where('status', '!=', IthingsOrderStatus::Cancelled->value)
                     ->when($batchFilter, fn ($sub) => $sub->where('batch_id', (int) $batchFilter))
                     ->when($statusFilter !== '', fn ($sub) => $sub->where('status', $statusFilter))
-                    ->when($paymentFilter !== '', fn ($sub) => $sub->where('payment_status', $paymentFilter));
+                    ->when($paymentFilter !== '', fn ($sub) => $sub->where('payment_status', $paymentFilter))
+                    ->when($deliveryFilter !== '', fn ($sub) => $sub->where('delivery_method', $deliveryFilter));
             })
             ->groupBy('product_name', DB::raw('COALESCE(variant, "-")'))
             ->orderBy('product_name')
             ->orderBy('variant_label')
             ->get();
 
-        $filename = 'rekap-produksi-ithings-'.now()->format('Ymd-His').'.csv';
+        $headers = [
+            'No',
+            'Nama Produk',
+            'Ukuran / Varian',
+            'Jumlah Pesanan',
+            'Total Pcs',
+            'Estimasi Nilai (Rp)',
+        ];
 
-        return response()->streamDownload(function () use ($rows): void {
-            $out = fopen('php://output', 'w');
-            if ($out === false) {
-                return;
-            }
-            fwrite($out, "\xEF\xBB\xBF");
+        $rows = [];
+        $sumQty = 0;
+        $sumAmount = 0.0;
 
-            fputcsv($out, ['Produk', 'Ukuran / Varian', 'Jumlah Pesanan', 'Total Pcs', 'Total Nilai (Rp)']);
+        foreach ($rowsData as $index => $row) {
+            $qty = (int) $row->total_qty;
+            $amt = (float) $row->total_amount;
+            $sumQty += $qty;
+            $sumAmount += $amt;
 
-            foreach ($rows as $row) {
-                fputcsv($out, [
-                    $row->product_name,
-                    $row->variant_label,
-                    (int) $row->order_count,
-                    (int) $row->total_qty,
-                    (float) $row->total_amount,
-                ]);
-            }
+            $rows[] = [
+                ['value' => $index + 1, 'type' => 'int'],
+                $row->product_name,
+                $row->variant_label,
+                ['value' => (int) $row->order_count, 'type' => 'int'],
+                ['value' => $qty, 'type' => 'int'],
+                ['value' => $amt, 'type' => 'currency'],
+            ];
+        }
 
-            fclose($out);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        $totalRow = [
+            '',
+            'GRAND TOTAL',
+            count($rows).' Varian',
+            '',
+            ['value' => $sumQty, 'type' => 'int'],
+            ['value' => $sumAmount, 'type' => 'currency'],
+        ];
+
+        $batchLabel = $batchFilter
+            ? (IthingsBatch::query()->find((int) $batchFilter)?->name ?? 'Batch #'.$batchFilter)
+            : 'Semua Batch';
+
+        return $xlsx->download(
+            filename: 'rekap-produksi-ithings-'.now()->format('Ymd-His').'.xlsx',
+            sheetTitle: 'Rekap Produksi',
+            reportHeading: 'REKAP PRODUKSI VENDOR iTHINGS HIMATIF UNEJ',
+            metaLines: [
+                'Diekspor pada: '.now()->setTimezone('Asia/Jakarta')->format('d M Y, H:i').' WIB (Pesanan dibatalkan tidak dihitung)',
+                'Filter: '.$batchLabel.' | Status: '.($statusFilter !== '' ? $statusFilter : 'Semua Aktif').' | Bayar: '.($paymentFilter !== '' ? $paymentFilter : 'Semua'),
+            ],
+            headers: $headers,
+            rows: $rows,
+            totalRow: $totalRow,
+        );
     }
 
     public function destroy(Request $request, IthingsOrder $ithingsOrder): RedirectResponse

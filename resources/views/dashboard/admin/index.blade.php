@@ -5,10 +5,10 @@
         description="Pantau statistik keanggotaan, program kerja, publikasi, serta status periode kabinet dan pemilu aktif." />
 
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-7">
-        <x-dashboard.stat-card label="Anggota Aktif" :value="$stats['users']" accent="navy" hint="Pengurus & BPH terdaftar" tag="LIVE" />
-        <x-dashboard.stat-card label="Proker Aktif" :value="$stats['prokers']" accent="maroon" hint="Berjalan di periode ini" tag="LIVE" />
-        <x-dashboard.stat-card label="Berita Terbit" :value="$stats['posts']" accent="emerald" hint="Artikel & informasi publik" tag="LIVE" />
-        <x-dashboard.stat-card label="Produk iThings" :value="$stats['products']" accent="amber" hint="Katalog merchandise HIMATIF" tag="LIVE" />
+        <x-dashboard.stat-card label="Anggota Aktif" :value="$stats['users']" accent="navy" hint="Pengurus & BPH terdaftar" tag="LIVE" :href="route('dashboard.admin.users.index')" />
+        <x-dashboard.stat-card label="Proker Aktif" :value="$stats['prokers']" accent="maroon" hint="Berjalan di periode ini" tag="LIVE" :href="route('dashboard.pengurus.prokers.index')" />
+        <x-dashboard.stat-card label="Berita Terbit" :value="$stats['posts']" accent="emerald" hint="Artikel & informasi publik" tag="LIVE" :href="route('dashboard.admin.posts.index')" />
+        <x-dashboard.stat-card label="Produk iThings" :value="$stats['products']" accent="amber" hint="Katalog merchandise HIMATIF" tag="LIVE" :href="route('dashboard.admin.ithings-products.index')" />
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">

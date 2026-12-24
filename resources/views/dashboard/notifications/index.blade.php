@@ -228,10 +228,10 @@
                     };
                 @endphp
                 <a href="{{ route('dashboard.notifications.open', $notif) }}"
-                    class="flex items-start justify-between gap-4 p-4 sm:p-5 transition {{ $isUnread ? 'bg-[#FAF5EB]/70 hover:bg-[#FAF5EB]' : 'bg-white hover:bg-[#FAF8F4]' }}">
+                    class="block p-4 sm:p-5 transition cursor-pointer {{ $isUnread ? 'bg-[#FAF5EB]/70 hover:bg-[#FAF5EB]' : 'bg-white hover:bg-[#FAF8F4]' }}">
                     <div class="flex items-start gap-3 min-w-0">
                         <span class="mt-1.5 w-2.5 h-2.5 rounded-full shrink-0 {{ $isUnread ? 'bg-[#8C2518]' : 'bg-[#DDD4C0]' }}"></span>
-                        <div class="space-y-1 min-w-0">
+                        <div class="space-y-1 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold {{ $badgeColor }}">
                                     {{ $typeLabel }}
@@ -246,7 +246,6 @@
                             @endif
                         </div>
                     </div>
-                    <span class="text-xs font-bold text-[#8C2518] shrink-0 self-center">Buka &rarr;</span>
                 </a>
             @empty
                 <div class="p-10 text-center space-y-1.5">

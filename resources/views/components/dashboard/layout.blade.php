@@ -594,7 +594,7 @@
                     </button>
 
                     <!-- Lonceng Notifikasi Desktop -->
-                    <div class="relative" x-data="{ notifOpen: false }" @click.outside="notifOpen = false">
+                    <div class="relative" x-data="{ notifOpen: false }" @keydown.escape.window="notifOpen = false">
                         <button type="button" @click="notifOpen = !notifOpen"
                             class="relative w-10 h-10 rounded-full bg-white border border-[#DDD4C0]/70 hover:border-[#0B2538]/40 text-[#0B2538] flex items-center justify-center shadow-[0_1px_2px_rgba(16,35,50,0.05)] transition cursor-pointer"
                             aria-label="Notifikasi">
@@ -608,47 +608,73 @@
                             @endif
                         </button>
 
-                        <div x-show="notifOpen" x-cloak x-transition
-                            class="absolute right-0 mt-2 w-80 sm:w-96 rounded-3xl bg-white border border-[#DDD4C0] shadow-2xl overflow-hidden z-50">
-                            <div class="px-4 py-3 border-b border-[#F2ECE0] flex items-center justify-between gap-2 bg-[#FAF8F4]">
-                                <span class="font-display text-sm font-bold text-[#0B2538]">Notifikasi ({{ $unreadNotifCount }})</span>
-                                @if ($unreadNotifCount > 0)
-                                    <form action="{{ route('dashboard.notifications.read-all') }}" method="POST">
-                                        @csrf
-                                        <button type="submit" class="text-[11px] font-bold text-[#8C2518] hover:underline cursor-pointer">
-                                            Tandai semua dibaca
-                                        </button>
-                                    </form>
-                                @endif
-                            </div>
-                            <div class="max-h-80 overflow-y-auto divide-y divide-[#F2ECE0]">
-                                @forelse ($recentNotifs as $rn)
-                                    <a href="{{ route('dashboard.notifications.open', $rn) }}"
-                                        class="block px-4 py-3 transition {{ $rn->isUnread() ? 'bg-[#FAF5EB]/75 hover:bg-[#FAF5EB]' : 'hover:bg-[#FAF8F4]' }}">
-                                        <div class="flex items-start gap-2.5">
-                                            <span class="mt-1.5 w-2 h-2 rounded-full shrink-0 {{ $rn->isUnread() ? 'bg-[#8C2518]' : 'bg-[#DDD4C0]' }}"></span>
-                                            <div class="min-w-0 flex-1">
-                                                <div class="text-xs font-bold text-[#0B2538] leading-snug">{{ $rn->title }}</div>
-                                                @if ($rn->body)
-                                                    <div class="text-[11px] text-[#5F6368] line-clamp-2 mt-0.5">{{ $rn->body }}</div>
-                                                @endif
-                                                <div class="text-[10px] text-[#5F6368] mt-1">{{ $rn->created_at->diffForHumans() }}</div>
-                                            </div>
+                        <template x-teleport="body">
+                            <div x-show="notifOpen" x-cloak class="fixed inset-0 z-[100]">
+                                <div x-show="notifOpen"
+                                    x-transition:enter="transition ease-out duration-200"
+                                    x-transition:enter-start="opacity-0"
+                                    x-transition:enter-end="opacity-100"
+                                    x-transition:leave="transition ease-in duration-150"
+                                    x-transition:leave-start="opacity-100"
+                                    x-transition:leave-end="opacity-0"
+                                    @click="notifOpen = false"
+                                    class="fixed inset-0 bg-[#0B2538]/45 backdrop-blur-[1px]"></div>
+
+                                <aside x-show="notifOpen"
+                                    x-transition:enter="transition ease-out duration-200"
+                                    x-transition:enter-start="translate-x-full"
+                                    x-transition:enter-end="translate-x-0"
+                                    x-transition:leave="transition ease-in duration-150"
+                                    x-transition:leave-start="translate-x-0"
+                                    x-transition:leave-end="translate-x-full"
+                                    class="fixed inset-y-0 right-0 w-full max-w-md bg-white border-l border-[#DDD4C0] shadow-2xl flex flex-col">
+                                    <div class="px-5 py-4 border-b border-[#F2ECE0] flex items-center justify-between gap-3 bg-[#FAF8F4] shrink-0">
+                                        <div>
+                                            <span class="font-display text-base font-bold text-[#0B2538]">Notifikasi ({{ $unreadNotifCount }})</span>
+                                            <div class="text-[11px] text-[#5F6368]">Klik notifikasi untuk langsung membuka detail</div>
                                         </div>
+                                        <div class="flex items-center gap-3">
+                                            @if ($unreadNotifCount > 0)
+                                                <form action="{{ route('dashboard.notifications.read-all') }}" method="POST">
+                                                    @csrf
+                                                    <button type="submit" class="text-[11px] font-bold text-[#8C2518] hover:underline cursor-pointer">
+                                                        Tandai semua dibaca
+                                                    </button>
+                                                </form>
+                                            @endif
+                                            <button type="button" @click="notifOpen = false"
+                                                class="w-8 h-8 rounded-full flex items-center justify-center text-[#5F6368] hover:bg-[#F2ECE0] hover:text-[#0B2538] cursor-pointer"
+                                                aria-label="Tutup panel notifikasi">
+                                                ✕
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="flex-1 overflow-y-auto divide-y divide-[#F2ECE0]">
+                                        @forelse ($recentNotifs as $rn)
+                                            <a href="{{ route('dashboard.notifications.open', $rn) }}"
+                                                class="block px-5 py-3.5 transition {{ $rn->isUnread() ? 'bg-[#FAF5EB]/75 hover:bg-[#FAF5EB]' : 'hover:bg-[#FAF8F4]' }}">
+                                                <div class="flex items-start gap-2.5">
+                                                    <span class="mt-1.5 w-2 h-2 rounded-full shrink-0 {{ $rn->isUnread() ? 'bg-[#8C2518]' : 'bg-[#DDD4C0]' }}"></span>
+                                                    <div class="min-w-0 flex-1">
+                                                        <div class="text-xs font-bold text-[#0B2538] leading-snug">{{ $rn->title }}</div>
+                                                        @if ($rn->body)
+                                                            <div class="text-[11px] text-[#5F6368] mt-0.5 leading-relaxed">{{ $rn->body }}</div>
+                                                        @endif
+                                                        <div class="text-[10px] text-[#5F6368] mt-1">{{ $rn->created_at->diffForHumans() }}</div>
+                                                    </div>
+                                                </div>
+                                            </a>
+                                        @empty
+                                            <div class="px-5 py-12 text-center text-xs text-[#5F6368]">Belum ada notifikasi.</div>
+                                        @endforelse
+                                    </div>
+                                    <a href="{{ route('dashboard.notifications.index') }}"
+                                        class="block text-center py-3.5 text-xs font-bold text-[#0B2538] bg-[#FAF8F4] hover:bg-[#F2ECE0] border-t border-[#F2ECE0] shrink-0">
+                                        Lihat notifikasi selengkapnya
                                     </a>
-                                @empty
-                                    <div class="px-4 py-8 text-center text-xs text-[#5F6368]">Belum ada notifikasi.</div>
-                                @endforelse
+                                </aside>
                             </div>
-                            <a href="{{ route('dashboard.notifications.index') }}"
-                                class="block text-center py-2.5 text-xs font-bold text-[#0B2538] bg-[#FAF8F4] hover:bg-[#F2ECE0] border-t border-[#F2ECE0]">
-                                @if ($user && $user->pushSubscriptions()->count() === 0)
-                                    Atur Notifikasi Perangkat &rarr;
-                                @else
-                                    Lihat Semua Notifikasi &rarr;
-                                @endif
-                            </a>
-                        </div>
+                        </template>
                     </div>
                     <div class="flex items-center gap-2.5 p-1 pr-1.5 rounded-full bg-white border border-[#DDD4C0]/70 shadow-[0_1px_2px_rgba(16,35,50,0.05)]">
                         <a href="{{ route('dashboard.account.show') }}" class="flex items-center gap-2.5 group">

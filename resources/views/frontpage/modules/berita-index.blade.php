@@ -12,7 +12,7 @@
         <p class="berita-subtitle opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200" data-animate>
             TEKNOLOGI INFORMASI</p>
         <div class="theme-card opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400" data-animate>
-            <p style="font-size: 1.2rem; line-height: 1.6; font-weight: 600;">
+            <p class="text-xs sm:text-base md:text-lg leading-relaxed font-semibold text-[#013049]/85">
                 Dapatkan informasi terbaru seputar kegiatan, prestasi, dan perkembangan
                 Himpunan Mahasiswa Teknologi Informasi
             </p>
@@ -128,23 +128,23 @@
                 padding: 0 20px;
             }
             .berita-title {
-                font-size: 3.5rem;
+                font-size: 2.75rem;
                 font-weight: 700;
                 color: white;
                 background: #910E19;
-                padding: 20px 40px;
+                padding: 14px 34px;
                 border-radius: 50px;
                 display: inline-block;
-                margin: 0 0 30px;
+                margin: 0 0 20px;
                 box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
             }
             .berita-subtitle {
-                font-size: 3.5rem;
-                color: #000;
-                margin-bottom: 30px;
+                font-size: 2.5rem;
+                color: #013049;
+                margin-bottom: 18px;
                 font-weight: 900;
             }
-            .theme-card { max-width: 900px; margin: 0 auto; color: #000; font-weight: 600; }
+            .theme-card { max-width: 900px; margin: 0 auto; color: #013049; font-weight: 600; }
             .search-section { padding: 60px 0 40px 0; text-align: center; background-color: #013049; }
             .search-container { max-width: 1000px; margin: 0 auto; width: 100%; }
             .search-input-wrapper { display: flex; justify-content: center; align-items: center; width: 100%; position: relative; }
@@ -242,9 +242,64 @@
             .footer-image { max-width: 1600px; width: 100%; height: auto; display: block; margin: 0 auto; position: absolute; top: -40px; left: 50%; transform: translateX(-50%); }
             @media (max-width: 768px) {
                 .footer-image-section { display: none; }
-                .berita-title { font-size: 2.2rem; padding: 15px 30px; }
-                .berita-subtitle { font-size: 1.8rem; }
-                .berita-card { width: 100%; flex: 1 1 100%; max-width: 380px; }
+                .berita-header { padding: 28px 16px 36px; border-radius: 0 0 36px 36px; }
+                .berita-wrapper { padding: 0 12px; }
+                .berita-title { font-size: 1.35rem; padding: 8px 22px; margin: 0 0 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+                .berita-subtitle { font-size: 1.15rem; margin-bottom: 12px; }
+                .search-section { padding: 20px 0 12px; }
+                .search-input {
+                    height: 42px;
+                    padding: 8px 42px 8px 16px;
+                    border-width: 2px;
+                    font-size: 0.85rem;
+                }
+                .search-input::placeholder { font-size: 0.85rem; }
+                .search-button { right: 6px; width: 32px; height: 32px; }
+                .search-button::before { width: 18px; height: 18px; }
+                .berita-cards-section { padding: 14px 0 24px; }
+                .berita-cards-grid {
+                    display: grid;
+                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                    gap: 12px;
+                }
+                .berita-card {
+                    width: 100%;
+                    flex: none;
+                    max-width: none;
+                    border-radius: 14px;
+                }
+                .berita-card-image { height: 115px; }
+                .berita-category-badge {
+                    top: 8px;
+                    left: 8px;
+                    padding: 3px 8px;
+                    font-size: 0.65rem;
+                    border-radius: 999px;
+                }
+                .berita-card-content {
+                    padding: 10px 11px 12px;
+                    height: calc(100% - 115px);
+                }
+                .berita-date { font-size: 0.68rem; margin-bottom: 4px; }
+                .berita-card-title {
+                    font-size: 0.85rem;
+                    line-height: 1.3;
+                    margin-bottom: 6px;
+                    display: -webkit-box;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                    overflow: hidden;
+                }
+                .berita-card-excerpt {
+                    font-size: 0.72rem;
+                    line-height: 1.4;
+                    margin-bottom: 8px;
+                    display: -webkit-box;
+                    -webkit-line-clamp: 2;
+                    -webkit-box-orient: vertical;
+                    overflow: hidden;
+                }
+                .read-more-btn { font-size: 0.72rem; }
             }
         </style>
     @endpush

@@ -112,6 +112,7 @@
                 :value="$window ? ($plottingTakenCount . ' / ' . $window->max_prokers) : $plottingTakenCount"
                 accent="maroon"
                 tag="DIBUKA"
+                :href="route('dashboard.plotting.index')"
                 :hint="'Minimal ' . $window->min_prokers . ' proker pada periode ' . ($activePeriod?->name ?? 'aktif') . '.'" />
         @else
             <x-dashboard.stat-card
@@ -119,6 +120,7 @@
                 :value="$pendingPubCount ?? 0"
                 :accent="($pendingPubCount ?? 0) > 0 ? 'maroon' : 'navy'"
                 tag="PUBLIKASI"
+                :href="route('dashboard.publications.tickets.index')"
                 hint="Tiket publikasi yang saat ini menunggu giliran Anda." />
         @endif
 
@@ -127,6 +129,7 @@
             :value="($upcomingMeetings ?? collect())->count()"
             accent="navy"
             tag="AGENDA"
+            :href="route('dashboard.meetings.index')"
             hint="Agenda rapat organisasi, divisi, dan proker mendatang." />
 
         <x-dashboard.stat-card
@@ -134,6 +137,7 @@
             :value="$activeJobdeskCount"
             accent="navy"
             tag="JOBDESK"
+            :href="route('dashboard.pengurus.prokers.index')"
             :hint="$doneJobdeskCount . ' jobdesk sudah selesai dikerjakan.'" />
     </div>
 

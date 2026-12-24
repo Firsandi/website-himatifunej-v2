@@ -34,13 +34,14 @@
         </div>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-            <x-dashboard.stat-card label="Periode Aktif" :value="$activePeriod->cabinet_name ?: $activePeriod->name" accent="navy" tag="PERIODE" />
-            <x-dashboard.stat-card label="Menunggu ACC BPH Proker" :value="$pendingCount" accent="maroon" tag="PENGAJUAN" />
+            <x-dashboard.stat-card label="Periode Aktif" :value="$activePeriod->cabinet_name ?: $activePeriod->name" accent="navy" tag="PERIODE" :href="route('dashboard.admin.periods.index')" />
+            <x-dashboard.stat-card label="Menunggu ACC BPH Proker" :value="$pendingCount" accent="maroon" tag="PENGAJUAN" :href="route('dashboard.plotting.index')" />
             <x-dashboard.stat-card
                 label="Panitia Ditetapkan"
                 :value="$officialCount"
                 accent="navy"
                 tag="RESMI"
+                :href="route('dashboard.plotting.index')"
                 :hint="$latestCohorts !== [] ? 'Eligible otomatis: Non-BPH Umum Angkatan ' . implode(' & ', $latestCohorts) : 'Eligible otomatis: Pengurus Aktif Non-BPH Umum'" />
         </div>
 

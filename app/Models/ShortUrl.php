@@ -46,6 +46,6 @@ class ShortUrl extends Model
 
     public function shortLink(): string
     {
-        return url('/s/'.$this->code);
+        return url('/'.$this->code);
     }
 }

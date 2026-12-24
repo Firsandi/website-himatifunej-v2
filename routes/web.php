@@ -468,7 +468,7 @@ Route::name('frontpage.')->group(function (): void {
     });
 
     Route::get('/s/{code}', ShortUrlRedirectController::class)
-        ->where('code', '[A-Za-z0-9_-]+')
+        ->where('code', '[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*')
         ->name('short-url.redirect');
 
     Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('forms.show');
@@ -481,4 +481,9 @@ Route::name('frontpage.')->group(function (): void {
     Route::post('/sertifikat/{certificate}/send-email', [FrontpageCertificateController::class, 'sendEmail'])
         ->middleware('throttle:5,1')
         ->name('certificates.send-email');
+
+    // Custom path shortlinks without /s/ prefix (e.g. /oprec/namalink)
+    Route::get('/{code}', ShortUrlRedirectController::class)
+        ->where('code', '[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*')
+        ->name('short-url.custom');
 });

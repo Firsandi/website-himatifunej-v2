@@ -37,9 +37,9 @@
 
             <div class="p-4 rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] space-y-3">
                 <div>
-                    <div class="text-sm font-bold text-[#0B2538]">Pembayaran QRIS Resmi HIMATIF (Opsional)</div>
+                    <div class="text-sm font-bold text-[#0B2538]">Pembayaran QRIS Resmi iThings HIMATIF (Opsional)</div>
                     <p class="text-xs text-[#5F6368] mt-0.5">
-                        Jika foto QRIS diunggah, pembeli metode <strong>Ambil Sendiri</strong> dapat langsung memindai QRIS &amp; mengunggah bukti transfer di halaman sukses pesanan.
+                        Jika foto QRIS diunggah, pembeli metode <strong>Ambil Sendiri (QRIS)</strong> maupun <strong>Kirim Ekspedisi</strong> dapat langsung memindai/mengunduh QRIS dan mengunggah bukti pembayaran di halaman pembayaran sebelum pesanan dicatat. Khusus <strong>Kirim Ekspedisi</strong>, ongkos kirim dibahas terpisah via WhatsApp.
                     </p>
                 </div>
 

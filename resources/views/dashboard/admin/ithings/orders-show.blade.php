@@ -70,13 +70,6 @@
                                 @if ($order->courier_preference)
                                     <div>Kurir pilihan: {{ $order->courier_preference }}</div>
                                 @endif
-                                @if ($order->shippingMapsUrl())
-                                    <div>
-                                        <a href="{{ $order->shippingMapsUrl() }}" target="_blank" rel="noopener noreferrer" class="font-bold text-[#910E19] hover:underline">
-                                            Buka Pin Lokasi di Google Maps ↗
-                                        </a>
-                                    </div>
-                                @endif
                             </dd>
                         @elseif ($order->batch)
                             <dd class="text-xs text-[#5F6368] mt-1">
@@ -145,7 +138,13 @@
                             @endif
                             <tr>
                                 <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-[#5F6368]">Ongkos Kirim</td>
-                                <td class="px-5 py-2.5 text-right font-bold text-[#0B2538]">{{ $order->formatted_shipping_cost }}</td>
+                                <td class="px-5 py-2.5 text-right font-bold text-[#0B2538]">
+                                    @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0)
+                                        <span class="text-amber-700">Belum diinput (via WA)</span>
+                                    @else
+                                        {{ $order->formatted_shipping_cost }}
+                                    @endif
+                                </td>
                             </tr>
                             <tr>
                                 <td colspan="4" class="px-5 py-3 text-right font-extrabold text-[#0B2538]">Total Akhir</td>
@@ -207,9 +206,18 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#0B2538] uppercase mb-1">Metode Pembayaran (Manual)</label>
-                        <input type="text" name="payment_method" value="{{ old('payment_method', $order->payment_method) }}"
-                            placeholder="QRIS / Transfer BCA / Tunai" class="dash-input w-full">
+                        <label class="block text-xs font-bold text-[#0B2538] uppercase mb-1">Metode Pembayaran</label>
+                        @php
+                            $currentMethod = old('payment_method', $order->payment_method ?: 'qris');
+                            $normalizedMethod = strtolower(trim((string) $currentMethod));
+                        @endphp
+                        <select name="payment_method" class="dash-input w-full">
+                            <option value="qris" {{ $normalizedMethod === 'qris' ? 'selected' : '' }}>QRIS</option>
+                            <option value="cash" {{ in_array($normalizedMethod, ['cash', 'tunai'], true) ? 'selected' : '' }}>Tunai</option>
+                            @if (! in_array($normalizedMethod, ['qris', 'cash', 'tunai', ''], true))
+                                <option value="{{ $currentMethod }}" selected>{{ $currentMethod }}</option>
+                            @endif
+                        </select>
                     </div>
 
                     <div>
@@ -237,9 +245,9 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#0B2538] uppercase mb-1">Catatan Internal Panitia</label>
+                        <label class="block text-xs font-bold text-[#0B2538] uppercase mb-1">Catatan Internal Admin</label>
                         <textarea name="admin_notes" rows="3" class="dash-input w-full"
-                            placeholder="Catatan konfirmasi WA, DP, dll.">{{ old('admin_notes', $order->admin_notes) }}</textarea>
+                            placeholder="Catatan konfirmasi WA, ongkir, resi, dll.">{{ old('admin_notes', $order->admin_notes) }}</textarea>
                     </div>
 
                     <button type="submit" class="dash-btn dash-btn-primary w-full justify-center">

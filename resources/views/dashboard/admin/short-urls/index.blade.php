@@ -31,10 +31,10 @@
                         <label for="code" class="block text-xs font-bold text-[#102332] mb-1.5">Alias Custom (Opsional)</label>
                         <div class="flex rounded-xl border border-slate-300 overflow-hidden bg-white">
                             <span class="px-3 py-2.5 bg-slate-100 text-[#5F6368] text-xs font-mono flex items-center border-r border-slate-300 shrink-0">
-                                {{ rtrim(url('/s'), '/') }}/
+                                {{ rtrim(url('/'), '/') }}/
                             </span>
                             <input id="code" type="text" name="code" value="{{ old('code') }}"
-                                placeholder="oprek2026 (kosong = acak)"
+                                placeholder="oprec/namalink (kosong = acak)"
                                 class="w-full px-3 py-2.5 text-sm font-mono focus:outline-none">
                         </div>
                         @error('code')
@@ -112,7 +112,7 @@
                                     <div class="flex items-center gap-2">
                                         <a href="{{ $fullShortUrl }}" target="_blank" rel="noopener noreferrer"
                                             class="font-mono font-bold text-[#8C2518] hover:underline">
-                                            /s/{{ $item->code }}
+                                            /{{ $item->code }}
                                         </a>
                                         <button type="button"
                                             @click="navigator.clipboard.writeText('{{ $fullShortUrl }}'); copiedCode = '{{ $item->code }}'; setTimeout(() => { if (copiedCode === '{{ $item->code }}') copiedCode = null; }, 2000)"
@@ -169,7 +169,7 @@
                                         Edit
                                     </button>
                                     <form action="{{ route('dashboard.admin.short-urls.destroy', $item) }}" method="POST" class="inline"
-                                        data-confirm="Hapus short URL /s/{{ $item->code }}?">
+                                        data-confirm="Hapus short URL /{{ $item->code }}?">
                                         @csrf @method('DELETE')
                                         <button type="submit"
                                             class="px-2.5 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold cursor-pointer">
