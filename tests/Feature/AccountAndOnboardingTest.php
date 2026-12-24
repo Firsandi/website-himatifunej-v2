@@ -649,19 +649,22 @@ class AccountAndOnboardingTest extends TestCase
         $this->assertDatabaseHas('users', ['nim' => '262410102001', 'name' => 'Budi Santoso']);
         $this->assertDatabaseHas('users', ['nim' => '262410102002', 'name' => 'Siti Rahma']);
 
-        // 2. Export CSV per period for Pengurus includes Nama, NIM, Email, Divisi, Jabatan, Role, Status, Periode
+        // 2. Export XLSX per period for Pengurus includes Nama, NIM, Email, Divisi, Jabatan, Peran, Status, Periode
         $response = $this->actingAs($pemtek)
             ->get(route('dashboard.admin.users.export', ['period_id' => $this->period->id, 'role' => 'pengurus']));
 
         $response->assertOk();
-        $this->assertStringContainsString('pengurus-himatif-2026-2027.csv', (string) $response->headers->get('content-disposition'));
-        $csvContent = $response->streamedContent();
-        $this->assertStringContainsString('Nama,NIM,Email,Divisi,Jabatan,Role,Status,Periode', $csvContent);
-        $this->assertStringContainsString('Budi Santoso', $csvContent);
-        $this->assertStringContainsString('PSDM', $csvContent);
-        $this->assertStringContainsString('Kepala Subdivisi', $csvContent);
+        $this->assertStringContainsString('pengurus-himatif-2026-2027.xlsx', (string) $response->headers->get('content-disposition'));
+        $xlsxXml = $this->extractXlsxXml($response->streamedContent());
+        $this->assertStringContainsString('Nama Lengkap', $xlsxXml);
+        $this->assertStringContainsString('Divisi / Proker', $xlsxXml);
+        $this->assertStringContainsString('Jabatan', $xlsxXml);
+        $this->assertStringContainsString('Periode', $xlsxXml);
+        $this->assertStringContainsString('Budi Santoso', $xlsxXml);
+        $this->assertStringContainsString('PSDM', $xlsxXml);
+        $this->assertStringContainsString('Kepala Subdivisi', $xlsxXml);
 
-        // 3. Export CSV for Panitia Eksternal uses tailored filename and columns
+        // 3. Export XLSX for Panitia Eksternal uses tailored filename and columns
         User::factory()->create([
             'role' => UserRole::External,
             'name' => 'Raka Panitia Luar',
@@ -674,10 +677,29 @@ class AccountAndOnboardingTest extends TestCase
             ->get(route('dashboard.admin.users.export', ['role' => 'external']));
 
         $extResponse->assertOk();
-        $this->assertStringContainsString('panitia-eksternal-himatif.csv', (string) $extResponse->headers->get('content-disposition'));
-        $extCsv = $extResponse->streamedContent();
-        $this->assertStringContainsString('Nama,NIM,Email,Role,Proker,"Divisi Panitia",Status', $extCsv);
-        $this->assertStringContainsString('Raka Panitia Luar', $extCsv);
-        $this->assertStringNotContainsString('Budi Santoso', $extCsv);
+        $this->assertStringContainsString('panitia-eksternal-himatif.xlsx', (string) $extResponse->headers->get('content-disposition'));
+        $extXlsxXml = $this->extractXlsxXml($extResponse->streamedContent());
+        $this->assertStringContainsString('Proker Diikuti', $extXlsxXml);
+        $this->assertStringContainsString('Divisi / Sie', $extXlsxXml);
+        $this->assertStringContainsString('Raka Panitia Luar', $extXlsxXml);
+        $this->assertStringNotContainsString('Budi Santoso', $extXlsxXml);
+    }
+
+    private function extractXlsxXml(string $binary): string
+    {
+        $tmpPath = tempnam(sys_get_temp_dir(), 'xlsx_test_');
+        file_put_contents($tmpPath, $binary);
+
+        $zip = new \ZipArchive;
+        $opened = $zip->open($tmpPath);
+        $this->assertTrue($opened === true, 'Expected valid XLSX zip archive.');
+
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml')
+            .(string) $zip->getFromName('xl/sharedStrings.xml');
+
+        $zip->close();
+        @unlink($tmpPath);
+
+        return $xml;
     }
 }

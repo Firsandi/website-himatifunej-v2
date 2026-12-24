@@ -33,7 +33,7 @@ class DashboardViewsAuditTest extends TestCase
             ->get(route('dashboard.admin.users.index'))
             ->assertOk()
             ->assertSee('Keanggotaan')
-            ->assertSee('Export CSV');
+            ->assertSee('Ekspor Data (Pengurus)');
 
         $this->actingAs($admin)
             ->get(route('dashboard.admin.prokers.index'))

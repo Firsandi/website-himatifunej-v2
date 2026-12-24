@@ -242,8 +242,12 @@ class IthingsMarketplaceTest extends TestCase
             'buyer_whatsapp' => '089876543210',
             'buyer_email' => 'andi@example.com',
             'delivery_method' => 'shipping',
+            'shipping_province' => 'Jawa Timur',
+            'shipping_city' => 'Kota Surabaya',
+            'shipping_district' => 'Tegalsari',
+            'shipping_village' => 'Dr. Soetomo',
+            'shipping_postal_code' => '60264',
             'shipping_address' => 'Jl. Diponegoro No. 1',
-            'shipping_city' => 'Surabaya',
             'items' => [
                 ['product_id' => $product->id, 'quantity' => 10],
             ],
@@ -256,7 +260,7 @@ class IthingsMarketplaceTest extends TestCase
     {
         $product = $this->createSampleProduct();
 
-        // Honeypot filled
+        // Honeypot filled (silently redirects without creating an order)
         $this->post(route('frontpage.ithings.checkout.store'), [
             'website' => 'https://spam.example',
             'buyer_type' => 'ti',
@@ -264,7 +268,7 @@ class IthingsMarketplaceTest extends TestCase
             'buyer_whatsapp' => '081234567890',
             'delivery_method' => 'pickup',
             'items' => [['product_id' => $product->id, 'quantity' => 1]],
-        ])->assertStatus(422);
+        ])->assertRedirect(route('frontpage.ithings.index'));
 
         app(IthingsSettingsService::class)->update([
             'is_open' => false,
@@ -392,14 +396,16 @@ class IthingsMarketplaceTest extends TestCase
         $this->assertEquals(122000.0, (float) $order->total_amount);
         $this->assertEquals('JP99887766', $order->tracking_number);
 
-        // CSV exports
-        $csvRes = $this->actingAs($bph)->get(route('dashboard.admin.ithings-orders.export'));
-        $csvRes->assertOk();
-        $this->assertStringContainsString('ITH-261221-WXYZ', $csvRes->streamedContent());
+        // XLSX exports
+        $xlsxRes = $this->actingAs($bph)->get(route('dashboard.admin.ithings-orders.export'));
+        $xlsxRes->assertOk();
+        $this->assertStringContainsString('.xlsx', (string) $xlsxRes->headers->get('content-disposition'));
+        $this->assertStringContainsString('ITH-261221-WXYZ', $this->extractXlsxXml($xlsxRes->streamedContent()));
 
         $recapRes = $this->actingAs($bph)->get(route('dashboard.admin.ithings-orders.export-recap'));
         $recapRes->assertOk();
-        $this->assertStringContainsString('Totebag Ready', $recapRes->streamedContent());
+        $this->assertStringContainsString('.xlsx', (string) $recapRes->headers->get('content-disposition'));
+        $this->assertStringContainsString('Totebag Ready', $this->extractXlsxXml($recapRes->streamedContent()));
 
         // Cancel restores ready stock
         $this->actingAs($bph)
@@ -607,7 +613,7 @@ class IthingsMarketplaceTest extends TestCase
             ->assertOk()
             ->assertSee('Stiker Pack')
             ->assertSee('Terlaris')
-            ->assertSee('Sudah dipesan 5 pcs')
+            ->assertSee('Terjual 5')
             ->assertViewHas('products', fn ($p) => $p->pluck('name')->all() === ['Stiker Pack']);
 
         $this->get(route('frontpage.ithings.show', $cheap->slug))
@@ -617,5 +623,23 @@ class IthingsMarketplaceTest extends TestCase
             ->assertSee('Sudah dipesan 5 pcs');
 
         $this->assertNotNull($expensive);
+    }
+
+    private function extractXlsxXml(string $binary): string
+    {
+        $tmpPath = tempnam(sys_get_temp_dir(), 'xlsx_test_');
+        file_put_contents($tmpPath, $binary);
+
+        $zip = new \ZipArchive;
+        $opened = $zip->open($tmpPath);
+        $this->assertTrue($opened === true, 'Expected valid XLSX zip archive.');
+
+        $xml = (string) $zip->getFromName('xl/worksheets/sheet1.xml')
+            .(string) $zip->getFromName('xl/sharedStrings.xml');
+
+        $zip->close();
+        @unlink($tmpPath);
+
+        return $xml;
     }
 }
