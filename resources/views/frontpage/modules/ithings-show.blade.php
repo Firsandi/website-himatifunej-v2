@@ -1,6 +1,7 @@
 <x-frontpage.layout :title="$product->name . ' - iThings'" page-class="ithings-detail">
     @php
         $allPhotos = $product->all_photos;
+        $model3dUrl = $product->model_3d_url;
         $ogImage = $allPhotos[0] ?? asset('img/placeholder/product-image-default.svg');
         $ogDescription = \Illuminate\Support\Str::limit(strip_tags((string) ($product->description ?: 'Produk resmi iThings HIMATIF UNEJ - ' . $product->formatted_price)), 150);
     @endphp
@@ -47,7 +48,45 @@
                 prevPhoto() { this.activeIdx = (this.activeIdx - 1 + this.photos.length) % this.photos.length; },
                 nextPhoto() { this.activeIdx = (this.activeIdx + 1) % this.photos.length; },
                 showSizeChart: false,
-                showLightbox: false
+                showLightbox: false,
+                has3d: @js(filled($model3dUrl)),
+                model3dUrl: @js($model3dUrl),
+                viewMode: 'photo',
+                viewer3d: null,
+                viewer3dLoading: false,
+                viewer3dError: '',
+                viewer3dAutoRotate: true,
+                open3dMode() {
+                    if (!this.has3d) return;
+                    this.viewMode = '3d';
+                    this.$nextTick(() => {
+                        if (this.viewer3d || !this.$refs.canvas3d) return;
+                        this.viewer3dLoading = true;
+                        this.viewer3dError = '';
+                        const tryMount = (attempts = 0) => {
+                            if (typeof window.mountIthings3DViewer === 'function') {
+                                this.viewer3d = window.mountIthings3DViewer(this.$refs.canvas3d, this.model3dUrl, {
+                                    onLoaded: () => { this.viewer3dLoading = false; },
+                                    onError: (msg) => { this.viewer3dLoading = false; this.viewer3dError = msg; },
+                                    onAutoRotateChange: (val) => { this.viewer3dAutoRotate = val; }
+                                });
+                            } else if (attempts < 40) {
+                                setTimeout(() => tryMount(attempts + 1), 100);
+                            } else {
+                                this.viewer3dLoading = false;
+                                this.viewer3dError = 'Modul 3D belum siap. Muat ulang halaman untuk mencoba lagi.';
+                            }
+                        };
+                        tryMount();
+                    });
+                },
+                set3dAngle(preset) {
+                    if (this.viewer3d) this.viewer3d.setView(preset);
+                },
+                toggle3dAutoRotate() {
+                    this.viewer3dAutoRotate = !this.viewer3dAutoRotate;
+                    if (this.viewer3d) this.viewer3d.setAutoRotate(this.viewer3dAutoRotate);
+                }
             }">
 
             <!-- Main 2-Column Product Showcase Card -->
@@ -56,8 +95,32 @@
                     <!-- Left Column: Proportional Sticky Gallery -->
                     <div class="lg:col-span-5 bg-[#F5EFE2] p-4 sm:p-6 lg:p-7 flex flex-col justify-start border-b lg:border-b-0 lg:border-r border-[#013049]/10">
                         <div class="lg:sticky lg:top-24 space-y-3 sm:space-y-4">
-                            <div class="relative rounded-2xl overflow-hidden bg-white border border-[#013049]/10 shadow-sm aspect-square max-h-[440px] w-full flex items-center justify-center group">
+                            @if ($model3dUrl)
+                                <div class="inline-flex w-full p-1 rounded-full bg-[#013049]/10 border border-[#013049]/12">
+                                    <button type="button" @click="viewMode = 'photo'"
+                                        :class="viewMode === 'photo' ? 'bg-[#013049] text-[#FEF9F1] shadow-sm' : 'text-[#013049]/75 hover:text-[#013049]'"
+                                        class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full py-2 px-3 text-xs font-extrabold transition cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                        </svg>
+                                        <span>Foto Produk</span>
+                                    </button>
+                                    <button type="button" @click="open3dMode()"
+                                        :class="viewMode === '3d' ? 'bg-[#910E19] text-[#FEF9F1] shadow-sm' : 'text-[#013049]/75 hover:text-[#013049]'"
+                                        class="flex-1 inline-flex items-center justify-center gap-1.5 rounded-full py-2 px-3 text-xs font-extrabold transition cursor-pointer">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12" />
+                                        </svg>
+                                        <span>Lihat 3D 360°</span>
+                                    </button>
+                                </div>
+                            @endif
+
+                            <!-- Photo Stage -->
+                            <div x-show="viewMode === 'photo'" class="relative rounded-2xl overflow-hidden bg-white border border-[#013049]/10 shadow-sm aspect-square max-h-[440px] w-full flex items-center justify-center group">
                                 <img loading="lazy" decoding="async" :src="activePhoto" alt="{{ $product->name }}"
+                                    onerror="this.onerror=null;this.src='{{ asset('img/placeholder/product-image-default.svg') }}';"
                                     @click="showLightbox = true"
                                     class="w-full h-full object-contain p-2 sm:p-3 cursor-zoom-in transition duration-300 group-hover:scale-[1.02]">
 
@@ -99,7 +162,7 @@
                             </div>
 
                             <template x-if="photos.length > 1">
-                                <div class="flex gap-2 overflow-x-auto pb-1">
+                                <div x-show="viewMode === 'photo'" class="flex gap-2 overflow-x-auto pb-1">
                                     <template x-for="(photo, idx) in photos" :key="idx">
                                         <button type="button" @click="activeIdx = idx"
                                             :class="activeIdx === idx ? 'border-[#910E19] ring-2 ring-[#910E19]/25 opacity-100' : 'border-[#013049]/15 opacity-70 hover:opacity-100'"
@@ -109,6 +172,60 @@
                                     </template>
                                 </div>
                             </template>
+
+                            @if ($model3dUrl)
+                                <!-- Interactive 3D Stage -->
+                                <div x-show="viewMode === '3d'" x-cloak class="space-y-2.5">
+                                    <div class="relative rounded-2xl overflow-hidden bg-gradient-to-b from-[#FAF5EB] to-[#EDE5D5] border border-[#013049]/15 shadow-inner aspect-square max-h-[440px] w-full">
+                                        <div x-ref="canvas3d" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+                                        <div x-show="viewer3dLoading" class="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#FAF5EB]/90 text-[#013049]">
+                                            <div class="w-8 h-8 rounded-full border-3 border-[#013049]/20 border-t-[#910E19] animate-spin"></div>
+                                            <span class="text-xs font-extrabold">Memuat model 3D...</span>
+                                        </div>
+
+                                        <div x-show="viewer3dError" x-cloak class="absolute inset-0 flex items-center justify-center p-5 text-center bg-[#FAF5EB]/95">
+                                            <p class="text-xs font-bold text-[#910E19]" x-text="viewer3dError"></p>
+                                        </div>
+
+                                        <div class="pointer-events-none absolute top-3 left-3 rounded-full bg-[#013049]/85 text-[#FEF9F1] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider shadow-sm">
+                                            3D Interaktif
+                                        </div>
+
+                                        <div class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#013049]/75 text-[#FEF9F1] px-3 py-1 text-[10px] font-bold">
+                                            Geser untuk putar 360° | Scroll untuk zoom
+                                        </div>
+                                    </div>
+
+                                    <!-- Quick Camera Angle Presets -->
+                                    <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <button type="button" @click="set3dAngle('front')"
+                                                class="rounded-full bg-white hover:bg-[#013049] hover:text-[#FEF9F1] text-[#013049] border border-[#013049]/15 px-3 py-1 text-[11px] font-extrabold transition cursor-pointer">
+                                                Depan
+                                            </button>
+                                            <button type="button" @click="set3dAngle('back')"
+                                                class="rounded-full bg-white hover:bg-[#013049] hover:text-[#FEF9F1] text-[#013049] border border-[#013049]/15 px-3 py-1 text-[11px] font-extrabold transition cursor-pointer">
+                                                Belakang
+                                            </button>
+                                            <button type="button" @click="set3dAngle('right')"
+                                                class="rounded-full bg-white hover:bg-[#013049] hover:text-[#FEF9F1] text-[#013049] border border-[#013049]/15 px-3 py-1 text-[11px] font-extrabold transition cursor-pointer">
+                                                Kanan
+                                            </button>
+                                            <button type="button" @click="set3dAngle('left')"
+                                                class="rounded-full bg-white hover:bg-[#013049] hover:text-[#FEF9F1] text-[#013049] border border-[#013049]/15 px-3 py-1 text-[11px] font-extrabold transition cursor-pointer">
+                                                Kiri
+                                            </button>
+                                        </div>
+
+                                        <button type="button" @click="toggle3dAutoRotate()"
+                                            :class="viewer3dAutoRotate ? 'bg-[#910E19] text-[#FEF9F1] border-[#910E19]' : 'bg-white text-[#013049] border-[#013049]/15'"
+                                            class="inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-extrabold transition cursor-pointer">
+                                            <span x-text="viewer3dAutoRotate ? 'Auto-Putar: On' : 'Auto-Putar: Off'"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     </div>
 
@@ -449,4 +566,10 @@
             }
         </style>
     @endpush
+
+    @if ($model3dUrl)
+        @push('scripts')
+            @vite(['resources/js/ithings-3d-viewer.js'])
+        @endpush
+    @endif
 </x-frontpage.layout>

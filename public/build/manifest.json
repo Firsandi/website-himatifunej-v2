@@ -4,7 +4,7 @@
     "name": "splash-assembly"
   },
   "resources/css/app.css": {
-    "file": "assets/app-Bgws5k4g.css",
+    "file": "assets/app-CXRKvStI.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-CXhlteJv.css",
+    "file": "assets/dashboard-DB1YsSSf.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-CbZ2tdYT.css",
+    "file": "assets/frontpage-BoETBw37.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"
@@ -62,5 +62,11 @@
     "imports": [
       "_splash-assembly-DQ0oAZlw.js"
     ]
+  },
+  "resources/js/ithings-3d-viewer.js": {
+    "file": "assets/ithings-3d-viewer-jz8Zm4UW.js",
+    "name": "ithings-3d-viewer",
+    "src": "resources/js/ithings-3d-viewer.js",
+    "isEntry": true
   }
 }

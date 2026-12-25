@@ -16,6 +16,7 @@ class IthingsProduct extends Model
         'photo',
         'gallery_photos',
         'size_chart_photo',
+        'model_3d',
         'price',
         'compare_price',
         'size',
@@ -103,6 +104,26 @@ class IthingsProduct extends Model
         }
 
         return array_values(array_unique($photos));
+    }
+
+    public function getModel3dUrlAttribute(): ?string
+    {
+        if (filled($this->model_3d)) {
+            if (str_starts_with($this->model_3d, 'models/') && file_exists(public_path($this->model_3d))) {
+                return asset($this->model_3d);
+            }
+
+            return asset('storage/'.$this->model_3d);
+        }
+
+        // Default built-in 3D showcase for Jacket iThings if no custom GLB was uploaded
+        $haystack = strtolower((string) $this->name.' '.(string) $this->slug);
+        if ((str_contains($haystack, 'jacket') || str_contains($haystack, 'jaket'))
+            && file_exists(public_path('models/jaket-ithings.glb'))) {
+            return asset('models/jaket-ithings.glb');
+        }
+
+        return null;
     }
 
     /**

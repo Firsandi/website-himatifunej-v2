@@ -228,6 +228,24 @@
                 @endif
             </div>
 
+            <div>
+                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Model 3D Interaktif (.glb, Opsional)</label>
+                <input type="file" name="model_3d" accept=".glb,model/gltf-binary"
+                    class="block w-full text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-[#0B2538] file:px-4 file:py-2 file:text-xs file:font-semibold file:text-white">
+                <p class="text-xs text-[#5F6368] mt-1">Format <code>.glb</code> (maks. 15 MB) untuk pratinjau putar 360° di halaman detail produk.</p>
+                @if ($isEdit && $product->model_3d)
+                    <div class="mt-2 flex items-center gap-3">
+                        <span class="inline-flex items-center rounded-full bg-[#0B2538]/10 px-3 py-1 text-xs font-semibold text-[#0B2538]">
+                            File 3D terpasang ({{ basename($product->model_3d) }})
+                        </span>
+                        <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 cursor-pointer">
+                            <input type="checkbox" name="remove_model_3d" value="1" class="rounded border-slate-300 text-red-600">
+                            Hapus model 3D
+                        </label>
+                    </div>
+                @endif
+            </div>
+
             <label class="inline-flex items-center gap-2.5 cursor-pointer">
                 <input type="checkbox" name="status" value="1" {{ old('status', $product->status) ? 'checked' : '' }}
                     class="rounded border-slate-300 text-[#8C2518]">

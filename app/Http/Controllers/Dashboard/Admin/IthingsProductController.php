@@ -53,6 +53,7 @@ class IthingsProductController extends Controller
             'gallery_photos' => ['nullable', 'array', 'max:5'],
             'gallery_photos.*' => ['image', 'max:2048'],
             'size_chart_photo' => ['nullable', 'image', 'max:2048'],
+            'model_3d' => ['nullable', 'file', 'max:15360', 'extensions:glb'],
             'status' => ['nullable', 'boolean'],
         ]);
 
@@ -73,6 +74,10 @@ class IthingsProductController extends Controller
             ? $optimizer->storeOptimized($request->file('size_chart_photo'), 'ithings/size-charts', 1400)
             : null;
 
+        $model3dPath = $request->hasFile('model_3d')
+            ? $request->file('model_3d')->store('ithings/models', 'public')
+            : null;
+
         IthingsProduct::query()->create([
             'category_id' => (int) $validated['category_id'],
             'name' => $validated['name'],
@@ -80,6 +85,7 @@ class IthingsProductController extends Controller
             'photo' => $photoPath,
             'gallery_photos' => ! empty($galleryPaths) ? $galleryPaths : null,
             'size_chart_photo' => $sizeChartPath,
+            'model_3d' => $model3dPath,
             'price' => $validated['price'],
             'compare_price' => filled($validated['compare_price'] ?? null) ? $validated['compare_price'] : null,
             'size' => $validated['size'] ?? null,
@@ -125,6 +131,8 @@ class IthingsProductController extends Controller
             'remove_gallery_photos.*' => ['string'],
             'size_chart_photo' => ['nullable', 'image', 'max:2048'],
             'remove_size_chart' => ['nullable', 'boolean'],
+            'model_3d' => ['nullable', 'file', 'max:15360', 'extensions:glb'],
+            'remove_model_3d' => ['nullable', 'boolean'],
             'status' => ['nullable', 'boolean'],
         ]);
 
@@ -172,12 +180,25 @@ class IthingsProductController extends Controller
             $sizeChartPath = $optimizer->storeOptimized($request->file('size_chart_photo'), 'ithings/size-charts', 1400);
         }
 
+        $model3dPath = $ithingsProduct->model_3d;
+        if ($request->boolean('remove_model_3d') && $model3dPath) {
+            Storage::disk('public')->delete($model3dPath);
+            $model3dPath = null;
+        }
+        if ($request->hasFile('model_3d')) {
+            if ($model3dPath) {
+                Storage::disk('public')->delete($model3dPath);
+            }
+            $model3dPath = $request->file('model_3d')->store('ithings/models', 'public');
+        }
+
         $ithingsProduct->update([
             'category_id' => (int) $validated['category_id'],
             'name' => $validated['name'],
             'photo' => $photoPath,
             'gallery_photos' => ! empty($existingGallery) ? array_values($existingGallery) : null,
             'size_chart_photo' => $sizeChartPath,
+            'model_3d' => $model3dPath,
             'price' => $validated['price'],
             'compare_price' => filled($validated['compare_price'] ?? null) ? $validated['compare_price'] : null,
             'size' => $validated['size'] ?? null,
@@ -209,6 +230,9 @@ class IthingsProductController extends Controller
         }
         if ($ithingsProduct->size_chart_photo) {
             Storage::disk('public')->delete($ithingsProduct->size_chart_photo);
+        }
+        if ($ithingsProduct->model_3d) {
+            Storage::disk('public')->delete($ithingsProduct->model_3d);
         }
 
         $ithingsProduct->delete();
