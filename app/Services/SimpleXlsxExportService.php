@@ -70,169 +70,178 @@ class SimpleXlsxExportService
 
         $zip = new ZipArchive;
         if ($zip->open($tmpFile, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            @unlink($tmpFile);
             throw new RuntimeException('Gagal membuka arsip .xlsx.');
         }
 
-        $safeSheetTitle = mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', '-', $sheetTitle) ?: 'Sheet1', 0, 31);
-        $colCount = max(1, count($headers));
-        $lastCol = $this->columnLetter($colCount);
+        try {
+            $safeSheetTitle = mb_substr(preg_replace('/[\\\\\/\?\*\[\]:]/', '-', $sheetTitle) ?: 'Sheet1', 0, 31);
+            $colCount = max(1, count($headers));
+            $lastCol = $this->columnLetter($colCount);
 
-        // Pass 1: Compute final column widths across headers, rows, and totalRow
-        $colWidths = [];
-        foreach ($headers as $colIdx => $header) {
-            // Extra +8 padding prevents AutoFilter dropdown arrows from clipping header labels
-            $colWidths[$colIdx] = max(12, min(56, mb_strlen((string) $header) + 8));
-        }
+            // Pass 1: Compute final column widths across headers, rows, and totalRow
+            $colWidths = [];
+            foreach ($headers as $colIdx => $header) {
+                // Extra +8 padding prevents AutoFilter dropdown arrows from clipping header labels
+                $colWidths[$colIdx] = max(12, min(56, mb_strlen((string) $header) + 8));
+            }
 
-        $normalizedRows = [];
-        foreach ($rows as $rowIdx => $row) {
-            $normRow = [];
-            foreach ($headers as $colIdx => $_) {
-                $parsed = $this->normalizeCell($row[$colIdx] ?? '');
-                $normRow[$colIdx] = $parsed;
+            $normalizedRows = [];
+            foreach ($rows as $rowIdx => $row) {
+                $normRow = [];
+                foreach ($headers as $colIdx => $_) {
+                    $parsed = $this->normalizeCell($row[$colIdx] ?? '');
+                    $normRow[$colIdx] = $parsed;
 
-                if ($parsed['type'] === 'currency') {
-                    $colWidths[$colIdx] = max($colWidths[$colIdx], 18);
-                } elseif ($parsed['type'] === 'int') {
-                    $colWidths[$colIdx] = max($colWidths[$colIdx], 12);
-                } else {
-                    $lines = explode("\n", (string) $parsed['value']);
-                    foreach ($lines as $line) {
-                        $colWidths[$colIdx] = max($colWidths[$colIdx], min(52, mb_strlen($line) + 4));
+                    if ($parsed['type'] === 'currency') {
+                        $colWidths[$colIdx] = max($colWidths[$colIdx], 18);
+                    } elseif ($parsed['type'] === 'int') {
+                        $colWidths[$colIdx] = max($colWidths[$colIdx], 12);
+                    } else {
+                        $lines = explode("\n", (string) $parsed['value']);
+                        foreach ($lines as $line) {
+                            $colWidths[$colIdx] = max($colWidths[$colIdx], min(52, mb_strlen($line) + 4));
+                        }
+                    }
+                }
+                $normalizedRows[$rowIdx] = $normRow;
+            }
+
+            $normalizedTotal = null;
+            if ($totalRow !== null) {
+                $normalizedTotal = [];
+                foreach ($headers as $colIdx => $_) {
+                    $parsed = $this->normalizeCell($totalRow[$colIdx] ?? '');
+                    $normalizedTotal[$colIdx] = $parsed;
+
+                    if ($parsed['type'] === 'currency') {
+                        $colWidths[$colIdx] = max($colWidths[$colIdx], 19);
+                    } elseif ($parsed['type'] === 'int') {
+                        $colWidths[$colIdx] = max($colWidths[$colIdx], 13);
+                    } else {
+                        $colWidths[$colIdx] = max($colWidths[$colIdx], min(52, mb_strlen((string) $parsed['value']) + 4));
                     }
                 }
             }
-            $normalizedRows[$rowIdx] = $normRow;
-        }
 
-        $normalizedTotal = null;
-        if ($totalRow !== null) {
-            $normalizedTotal = [];
-            foreach ($headers as $colIdx => $_) {
-                $parsed = $this->normalizeCell($totalRow[$colIdx] ?? '');
-                $normalizedTotal[$colIdx] = $parsed;
+            // Pass 2: Build XML rows with exact wrapped height calculation
+            $sheetRowsXml = [];
+            $currentRow = 1;
 
-                if ($parsed['type'] === 'currency') {
-                    $colWidths[$colIdx] = max($colWidths[$colIdx], 19);
-                } elseif ($parsed['type'] === 'int') {
-                    $colWidths[$colIdx] = max($colWidths[$colIdx], 13);
-                } else {
-                    $colWidths[$colIdx] = max($colWidths[$colIdx], min(52, mb_strlen((string) $parsed['value']) + 4));
-                }
-            }
-        }
-
-        // Pass 2: Build XML rows with exact wrapped height calculation
-        $sheetRowsXml = [];
-        $currentRow = 1;
-
-        $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $colCount, $reportHeading, 1, 28);
-        $currentRow++;
-
-        foreach ($metaLines as $line) {
-            $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $colCount, $line, 2, 20);
+            $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $colCount, $reportHeading, 1, 28);
             $currentRow++;
-        }
 
-        // Blank separator row
-        $currentRow++;
+            foreach ($metaLines as $line) {
+                $sheetRowsXml[] = $this->buildSingleBannerRow($currentRow, $colCount, $line, 2, 20);
+                $currentRow++;
+            }
 
-        $headerRowNum = $currentRow;
-        $headerCells = [];
-        foreach ($headers as $colIdx => $header) {
-            $ref = $this->columnLetter($colIdx + 1).$currentRow;
-            $headerCells[] = $this->xmlTextCell($ref, (string) $header, 3);
-        }
-        $sheetRowsXml[] = '<row r="'.$currentRow.'" ht="30" customHeight="1">'.implode('', $headerCells).'</row>';
-        $currentRow++;
+            // Blank separator row
+            $currentRow++;
 
-        foreach ($normalizedRows as $rowIdx => $normRow) {
-            $isAlt = $rowIdx % 2 === 1;
-            $rowCells = [];
-            $maxWrappedLines = 1;
-
-            foreach ($headers as $colIdx => $_) {
-                $parsed = $normRow[$colIdx];
+            $headerRowNum = $currentRow;
+            $headerCells = [];
+            foreach ($headers as $colIdx => $header) {
                 $ref = $this->columnLetter($colIdx + 1).$currentRow;
+                $headerCells[] = $this->xmlTextCell($ref, (string) $header, 3);
+            }
+            $sheetRowsXml[] = '<row r="'.$currentRow.'" ht="30" customHeight="1">'.implode('', $headerCells).'</row>';
+            $currentRow++;
 
-                if ($parsed['type'] === 'currency') {
-                    $style = $isAlt ? 6 : 5;
-                    $rowCells[] = '<c r="'.$ref.'" s="'.$style.'"><v>'.$parsed['value'].'</v></c>';
-                } elseif ($parsed['type'] === 'int') {
-                    $style = $isAlt ? 8 : 7;
-                    $rowCells[] = '<c r="'.$ref.'" s="'.$style.'"><v>'.$parsed['value'].'</v></c>';
-                } else {
-                    $text = (string) $parsed['value'];
-                    $style = $isAlt ? 9 : 4;
-                    $rowCells[] = $this->xmlTextCell($ref, $text, $style);
+            foreach ($normalizedRows as $rowIdx => $normRow) {
+                $isAlt = $rowIdx % 2 === 1;
+                $rowCells = [];
+                $maxWrappedLines = 1;
 
-                    $effectiveChars = max(8, (int) floor($colWidths[$colIdx] * 0.85));
-                    $wrappedCount = 0;
-                    foreach (explode("\n", $text) as $segment) {
-                        $len = mb_strlen($segment);
-                        $wrappedCount += max(1, (int) ceil($len / $effectiveChars));
+                foreach ($headers as $colIdx => $_) {
+                    $parsed = $normRow[$colIdx];
+                    $ref = $this->columnLetter($colIdx + 1).$currentRow;
+
+                    if ($parsed['type'] === 'currency') {
+                        $style = $isAlt ? 6 : 5;
+                        $rowCells[] = '<c r="'.$ref.'" s="'.$style.'"><v>'.$parsed['value'].'</v></c>';
+                    } elseif ($parsed['type'] === 'int') {
+                        $style = $isAlt ? 8 : 7;
+                        $rowCells[] = '<c r="'.$ref.'" s="'.$style.'"><v>'.$parsed['value'].'</v></c>';
+                    } else {
+                        $text = (string) $parsed['value'];
+                        $style = $isAlt ? 9 : 4;
+                        $rowCells[] = $this->xmlTextCell($ref, $text, $style);
+
+                        $effectiveChars = max(8, (int) floor($colWidths[$colIdx] * 0.85));
+                        $wrappedCount = 0;
+                        foreach (explode("\n", $text) as $segment) {
+                            $len = mb_strlen($segment);
+                            $wrappedCount += max(1, (int) ceil($len / $effectiveChars));
+                        }
+                        $maxWrappedLines = max($maxWrappedLines, $wrappedCount);
                     }
-                    $maxWrappedLines = max($maxWrappedLines, $wrappedCount);
                 }
+
+                $rowHeight = max(22, min(260, $maxWrappedLines * 16 + 10));
+                $sheetRowsXml[] = '<row r="'.$currentRow.'" ht="'.$rowHeight.'" customHeight="1">'.implode('', $rowCells).'</row>';
+                $currentRow++;
             }
 
-            $rowHeight = max(22, min(260, $maxWrappedLines * 16 + 10));
-            $sheetRowsXml[] = '<row r="'.$currentRow.'" ht="'.$rowHeight.'" customHeight="1">'.implode('', $rowCells).'</row>';
-            $currentRow++;
-        }
+            if ($normalizedTotal !== null) {
+                $totalCells = [];
+                foreach ($headers as $colIdx => $_) {
+                    $parsed = $normalizedTotal[$colIdx];
+                    $ref = $this->columnLetter($colIdx + 1).$currentRow;
 
-        if ($normalizedTotal !== null) {
-            $totalCells = [];
-            foreach ($headers as $colIdx => $_) {
-                $parsed = $normalizedTotal[$colIdx];
-                $ref = $this->columnLetter($colIdx + 1).$currentRow;
-
-                if ($parsed['type'] === 'currency') {
-                    $totalCells[] = '<c r="'.$ref.'" s="11"><v>'.$parsed['value'].'</v></c>';
-                } elseif ($parsed['type'] === 'int') {
-                    $totalCells[] = '<c r="'.$ref.'" s="12"><v>'.$parsed['value'].'</v></c>';
-                } else {
-                    $totalCells[] = $this->xmlTextCell($ref, (string) $parsed['value'], 10);
+                    if ($parsed['type'] === 'currency') {
+                        $totalCells[] = '<c r="'.$ref.'" s="11"><v>'.$parsed['value'].'</v></c>';
+                    } elseif ($parsed['type'] === 'int') {
+                        $totalCells[] = '<c r="'.$ref.'" s="12"><v>'.$parsed['value'].'</v></c>';
+                    } else {
+                        $totalCells[] = $this->xmlTextCell($ref, (string) $parsed['value'], 10);
+                    }
                 }
+                $sheetRowsXml[] = '<row r="'.$currentRow.'" ht="26" customHeight="1">'.implode('', $totalCells).'</row>';
             }
-            $sheetRowsXml[] = '<row r="'.$currentRow.'" ht="26" customHeight="1">'.implode('', $totalCells).'</row>';
+
+            $colsXml = '<cols>';
+            foreach ($colWidths as $colIdx => $width) {
+                $cNum = $colIdx + 1;
+                $w = max(8, min(54, $width));
+                $colsXml .= '<col min="'.$cNum.'" max="'.$cNum.'" width="'.$w.'" customWidth="1"/>';
+            }
+            $colsXml .= '</cols>';
+
+            $mergeCellsXml = '<mergeCells count="'.(1 + count($metaLines)).'">';
+            $mergeCellsXml .= '<mergeCell ref="A1:'.$lastCol.'1"/>';
+            for ($i = 0; $i < count($metaLines); $i++) {
+                $r = $i + 2;
+                $mergeCellsXml .= '<mergeCell ref="A'.$r.':'.$lastCol.$r.'"/>';
+            }
+            $mergeCellsXml .= '</mergeCells>';
+
+            $lastDataRow = max($headerRowNum, $currentRow - 1);
+
+            $worksheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                .'<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+                .'<sheetFormatPr defaultRowHeight="22"/>'
+                .$colsXml
+                .'<sheetData>'.implode('', $sheetRowsXml).'</sheetData>'
+                .'<autoFilter ref="A'.$headerRowNum.':'.$lastCol.$lastDataRow.'"/>'
+                .$mergeCellsXml
+                .'</worksheet>';
+
+            $zip->addFromString('[Content_Types].xml', $this->contentTypesXml());
+            $zip->addFromString('_rels/.rels', $this->rootRelsXml());
+            $zip->addFromString('xl/workbook.xml', $this->workbookXml($safeSheetTitle));
+            $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRelsXml());
+            $zip->addFromString('xl/styles.xml', $this->stylesXml());
+            $zip->addFromString('xl/worksheets/sheet1.xml', $worksheetXml);
+            if ($zip->close() !== true) {
+                throw new RuntimeException('Gagal menyimpan arsip .xlsx.');
+            }
+        } catch (\Throwable $e) {
+            $zip->close();
+            @unlink($tmpFile);
+            throw $e;
         }
-
-        $colsXml = '<cols>';
-        foreach ($colWidths as $colIdx => $width) {
-            $cNum = $colIdx + 1;
-            $w = max(8, min(54, $width));
-            $colsXml .= '<col min="'.$cNum.'" max="'.$cNum.'" width="'.$w.'" customWidth="1"/>';
-        }
-        $colsXml .= '</cols>';
-
-        $mergeCellsXml = '<mergeCells count="'.(1 + count($metaLines)).'">';
-        $mergeCellsXml .= '<mergeCell ref="A1:'.$lastCol.'1"/>';
-        for ($i = 0; $i < count($metaLines); $i++) {
-            $r = $i + 2;
-            $mergeCellsXml .= '<mergeCell ref="A'.$r.':'.$lastCol.$r.'"/>';
-        }
-        $mergeCellsXml .= '</mergeCells>';
-
-        $lastDataRow = max($headerRowNum, $currentRow - ($normalizedTotal !== null ? 1 : 0));
-
-        $worksheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-            .'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
-            .'<sheetFormatPr defaultRowHeight="22"/>'
-            .$colsXml
-            .'<sheetData>'.implode('', $sheetRowsXml).'</sheetData>'
-            .'<autoFilter ref="A'.$headerRowNum.':'.$lastCol.$lastDataRow.'"/>'
-            .$mergeCellsXml
-            .'</worksheet>';
-
-        $zip->addFromString('[Content_Types].xml', $this->contentTypesXml());
-        $zip->addFromString('_rels/.rels', $this->rootRelsXml());
-        $zip->addFromString('xl/workbook.xml', $this->workbookXml($safeSheetTitle));
-        $zip->addFromString('xl/_rels/workbook.xml.rels', $this->workbookRelsXml());
-        $zip->addFromString('xl/styles.xml', $this->stylesXml());
-        $zip->addFromString('xl/worksheets/sheet1.xml', $worksheetXml);
-        $zip->close();
 
         return $tmpFile;
     }
@@ -243,12 +252,13 @@ class SimpleXlsxExportService
     private function normalizeCell(mixed $cellDef): array
     {
         if (is_array($cellDef)) {
-            $type = $cellDef['type'] ?? 'text';
+            $rawType = $cellDef['type'] ?? 'text';
+            $resolvedType = in_array($rawType, ['text', 'int', 'currency'], true) ? $rawType : 'text';
             $value = $cellDef['value'] ?? '';
 
             return [
-                'type' => in_array($type, ['text', 'int', 'currency'], true) ? $type : 'text',
-                'value' => $type === 'text' ? (string) $value : (is_numeric($value) ? (float) $value : 0),
+                'type' => $resolvedType,
+                'value' => $resolvedType === 'text' ? (string) $value : (is_numeric($value) ? (float) $value : 0),
             ];
         }
 
@@ -267,9 +277,16 @@ class SimpleXlsxExportService
             .'</row>';
     }
 
+    private function sanitizeXmlText(string $text): string
+    {
+        $cleaned = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text) ?? $text;
+
+        return htmlspecialchars($cleaned, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+    }
+
     private function xmlTextCell(string $ref, string $text, int $style): string
     {
-        $escaped = htmlspecialchars($text, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+        $escaped = $this->sanitizeXmlText($text);
 
         return '<c r="'.$ref.'" t="inlineStr" s="'.$style.'"><is><t xml:space="preserve">'.$escaped.'</t></is></c>';
     }
@@ -308,7 +325,7 @@ class SimpleXlsxExportService
 
     private function workbookXml(string $sheetTitle): string
     {
-        $escaped = htmlspecialchars($sheetTitle, ENT_XML1 | ENT_COMPAT, 'UTF-8');
+        $escaped = $this->sanitizeXmlText($sheetTitle);
 
         return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'

@@ -445,11 +445,21 @@ Route::name('frontpage.')->group(function (): void {
     Route::post('/ithings/lacak/{orderCode}/bukti-bayar', [IthingsController::class, 'uploadPaymentProof'])
         ->middleware('throttle:10,1')
         ->name('ithings.track.payment-proof');
-    Route::get('/ithings/wilayah/provinces', [IndonesiaRegionController::class, 'provinces'])->name('ithings.regions.provinces');
-    Route::get('/ithings/wilayah/regencies/{provinceId}', [IndonesiaRegionController::class, 'regencies'])->name('ithings.regions.regencies');
-    Route::get('/ithings/wilayah/districts/{regencyId}', [IndonesiaRegionController::class, 'districts'])->name('ithings.regions.districts');
-    Route::get('/ithings/wilayah/villages/{districtId}', [IndonesiaRegionController::class, 'villages'])->name('ithings.regions.villages');
-    Route::get('/ithings/wilayah/postal-codes', [IndonesiaRegionController::class, 'postalCodes'])->name('ithings.regions.postal-codes');
+    Route::get('/ithings/wilayah/provinces', [IndonesiaRegionController::class, 'provinces'])
+        ->middleware('throttle:60,1')
+        ->name('ithings.regions.provinces');
+    Route::get('/ithings/wilayah/regencies/{provinceId}', [IndonesiaRegionController::class, 'regencies'])
+        ->middleware('throttle:60,1')
+        ->name('ithings.regions.regencies');
+    Route::get('/ithings/wilayah/districts/{regencyId}', [IndonesiaRegionController::class, 'districts'])
+        ->middleware('throttle:60,1')
+        ->name('ithings.regions.districts');
+    Route::get('/ithings/wilayah/villages/{districtId}', [IndonesiaRegionController::class, 'villages'])
+        ->middleware('throttle:60,1')
+        ->name('ithings.regions.villages');
+    Route::get('/ithings/wilayah/postal-codes', [IndonesiaRegionController::class, 'postalCodes'])
+        ->middleware('throttle:60,1')
+        ->name('ithings.regions.postal-codes');
     Route::get('/ithings/{slug}', [IthingsController::class, 'show'])->name('ithings.show');
 
     Route::get('/nim-checker', [NimCheckerController::class, 'index'])->name('nim-checker');

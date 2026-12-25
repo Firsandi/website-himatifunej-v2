@@ -282,6 +282,10 @@ class CertificateController extends Controller
                     ->exists();
 
                 if ($duplicate) {
+                    if ($path !== null) {
+                        Storage::disk('public')->delete($path);
+                    }
+
                     return;
                 }
 

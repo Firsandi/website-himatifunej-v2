@@ -132,7 +132,7 @@
                 :value="$window ? ($plottingTakenCount . ' / ' . $window->max_prokers) : $plottingTakenCount"
                 accent="maroon"
                 tag="DIBUKA"
-                :href="route('dashboard.plotting.index')"
+                :href="route('dashboard.pengurus.plotting.index')"
                 :hint="'Minimal ' . $window->min_prokers . ' proker pada periode ' . ($activePeriod?->name ?? 'aktif') . '.'" />
         @else
             <x-dashboard.stat-card
@@ -140,7 +140,7 @@
                 :value="$pendingPubCount ?? 0"
                 :accent="($pendingPubCount ?? 0) > 0 ? 'maroon' : 'navy'"
                 tag="PUBLIKASI"
-                :href="route('dashboard.publications.index')"
+                :href="auth()->user()?->canAccessPublicationTickets() ? route('dashboard.publications.index', ['scope' => 'action']) : null"
                 hint="Tiket publikasi yang saat ini menunggu giliran Anda." />
         @endif
 

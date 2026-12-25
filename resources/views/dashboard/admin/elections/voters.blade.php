@@ -93,6 +93,9 @@
                 <form id="bulk-delete-form" method="POST" action="{{ route('dashboard.admin.elections.voters.bulk-destroy', $election) }}"
                     data-confirm="Hapus pemilih yang dicentang? Pemilih yang sudah voting otomatis dilewati.">
                     @csrf
+                    <template x-for="id in selectedIds" :key="id">
+                        <input type="hidden" name="voter_ids[]" :value="id">
+                    </template>
                     <button type="submit" x-show="selectedIds.length > 0" x-cloak
                         class="h-10 px-4 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-semibold transition cursor-pointer">
                         Hapus Terpilih (<span x-text="selectedIds.length"></span>)
@@ -117,7 +120,7 @@
                                 </button>
                             </form>
                             @if (auth()->user()?->canManagePemiluFull())
-                                <button type="button" @click="dangerMenuOpen = false; resetModalOpen = true; confirmResetText = ''"
+                                <button type="button" @click.stop="dangerMenuOpen = false; resetModalOpen = true; confirmResetText = ''"
                                     class="w-full text-left px-4 py-2 text-xs font-bold text-[#8C2518] hover:bg-[#8C2518]/5 cursor-pointer">
                                     Reset Semua DPT...
                                 </button>
@@ -245,8 +248,8 @@
                     <div class="flex items-start justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
                             @if (! $voter->has_voted)
-                                <input type="checkbox" name="voter_ids[]" value="{{ $voter->id }}"
-                                    form="bulk-delete-form" x-model.number="selectedIds"
+                                <input type="checkbox" value="{{ $voter->id }}"
+                                    x-model.number="selectedIds"
                                     class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518] shrink-0">
                             @endif
                             <span class="font-mono font-bold text-sm text-[#0B2538]">{{ $voter->nim }}</span>
@@ -335,8 +338,7 @@
                             <tr class="hover:bg-[#F2ECE0]/60/60">
                                 <td class="px-5 py-3">
                                     @if (! $voter->has_voted)
-                                        <input type="checkbox" name="voter_ids[]" value="{{ $voter->id }}"
-                                            form="bulk-delete-form"
+                                        <input type="checkbox" value="{{ $voter->id }}"
                                             x-model.number="selectedIds"
                                             class="rounded border-slate-300 text-[#8C2518] focus:ring-[#8C2518]">
                                     @endif

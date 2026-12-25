@@ -40,6 +40,7 @@ class ShortUrlController extends Controller
 
     private const RESERVED_FIRST_SEGMENTS = [
         'admin', 'dashboard', 'login', 'logout', 'auth', 'password',
+        'forgot-password', 'reset-password', 'vendors',
         'api', 'storage', 'img', 'build', 'up', 's', 'f',
         'proker', 'ithings', 'berita', 'pengurus', 'pemilu',
         'sertifikat', 'nim-checker', 'tentang', 'kontak',
@@ -166,7 +167,7 @@ class ShortUrlController extends Controller
     {
         do {
             $code = Str::lower(Str::random(6));
-        } while (ShortUrl::query()->where('code', $code)->exists());
+        } while ($this->isReservedAlias($code) || ShortUrl::query()->where('code', $code)->exists());
 
         return $code;
     }

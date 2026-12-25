@@ -9,6 +9,7 @@ use App\Models\Proker;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -95,16 +96,17 @@ class MeetingController extends Controller
             (string) $validated['scheduled_at'],
         ]));
 
+        $scheduledAt = Carbon::parse((string) $validated['scheduled_at']);
         $isDuplicate = false;
-        $meeting = Cache::lock($lockKey, 5)->block(5, function () use ($validated, $cleanTitle, $divisionId, $prokerId, $user, &$isDuplicate): Meeting {
-            return DB::transaction(function () use ($validated, $cleanTitle, $divisionId, $prokerId, $user, &$isDuplicate): Meeting {
+        $meeting = Cache::lock($lockKey, 5)->block(5, function () use ($validated, $cleanTitle, $divisionId, $prokerId, $scheduledAt, $user, &$isDuplicate): Meeting {
+            return DB::transaction(function () use ($validated, $cleanTitle, $divisionId, $prokerId, $scheduledAt, $user, &$isDuplicate): Meeting {
                 $existing = Meeting::query()
                     ->where('created_by', $user->id)
                     ->where('title', $cleanTitle)
                     ->where('scope', $validated['scope'])
                     ->where('division_id', $divisionId)
                     ->where('proker_id', $prokerId)
-                    ->where('scheduled_at', $validated['scheduled_at'])
+                    ->where('scheduled_at', $scheduledAt)
                     ->where('created_at', '>=', now()->subSeconds(30))
                     ->lockForUpdate()
                     ->first();

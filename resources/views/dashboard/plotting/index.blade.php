@@ -34,7 +34,7 @@
         </div>
     @else
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
-            <x-dashboard.stat-card label="Periode Aktif" :value="$activePeriod->cabinet_name ?: $activePeriod->name" accent="navy" tag="PERIODE" :href="route('dashboard.admin.periods.index')" />
+            <x-dashboard.stat-card label="Periode Aktif" :value="$activePeriod->cabinet_name ?: $activePeriod->name" accent="navy" tag="PERIODE" :href="auth()->user()?->canManageSystem() ? route('dashboard.admin.periods.index') : null" />
             <x-dashboard.stat-card label="Menunggu ACC BPH Proker" :value="$pendingCount" accent="maroon" tag="PENGAJUAN" />
             <x-dashboard.stat-card
                 label="Panitia Ditetapkan"

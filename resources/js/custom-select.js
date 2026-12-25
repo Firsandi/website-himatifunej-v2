@@ -160,7 +160,9 @@ function openDropdown(select, trigger, labelEl) {
     requestAnimationFrame(() => {
         positionMenu();
         menu.classList.add('is-visible');
-        if (searchInput) searchInput.focus({ preventScroll: true });
+        if (searchInput && window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+            searchInput.focus({ preventScroll: true });
+        }
         const selectedEl = list.querySelector('.is-selected');
         if (selectedEl) {
             const top = selectedEl.offsetTop - list.clientHeight / 2 + selectedEl.offsetHeight / 2;
@@ -182,17 +184,33 @@ function openDropdown(select, trigger, labelEl) {
             trigger.focus();
         }
     };
-    const onViewport = (e) => {
+    const onResize = () => {
+        if (searchInput && document.activeElement === searchInput) {
+            positionMenu();
+            return;
+        }
+        positionMenu();
+    };
+    const onScroll = (e) => {
         if (e && e.target instanceof Node && menu.contains(e.target)) {
             return;
         }
-        closeActiveDropdown();
+        const rect = trigger.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) {
+            closeActiveDropdown();
+            return;
+        }
+        if (rect.bottom < 0 || rect.top > window.innerHeight) {
+            closeActiveDropdown();
+            return;
+        }
+        positionMenu();
     };
 
     document.addEventListener('mousedown', onOutside, true);
     document.addEventListener('keydown', onKey);
-    window.addEventListener('resize', onViewport);
-    window.addEventListener('scroll', onViewport, true);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', onScroll, true);
 
     activeDropdown = {
         select,
@@ -201,8 +219,8 @@ function openDropdown(select, trigger, labelEl) {
         cleanup: () => {
             document.removeEventListener('mousedown', onOutside, true);
             document.removeEventListener('keydown', onKey);
-            window.removeEventListener('resize', onViewport);
-            window.removeEventListener('scroll', onViewport, true);
+            window.removeEventListener('resize', onResize);
+            window.removeEventListener('scroll', onScroll, true);
         },
     };
 }

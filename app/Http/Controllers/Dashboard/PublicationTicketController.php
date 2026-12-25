@@ -392,6 +392,7 @@ class PublicationTicketController extends Controller
 
         DB::transaction(function () use ($ticket, $user, $validated): void {
             $locked = PublicationTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            abort_unless($locked->userCanMarkPublished($user), 403, 'Anda tidak memiliki izin menandai konten sudah tayang.');
             if ($locked->status === PublicationTicketStatus::Published) {
                 return;
             }

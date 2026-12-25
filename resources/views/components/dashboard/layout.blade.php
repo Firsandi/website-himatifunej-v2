@@ -569,7 +569,7 @@
                             </span>
                         @endif
                     </button>
-                    <button type="button" @click="moduleSheetOpen = true"
+                    <button type="button" @click.stop="moduleSheetOpen = true"
                         class="w-9 h-9 rounded-full bg-[#0B2538] text-white text-xs font-bold flex items-center justify-center shadow-2xs cursor-pointer"
                         aria-label="Menu Akun dan Modul">
                         {{ $initials }}
@@ -955,7 +955,7 @@
                         <span class="text-[10.5px]">Akun</span>
                     </a>
                 @endif
-                <button type="button" @click="moduleSheetOpen = true"
+                <button type="button" @click.stop="moduleSheetOpen = true"
                     class="flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-2xl transition cursor-pointer {{ $mModul ? 'bg-[#F9ECEA] text-[#8C2518] font-bold' : 'text-[#5F6368] font-medium' }}">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />

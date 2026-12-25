@@ -433,47 +433,71 @@ class JobdeskController extends Controller
         $hasDeliverable = false;
         $hasAnySubmission = false;
 
-        $jobdesk = DB::transaction(function () use ($request, $jobdesk, $url, $note, &$hasDeliverable, &$hasAnySubmission): ProkerJobdesk {
-            $locked = ProkerJobdesk::query()->whereKey($jobdesk->id)->lockForUpdate()->firstOrFail();
+        $newStoredPath = null;
+        $newStoredName = null;
+        if ($request->hasFile('submission_file')) {
+            $file = $request->file('submission_file');
+            $newStoredPath = $file->store('jobdesks/submissions', 'local');
+            $newStoredName = $file->getClientOriginalName();
+        }
 
-            $filePath = $locked->submission_file_path;
-            $fileName = $locked->submission_file_name;
+        try {
+            $jobdesk = DB::transaction(function () use ($request, $jobdesk, $url, $note, $newStoredPath, $newStoredName, &$hasDeliverable, &$hasAnySubmission): ProkerJobdesk {
+                $locked = ProkerJobdesk::query()->whereKey($jobdesk->id)->lockForUpdate()->firstOrFail();
 
-            if ($request->boolean('remove_file') && $filePath) {
-                $locked->deleteSubmissionFile();
-                $filePath = null;
-                $fileName = null;
-            }
+                $oldFilePath = $locked->submission_file_path;
+                $filePath = $oldFilePath;
+                $fileName = $locked->submission_file_name;
+                $shouldDeleteOld = false;
 
-            if ($request->hasFile('submission_file')) {
-                if ($filePath) {
-                    $locked->deleteSubmissionFile();
+                if ($request->boolean('remove_file') && $filePath) {
+                    $shouldDeleteOld = true;
+                    $filePath = null;
+                    $fileName = null;
                 }
 
-                $file = $request->file('submission_file');
-                $filePath = $file->store('jobdesks/submissions', 'local');
-                $fileName = $file->getClientOriginalName();
+                if ($newStoredPath !== null) {
+                    if ($oldFilePath) {
+                        $shouldDeleteOld = true;
+                    }
+
+                    $filePath = $newStoredPath;
+                    $fileName = $newStoredName;
+                }
+
+                $hasDeliverable = $url !== null || $filePath !== null;
+                $hasAnySubmission = $hasDeliverable || $note !== null;
+                $nextStatus = $locked->status;
+                if ($hasDeliverable && $locked->status === JobdeskStatus::Pending) {
+                    $nextStatus = JobdeskStatus::InProgress;
+                }
+
+                $locked->update([
+                    'submission_url' => $url,
+                    'submission_file_path' => $filePath,
+                    'submission_file_name' => $fileName,
+                    'submission_note' => $note,
+                    'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
+                    'submitted_at' => $hasAnySubmission ? now() : null,
+                    'status' => $nextStatus,
+                ]);
+
+                if ($shouldDeleteOld && $oldFilePath) {
+                    DB::afterCommit(static function () use ($oldFilePath): void {
+                        Storage::disk('local')->delete($oldFilePath);
+                        Storage::disk('public')->delete($oldFilePath);
+                    });
+                }
+
+                return $locked->fresh();
+            });
+        } catch (Throwable $e) {
+            if ($newStoredPath !== null) {
+                Storage::disk('local')->delete($newStoredPath);
             }
 
-            $hasDeliverable = $url !== null || $filePath !== null;
-            $hasAnySubmission = $hasDeliverable || $note !== null;
-            $nextStatus = $locked->status;
-            if ($hasDeliverable && $locked->status === JobdeskStatus::Pending) {
-                $nextStatus = JobdeskStatus::InProgress;
-            }
-
-            $locked->update([
-                'submission_url' => $url,
-                'submission_file_path' => $filePath,
-                'submission_file_name' => $fileName,
-                'submission_note' => $note,
-                'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
-                'submitted_at' => $hasAnySubmission ? now() : null,
-                'status' => $nextStatus,
-            ]);
-
-            return $locked->fresh();
-        });
+            throw $e;
+        }
 
         if ($hasDeliverable) {
             $notifications->notifyJobdeskSubmitted($jobdesk, $request->user());

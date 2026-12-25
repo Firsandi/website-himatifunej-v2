@@ -24,7 +24,7 @@ class IndonesiaRegionController extends Controller
 
     public function regencies(string $provinceId): JsonResponse
     {
-        if (! ctype_digit($provinceId)) {
+        if (! ctype_digit($provinceId) || strlen($provinceId) > 12) {
             return response()->json([], 422);
         }
 
@@ -35,7 +35,7 @@ class IndonesiaRegionController extends Controller
 
     public function districts(string $regencyId): JsonResponse
     {
-        if (! ctype_digit($regencyId)) {
+        if (! ctype_digit($regencyId) || strlen($regencyId) > 12) {
             return response()->json([], 422);
         }
 
@@ -46,7 +46,7 @@ class IndonesiaRegionController extends Controller
 
     public function villages(string $districtId): JsonResponse
     {
-        if (! ctype_digit($districtId)) {
+        if (! ctype_digit($districtId) || strlen($districtId) > 12) {
             return response()->json([], 422);
         }
 
@@ -68,9 +68,11 @@ class IndonesiaRegionController extends Controller
         }
 
         $cacheKey = 'id_wilayah:postal:'.md5(implode('|', [$province, $city, $district, $village]));
-        $cached = Cache::get($cacheKey);
-        if (is_array($cached) && $cached !== []) {
-            return response()->json($cached);
+        if (Cache::has($cacheKey)) {
+            $cached = Cache::get($cacheKey);
+            if (is_array($cached)) {
+                return response()->json($cached);
+            }
         }
 
         try {
@@ -143,9 +145,7 @@ class IndonesiaRegionController extends Controller
                 ->values()
                 ->all();
 
-            if ($results !== []) {
-                Cache::put($cacheKey, $results, now()->addDays(30));
-            }
+            Cache::put($cacheKey, $results, $results !== [] ? now()->addDays(30) : now()->addMinutes(5));
 
             return response()->json($results);
         } catch (\Throwable) {
@@ -159,9 +159,11 @@ class IndonesiaRegionController extends Controller
     private function fetchCached(string $cacheKey, string $url): array
     {
         $fullKey = "id_wilayah:{$cacheKey}";
-        $cached = Cache::get($fullKey);
-        if (is_array($cached) && $cached !== []) {
-            return $cached;
+        if (Cache::has($fullKey)) {
+            $cached = Cache::get($fullKey);
+            if (is_array($cached)) {
+                return $cached;
+            }
         }
 
         try {
@@ -177,6 +179,8 @@ class IndonesiaRegionController extends Controller
         } catch (\Throwable) {
             // Return empty list cleanly so UI can inform user without 500 error
         }
+
+        Cache::put($fullKey, [], now()->addMinutes(5));
 
         return [];
     }

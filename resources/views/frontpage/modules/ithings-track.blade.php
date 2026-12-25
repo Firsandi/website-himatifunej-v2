@@ -173,15 +173,28 @@
                                 @endif
                             </div>
                         @else
-                            <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3.5 sm:p-5">
-                                <h3 class="text-xs sm:text-sm font-black text-[#013049]">Status Pembayaran {{ $order->paymentMethodLabel() }}</h3>
-                                <p class="text-[11px] sm:text-xs text-[#013049]/75 mt-1 leading-relaxed">
-                                    @if ($order->delivery_method === 'shipping')
-                                        Belum ada bukti pembayaran yang tercatat. Silakan kirimkan bukti transfer produk serta bahas ongkos kirim dengan admin melalui tombol WhatsApp di bawah.
-                                    @else
-                                        Belum ada bukti pembayaran yang tercatat. Silakan kirimkan bukti transfer ke admin melalui tombol WhatsApp di bawah.
-                                    @endif
-                                </p>
+                            <div class="rounded-xl sm:rounded-2xl bg-white border border-[#013049]/15 p-3.5 sm:p-5 space-y-3">
+                                <div>
+                                    <h3 class="text-xs sm:text-sm font-black text-[#013049]">Unggah Bukti Pembayaran ({{ $order->paymentMethodLabel() }})</h3>
+                                    <p class="text-[11px] sm:text-xs text-[#013049]/75 mt-1 leading-relaxed">
+                                        @if ($order->delivery_method === 'shipping')
+                                            Belum ada bukti pembayaran yang tercatat. Unggah bukti transfer produk di bawah ini (maks. 3 MB, JPG/PNG/WebP), lalu konfirmasi ongkos kirim dengan admin via WhatsApp.
+                                        @else
+                                            Belum ada bukti pembayaran yang tercatat. Unggah bukti transfer Anda di bawah ini (maks. 3 MB, JPG/PNG/WebP) atau kirim ke admin via WhatsApp.
+                                        @endif
+                                    </p>
+                                </div>
+                                <form method="POST" action="{{ route('frontpage.ithings.track.payment-proof', $order->order_code) }}" enctype="multipart/form-data" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                                    @csrf
+                                    <input type="hidden" name="wa_last4" value="{{ $waLast4 ?? '' }}">
+                                    <input type="hidden" name="redirect_to" value="track">
+                                    <input type="file" name="payment_proof" accept="image/jpeg,image/png,image/webp" required
+                                        class="flex-1 text-xs font-semibold text-[#013049] file:mr-3 file:rounded-full file:border-0 file:bg-[#013049] file:px-3.5 file:py-2 file:text-xs file:font-extrabold file:text-[#FEF9F1] hover:file:bg-[#02314A] cursor-pointer">
+                                    <button type="submit"
+                                        class="rounded-full bg-[#910E19] hover:bg-[#760b14] text-[#FEF9F1] font-extrabold px-5 py-2.5 text-xs sm:text-sm transition cursor-pointer shrink-0">
+                                        Unggah Bukti
+                                    </button>
+                                </form>
                             </div>
                         @endif
                     @endif

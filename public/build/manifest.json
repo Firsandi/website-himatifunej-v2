@@ -4,7 +4,7 @@
     "name": "certificate-renderer"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BaRPy-nO.css",
+    "file": "assets/app-B6o3cfs5.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-XmdqNTx_.css",
+    "file": "assets/dashboard-FRyvzlSA.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-DXH0X_cH.css",
+    "file": "assets/frontpage-kIt387tq.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"
@@ -46,7 +46,7 @@
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-DQl-Epba.js",
+    "file": "assets/dashboard-BYxAygH6.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,

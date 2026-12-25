@@ -99,11 +99,12 @@ class IthingsOrderController extends Controller
 
             $recapRows = IthingsOrderItem::query()
                 ->selectRaw('product_name, COALESCE(variant, "-") as variant_label, SUM(quantity) as total_qty, SUM(subtotal) as total_amount, COUNT(DISTINCT order_id) as order_count')
-                ->whereHas('order', function ($q) use ($batchFilter, $recapPaymentFilter, $statusFilter): void {
+                ->whereHas('order', function ($q) use ($batchFilter, $recapPaymentFilter, $statusFilter, $deliveryFilter): void {
                     $q->where('status', '!=', IthingsOrderStatus::Cancelled->value)
                         ->when($batchFilter, fn ($sub) => $sub->where('batch_id', (int) $batchFilter))
                         ->when($statusFilter !== '', fn ($sub) => $sub->where('status', $statusFilter))
-                        ->when(count($recapPaymentFilter) > 0, fn ($sub) => $sub->whereIn('payment_status', $recapPaymentFilter));
+                        ->when(count($recapPaymentFilter) > 0, fn ($sub) => $sub->whereIn('payment_status', $recapPaymentFilter))
+                        ->when($deliveryFilter !== '', fn ($sub) => $sub->where('delivery_method', $deliveryFilter));
                 })
                 ->groupBy('product_name', DB::raw('COALESCE(variant, "-")'))
                 ->orderBy('product_name')

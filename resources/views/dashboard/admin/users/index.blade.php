@@ -33,7 +33,7 @@
                         <span>Status Akun Pengurus</span>
                         <span class="text-[10px] font-semibold text-[#5F6368]">Pantau</span>
                     </a>
-                    <button type="button" @click="moreOpen = false; importOpen = true"
+                    <button type="button" @click.stop="moreOpen = false; importOpen = true"
                         class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-[#0B2538] hover:bg-[#FAF5EB] transition cursor-pointer">
                         <span>Import Massal</span>
                         <span class="text-[10px] font-semibold text-[#5F6368]">Batch</span>

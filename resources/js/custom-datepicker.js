@@ -397,6 +397,10 @@ function openPicker(input, trigger, labelEl) {
 
     render();
     document.body.appendChild(popover);
+    // Prevent clicks inside floating picker from triggering Alpine @click.outside/@click.away on parent popovers/modals
+    popover.addEventListener('mousedown', (e) => e.stopPropagation());
+    popover.addEventListener('pointerdown', (e) => e.stopPropagation());
+    popover.addEventListener('click', (e) => e.stopPropagation());
 
     const positionPopover = () => {
         const rect = trigger.getBoundingClientRect();
@@ -438,7 +442,7 @@ function openPicker(input, trigger, labelEl) {
             trigger.focus();
         }
     };
-    const onResize = () => closeActivePicker();
+    const onResize = () => positionPopover();
 
     document.addEventListener('mousedown', onOutside, true);
     document.addEventListener('keydown', onKey);

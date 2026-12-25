@@ -214,6 +214,7 @@ class IthingsController extends Controller
 
         $subtotal = 0.0;
         $previewItems = [];
+        $cumulativeReadyQty = [];
 
         foreach ($validated['items'] as $rawItem) {
             $product = IthingsProduct::query()->findOrFail((int) $rawItem['product_id']);
@@ -236,10 +237,13 @@ class IthingsController extends Controller
                 ]);
             }
 
-            if ($product->order_type === 'ready' && $product->stock !== null && $product->stock < $qty) {
-                return back()->withInput()->withErrors([
-                    'items' => "Stok untuk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}).",
-                ]);
+            if ($product->order_type === 'ready' && $product->stock !== null) {
+                $cumulativeReadyQty[$product->id] = ($cumulativeReadyQty[$product->id] ?? 0) + $qty;
+                if ($product->stock < $cumulativeReadyQty[$product->id]) {
+                    return back()->withInput()->withErrors([
+                        'items' => "Stok untuk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}).",
+                    ]);
+                }
             }
 
             $unitPrice = $resolved['unit_price'];
@@ -314,6 +318,15 @@ class IthingsController extends Controller
         IthingsPromoService $promoService,
         NotificationService $notificationService,
     ): RedirectResponse {
+        $storeSettings = $settingsService->get();
+        if (! $storeSettings['is_open']) {
+            return redirect()
+                ->route('frontpage.ithings.checkout')
+                ->withErrors([
+                    'store' => 'Mohon maaf, pemesanan iThings sedang ditutup sementara.',
+                ]);
+        }
+
         $draft = session()->get('ithings_pending_checkout');
         if (! is_array($draft) || empty($draft['payload'])) {
             return redirect()
@@ -481,6 +494,9 @@ class IthingsController extends Controller
                         ->first();
                     if ($lockedExisting) {
                         $isDuplicate = true;
+                        if ($proofPath) {
+                            Storage::disk('local')->delete($proofPath);
+                        }
 
                         return $lockedExisting;
                     }
@@ -829,11 +845,6 @@ class IthingsController extends Controller
 
                 if ($product->order_type === 'ready' && $product->stock !== null) {
                     $product->increment('stock', $item->quantity);
-                }
-                if ((int) $product->sold_count > 0) {
-                    $product->update([
-                        'sold_count' => max(0, (int) $product->sold_count - (int) $item->quantity),
-                    ]);
                 }
             }
 

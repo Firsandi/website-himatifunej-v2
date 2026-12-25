@@ -6,7 +6,7 @@
 
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-7">
         <x-dashboard.stat-card label="Anggota Aktif" :value="$stats['users']" accent="navy" hint="Pengurus & BPH terdaftar" :href="route('dashboard.admin.users.index')" />
-        <x-dashboard.stat-card label="Proker Aktif" :value="$stats['prokers']" accent="maroon" hint="Berjalan di periode ini" :href="route('dashboard.pengurus.prokers.index')" />
+        <x-dashboard.stat-card label="Proker Aktif" :value="$stats['prokers']" accent="maroon" hint="Berjalan di periode ini" :href="route('dashboard.admin.prokers.index')" />
         <x-dashboard.stat-card label="Berita Terbit" :value="$stats['posts']" accent="emerald" hint="Artikel & informasi publik" :href="route('dashboard.admin.posts.index')" />
         <x-dashboard.stat-card label="Produk iThings" :value="$stats['products']" accent="amber" hint="Katalog merchandise HIMATIF" :href="route('dashboard.admin.ithings-products.index')" />
     </div>

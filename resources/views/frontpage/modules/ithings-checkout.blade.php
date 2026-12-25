@@ -20,10 +20,10 @@
                 products: @js($availableProducts),
                 items: [],
                 isDirectMode: new URLSearchParams(window.location.search).get('mode') === 'direct' || @js(old('checkout_source') === 'direct'),
-                buyerType: '{{ old('buyer_type', 'ti') }}',
-                deliveryMethod: '{{ old('delivery_method', 'pickup') }}',
-                paymentMethod: '{{ old('payment_method', 'qris') }}',
-                promoInput: '{{ old('promo_code', '') }}',
+                buyerType: @js(old('buyer_type', 'ti')),
+                deliveryMethod: @js(old('delivery_method', 'pickup')),
+                paymentMethod: @js(old('payment_method', 'qris')),
+                promoInput: @js(old('promo_code', '')),
                 appliedPromo: null,
                 promoDiscount: 0,
                 promoMessage: '',
@@ -93,9 +93,55 @@
                     if (this.deliveryMethod === 'shipping') {
                         this.activateShippingMode();
                     }
+
+                    if ((this.promoInput || '').trim() !== '' && this.items.length > 0) {
+                        this.applyPromo();
+                    }
                 },
-                activateShippingMode() {
-                    this.loadProvinces();
+                async activateShippingMode() {
+                    await this.loadProvinces();
+                    await this.hydrateSavedRegions();
+                },
+                async hydrateSavedRegions() {
+                    if (!this.selectedProvince || this.provinces.length === 0) return;
+                    const prov = this.provinces.find((p) => String(p.name || '').toLowerCase() === String(this.selectedProvince).toLowerCase());
+                    if (!prov) return;
+
+                    try {
+                        const regRes = await fetch(`{{ url('/ithings/wilayah/regencies') }}/${prov.id}`);
+                        const regData = await regRes.json();
+                        this.regencies = Array.isArray(regData) ? regData : [];
+                    } catch (e) {
+                        return;
+                    }
+
+                    if (!this.selectedRegency || this.regencies.length === 0) return;
+                    const reg = this.regencies.find((r) => String(r.name || '').toLowerCase() === String(this.selectedRegency).toLowerCase());
+                    if (!reg) return;
+
+                    try {
+                        const distRes = await fetch(`{{ url('/ithings/wilayah/districts') }}/${reg.id}`);
+                        const distData = await distRes.json();
+                        this.districts = Array.isArray(distData) ? distData : [];
+                    } catch (e) {
+                        return;
+                    }
+
+                    if (!this.selectedDistrict || this.districts.length === 0) return;
+                    const dist = this.districts.find((d) => String(d.name || '').toLowerCase() === String(this.selectedDistrict).toLowerCase());
+                    if (!dist) return;
+
+                    try {
+                        const vilRes = await fetch(`{{ url('/ithings/wilayah/villages') }}/${dist.id}`);
+                        const vilData = await vilRes.json();
+                        this.villages = Array.isArray(vilData) ? vilData : [];
+                    } catch (e) {
+                        return;
+                    }
+
+                    if (this.selectedVillage && typeof this.loadPostalCodes === 'function') {
+                        await this.loadPostalCodes();
+                    }
                 },
                 async loadProvinces() {
                     if (this.provinces.length > 0) return;
