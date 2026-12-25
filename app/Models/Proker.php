@@ -144,7 +144,7 @@ class Proker extends Model
             ? $this->forms
             : $this->forms()->withCount('submissions')->latest('id')->get();
 
-        return $forms->first(fn (CustomForm $form): bool => $form->isAcceptingResponses());
+        return $forms->first(fn (CustomForm $form): bool => $form->isAcceptingResponses() && $form->isProkerLinkApproved());
     }
 
     public function effectiveRegistrationUrl(): ?string

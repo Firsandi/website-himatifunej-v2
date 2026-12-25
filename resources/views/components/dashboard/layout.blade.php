@@ -116,12 +116,12 @@
             if (Route::has('dashboard.admin.site-settings.index')) {
                 $sectionTabs[] = ['label' => 'Konten Website', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
             }
-        } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canManageFormsAndCertificates())) {
+        } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canAccessForms() || $user?->canManageFormsAndCertificates())) {
             $sectionLabel = 'Layanan';
             if ($user?->canManageShortUrls() && Route::has('dashboard.admin.short-urls.index')) {
                 $sectionTabs[] = ['label' => 'Short URL', 'href' => route('dashboard.admin.short-urls.index'), 'active' => request()->routeIs('dashboard.admin.short-urls.*')];
             }
-            if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.forms.index')) {
+            if ($user?->canAccessForms() && Route::has('dashboard.admin.forms.index')) {
                 $sectionTabs[] = ['label' => 'Formulir', 'href' => route('dashboard.admin.forms.index'), 'active' => request()->routeIs('dashboard.admin.forms.*')];
             }
             if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.certificates.index')) {
@@ -443,18 +443,18 @@
                         </a>
                     @endif
 
-                    @if (($user?->canManageFormsAndCertificates() || $user?->canManageShortUrls()) && Route::has('dashboard.admin.forms.index'))
+                    @if (($user?->canAccessForms() || $user?->canManageFormsAndCertificates() || $user?->canManageShortUrls()) && Route::has('dashboard.admin.forms.index'))
                         @php
                             $isLayananMenuActive = $isLayanan && ! ($user?->isPemtek() && request()->routeIs('dashboard.admin.nim-records.*'));
                         @endphp
-                        <a href="{{ $user?->canManageFormsAndCertificates() ? route('dashboard.admin.forms.index') : route('dashboard.admin.short-urls.index') }}"
+                        <a href="{{ $user?->canAccessForms() ? route('dashboard.admin.forms.index') : route('dashboard.admin.short-urls.index') }}"
                             class="group flex items-center gap-3 p-1.5 pr-3.5 rounded-full transition {{ $navLink($isLayananMenuActive) }}">
                             <span class="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition {{ $navIcon($isLayananMenuActive) }}">
                                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                                 </svg>
                             </span>
-                            <span class="flex-1">Form &amp; Sertifikat</span>
+                            <span class="flex-1">{{ $user?->canManageFormsAndCertificates() ? 'Form & Sertifikat' : 'Formulir' }}</span>
                         </a>
                     @endif
 
@@ -1051,10 +1051,12 @@
                             Berita &amp; Web
                         </a>
                     @endif
-                    @if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.forms.index'))
+                    @if ($user?->canAccessForms() && Route::has('dashboard.admin.forms.index'))
                         <a href="{{ route('dashboard.admin.forms.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                             Formulir
                         </a>
+                    @endif
+                    @if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.certificates.index'))
                         <a href="{{ route('dashboard.admin.certificates.index') }}" class="rounded-2xl bg-[#FAF5EB] border border-[#DDD4C0] p-3.5 text-[#0B2538]">
                             E-Sertifikat
                         </a>

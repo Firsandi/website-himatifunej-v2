@@ -104,7 +104,8 @@ class DelegationAndCustomSieTest extends TestCase
 
         $this->actingAs($medfoUser)->get(route('dashboard.admin.posts.index'))->assertOk();
         $this->actingAs($medfoUser)->get(route('dashboard.admin.short-urls.index'))->assertOk();
-        $this->actingAs($medfoUser)->get(route('dashboard.admin.forms.index'))->assertForbidden();
+        $this->actingAs($medfoUser)->get(route('dashboard.admin.forms.index'))->assertOk();
+        $this->actingAs($medfoUser)->get(route('dashboard.admin.certificates.index'))->assertForbidden();
 
         $this->actingAs($regularUser)->get(route('dashboard.admin.posts.index'))->assertForbidden();
         $this->actingAs($regularUser)->get(route('dashboard.admin.short-urls.index'))->assertForbidden();

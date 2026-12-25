@@ -156,7 +156,7 @@ Route::middleware(['auth', 'can:manage-short-urls'])
             ->parameters(['short-urls' => 'shortUrl']);
     });
 
-// Formulir (GForm) Routes (Admin + BPH Umum + PEMTEK + BPH Proker scoped to own prokers)
+// Formulir (GForm) Routes (Semua Pengurus Aktif & Admin; ACC penayangan ke Proker khusus Kasubdiv PEMTEK, Kadiv MEDIATEK & Admin)
 Route::middleware(['auth', 'can:manage-forms'])
     ->prefix('dashboard/admin')
     ->name('dashboard.admin.')
@@ -165,6 +165,12 @@ Route::middleware(['auth', 'can:manage-forms'])
         Route::get('forms/{customForm}/export', [AdminCustomFormController::class, 'exportResponses'])->name('forms.export');
         Route::get('forms/{customForm}/answers/{answer}/file', [AdminCustomFormController::class, 'downloadAnswerFile'])->name('forms.answers.file');
         Route::delete('forms/{customForm}/submissions/{submission}', [AdminCustomFormController::class, 'destroySubmission'])->name('forms.submissions.destroy');
+        Route::post('forms/{customForm}/approve-proker-link', [AdminCustomFormController::class, 'approveProkerLink'])
+            ->middleware('can:manage-system-critical')
+            ->name('forms.approve-proker-link');
+        Route::post('forms/{customForm}/reject-proker-link', [AdminCustomFormController::class, 'rejectProkerLink'])
+            ->middleware('can:manage-system-critical')
+            ->name('forms.reject-proker-link');
         Route::resource('forms', AdminCustomFormController::class)
             ->except(['show'])
             ->parameters(['forms' => 'customForm']);

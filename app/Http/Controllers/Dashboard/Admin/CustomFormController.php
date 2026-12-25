@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard\Admin;
 
+use App\Enums\ProkerAssignmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\CustomForm;
 use App\Models\CustomFormAnswer;
@@ -10,6 +11,7 @@ use App\Models\CustomFormSubmission;
 use App\Models\Election;
 use App\Models\Proker;
 use App\Models\User;
+use App\Services\NotificationService;
 use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,15 +29,24 @@ class CustomFormController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
+        $canManageAll = (bool) $user?->canManageAllFormsAndCertificates();
+        $managedBphProkerIds = $user && ! $canManageAll ? $user->managedBphProkerIds() : [];
         $scopedProkerIds = $this->scopedProkerIds($user);
 
         $search = trim((string) $request->query('q', ''));
         $prokerId = $request->query('proker_id');
 
         $forms = CustomForm::query()
-            ->with('proker')
+            ->with(['proker:id,name,slug', 'creator:id,name'])
             ->withCount(['fields', 'submissions'])
-            ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('proker_id', $scopedProkerIds))
+            ->when(! $canManageAll, function ($q) use ($user, $managedBphProkerIds): void {
+                $q->where(function ($sub) use ($user, $managedBphProkerIds): void {
+                    $sub->where('created_by', $user?->id);
+                    if ($managedBphProkerIds !== []) {
+                        $sub->orWhereIn('proker_id', $managedBphProkerIds);
+                    }
+                });
+            })
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('title', 'like', "%{$search}%")
@@ -52,7 +63,11 @@ class CustomFormController extends Controller
             ->orderBy('name')
             ->get(['id', 'name']);
 
-        return view('dashboard.admin.forms.index', compact('forms', 'search', 'prokerId', 'prokers'));
+        $pendingProkerLinkCount = $user?->canManageCriticalSystem()
+            ? CustomForm::query()->whereNotNull('proker_id')->where('proker_link_status', 'pending')->count()
+            : 0;
+
+        return view('dashboard.admin.forms.index', compact('forms', 'search', 'prokerId', 'prokers', 'pendingProkerLinkCount'));
     }
 
     public function create(Request $request): View
@@ -99,12 +114,14 @@ class CustomFormController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotificationService $notifications): RedirectResponse
     {
+        $user = $request->user();
         $validated = $this->validateForm($request);
-        $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
-        $resolvedElectionId = $this->resolveElectionId($request->user(), $validated);
-        $this->authorizeElectionLink($request->user(), $resolvedElectionId);
+        $prokerId = ! empty($validated['proker_id']) ? (int) $validated['proker_id'] : null;
+        $this->authorizeProkerScope($user, $prokerId);
+        $resolvedElectionId = $this->resolveElectionId($user, $validated);
+        $this->authorizeElectionLink($user, $resolvedElectionId);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -114,9 +131,26 @@ class CustomFormController extends Controller
             ? $request->file('banner_image')->store('forms/banners', 'public')
             : null;
 
-        $form = DB::transaction(function () use ($validated, $request, $slug, $bannerPath, $resolvedElectionId): CustomForm {
+        $canAutoApprove = (bool) $user?->canManageCriticalSystem();
+        $prokerLinkStatus = null;
+        $pendingTimelinePayload = null;
+
+        if ($prokerId !== null) {
+            if ($canAutoApprove) {
+                $prokerLinkStatus = 'approved';
+            } else {
+                $prokerLinkStatus = 'pending';
+                $pendingTimelinePayload = $this->extractProkerTimelinePayload($request);
+            }
+        }
+
+        $form = DB::transaction(function () use ($validated, $request, $slug, $bannerPath, $resolvedElectionId, $prokerId, $canAutoApprove, $prokerLinkStatus, $pendingTimelinePayload, $user): CustomForm {
             $form = CustomForm::query()->create([
-                'proker_id' => $validated['proker_id'] ?? null,
+                'proker_id' => $prokerId,
+                'proker_link_status' => $prokerLinkStatus,
+                'proker_link_approved_by' => ($prokerId !== null && $canAutoApprove) ? $user?->id : null,
+                'proker_link_approved_at' => ($prokerId !== null && $canAutoApprove) ? now() : null,
+                'pending_proker_timeline' => $pendingTimelinePayload,
                 'election_id' => $resolvedElectionId,
                 'title' => $validated['title'],
                 'slug' => $slug,
@@ -129,18 +163,28 @@ class CustomFormController extends Controller
                 'closes_at' => $validated['closes_at'] ?? null,
                 'max_responses' => $validated['max_responses'] ?? null,
                 'google_sheet_webhook_url' => $validated['google_sheet_webhook_url'] ?? null,
-                'created_by' => $request->user()?->id,
+                'created_by' => $user?->id,
             ]);
 
             $this->syncFields($form, $validated['fields']);
-            $this->syncLinkedProkerTimeline($request, $validated['proker_id'] ?? null);
+            if ($canAutoApprove) {
+                $this->syncLinkedProkerTimeline($request, $prokerId);
+            }
 
             return $form;
         });
 
+        if ($prokerLinkStatus === 'pending' && $user) {
+            $notifications->notifyFormProkerLinkSubmitted($form, $user);
+        }
+
+        $msg = $prokerLinkStatus === 'pending'
+            ? 'Formulir berhasil dibuat! Pengajuan penayangan di halaman Proker telah dikirim ke PEMTEK untuk di-ACC.'
+            : 'Formulir berhasil dibuat! Link publik: '.$form->publicUrl();
+
         return redirect()->route('dashboard.admin.forms.edit', $form)->with([
             'type' => 'success',
-            'message' => 'Formulir berhasil dibuat! Link publik: '.$form->publicUrl(),
+            'message' => $msg,
         ]);
     }
 
@@ -182,13 +226,15 @@ class CustomFormController extends Controller
         ]);
     }
 
-    public function update(Request $request, CustomForm $customForm): RedirectResponse
+    public function update(Request $request, CustomForm $customForm, NotificationService $notifications): RedirectResponse
     {
-        $this->authorizeFormAccess($request->user(), $customForm);
+        $user = $request->user();
+        $this->authorizeFormAccess($user, $customForm);
         $validated = $this->validateForm($request, $customForm);
-        $this->authorizeProkerScope($request->user(), $validated['proker_id'] ?? null);
-        $resolvedElectionId = $this->resolveElectionId($request->user(), $validated);
-        $this->authorizeElectionLink($request->user(), $resolvedElectionId, $customForm->election_id);
+        $prokerId = ! empty($validated['proker_id']) ? (int) $validated['proker_id'] : null;
+        $this->authorizeProkerScope($user, $prokerId);
+        $resolvedElectionId = $this->resolveElectionId($user, $validated);
+        $this->authorizeElectionLink($user, $resolvedElectionId, $customForm->election_id);
 
         $slug = ! empty($validated['slug'])
             ? Str::slug($validated['slug'])
@@ -206,9 +252,49 @@ class CustomFormController extends Controller
             $bannerPath = $request->file('banner_image')->store('forms/banners', 'public');
         }
 
-        DB::transaction(function () use ($customForm, $validated, $request, $slug, $bannerPath, $resolvedElectionId): void {
+        $canAutoApprove = (bool) $user?->canManageCriticalSystem();
+        $prokerLinkStatus = $customForm->proker_link_status;
+        $prokerLinkNote = $customForm->proker_link_note;
+        $approvedBy = $customForm->proker_link_approved_by;
+        $approvedAt = $customForm->proker_link_approved_at;
+        $pendingTimelinePayload = $customForm->pending_proker_timeline;
+        $shouldNotifyPemtek = false;
+
+        if ($prokerId === null) {
+            $prokerLinkStatus = null;
+            $prokerLinkNote = null;
+            $approvedBy = null;
+            $approvedAt = null;
+            $pendingTimelinePayload = null;
+        } elseif ($canAutoApprove) {
+            $prokerLinkStatus = 'approved';
+            $prokerLinkNote = null;
+            $approvedBy = $user?->id;
+            $approvedAt = now();
+            $pendingTimelinePayload = null;
+        } else {
+            $prokerChanged = (int) $customForm->proker_id !== $prokerId;
+            $requestedTimeline = $request->boolean('sync_proker_timeline');
+            if ($prokerChanged || $requestedTimeline || $customForm->proker_link_status !== 'approved') {
+                $prokerLinkStatus = 'pending';
+                $prokerLinkNote = null;
+                $approvedBy = null;
+                $approvedAt = null;
+                if ($requestedTimeline) {
+                    $pendingTimelinePayload = $this->extractProkerTimelinePayload($request);
+                }
+                $shouldNotifyPemtek = true;
+            }
+        }
+
+        DB::transaction(function () use ($customForm, $validated, $request, $slug, $bannerPath, $resolvedElectionId, $prokerId, $prokerLinkStatus, $prokerLinkNote, $approvedBy, $approvedAt, $pendingTimelinePayload, $canAutoApprove): void {
             $customForm->update([
-                'proker_id' => $validated['proker_id'] ?? null,
+                'proker_id' => $prokerId,
+                'proker_link_status' => $prokerLinkStatus,
+                'proker_link_note' => $prokerLinkNote,
+                'proker_link_approved_by' => $approvedBy,
+                'proker_link_approved_at' => $approvedAt,
+                'pending_proker_timeline' => $pendingTimelinePayload,
                 'election_id' => $resolvedElectionId,
                 'title' => $validated['title'],
                 'slug' => $slug,
@@ -224,12 +310,82 @@ class CustomFormController extends Controller
             ]);
 
             $this->syncFields($customForm, $validated['fields']);
-            $this->syncLinkedProkerTimeline($request, $validated['proker_id'] ?? null);
+            if ($canAutoApprove) {
+                $this->syncLinkedProkerTimeline($request, $prokerId);
+            }
         });
+
+        if ($shouldNotifyPemtek && $user) {
+            $notifications->notifyFormProkerLinkSubmitted($customForm->fresh(), $user);
+        }
 
         return redirect()->route('dashboard.admin.forms.edit', $customForm)->with([
             'type' => 'success',
-            'message' => 'Formulir berhasil diperbarui.',
+            'message' => $shouldNotifyPemtek
+                ? 'Formulir diperbarui & pengajuan penayangan di halaman Proker dikirim ke PEMTEK untuk di-ACC.'
+                : 'Formulir berhasil diperbarui.',
+        ]);
+    }
+
+    public function approveProkerLink(Request $request, CustomForm $customForm, NotificationService $notifications): RedirectResponse
+    {
+        abort_unless($request->user()?->canManageCriticalSystem(), 403);
+        abort_unless($customForm->proker_id !== null, 422, 'Formulir ini tidak ditautkan ke proker.');
+
+        DB::transaction(function () use ($customForm, $request): void {
+            $locked = CustomForm::query()->whereKey($customForm->id)->lockForUpdate()->firstOrFail();
+            $pendingTimeline = is_array($locked->pending_proker_timeline) ? $locked->pending_proker_timeline : null;
+
+            $locked->update([
+                'proker_link_status' => 'approved',
+                'proker_link_note' => null,
+                'proker_link_approved_by' => $request->user()?->id,
+                'proker_link_approved_at' => now(),
+                'pending_proker_timeline' => null,
+            ]);
+
+            if ($pendingTimeline !== null && $locked->proker_id) {
+                $proker = Proker::query()->find($locked->proker_id);
+                if ($proker) {
+                    $proker->update([
+                        'timeline' => $pendingTimeline['timeline'] ?? [],
+                        'is_timeline_open' => (bool) ($pendingTimeline['is_timeline_open'] ?? false),
+                    ]);
+                }
+            }
+        });
+
+        $notifications->notifyFormProkerLinkReviewed($customForm->fresh(), $request->user(), 'approved');
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => "Formulir \"{$customForm->title}\" disetujui dan sekarang tayang di halaman publik Proker.",
+        ]);
+    }
+
+    public function rejectProkerLink(Request $request, CustomForm $customForm, NotificationService $notifications): RedirectResponse
+    {
+        abort_unless($request->user()?->canManageCriticalSystem(), 403);
+        abort_unless($customForm->proker_id !== null, 422, 'Formulir ini tidak ditautkan ke proker.');
+
+        $validated = $request->validate([
+            'note' => ['required', 'string', 'max:500'],
+        ], [
+            'note.required' => 'Catatan revisi wajib diisi saat menolak penayangan form proker.',
+        ]);
+
+        $customForm->update([
+            'proker_link_status' => 'rejected',
+            'proker_link_note' => trim($validated['note']),
+            'proker_link_approved_by' => null,
+            'proker_link_approved_at' => null,
+        ]);
+
+        $notifications->notifyFormProkerLinkReviewed($customForm->fresh(), $request->user(), 'rejected', trim($validated['note']));
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => "Permintaan revisi untuk formulir \"{$customForm->title}\" telah dikirim ke pembuat.",
         ]);
     }
 
@@ -474,26 +630,53 @@ class CustomFormController extends Controller
             return null;
         }
 
-        return $user->managedBphProkerIds();
+        $bphProkerIds = $user->managedBphProkerIds();
+        $memberProkerIds = $user->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->pluck('proker_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
+        return array_values(array_unique(array_merge($bphProkerIds, $memberProkerIds)));
     }
 
     private function authorizeProkerScope(?User $user, mixed $prokerId): void
     {
+        if ($prokerId === null || $prokerId === '') {
+            return;
+        }
+
         $scoped = $this->scopedProkerIds($user);
         if ($scoped === null) {
             return;
         }
 
         abort_unless(
-            $prokerId !== null && in_array((int) $prokerId, $scoped, true),
+            in_array((int) $prokerId, $scoped, true),
             403,
-            'Anda hanya dapat mengelola formulir untuk program kerja yang Anda pimpin.'
+            'Anda hanya dapat menautkan formulir ke program kerja yang Anda ikuti.'
         );
     }
 
     private function authorizeFormAccess(?User $user, CustomForm $customForm): void
     {
-        $this->authorizeProkerScope($user, $customForm->proker_id);
+        if (! $user) {
+            abort(403);
+        }
+
+        if ($user->canManageAllFormsAndCertificates()) {
+            return;
+        }
+
+        if ((int) $customForm->created_by === (int) $user->id) {
+            return;
+        }
+
+        if ($customForm->proker_id !== null && in_array((int) $customForm->proker_id, $user->managedBphProkerIds(), true)) {
+            return;
+        }
+
+        abort(403, 'Anda hanya dapat mengelola formulir buatan Anda sendiri atau formulir proker yang Anda pimpin.');
     }
 
     private function authorizeElectionLink(?User $user, mixed $electionId, ?int $existingElectionId = null): void
@@ -792,6 +975,38 @@ class CustomFormController extends Controller
         $electionId = Election::query()->orderByDesc('is_active')->orderByDesc('year')->value('id');
 
         return $electionId ? (int) $electionId : null;
+    }
+
+    /**
+     * @return array{timeline: array<int, array{0: string, 1: string, 2: string}>, is_timeline_open: bool}|null
+     */
+    private function extractProkerTimelinePayload(Request $request): ?array
+    {
+        if (! $request->boolean('sync_proker_timeline')) {
+            return null;
+        }
+
+        $titles = (array) $request->input('proker_timeline_titles', []);
+        $starts = (array) $request->input('proker_timeline_starts', []);
+        $ends = (array) $request->input('proker_timeline_ends', []);
+        $timeline = [];
+
+        foreach ($titles as $idx => $title) {
+            $cleanTitle = trim((string) $title);
+            if ($cleanTitle === '') {
+                continue;
+            }
+            $timeline[] = [
+                $cleanTitle,
+                trim((string) ($starts[$idx] ?? '')),
+                trim((string) ($ends[$idx] ?? '')),
+            ];
+        }
+
+        return [
+            'timeline' => $timeline,
+            'is_timeline_open' => $request->boolean('proker_is_timeline_open'),
+        ];
     }
 
     private function syncLinkedProkerTimeline(Request $request, ?int $prokerId): void

@@ -8,6 +8,7 @@ use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\PublicationTicketStatus;
 use App\Enums\UserRole;
+use App\Models\CustomForm;
 use App\Models\IthingsOrder;
 use App\Models\Meeting;
 use App\Models\Period;
@@ -859,6 +860,82 @@ class NotificationService
             actionUrl: $url,
             relatedType: 'publication_schedule',
             relatedId: $schedule->id,
+        );
+
+        return 1;
+    }
+
+    /**
+     * Notify Kasubdiv PEMTEK, Kadiv MEDIATEK & Admin when a user requests linking a form to a public Proker page.
+     */
+    public function notifyFormProkerLinkSubmitted(CustomForm $form, User $actor): int
+    {
+        $form->loadMissing('proker:id,name,slug');
+
+        $recipients = User::query()
+            ->where('is_active', true)
+            ->where('id', '!=', $actor->id)
+            ->whereIn('role', [UserRole::Admin, UserRole::Pengurus])
+            ->get()
+            ->filter(fn (User $u): bool => $u->canManageCriticalSystem())
+            ->unique('id')
+            ->values();
+
+        if ($recipients->isEmpty()) {
+            return 0;
+        }
+
+        $prokerName = $form->proker?->name ?? 'Proker';
+        $url = route('dashboard.admin.forms.index', ['q' => $form->slug]);
+        $title = "Pengajuan ACC Form Proker: {$prokerName}";
+        $body = "{$actor->name} mengajukan penayangan formulir \"{$form->title}\" ke halaman publik {$prokerName}.";
+
+        foreach ($recipients as $recipient) {
+            $this->notifyUser(
+                user: $recipient,
+                type: 'form_proker_link_submitted',
+                title: $title,
+                body: $body,
+                actionUrl: $url,
+                relatedType: 'custom_form',
+                relatedId: $form->id,
+            );
+        }
+
+        return $recipients->count();
+    }
+
+    /**
+     * Notify form creator when PEMTEK approves or requests revision on a Proker link request.
+     */
+    public function notifyFormProkerLinkReviewed(CustomForm $form, User $reviewer, string $decision, ?string $note = null): int
+    {
+        $form->loadMissing(['proker:id,name,slug', 'creator']);
+        $creator = $form->creator;
+
+        if (! $creator || ! $creator->is_active || (int) $creator->id === (int) $reviewer->id) {
+            return 0;
+        }
+
+        $prokerName = $form->proker?->name ?? 'Proker';
+        $url = route('dashboard.admin.forms.index', ['q' => $form->slug]);
+
+        if ($decision === 'approved') {
+            $title = "Form Disetujui PEMTEK: {$form->title}";
+            $body = "Formulir untuk {$prokerName} telah disetujui {$reviewer->name} dan sudah tayang di halaman Proker. Buka daftar Formulir untuk langsung menyalin link.";
+        } else {
+            $title = "Perlu Revisi Form Proker: {$form->title}";
+            $body = "{$reviewer->name} meminta revisi untuk penautan {$prokerName}: ".trim((string) $note);
+        }
+
+        $this->notifyUser(
+            user: $creator,
+            type: $decision === 'approved' ? 'form_proker_link_approved' : 'form_proker_link_rejected',
+            title: $title,
+            body: $body,
+            actionUrl: $url,
+            relatedType: 'custom_form',
+            relatedId: $form->id,
         );
 
         return 1;

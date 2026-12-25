@@ -19,6 +19,11 @@ class CustomForm extends Model
 
     protected $fillable = [
         'proker_id',
+        'proker_link_status',
+        'proker_link_note',
+        'proker_link_approved_by',
+        'proker_link_approved_at',
+        'pending_proker_timeline',
         'election_id',
         'title',
         'slug',
@@ -40,8 +45,19 @@ class CustomForm extends Model
             'is_active' => 'boolean',
             'opens_at' => 'datetime',
             'closes_at' => 'datetime',
+            'proker_link_approved_at' => 'datetime',
+            'pending_proker_timeline' => 'array',
             'max_responses' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (self $form): void {
+            if ($form->proker_id !== null && $form->proker_link_status === null) {
+                $form->proker_link_status = 'approved';
+            }
+        });
     }
 
     public function proker(): BelongsTo
@@ -67,6 +83,16 @@ class CustomForm extends Model
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function prokerLinkApprover(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'proker_link_approved_by');
+    }
+
+    public function isProkerLinkApproved(): bool
+    {
+        return $this->proker_id !== null && $this->proker_link_status === 'approved';
     }
 
     public function statusLabel(): string

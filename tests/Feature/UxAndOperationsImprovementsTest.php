@@ -395,7 +395,7 @@ class UxAndOperationsImprovementsTest extends TestCase
         $this->assertSame([['Sosialisasi', '2026-09-01', '2026-09-05']], $proker->timeline);
         $this->assertFalse($proker->is_timeline_open);
 
-        // 2. Saving with sync_proker_timeline=1 updates full multi-stage timeline & visibility
+        // 2. Saving with sync_proker_timeline=1 by non-PEMTEK queues timeline until PEMTEK/Admin approves
         $this->actingAs($env['bphUmum'])
             ->post(route('dashboard.admin.forms.store'), [
                 'title' => 'Pendaftaran IT Dev 2026',
@@ -410,6 +410,12 @@ class UxAndOperationsImprovementsTest extends TestCase
                     ['label' => 'Nama Lengkap', 'type' => 'short_text', 'is_required' => true],
                 ]),
             ])
+            ->assertRedirect();
+
+        $pendingForm = CustomForm::query()->where('title', 'Pendaftaran IT Dev 2026')->firstOrFail();
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
+        $this->actingAs($admin)
+            ->post(route('dashboard.admin.forms.approve-proker-link', $pendingForm))
             ->assertRedirect();
 
         $proker->refresh();

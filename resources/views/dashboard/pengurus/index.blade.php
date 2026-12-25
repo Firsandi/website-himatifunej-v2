@@ -342,10 +342,10 @@
                         </a>
                     @endif
 
-                    @if ($user->canManageFormsAndCertificates())
+                    @if ($user->canAccessForms())
                         <a href="{{ route('dashboard.admin.forms.index') }}"
                             class="flex items-center justify-between rounded-2xl bg-white px-4 py-3 text-sm font-bold text-[#0B2538] hover:text-[#8C2518] shadow-2xs transition">
-                            <span>HIMATIF Forms &amp; E-Sertifikat</span>
+                            <span>{{ $user->canManageFormsAndCertificates() ? 'HIMATIF Forms & E-Sertifikat' : 'HIMATIF Forms' }}</span>
                             <span class="text-xs">&rarr;</span>
                         </a>
                     @endif

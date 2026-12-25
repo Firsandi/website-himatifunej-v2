@@ -28,7 +28,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-pemilu-full', fn (User $user): bool => $user->canManagePemiluFull());
         Gate::define('manage-publication', fn (User $user): bool => $user->canManagePublication());
         Gate::define('manage-short-urls', fn (User $user): bool => $user->canManageShortUrls());
-        Gate::define('manage-forms', fn (User $user): bool => $user->canManageFormsAndCertificates());
+        Gate::define('manage-forms', fn (User $user): bool => $user->canAccessForms());
         Gate::define('manage-certificates', fn (User $user): bool => $user->canManageFormsAndCertificates());
 
         View::composer('components.frontpage.footer', function ($view): void {

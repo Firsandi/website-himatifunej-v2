@@ -456,6 +456,11 @@ class User extends Authenticatable
         return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek();
     }
 
+    public function canAccessForms(): bool
+    {
+        return $this->isAdmin() || ($this->isPengurus() && $this->is_active);
+    }
+
     public function canManageFormsAndCertificates(): bool
     {
         return $this->canManageAllFormsAndCertificates() || $this->managedBphProkerIds() !== [];

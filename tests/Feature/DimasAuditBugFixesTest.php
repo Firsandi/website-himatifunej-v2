@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Enums\DivisionPosition;
 use App\Enums\IthingsOrderStatus;
 use App\Enums\IthingsPaymentStatus;
+use App\Enums\ProkerAssignmentStatus;
+use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use App\Models\CustomForm;
 use App\Models\Division;
@@ -13,6 +15,10 @@ use App\Models\IthingsOrder;
 use App\Models\IthingsProduct;
 use App\Models\Period;
 use App\Models\PeriodUser;
+use App\Models\PortalNotification;
+use App\Models\Proker;
+use App\Models\ProkerDivision;
+use App\Models\ProkerUser;
 use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\IthingsSettingsService;
@@ -551,5 +557,188 @@ class DimasAuditBugFixesTest extends TestCase
         $this->actingAs($kasubdivPemtek)->get(route('dashboard.admin.users.transfer'))->assertOk();
         $this->actingAs($kadivMediatek)->get(route('dashboard.admin.divisions.create'))->assertOk();
         $this->actingAs($kadivMediatek)->delete(route('dashboard.admin.ithings-orders.destroy', $order))->assertRedirect();
+    }
+
+    public function test_all_pengurus_can_create_forms_with_privacy_isolation_and_pemtek_acc_for_proker_links(): void
+    {
+        $period = Period::ensureCurrentYearExists();
+        $kominfo = Division::query()->firstOrCreate(['slug' => 'kominfo-form-audit'], ['name' => 'Kominfo']);
+        $pemtekDiv = Division::query()->firstOrCreate(
+            ['slug' => 'pengembangan-teknologi'],
+            ['name' => 'Pengembangan Teknologi', 'parent_id' => $kominfo->id]
+        );
+        $psdm = Division::query()->firstOrCreate(['slug' => 'psdm-form-audit'], ['name' => 'PSDM']);
+
+        $anggotaPemtek = User::query()->create([
+            'name' => 'Anggota Pemtek Biasa',
+            'nim' => '232410102009',
+            'email' => '232410102009@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $anggotaPemtek->id,
+            'division_id' => $pemtekDiv->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $pemtekLeader = User::query()->create([
+            'name' => 'Kasubdiv Pemtek Reviewer',
+            'nim' => '232410102010',
+            'email' => '232410102010@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $pemtekLeader->id,
+            'division_id' => $pemtekDiv->id,
+            'position' => DivisionPosition::KepalaSubdivisi,
+        ]);
+
+        $anggotaA = User::query()->create([
+            'name' => 'Anggota Biasa A',
+            'nim' => '252410102011',
+            'email' => '252410102011@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $anggotaA->id,
+            'division_id' => $psdm->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $anggotaB = User::query()->create([
+            'name' => 'Anggota Biasa B',
+            'nim' => '252410102012',
+            'email' => '252410102012@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $anggotaB->id,
+            'division_id' => $psdm->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $proker = Proker::query()->create([
+            'name' => 'Seminar TI 2026',
+            'slug' => 'seminar-ti-2026',
+            'period_id' => $period->id,
+            'division_id' => $psdm->id,
+            'status' => true,
+            'is_timeline_open' => false,
+            'timeline' => [],
+        ]);
+        $sieAcara = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'sie-acara-form-audit'],
+            ['name' => 'SIE. Acara', 'is_bph_proker' => false]
+        );
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $anggotaA->id,
+            'proker_division_id' => $sieAcara->id,
+            'name' => $anggotaA->name,
+            'nim' => $anggotaA->nim,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        // 1. Regular pengurus A creates a standalone form (live immediately, no PEMTEK ACC needed)
+        $this->actingAs($anggotaA)
+            ->post(route('dashboard.admin.forms.store'), [
+                'title' => 'Form Perizinan Rapat',
+                'slug' => 'form-perizinan-rapat',
+                'is_active' => 1,
+                'fields_json' => json_encode([
+                    ['label' => 'Nama', 'type' => 'short_text', 'is_required' => true],
+                ]),
+            ])
+            ->assertRedirect();
+
+        $standalone = CustomForm::query()->where('slug', 'form-perizinan-rapat')->firstOrFail();
+        $this->assertNull($standalone->proker_link_status);
+
+        // Privacy isolation: Anggota B cannot view/edit/delete Anggota A's form
+        $this->actingAs($anggotaB)
+            ->get(route('dashboard.admin.forms.edit', $standalone))
+            ->assertForbidden();
+
+        // 2. Anggota A submits a Proker-linked form with proposed timeline -> pending Kasubdiv PEMTEK ACC
+        $this->actingAs($anggotaA)
+            ->post(route('dashboard.admin.forms.store'), [
+                'proker_id' => $proker->id,
+                'title' => 'Pendaftaran Seminar TI 2026',
+                'slug' => 'daftar-seminar-ti-2026',
+                'is_active' => 1,
+                'sync_proker_timeline' => 1,
+                'proker_is_timeline_open' => 1,
+                'proker_timeline_titles' => ['Pendaftaran Dibuka'],
+                'proker_timeline_starts' => ['2026-12-26'],
+                'proker_timeline_ends' => ['2026-12-30'],
+                'fields_json' => json_encode([
+                    ['label' => 'Nama Peserta', 'type' => 'short_text', 'is_required' => true],
+                ]),
+            ])
+            ->assertRedirect();
+
+        $prokerForm = CustomForm::query()->where('slug', 'daftar-seminar-ti-2026')->firstOrFail();
+        $this->assertSame('pending', $prokerForm->proker_link_status);
+        $this->assertNull($proker->fresh()->activeRegistrationForm());
+        $this->assertFalse((bool) $proker->fresh()->is_timeline_open);
+        $this->assertTrue(
+            PortalNotification::query()
+                ->where('user_id', $pemtekLeader->id)
+                ->where('type', 'form_proker_link_submitted')
+                ->exists()
+        );
+        $this->assertFalse(
+            PortalNotification::query()
+                ->where('user_id', $anggotaPemtek->id)
+                ->where('type', 'form_proker_link_submitted')
+                ->exists()
+        );
+
+        // Non-PEMTEK & regular Anggota PEMTEK cannot approve
+        $this->actingAs($anggotaA)
+            ->post(route('dashboard.admin.forms.approve-proker-link', $prokerForm))
+            ->assertForbidden();
+        $this->actingAs($anggotaPemtek)
+            ->post(route('dashboard.admin.forms.approve-proker-link', $prokerForm))
+            ->assertForbidden();
+
+        // 3. Kasubdiv PEMTEK approves -> live on public proker page, timeline applied, creator notified & sees copy button
+        $this->actingAs($pemtekLeader)
+            ->post(route('dashboard.admin.forms.approve-proker-link', $prokerForm))
+            ->assertRedirect();
+
+        $this->assertSame('approved', $prokerForm->fresh()->proker_link_status);
+        $this->assertSame($prokerForm->id, $proker->fresh()->activeRegistrationForm()?->id);
+        $this->assertTrue((bool) $proker->fresh()->is_timeline_open);
+        $this->assertCount(1, $proker->fresh()->timeline ?? []);
+        $this->assertTrue(
+            PortalNotification::query()
+                ->where('user_id', $anggotaA->id)
+                ->where('type', 'form_proker_link_approved')
+                ->exists()
+        );
+
+        $this->actingAs($anggotaA)
+            ->get(route('dashboard.admin.forms.index'))
+            ->assertOk()
+            ->assertSee('Tayang di Proker')
+            ->assertSee('Salin Link Proker');
     }
 }

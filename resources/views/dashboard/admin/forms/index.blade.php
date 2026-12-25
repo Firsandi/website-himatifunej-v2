@@ -22,7 +22,17 @@
         </x-slot:actions>
     </x-dashboard.page-header>
 
-    <div x-data="{ copiedSlug: null }" class="space-y-6">
+    @php
+        $canApproveProkerLink = (bool) auth()->user()?->canManageCriticalSystem();
+    @endphp
+    <div x-data="{ copiedSlug: null, copiedProkerId: null, rejectModal: null, rejectNote: '' }" class="space-y-6">
+        @if ($canApproveProkerLink && ($pendingProkerLinkCount ?? 0) > 0)
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs sm:text-sm text-amber-900 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <span class="font-extrabold">{{ $pendingProkerLinkCount }} pengajuan penayangan Form Proker</span> menunggu ACC Kasubdiv PEMTEK agar tombol daftar &amp; timeline tayang di halaman publik Proker.
+                </div>
+            </div>
+        @endif
         <!-- Template Gallery (Google Forms Home Style) -->
         <div class="dash-card rounded-[32px] p-6">
             <div class="flex items-center justify-between mb-3">
@@ -110,25 +120,66 @@
                                         <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold">
                                             Proker: {{ $form->proker->name }}
                                         </span>
+                                        @if ($form->proker_link_status === 'pending')
+                                            <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold">Menunggu ACC PEMTEK</span>
+                                        @elseif ($form->proker_link_status === 'approved')
+                                            <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Tayang di Proker</span>
+                                        @elseif ($form->proker_link_status === 'rejected')
+                                            <span class="px-2 py-0.5 rounded-md bg-[#F9ECEA] text-[#8C2518] text-[10px] font-extrabold">Perlu Revisi PEMTEK</span>
+                                        @endif
                                     @endif
                                 </div>
+                                @if ($form->proker_link_status === 'rejected' && filled($form->proker_link_note))
+                                    <div class="mt-1 text-[11px] text-[#8C2518] bg-[#F9ECEA] rounded-lg px-2.5 py-1.5">
+                                        Catatan PEMTEK: {{ $form->proker_link_note }}
+                                    </div>
+                                @endif
                             </div>
                         </div>
                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 {{ $badgeClass }}">{{ $status }}</span>
                     </div>
 
-                    <div class="flex items-center justify-between gap-2 rounded-xl bg-[#FAF5EB] px-3 py-2 border border-[#DDD4C0]/60">
-                        <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer"
-                            class="font-mono text-xs font-bold text-[#8C2518] hover:underline truncate">
-                            /f/{{ $form->slug }}
-                        </a>
-                        <button type="button"
-                            @click="navigator.clipboard.writeText('{{ $publicUrl }}'); copiedSlug = '{{ $form->slug }}'; setTimeout(() => { if (copiedSlug === '{{ $form->slug }}') copiedSlug = null; }, 2000)"
-                            class="px-2.5 py-1 rounded-lg bg-white border border-[#DDD4C0] text-[#0B2538] text-[11px] font-bold shrink-0 cursor-pointer">
-                            <span x-show="copiedSlug !== '{{ $form->slug }}'">Salin</span>
-                            <span x-show="copiedSlug === '{{ $form->slug }}'" x-cloak class="text-emerald-700">Tersalin!</span>
-                        </button>
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between gap-2 rounded-xl bg-[#FAF5EB] px-3 py-2 border border-[#DDD4C0]/60">
+                            <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer"
+                                class="font-mono text-xs font-bold text-[#8C2518] hover:underline truncate">
+                                /f/{{ $form->slug }}
+                            </a>
+                            <button type="button"
+                                @click="navigator.clipboard.writeText('{{ $publicUrl }}'); copiedSlug = '{{ $form->slug }}'; setTimeout(() => { if (copiedSlug === '{{ $form->slug }}') copiedSlug = null; }, 2000)"
+                                class="px-2.5 py-1 rounded-lg bg-white border border-[#DDD4C0] text-[#0B2538] text-[11px] font-bold shrink-0 cursor-pointer">
+                                <span x-show="copiedSlug !== '{{ $form->slug }}'">Salin</span>
+                                <span x-show="copiedSlug === '{{ $form->slug }}'" x-cloak class="text-emerald-700">Tersalin!</span>
+                            </button>
+                        </div>
+                        @if ($form->proker && $form->isProkerLinkApproved())
+                            @php $prokerPublicUrl = route('frontpage.proker.show', $form->proker->slug); @endphp
+                            <div class="flex items-center justify-between gap-2 rounded-xl bg-emerald-50/70 px-3 py-1.5 border border-emerald-200">
+                                <span class="text-[11px] font-bold text-emerald-800 truncate">Halaman Proker: /proker/{{ $form->proker->slug }}</span>
+                                <button type="button"
+                                    @click="navigator.clipboard.writeText('{{ $prokerPublicUrl }}'); copiedProkerId = {{ $form->id }}; setTimeout(() => { if (copiedProkerId === {{ $form->id }}) copiedProkerId = null; }, 2000)"
+                                    class="px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-bold shrink-0 cursor-pointer">
+                                    <span x-show="copiedProkerId !== {{ $form->id }}">Salin Link Proker</span>
+                                    <span x-show="copiedProkerId === {{ $form->id }}" x-cloak>Tersalin!</span>
+                                </button>
+                            </div>
+                        @endif
                     </div>
+
+                    @if ($canApproveProkerLink && $form->proker && $form->proker_link_status === 'pending')
+                        <div class="flex items-center gap-2 pt-1">
+                            <form action="{{ route('dashboard.admin.forms.approve-proker-link', $form) }}" method="POST" class="flex-1">
+                                @csrf
+                                <button type="submit" class="w-full dash-btn-sm bg-emerald-700 hover:bg-emerald-800 text-white justify-center cursor-pointer">
+                                    ACC Tayang di Proker
+                                </button>
+                            </form>
+                            <button type="button" @click.stop="rejectModal = { id: {{ $form->id }}, title: @js($form->title), action: @js(route('dashboard.admin.forms.reject-proker-link', $form)) }; rejectNote = ''"
+                                class="dash-btn-sm bg-[#F9ECEA] text-[#8C2518] border border-[#8C2518]/25 cursor-pointer">
+                                Revisi
+                            </button>
+                        </div>
+                    @endif
 
                     <div class="flex items-center justify-between gap-2 pt-2 border-t border-[#F2ECE0]">
                         <a href="{{ route('dashboard.admin.forms.responses', $form) }}"
@@ -189,23 +240,50 @@
                                                     <span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold">
                                                         Proker: {{ $form->proker->name }}
                                                     </span>
+                                                    @if ($form->proker_link_status === 'pending')
+                                                        <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold">Menunggu ACC PEMTEK</span>
+                                                    @elseif ($form->proker_link_status === 'approved')
+                                                        <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Tayang di Proker</span>
+                                                    @elseif ($form->proker_link_status === 'rejected')
+                                                        <span class="px-2 py-0.5 rounded-md bg-[#F9ECEA] text-[#8C2518] text-[10px] font-extrabold">Perlu Revisi PEMTEK</span>
+                                                    @endif
                                                 @endif
                                             </div>
+                                            @if ($form->proker_link_status === 'rejected' && filled($form->proker_link_note))
+                                                <div class="mt-1 text-[11px] text-[#8C2518]">Catatan PEMTEK: {{ $form->proker_link_note }}</div>
+                                            @endif
                                         </div>
                                     </div>
                                 </td>
                                 <td class="px-6 py-4">
-                                    <div class="flex items-center gap-2">
-                                        <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer"
-                                            class="font-mono text-xs font-bold text-[#8C2518] hover:underline">
-                                            /f/{{ $form->slug }}
-                                        </a>
-                                        <button type="button"
-                                            @click="navigator.clipboard.writeText('{{ $publicUrl }}'); copiedSlug = '{{ $form->slug }}'; setTimeout(() => { if (copiedSlug === '{{ $form->slug }}') copiedSlug = null; }, 2000)"
-                                            class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#102332] text-[11px] font-bold cursor-pointer">
-                                            <span x-show="copiedSlug !== '{{ $form->slug }}'">Salin</span>
-                                            <span x-show="copiedSlug === '{{ $form->slug }}'" x-cloak class="text-emerald-700">Tersalin!</span>
-                                        </button>
+                                    <div class="space-y-1.5">
+                                        <div class="flex items-center gap-2">
+                                            <a href="{{ $publicUrl }}" target="_blank" rel="noopener noreferrer"
+                                                class="font-mono text-xs font-bold text-[#8C2518] hover:underline">
+                                                /f/{{ $form->slug }}
+                                            </a>
+                                            <button type="button"
+                                                @click="navigator.clipboard.writeText('{{ $publicUrl }}'); copiedSlug = '{{ $form->slug }}'; setTimeout(() => { if (copiedSlug === '{{ $form->slug }}') copiedSlug = null; }, 2000)"
+                                                class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#102332] text-[11px] font-bold cursor-pointer">
+                                                <span x-show="copiedSlug !== '{{ $form->slug }}'">Salin</span>
+                                                <span x-show="copiedSlug === '{{ $form->slug }}'" x-cloak class="text-emerald-700">Tersalin!</span>
+                                            </button>
+                                        </div>
+                                        @if ($form->proker && $form->isProkerLinkApproved())
+                                            @php $prokerPublicUrl = route('frontpage.proker.show', $form->proker->slug); @endphp
+                                            <div class="flex items-center gap-2">
+                                                <a href="{{ $prokerPublicUrl }}" target="_blank" rel="noopener noreferrer"
+                                                    class="font-mono text-[11px] font-semibold text-emerald-700 hover:underline">
+                                                    /proker/{{ $form->proker->slug }}
+                                                </a>
+                                                <button type="button"
+                                                    @click="navigator.clipboard.writeText('{{ $prokerPublicUrl }}'); copiedProkerId = {{ $form->id }}; setTimeout(() => { if (copiedProkerId === {{ $form->id }}) copiedProkerId = null; }, 2000)"
+                                                    class="px-2 py-0.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-[10px] font-bold cursor-pointer">
+                                                    <span x-show="copiedProkerId !== {{ $form->id }}">Salin Link Proker</span>
+                                                    <span x-show="copiedProkerId === {{ $form->id }}" x-cloak>Tersalin!</span>
+                                                </button>
+                                            </div>
+                                        @endif
                                     </div>
                                 </td>
                                 <td class="px-6 py-4">
@@ -218,6 +296,14 @@
                                     <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $badgeClass }}">{{ $status }}</span>
                                 </td>
                                 <td class="dash-td text-right space-x-1.5 whitespace-nowrap">
+                                    @if ($canApproveProkerLink && $form->proker && $form->proker_link_status === 'pending')
+                                        <form action="{{ route('dashboard.admin.forms.approve-proker-link', $form) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" class="dash-btn-sm bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer">ACC Tayang</button>
+                                        </form>
+                                        <button type="button" @click.stop="rejectModal = { id: {{ $form->id }}, title: @js($form->title), action: @js(route('dashboard.admin.forms.reject-proker-link', $form)) }; rejectNote = ''"
+                                            class="dash-btn-sm bg-[#F9ECEA] text-[#8C2518] border border-[#8C2518]/25 cursor-pointer">Revisi</button>
+                                    @endif
                                     <a href="{{ route('dashboard.admin.forms.responses', $form) }}" class="dash-btn-sm dash-btn-secondary">Respon</a>
                                     <a href="{{ route('dashboard.admin.forms.edit', $form) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
                                     <form action="{{ route('dashboard.admin.forms.destroy', $form) }}" method="POST" class="inline"
@@ -240,5 +326,27 @@
         </div>
 
         <x-dashboard.pagination :paginator="$forms" />
+
+        <!-- Modal Minta Revisi Penayangan Proker (PEMTEK / Admin) -->
+        <div x-show="rejectModal" x-cloak x-transition.opacity
+            class="fixed inset-0 z-50 bg-[#0B2538]/60 backdrop-blur-[2px] flex items-center justify-center p-4">
+            <div @click.away="rejectModal = null" class="bg-white rounded-3xl border border-[#DDD4C0] shadow-2xl max-w-md w-full p-6 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-display text-base font-bold text-[#0B2538]">Minta Revisi Penayangan Proker</h3>
+                    <button type="button" @click="rejectModal = null" class="w-8 h-8 rounded-full bg-[#F2ECE0] text-[#0B2538] font-bold cursor-pointer">✕</button>
+                </div>
+                <p class="text-xs text-[#5F6368]">Tuliskan catatan revisi untuk formulir <strong class="text-[#0B2538]" x-text="rejectModal?.title"></strong>. Pengaju akan menerima notifikasi otomatis.</p>
+                <form method="POST" :action="rejectModal?.action" class="space-y-3">
+                    @csrf
+                    <textarea name="note" x-model="rejectNote" rows="3" required maxlength="500"
+                        placeholder="Contoh: Tanggal pendaftaran di timeline belum sesuai poster..."
+                        class="dash-input w-full text-sm"></textarea>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" @click="rejectModal = null" class="dash-btn-sm dash-btn-soft cursor-pointer">Batal</button>
+                        <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Kirim Catatan Revisi</button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </x-dashboard.layout>
