@@ -357,29 +357,35 @@
             </div>
 
             <!-- Lightbox Zoom Modal -->
-            <div x-show="showLightbox" x-cloak @click.self="showLightbox = false" @keydown.escape.window="showLightbox = false"
-                class="fixed inset-0 z-[10000] bg-[#013049]/90 backdrop-blur-xs flex items-center justify-center p-4">
-                <div class="relative max-w-4xl w-full flex flex-col items-center gap-3">
-                    <button type="button" @click="showLightbox = false"
-                        class="self-end rounded-full bg-[#FEF9F1] text-[#013049] hover:bg-[#910E19] hover:text-[#FEF9F1] px-4 py-1.5 text-xs font-extrabold shadow cursor-pointer transition">
-                        Tutup ✕
-                    </button>
-                    <img :src="activePhoto" alt="{{ $product->name }}" class="max-h-[82vh] max-w-full object-contain rounded-2xl bg-white p-2 shadow-2xl">
+            <template x-teleport="body">
+                <div x-show="showLightbox" x-cloak @click.self="showLightbox = false" @keydown.escape.window="showLightbox = false"
+                    style="z-index: 100000;"
+                    class="fixed inset-0 bg-[#013049]/90 backdrop-blur-xs flex items-center justify-center p-4">
+                    <div class="relative max-w-4xl w-full flex flex-col items-center gap-3">
+                        <button type="button" @click="showLightbox = false"
+                            class="self-end rounded-full bg-[#FEF9F1] text-[#013049] hover:bg-[#910E19] hover:text-[#FEF9F1] px-4 py-1.5 text-xs font-extrabold shadow cursor-pointer transition">
+                            Tutup ✕
+                        </button>
+                        <img :src="activePhoto" alt="{{ $product->name }}" class="max-h-[82vh] max-w-full object-contain rounded-2xl bg-white p-2 shadow-2xl">
+                    </div>
                 </div>
-            </div>
+            </template>
 
             <!-- Size Chart Modal -->
             @if ($product->size_chart_photo)
-                <div x-show="showSizeChart" x-cloak @click.self="showSizeChart = false" @keydown.escape.window="showSizeChart = false"
-                    class="fixed inset-0 z-[10000] bg-[#013049]/80 backdrop-blur-xs flex items-center justify-center p-4">
-                    <div class="bg-[#FEF9F1] rounded-3xl max-w-2xl w-full p-5 shadow-2xl">
-                        <div class="flex items-center justify-between mb-3">
-                            <h3 class="text-lg font-black text-[#013049] m-0">Panduan Ukuran</h3>
-                            <button type="button" @click="showSizeChart = false" class="rounded-full bg-[#013049] text-[#FEF9F1] px-3.5 py-1 text-xs font-bold cursor-pointer">Tutup</button>
+                <template x-teleport="body">
+                    <div x-show="showSizeChart" x-cloak @click.self="showSizeChart = false" @keydown.escape.window="showSizeChart = false"
+                        style="z-index: 100000;"
+                        class="fixed inset-0 bg-[#013049]/80 backdrop-blur-xs flex items-center justify-center p-4">
+                        <div class="bg-[#FEF9F1] rounded-3xl max-w-2xl w-full p-5 shadow-2xl">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-lg font-black text-[#013049] m-0">Panduan Ukuran</h3>
+                                <button type="button" @click="showSizeChart = false" class="rounded-full bg-[#013049] text-[#FEF9F1] px-3.5 py-1 text-xs font-bold cursor-pointer">Tutup</button>
+                            </div>
+                            <img src="{{ asset('storage/'.$product->size_chart_photo) }}" alt="Panduan ukuran {{ $product->name }}" class="w-full max-h-[75vh] object-contain rounded-xl bg-white">
                         </div>
-                        <img src="{{ asset('storage/'.$product->size_chart_photo) }}" alt="Panduan ukuran {{ $product->name }}" class="w-full max-h-[75vh] object-contain rounded-xl bg-white">
                     </div>
-                </div>
+                </template>
             @endif
 
             <!-- Related Products (Full Width Bottom Grid) -->

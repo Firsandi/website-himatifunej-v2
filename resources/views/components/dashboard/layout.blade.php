@@ -796,7 +796,7 @@
                                         this.isError = true;
                                     }
                                 } catch (e) {
-                                    this.msg = 'Gagal mengaktifkan notifikasi. Jika memakai Brave, aktifkan brave://settings/privacy lalu nyalakan "Use Google services for push messaging". Pastikan juga bukan mode Incognito dan situs menggunakan HTTPS.';
+                                    this.msg = 'Gagal mengaktifkan notifikasi. Jika memakai Brave, aktifkan brave://settings/privacy lalu nyalakan Use Google services for push messaging. Pastikan juga bukan mode Incognito dan situs menggunakan HTTPS.';
                                     this.isError = true;
                                 } finally {
                                     this.busy = false;
