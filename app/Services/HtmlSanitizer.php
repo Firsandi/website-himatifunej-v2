@@ -111,18 +111,23 @@ class HtmlSanitizer
 
         $dom = new \DOMDocument('1.0', 'UTF-8');
         $previousErrorState = libxml_use_internal_errors(true);
-        $wrapped = '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div data-sanitizer-root="1">'
+        $wrapped = '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body>'
             .$content
-            .'</div></body></html>';
+            .'</body></html>';
         $dom->loadHTML($wrapped, LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
         libxml_use_internal_errors($previousErrorState);
+
+        $body = $dom->getElementsByTagName('body')->item(0);
+        if (! $body) {
+            return '';
+        }
 
         $xpath = new \DOMXPath($dom);
 
         // 1. Remove forbidden tags and their entire subtrees
         foreach (self::FORBIDDEN_TAGS as $forbidden) {
-            $nodes = $xpath->query('//'.$forbidden);
+            $nodes = $xpath->query('.//'.$forbidden, $body);
             if (! $nodes) {
                 continue;
             }
@@ -132,22 +137,18 @@ class HtmlSanitizer
         }
 
         // 2. Remove HTML comments (can hide IE/parser quirks)
-        $comments = $xpath->query('//comment()');
+        $comments = $xpath->query('.//comment()', $body);
         if ($comments) {
             foreach (iterator_to_array($comments) as $comment) {
                 $comment->parentNode?->removeChild($comment);
             }
         }
 
-        // 3. Walk all remaining elements and enforce tag & attribute allowlists
-        $allElements = $xpath->query('//*');
+        // 3. Walk all remaining elements inside <body> and enforce tag & attribute allowlists
+        $allElements = $xpath->query('.//*', $body);
         if ($allElements) {
             foreach (iterator_to_array($allElements) as $node) {
                 if (! $node instanceof \DOMElement) {
-                    continue;
-                }
-
-                if ($node->hasAttribute('data-sanitizer-root')) {
                     continue;
                 }
 
@@ -200,13 +201,8 @@ class HtmlSanitizer
             }
         }
 
-        $root = $xpath->query('//div[@data-sanitizer-root="1"]')->item(0);
-        if (! $root) {
-            return '';
-        }
-
         $output = '';
-        foreach ($root->childNodes as $child) {
+        foreach ($body->childNodes as $child) {
             $output .= $dom->saveHTML($child);
         }
 
@@ -264,8 +260,8 @@ class HtmlSanitizer
                 continue;
             }
 
-            // Reject any CSS expression, url(), javascript:, @import, or escaped control sequences
-            if ($val === '' || preg_match('/(url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|@import|behavior\s*:|\\\\)/i', $val)) {
+            // Reject any CSS expression, url(), javascript:, @import, comments, braces, quotes, or escaped control sequences
+            if ($val === '' || preg_match('/(url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|@import|behavior\s*:|\/\*|\*\/|[{}"\'<>\\\\])/i', $val)) {
                 continue;
             }
 

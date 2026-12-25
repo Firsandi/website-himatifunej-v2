@@ -17,7 +17,7 @@
                             style="background: {{ $accent }}">
                             HIMATIF Forms
                         </span>
-                        @if ($form->proker)
+                        @if ($form->proker && $form->isProkerLinkApproved())
                             <a href="{{ route('frontpage.proker.show', $form->proker) }}"
                                 class="inline-flex items-center px-3 py-1 rounded-full bg-[#002F49]/10 text-[#002F49] text-xs font-bold hover:underline">
                                 Proker: {{ $form->proker->name }}

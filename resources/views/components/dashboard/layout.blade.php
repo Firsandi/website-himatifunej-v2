@@ -181,10 +181,12 @@
         }
     }"
     x-init="initPwa()">
-    <x-frontpage.splash-screen
-        session-key="himatif_dashboard_splash_seen_v1"
-        :force-play="(bool) session('show_dashboard_splash')"
-        :replay-on-reload="false" />
+    @if (session('show_dashboard_splash') || request()->query('splash') === '1')
+        <x-frontpage.splash-screen
+            session-key="himatif_dashboard_splash_seen_v1"
+            :force-play="(bool) session('show_dashboard_splash')"
+            :replay-on-reload="false" />
+    @endif
     <div class="min-h-screen flex">
         <!-- Mobile Backdrop -->
         <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false"

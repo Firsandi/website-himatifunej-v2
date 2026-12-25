@@ -190,6 +190,10 @@ class UserController extends Controller
                 ? $requestedPosition
                 : $allowed[0];
 
+            if (! $request->user()?->canManageCriticalSystem() && $position !== DivisionPosition::Anggota) {
+                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat menetapkan jabatan pimpinan.');
+            }
+
             PeriodUser::query()->updateOrCreate(
                 ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
                 [
@@ -206,9 +210,12 @@ class UserController extends Controller
         ]);
     }
 
-    public function edit(User $user): View
+    public function edit(Request $request, User $user): View
     {
         abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
+        if (! $request->user()?->canManageCriticalSystem() && ($user->canManageCriticalSystem() || $user->isBphInti())) {
+            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah akun pimpinan.');
+        }
 
         $user->load('periodAssignments.period', 'periodAssignments.division');
         $activePeriod = Period::query()->where('is_active', true)->first()
@@ -241,6 +248,11 @@ class UserController extends Controller
         abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
         if ($request->input('role') === UserRole::Admin->value) {
             abort(403, 'Akun pengurus tidak dapat dipromosikan menjadi Admin melalui antarmuka web.');
+        }
+
+        $actorCanCritical = (bool) $request->user()?->canManageCriticalSystem();
+        if (! $actorCanCritical && ($user->canManageCriticalSystem() || $user->isBphInti())) {
+            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah akun pimpinan.');
         }
 
         $validated = $request->validate([
@@ -278,6 +290,10 @@ class UserController extends Controller
             $videoPath = $request->file('profile_video')->store('users/videos', 'public');
         }
 
+        $resolvedActive = $actorCanCritical
+            ? ((int) $request->user()?->id === (int) $user->id ? true : $request->boolean('is_active'))
+            : (bool) $user->is_active;
+
         $data = [
             'name' => $validated['name'],
             'nim' => $validated['nim'] ?: null,
@@ -287,15 +303,13 @@ class UserController extends Controller
             'linkedin' => $validated['linkedin'] ?? null,
             'photo' => $photoPath,
             'profile_video' => $videoPath,
-            'is_active' => $request->boolean('is_active'),
+            'is_active' => $resolvedActive,
         ];
 
         if (! empty($validated['password'])) {
             $data['password'] = Hash::make($validated['password']);
             $data['remember_token'] = Str::random(60);
         }
-
-        $user->update($data);
 
         if (! $user->isExternal() && ! empty($validated['period_id'])) {
             if (! empty($validated['division_id'])) {
@@ -306,6 +320,20 @@ class UserController extends Controller
                     ? $requestedPosition
                     : $allowed[0];
 
+                $existingAssignment = PeriodUser::query()
+                    ->where('period_id', (int) $validated['period_id'])
+                    ->where('user_id', $user->id)
+                    ->first();
+
+                if (! $actorCanCritical && (
+                    $position !== DivisionPosition::Anggota
+                    || ($existingAssignment && $existingAssignment->position !== DivisionPosition::Anggota)
+                )) {
+                    abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah jabatan pimpinan.');
+                }
+
+                $user->update($data);
+
                 PeriodUser::query()->updateOrCreate(
                     ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
                     [
@@ -315,11 +343,17 @@ class UserController extends Controller
                     ]
                 );
             } else {
-                PeriodUser::query()
-                    ->where('period_id', (int) $validated['period_id'])
-                    ->where('user_id', $user->id)
-                    ->delete();
+                $user->update($data);
+
+                if ($actorCanCritical) {
+                    PeriodUser::query()
+                        ->where('period_id', (int) $validated['period_id'])
+                        ->where('user_id', $user->id)
+                        ->delete();
+                }
             }
+        } else {
+            $user->update($data);
         }
 
         return redirect()->route('dashboard.admin.users.edit', $user)->with([
@@ -330,6 +364,7 @@ class UserController extends Controller
 
     public function storePeriodAssignment(Request $request, User $user): RedirectResponse
     {
+        abort_unless($request->user()?->canManageCriticalSystem(), 403);
         abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
         abort_if($user->isExternal(), 422, 'Akun panitia eksternal tidak memiliki penugasan periode pengurus.');
 

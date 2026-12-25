@@ -21,6 +21,8 @@ use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\DocxToHtmlService;
+use App\Services\HtmlSanitizer;
 use App\Services\IthingsSettingsService;
 use App\Services\SimpleXlsxExportService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -740,5 +742,134 @@ class DimasAuditBugFixesTest extends TestCase
             ->assertOk()
             ->assertSee('Tayang di Proker')
             ->assertSee('Salin Link Proker');
+    }
+
+    public function test_security_audit_hardening_sanitizer_rbac_bypasses_and_docx_parser(): void
+    {
+        // 1. HtmlSanitizer blocks data-sanitizer-root XSS bypass and CSS comments/braces
+        $sanitizer = app(HtmlSanitizer::class);
+        $xssPayload = '<img data-sanitizer-root="1" src="x" onerror="alert(1)"><a data-sanitizer-root="1" href="javascript:alert(1)" style="color: red /* comment */">x</a>';
+        $sanitized = $sanitizer->sanitize($xssPayload);
+        $this->assertStringNotContainsString('onerror', $sanitized);
+        $this->assertStringNotContainsString('javascript:', $sanitized);
+        $this->assertStringNotContainsString('data-sanitizer-root', $sanitized);
+        $this->assertStringNotContainsString('/*', $sanitized);
+
+        // 2. RBAC critical-system bypasses closed
+        $period = Period::ensureCurrentYearExists();
+        $archivePeriod = Period::query()->create([
+            'name' => 'HIMATIF PERIODE 2024 / 2025',
+            'slug' => '2024-2025-audit-sec',
+            'is_active' => false,
+        ]);
+        $mediatek = Division::query()->firstOrCreate(
+            ['slug' => 'media-teknologi'],
+            ['name' => 'Media & Teknologi', 'short_name' => 'MEDIATEK']
+        );
+        $pemtekDiv = Division::query()->firstOrCreate(
+            ['slug' => 'pengembangan-teknologi'],
+            ['name' => 'Pengembangan Teknologi', 'short_name' => 'PEMTEK', 'parent_id' => $mediatek->id]
+        );
+
+        $anggotaPemtek = User::query()->create([
+            'name' => 'Anggota Pemtek Audit',
+            'nim' => '252410102070',
+            'email' => '252410102070@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $anggotaPemtek->id,
+            'division_id' => $pemtekDiv->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $kasubdivPemtek = User::query()->create([
+            'name' => 'Kasubdiv Pemtek Audit',
+            'nim' => '242410102071',
+            'email' => '242410102071@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $kasubdivPemtek->id,
+            'division_id' => $pemtekDiv->id,
+            'position' => DivisionPosition::KepalaSubdivisi,
+        ]);
+
+        // Anggota PEMTEK cannot escalate self via period-assignments.store or users.update
+        $this->actingAs($anggotaPemtek)
+            ->post(route('dashboard.admin.users.period-assignments.store', $anggotaPemtek), [
+                'period_id' => $period->id,
+                'division_id' => $pemtekDiv->id,
+                'position' => DivisionPosition::KepalaSubdivisi->value,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($anggotaPemtek)
+            ->put(route('dashboard.admin.users.update', $anggotaPemtek), [
+                'name' => $anggotaPemtek->name,
+                'nim' => $anggotaPemtek->nim,
+                'email' => $anggotaPemtek->email,
+                'period_id' => $period->id,
+                'division_id' => $pemtekDiv->id,
+                'position' => DivisionPosition::KepalaSubdivisi->value,
+                'is_active' => 0,
+            ])
+            ->assertForbidden();
+
+        // Anggota PEMTEK cannot edit Kasubdiv PEMTEK account
+        $this->actingAs($anggotaPemtek)
+            ->get(route('dashboard.admin.users.edit', $kasubdivPemtek))
+            ->assertForbidden();
+
+        // Anggota PEMTEK cannot activate another period via PeriodController::update()
+        $this->actingAs($anggotaPemtek)
+            ->put(route('dashboard.admin.periods.update', $archivePeriod), [
+                'cabinet_name' => 'Kabinet Uji',
+                'is_active' => 1,
+            ])
+            ->assertRedirect();
+        $this->assertFalse((bool) $archivePeriod->fresh()->is_active);
+        $this->assertTrue((bool) $period->fresh()->is_active);
+
+        // Anggota PEMTEK cannot delete committee members
+        $proker = Proker::query()->create([
+            'name' => 'Proker Audit Guard',
+            'slug' => 'proker-audit-guard',
+            'period_id' => $period->id,
+            'division_id' => $pemtekDiv->id,
+            'status' => true,
+        ]);
+        $sie = ProkerDivision::query()->firstOrCreate(['slug' => 'sie-audit-sec'], ['name' => 'SIE Audit']);
+        $member = ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'user_id' => $kasubdivPemtek->id,
+            'proker_division_id' => $sie->id,
+            'name' => $kasubdivPemtek->name,
+            'nim' => $kasubdivPemtek->nim,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+        $this->actingAs($anggotaPemtek)
+            ->delete(route('dashboard.admin.prokers.committee.destroy', [$proker, $member]))
+            ->assertForbidden();
+
+        // 3. DocxToHtmlService rejects DTD/ENTITY XML payloads
+        $tmpDocx = tempnam(sys_get_temp_dir(), 'docx_test_');
+        $zip = new \ZipArchive;
+        $zip->open($tmpDocx, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
+        $zip->addFromString('word/document.xml', '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY xxe "bad">]><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>&xxe;</w:t></w:r></w:p></w:body></w:document>');
+        $zip->close();
+
+        $docxHtml = app(DocxToHtmlService::class)->convertFile($tmpDocx);
+        @unlink($tmpDocx);
+        $this->assertSame('', $docxHtml);
     }
 }

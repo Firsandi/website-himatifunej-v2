@@ -11,9 +11,9 @@
                 guide-tab="layanan"
                 guide-section="forms"
                 :steps="[
-                    ['role' => 'BPH / PEMTEK', 'title' => 'Pilih Template atau Form Kosong', 'detail' => 'Gunakan template siap pakai (Event, Oprek, Survei, atau Mode Pemilu) lalu susun pertanyaan di tab Pertanyaan.'],
-                    ['role' => 'BPH / PEMTEK', 'title' => 'Tautkan ke Proker di Tab Pengaturan', 'detail' => 'Pilih Program Kerja agar badge Buka dan kedua tombol Daftar Sekarang di /proker otomatis mengarah ke /f/{slug} tanpa isi link eksternal.'],
-                    ['role' => 'BPH / PEMTEK', 'title' => 'Kelola Respon & Ekspor Data', 'detail' => 'Pantau grafik ringkasan, unduh lampiran file responden secara privat, ekspor CSV/Excel/JSON/TSV, atau hubungkan webhook Google Sheets.'],
+                    ['role' => 'Semua Pengurus', 'title' => 'Pilih Template atau Form Kosong', 'detail' => 'Gunakan template siap pakai (Event, Oprek, Survei) untuk formulir mandiri tanpa perlu ACC, lalu bagikan link /f/{slug}.'],
+                    ['role' => 'Pengurus & Kasubdiv PEMTEK', 'title' => 'Tautkan ke Proker (Butuh ACC)', 'detail' => 'Jika ditautkan ke Program Kerja agar tampil di /proker beserta timeline, pengajuan akan masuk antrean ACC Kasubdiv PEMTEK / Kadiv MEDIATEK. Setelah disetujui, Anda mendapat notifikasi dan tombol Salin Link Proker.'],
+                    ['role' => 'Pembuat Form', 'title' => 'Kelola Respon & Ekspor Data', 'detail' => 'Pantau grafik ringkasan, unduh lampiran file responden secara privat, ekspor CSV/Excel/JSON/TSV, atau hubungkan webhook Google Sheets.'],
                 ]"
                 :tips="[
                     'File unggahan responden disimpan di penyimpanan privat dan hanya bisa dibuka oleh pengelola formulir yang berwenang.',
@@ -48,12 +48,14 @@
                     <div class="text-sm font-bold text-[#102332] group-hover:text-[#8C2518]">Form Kosong</div>
                     <div class="text-xs text-[#5F6368] mt-0.5">Susun pertanyaan bebas dari awal.</div>
                 </a>
-                <a href="{{ route('dashboard.admin.forms.create', ['template' => 'pemilu']) }}"
-                    class="group rounded-xl border border-[#DDD4C0]/70 hover:border-[#0B2538] bg-white p-4 transition shadow-xs">
-                    <div class="h-1.5 w-12 rounded-full bg-[#0B2538] mb-3"></div>
-                    <div class="text-sm font-bold text-[#102332] group-hover:text-[#0B2538]">Mode Pemilu (Online/TPS)</div>
-                    <div class="text-xs text-[#5F6368] mt-0.5">Sinkron otomatis NIM &amp; mode pilih ke DPT Pemilu.</div>
-                </a>
+                @if (auth()->user()?->canManagePemilu())
+                    <a href="{{ route('dashboard.admin.forms.create', ['template' => 'pemilu']) }}"
+                        class="group rounded-xl border border-[#DDD4C0]/70 hover:border-[#0B2538] bg-white p-4 transition shadow-xs">
+                        <div class="h-1.5 w-12 rounded-full bg-[#0B2538] mb-3"></div>
+                        <div class="text-sm font-bold text-[#102332] group-hover:text-[#0B2538]">Mode Pemilu (Online/TPS)</div>
+                        <div class="text-xs text-[#5F6368] mt-0.5">Sinkron otomatis NIM &amp; mode pilih ke DPT Pemilu.</div>
+                    </a>
+                @endif
                 <a href="{{ route('dashboard.admin.forms.create', ['template' => 'event']) }}"
                     class="group rounded-xl border border-[#DDD4C0]/70 hover:border-[#8C2518] bg-white p-4 transition shadow-xs">
                     <div class="h-1.5 w-12 rounded-full bg-[#8C2518] mb-3"></div>

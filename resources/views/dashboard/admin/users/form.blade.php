@@ -194,11 +194,20 @@
                 </div>
             @endif
 
-            <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
-                <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $user->is_active))
-                    class="rounded border-slate-300 text-[#8C2518]">
-                <span>Akun Aktif</span>
-            </label>
+            @if (! $user->exists || auth()->user()?->canManageCriticalSystem())
+                <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
+                    <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $user->is_active))
+                        class="rounded border-slate-300 text-[#8C2518]">
+                    <span>Akun Aktif</span>
+                </label>
+            @else
+                <div class="inline-flex items-center gap-2 text-xs font-semibold text-[#5F6368]">
+                    <span>Status Akun:</span>
+                    <span class="dash-badge {{ $user->is_active ? 'dash-badge-success' : 'dash-badge-neutral' }}">
+                        {{ $user->is_active ? 'Aktif' : 'Nonaktif' }}
+                    </span>
+                </div>
+            @endif
 
             <div class="flex items-center gap-3 pt-2">
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#8C2518] text-white text-sm font-bold cursor-pointer">Simpan</button>
@@ -273,13 +282,13 @@
                                             </span>
                                         </div>
                                     </div>
-                                    <div class="flex items-center gap-2 shrink-0">
-                                        <button type="button"
-                                            @click="editingId === {{ $pa->id }} ? editingId = null : openEdit({{ $pa->id }}, '{{ $pa->division_id }}', @js($pa->position?->value ?? ''))"
-                                            class="dash-btn-sm dash-btn-outline cursor-pointer">
-                                            <span x-text="editingId === {{ $pa->id }} ? 'Tutup' : 'Ubah'"></span>
-                                        </button>
-                                        @if (auth()->user()?->canManageCriticalSystem())
+                                    @if (auth()->user()?->canManageCriticalSystem())
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <button type="button"
+                                                @click="editingId === {{ $pa->id }} ? editingId = null : openEdit({{ $pa->id }}, '{{ $pa->division_id }}', @js($pa->position?->value ?? ''))"
+                                                class="dash-btn-sm dash-btn-outline cursor-pointer">
+                                                <span x-text="editingId === {{ $pa->id }} ? 'Tutup' : 'Ubah'"></span>
+                                            </button>
                                             <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.destroy', [$user, $pa]) }}"
                                                 data-confirm="Hapus {{ $user->name }} dari periode {{ $pa->period?->name ?? '' }}? Akun anggota tetap tersimpan.">
                                                 @csrf
@@ -289,8 +298,8 @@
                                                     Hapus dari Periode
                                                 </button>
                                             </form>
-                                        @endif
-                                    </div>
+                                        </div>
+                                    @endif
                                 </div>
 
                                 <form x-show="editingId === {{ $pa->id }}" x-cloak method="POST"
@@ -330,45 +339,47 @@
                     </div>
                 @endif
 
-                <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
-                    class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0]/70 p-4 space-y-3">
-                    @csrf
-                    <div class="text-xs font-extrabold uppercase tracking-wider text-[#0B2538]">Tambah / Perbarui Penugasan ke Periode</div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div>
-                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Periode</label>
-                            <select name="period_id" x-model="addPeriodId" required class="dash-select w-full text-xs">
-                                @foreach ($periods as $p)
-                                    <option value="{{ $p->id }}">{{ $p->name }}{{ $p->is_active ? ' (Aktif)' : '' }}</option>
-                                @endforeach
-                            </select>
+                @if (auth()->user()?->canManageCriticalSystem())
+                    <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
+                        class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0]/70 p-4 space-y-3">
+                        @csrf
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#0B2538]">Tambah / Perbarui Penugasan ke Periode</div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Periode</label>
+                                <select name="period_id" x-model="addPeriodId" required class="dash-select w-full text-xs">
+                                    @foreach ($periods as $p)
+                                        <option value="{{ $p->id }}">{{ $p->name }}{{ $p->is_active ? ' (Aktif)' : '' }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
+                                <select name="division_id" x-model="addDivId" @change="syncAddPos()" required class="dash-select w-full text-xs">
+                                    <option value="">Pilih Divisi / Subdivisi...</option>
+                                    @foreach ($divisions as $division)
+                                        <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
+                                            {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
+                                        </option>
+                                    @endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Jabatan</label>
+                                <select name="position" x-model="addPos" :disabled="!addDivId" required class="dash-select w-full text-xs disabled:opacity-60">
+                                    <template x-for="pos in allowedFor(addDivId)" :key="pos">
+                                        <option :value="pos" x-text="pos" :selected="pos === addPos"></option>
+                                    </template>
+                                </select>
+                            </div>
                         </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
-                            <select name="division_id" x-model="addDivId" @change="syncAddPos()" required class="dash-select w-full text-xs">
-                                <option value="">Pilih Divisi / Subdivisi...</option>
-                                @foreach ($divisions as $division)
-                                    <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
-                                        {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
-                                    </option>
-                                @endforeach
-                            </select>
+                        <div class="flex justify-end">
+                            <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                                + Simpan Penugasan Periode
+                            </button>
                         </div>
-                        <div>
-                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Jabatan</label>
-                            <select name="position" x-model="addPos" :disabled="!addDivId" required class="dash-select w-full text-xs disabled:opacity-60">
-                                <template x-for="pos in allowedFor(addDivId)" :key="pos">
-                                    <option :value="pos" x-text="pos" :selected="pos === addPos"></option>
-                                </template>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="flex justify-end">
-                        <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">
-                            + Simpan Penugasan Periode
-                        </button>
-                    </div>
-                </form>
+                    </form>
+                @endif
             </div>
         @endif
     </div>

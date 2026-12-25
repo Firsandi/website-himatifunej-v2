@@ -1,6 +1,6 @@
 {
-  "_splash-assembly-Duk1lofE.js": {
-    "file": "assets/splash-assembly-Duk1lofE.js",
+  "_splash-assembly-DQ0oAZlw.js": {
+    "file": "assets/splash-assembly-DQ0oAZlw.js",
     "name": "splash-assembly"
   },
   "resources/css/app.css": {
@@ -46,21 +46,21 @@
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-Afymlfes.js",
+    "file": "assets/dashboard-BtHWoPh9.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
     "imports": [
-      "_splash-assembly-Duk1lofE.js"
+      "_splash-assembly-DQ0oAZlw.js"
     ]
   },
   "resources/js/frontpage.js": {
-    "file": "assets/frontpage-CPNSdw4u.js",
+    "file": "assets/frontpage-Bqi3ybNn.js",
     "name": "frontpage",
     "src": "resources/js/frontpage.js",
     "isEntry": true,
     "imports": [
-      "_splash-assembly-Duk1lofE.js"
+      "_splash-assembly-DQ0oAZlw.js"
     ]
   }
 }

@@ -53,6 +53,7 @@ class PostContentService
                 $plain = trim(str_replace("\xC2\xA0", ' ', $node->textContent));
                 if ($plain === '' && $node->getElementsByTagName('img')->length === 0) {
                     $node->parentNode?->removeChild($node);
+
                     continue;
                 }
             }
@@ -84,6 +85,14 @@ class PostContentService
             }
         }
 
+        $allowedImageMimes = [
+            'image/png' => 'png',
+            'image/jpeg' => 'jpg',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+        $maxBase64ImageBytes = 4 * 1024 * 1024; // 4 MB
+
         foreach ($dom->getElementsByTagName('img') as $image) {
             $src = $image->getAttribute('src');
             if (! preg_match('/^data:image\/(?<mime>png|jpe?g|gif|webp);base64,(?<data>.+)$/i', $src, $matches)) {
@@ -91,11 +100,25 @@ class PostContentService
             }
 
             $binary = base64_decode($matches['data'], true);
-            if ($binary === false) {
+            if ($binary === false || strlen($binary) > $maxBase64ImageBytes) {
+                $image->removeAttribute('src');
+
                 continue;
             }
 
-            $ext = strtolower($matches['mime']) === 'jpeg' ? 'jpg' : strtolower($matches['mime']);
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $detectedMime = $finfo !== false ? (string) finfo_buffer($finfo, $binary) : '';
+            if ($finfo !== false) {
+                finfo_close($finfo);
+            }
+
+            $ext = $allowedImageMimes[$detectedMime] ?? null;
+            if ($ext === null) {
+                $image->removeAttribute('src');
+
+                continue;
+            }
+
             $path = 'uploads/'.Str::uuid().'.'.$ext;
             Storage::disk('public')->put($path, $binary);
 
@@ -136,7 +159,12 @@ class PostContentService
 
         try {
             $response = Http::timeout(20)
-                ->withOptions(['allow_redirects' => true])
+                ->withOptions([
+                    'allow_redirects' => [
+                        'max' => 3,
+                        'protocols' => ['https'],
+                    ],
+                ])
                 ->get($exportUrl);
 
             if (! $response->successful()) {
@@ -150,6 +178,16 @@ class PostContentService
             }
 
             $body = $response->body();
+            if (strlen($body) > 10 * 1024 * 1024) {
+                return [
+                    'status' => 422,
+                    'payload' => [
+                        'success' => false,
+                        'message' => 'Ukuran dokumen Google Docs melebihi batas maksimal 10 MB.',
+                    ],
+                ];
+            }
+
             $contentType = strtolower((string) $response->header('Content-Type'));
 
             if (str_contains($contentType, 'text/html') || substr($body, 0, 2) !== 'PK') {

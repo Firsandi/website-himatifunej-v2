@@ -55,28 +55,49 @@ class DocxToHtmlService
         }
     }
 
+    private const MAX_XML_BYTES = 5_242_880; // 5 MB
+
+    private const MAX_IMAGE_BYTES = 4_194_304; // 4 MB
+
+    private const MAX_TOTAL_BYTES = 20_971_520; // 20 MB
+
+    private const MAX_IMAGES = 30;
+
+    private const ALLOWED_IMAGE_MIMES = [
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+    ];
+
+    private int $extractedBytes = 0;
+
+    private int $extractedImages = 0;
+
     public function convertFile(string $filePath): string
     {
+        $this->extractedBytes = 0;
+        $this->extractedImages = 0;
+
         $zip = new ZipArchive;
         if ($zip->open($filePath) !== true) {
             return '';
         }
 
         try {
-            $documentXml = $zip->getFromName('word/document.xml');
-            if ($documentXml === false) {
+            $documentXml = $this->readZipEntry($zip, 'word/document.xml', self::MAX_XML_BYTES);
+            if ($documentXml === null) {
                 return '';
             }
 
-            $rels = $this->parseRelationships($zip->getFromName('word/_rels/document.xml.rels') ?: '');
-            $numbering = $this->parseNumbering($zip->getFromName('word/numbering.xml') ?: '');
-            $styles = $this->parseStyles($zip->getFromName('word/styles.xml') ?: '');
+            $rels = $this->parseRelationships($this->readZipEntry($zip, 'word/_rels/document.xml.rels', self::MAX_XML_BYTES) ?? '');
+            $numbering = $this->parseNumbering($this->readZipEntry($zip, 'word/numbering.xml', self::MAX_XML_BYTES) ?? '');
+            $styles = $this->parseStyles($this->readZipEntry($zip, 'word/styles.xml', self::MAX_XML_BYTES) ?? '');
 
-            $dom = new \DOMDocument('1.0', 'UTF-8');
-            $prevErrors = libxml_use_internal_errors(true);
-            $dom->loadXML($documentXml);
-            libxml_clear_errors();
-            libxml_use_internal_errors($prevErrors);
+            $dom = $this->loadXmlSafely($documentXml);
+            if (! $dom) {
+                return '';
+            }
 
             $xpath = new \DOMXPath($dom);
             $xpath->registerNamespace('w', self::W_NS);
@@ -382,23 +403,39 @@ class DocxToHtmlService
         }
 
         $rId = $blip->getAttributeNS(self::R_NS, 'embed');
-        $target = $rels[$rId]['target'] ?? '';
-        if ($target === '') {
+        $rel = $rels[$rId] ?? null;
+        if (! $rel || ($rel['external'] ?? false)) {
             return '';
         }
 
-        $zipEntry = str_starts_with($target, 'word/') ? $target : 'word/'.ltrim($target, '/');
-        $binary = $zip->getFromName($zipEntry);
-        if ($binary === false) {
+        $target = str_replace('\\', '/', trim((string) ($rel['target'] ?? '')));
+        if ($target === '' || str_contains($target, '..') || preg_match('/[\x00-\x1F]/', $target)) {
             return '';
         }
 
-        $ext = strtolower(pathinfo($zipEntry, PATHINFO_EXTENSION));
-        if (! in_array($ext, ['png', 'jpg', 'jpeg', 'gif', 'webp'], true)) {
+        if ($this->extractedImages >= self::MAX_IMAGES) {
             return '';
         }
 
-        $savedExt = $ext === 'jpeg' ? 'jpg' : $ext;
+        $cleanTarget = ltrim($target, '/');
+        $zipEntry = str_starts_with($cleanTarget, 'word/') ? $cleanTarget : 'word/'.$cleanTarget;
+        $binary = $this->readZipEntry($zip, $zipEntry, self::MAX_IMAGE_BYTES);
+        if ($binary === null) {
+            return '';
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        $detectedMime = $finfo !== false ? (string) finfo_buffer($finfo, $binary) : '';
+        if ($finfo !== false) {
+            finfo_close($finfo);
+        }
+
+        $savedExt = self::ALLOWED_IMAGE_MIMES[$detectedMime] ?? null;
+        if ($savedExt === null) {
+            return '';
+        }
+
+        $this->extractedImages++;
         $path = 'uploads/'.Str::uuid().'.'.$savedExt;
         Storage::disk('public')->put($path, $binary);
 
@@ -461,20 +498,57 @@ class DocxToHtmlService
         return $val === '' || ! in_array($val, ['0', 'false', 'off', 'none'], true);
     }
 
+    private function readZipEntry(ZipArchive $zip, string $name, int $maxBytes): ?string
+    {
+        $stat = $zip->statName($name);
+        if ($stat === false) {
+            return null;
+        }
+
+        $size = (int) ($stat['size'] ?? 0);
+        if ($size <= 0 || $size > $maxBytes || ($this->extractedBytes + $size) > self::MAX_TOTAL_BYTES) {
+            return null;
+        }
+
+        $contents = $zip->getFromName($name);
+        if ($contents === false) {
+            return null;
+        }
+
+        $actualSize = strlen($contents);
+        if ($actualSize > $maxBytes || ($this->extractedBytes + $actualSize) > self::MAX_TOTAL_BYTES) {
+            return null;
+        }
+
+        $this->extractedBytes += $actualSize;
+
+        return $contents;
+    }
+
+    private function loadXmlSafely(string $xml): ?\DOMDocument
+    {
+        if ($xml === '' || preg_match('/<!(?:DOCTYPE|ENTITY)\b/i', $xml)) {
+            return null;
+        }
+
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $prev = libxml_use_internal_errors(true);
+        $loaded = $dom->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+
+        return $loaded ? $dom : null;
+    }
+
     /**
      * @return array<string, array{target: string, type: string, external: bool}>
      */
     private function parseRelationships(string $xml): array
     {
-        if ($xml === '') {
+        $dom = $this->loadXmlSafely($xml);
+        if (! $dom) {
             return [];
         }
-
-        $dom = new \DOMDocument('1.0', 'UTF-8');
-        $prev = libxml_use_internal_errors(true);
-        $dom->loadXML($xml);
-        libxml_clear_errors();
-        libxml_use_internal_errors($prev);
 
         $map = [];
         foreach ($dom->getElementsByTagName('Relationship') as $rel) {
@@ -497,15 +571,10 @@ class DocxToHtmlService
      */
     private function parseNumbering(string $xml): array
     {
-        if ($xml === '') {
+        $dom = $this->loadXmlSafely($xml);
+        if (! $dom) {
             return [];
         }
-
-        $dom = new \DOMDocument('1.0', 'UTF-8');
-        $prev = libxml_use_internal_errors(true);
-        $dom->loadXML($xml);
-        libxml_clear_errors();
-        libxml_use_internal_errors($prev);
 
         $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('w', self::W_NS);
@@ -543,15 +612,10 @@ class DocxToHtmlService
      */
     private function parseStyles(string $xml): array
     {
-        if ($xml === '') {
+        $dom = $this->loadXmlSafely($xml);
+        if (! $dom) {
             return [];
         }
-
-        $dom = new \DOMDocument('1.0', 'UTF-8');
-        $prev = libxml_use_internal_errors(true);
-        $dom->loadXML($xml);
-        libxml_clear_errors();
-        libxml_use_internal_errors($prev);
 
         $xpath = new \DOMXPath($dom);
         $xpath->registerNamespace('w', self::W_NS);

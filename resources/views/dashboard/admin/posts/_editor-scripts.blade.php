@@ -278,12 +278,22 @@
             'portfolio', 'resume', 'interview', 'curriculum vitae', 'output', 'outcome', 'input', 'workflow', 'pipeline',
         ].sort((a, b) => b.length - a.length);
 
-        const FOREIGN_ITALIC_REGEX = new RegExp(
-            '(?<![\\p{L}\\p{N}_-])(' +
-            FOREIGN_ITALIC_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|') +
-            ')(?![\\p{L}\\p{N}_-])',
-            'giu'
-        );
+        let FOREIGN_ITALIC_REGEX = null;
+        try {
+            FOREIGN_ITALIC_REGEX = new RegExp(
+                '(?<![\\p{L}\\p{N}_-])(' +
+                FOREIGN_ITALIC_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|') +
+                ')(?![\\p{L}\\p{N}_-])',
+                'giu'
+            );
+        } catch (e) {
+            FOREIGN_ITALIC_REGEX = new RegExp(
+                '\\b(' +
+                FOREIGN_ITALIC_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|') +
+                ')\\b',
+                'gi'
+            );
+        }
 
         function autoItalicizeForeignTerms(rawHtml) {
             if (!rawHtml) return { html: '', count: 0 };

@@ -93,11 +93,9 @@ Route::middleware(['auth', 'can:manage-system'])
         Route::resource('divisions', AdminDivisionController::class)->only(['index']);
 
         Route::get('users/export', [AdminUserController::class, 'exportCsv'])->name('users.export');
-        Route::post('users/{user}/period-assignments', [AdminUserController::class, 'storePeriodAssignment'])->name('users.period-assignments.store');
         Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
 
         Route::post('prokers/{proker}/committee', [AdminProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
-        Route::delete('prokers/{proker}/committee/{prokerUser}', [AdminProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
         Route::resource('prokers', AdminProkerController::class)->except(['show', 'destroy']);
 
         Route::get('nim-records', [AdminNimRecordController::class, 'index'])->name('nim-records.index');
@@ -116,8 +114,10 @@ Route::middleware(['auth', 'can:manage-system'])
             Route::get('users/transfer', [AdminUserController::class, 'transferForm'])->name('users.transfer');
             Route::post('users/transfer', [AdminUserController::class, 'transferStore'])->name('users.transfer.store');
             Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
+            Route::post('users/{user}/period-assignments', [AdminUserController::class, 'storePeriodAssignment'])->name('users.period-assignments.store');
             Route::delete('users/{user}/period-assignments/{periodUser}', [AdminUserController::class, 'destroyPeriodAssignment'])->name('users.period-assignments.destroy');
 
+            Route::delete('prokers/{proker}/committee/{prokerUser}', [AdminProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
             Route::delete('prokers/{proker}', [AdminProkerController::class, 'destroy'])->name('prokers.destroy');
 
             Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
@@ -133,8 +133,8 @@ Route::middleware(['auth', 'can:manage-publication'])
     ->group(function (): void {
         Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
 
-        Route::post('posts/import-gdocs', [AdminPostController::class, 'importGoogleDocs'])->name('posts.import-gdocs');
-        Route::post('posts/import-docx', [AdminPostController::class, 'importDocx'])->name('posts.import-docx');
+        Route::post('posts/import-gdocs', [AdminPostController::class, 'importGoogleDocs'])->middleware('throttle:15,1')->name('posts.import-gdocs');
+        Route::post('posts/import-docx', [AdminPostController::class, 'importDocx'])->middleware('throttle:15,1')->name('posts.import-docx');
         Route::resource('posts', AdminPostController::class)->except(['show']);
 
         Route::resource('review-alumni', AdminAlumniReviewController::class)

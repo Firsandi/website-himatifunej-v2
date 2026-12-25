@@ -85,7 +85,7 @@ class CustomFormController extends Controller
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'timeline', 'is_timeline_open']);
 
-        if ($defaultProkerId === null && $template === 'pemilu_mode') {
+        if ($defaultProkerId === null && $template === 'pemilu' && $canManagePemilu) {
             $pemiluProker = $prokers->first(fn (Proker $p): bool => $this->isPemiluProker($p));
             $defaultProkerId = $pemiluProker?->id;
         }
@@ -282,6 +282,8 @@ class CustomFormController extends Controller
                 $approvedAt = null;
                 if ($requestedTimeline) {
                     $pendingTimelinePayload = $this->extractProkerTimelinePayload($request);
+                } elseif ($prokerChanged) {
+                    $pendingTimelinePayload = null;
                 }
                 $shouldNotifyPemtek = true;
             }
@@ -379,6 +381,7 @@ class CustomFormController extends Controller
             'proker_link_note' => trim($validated['note']),
             'proker_link_approved_by' => null,
             'proker_link_approved_at' => null,
+            'pending_proker_timeline' => null,
         ]);
 
         $notifications->notifyFormProkerLinkReviewed($customForm->fresh(), $request->user(), 'rejected', trim($validated['note']));
@@ -633,6 +636,7 @@ class CustomFormController extends Controller
         $bphProkerIds = $user->managedBphProkerIds();
         $memberProkerIds = $user->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->whereHas('proker', fn ($q) => $q->where('status', true))
             ->pluck('proker_id')
             ->map(fn ($id): int => (int) $id)
             ->all();

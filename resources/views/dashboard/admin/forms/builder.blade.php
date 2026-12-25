@@ -1,6 +1,6 @@
 <x-dashboard.layout :title="$form->exists ? 'Edit Formulir' : 'Buat Formulir'" :header="$form->exists ? 'Form Builder' : 'Buat Formulir Baru'">
     <div class="max-w-4xl mx-auto"
-        x-data="formBuilder({{ \Illuminate\Support\Js::from($initialFields) }}, {{ \Illuminate\Support\Js::from($fieldTypes) }}, {{ \Illuminate\Support\Js::from($electionRoles) }}, '{{ old('accent_color', $form->accent_color ?? '#8C2518') }}', '{{ $form->banner_image ? asset('storage/' . $form->banner_image) : '' }}', '{{ old('election_id', $form->election_id ?? '') }}', '{{ old('proker_id', $form->proker_id ?? '') }}', {{ \Illuminate\Support\Js::from($prokerMeta) }}, {{ \Illuminate\Support\Js::from($canManagePemilu) }}, '{{ $defaultElectionId ?? '' }}', '{{ old('opens_at', $form->opens_at?->format('Y-m-d\TH:i')) }}', '{{ old('closes_at', $form->closes_at?->format('Y-m-d\TH:i')) }}')">
+        x-data="formBuilder({{ \Illuminate\Support\Js::from($initialFields) }}, {{ \Illuminate\Support\Js::from($fieldTypes) }}, {{ \Illuminate\Support\Js::from($electionRoles) }}, {{ \Illuminate\Support\Js::from((string) old('accent_color', $form->accent_color ?? '#8C2518')) }}, {{ \Illuminate\Support\Js::from($form->banner_image ? asset('storage/' . $form->banner_image) : '') }}, {{ \Illuminate\Support\Js::from((string) old('election_id', $form->election_id ?? '')) }}, {{ \Illuminate\Support\Js::from((string) old('proker_id', $form->proker_id ?? '')) }}, {{ \Illuminate\Support\Js::from($prokerMeta) }}, {{ \Illuminate\Support\Js::from($canManagePemilu) }}, {{ \Illuminate\Support\Js::from((string) ($defaultElectionId ?? '')) }}, {{ \Illuminate\Support\Js::from((string) old('opens_at', $form->opens_at?->format('Y-m-d\TH:i') ?? '')) }}, {{ \Illuminate\Support\Js::from((string) old('closes_at', $form->closes_at?->format('Y-m-d\TH:i') ?? '')) }})">
 
         <!-- Top Workspace Bar (Google Forms 3-Tab Header) -->
         <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm px-5 py-3 mb-5 flex flex-wrap items-center justify-between gap-3">
@@ -216,6 +216,25 @@
                             @endforeach
                         </select>
                         <input type="hidden" name="election_id" :value="effectiveElectionId()">
+                        @if ($form->exists && $form->proker_id)
+                            @if ($form->proker_link_status === 'pending')
+                                <p class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                                    <strong>Menunggu ACC Kasubdiv PEMTEK:</strong> Formulir belum tampil di halaman publik Proker sampai disetujui.
+                                </p>
+                            @elseif ($form->proker_link_status === 'rejected')
+                                <p class="mt-2 rounded-xl border border-[#8C2518]/25 bg-[#F9ECEA] px-3 py-2 text-[11px] text-[#8C2518]">
+                                    <strong>Perlu Revisi Penayangan Proker:</strong> {{ $form->proker_link_note ?: 'Silakan perbaiki lalu simpan ulang untuk mengajukan ACC.' }}
+                                </p>
+                            @elseif ($form->proker_link_status === 'approved')
+                                <p class="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-900">
+                                    <strong>Sudah Tayang di Halaman Publik Proker.</strong>
+                                </p>
+                            @endif
+                        @elseif (! auth()->user()?->canManageCriticalSystem())
+                            <p x-show="prokerId" x-cloak class="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                                Penautan ke Proker &amp; perubahan timeline akan dikirim untuk di-ACC <strong>Kasubdiv PEMTEK / Kadiv MEDIATEK</strong> sebelum tayang di website.
+                            </p>
+                        @endif
                         <p x-show="isPemiluMode" x-cloak class="mt-2 rounded-xl border border-sky-200 bg-sky-50/80 px-3 py-2 text-[11px] text-sky-900">
                             <strong>Otomatis Terintegrasi DPT Pemilu:</strong> karena ditautkan ke Proker Pemilu, jika di tab <strong>Pertanyaan</strong> terdapat field bertanda <strong>NIM Pemilih Pemilu</strong> dan <strong>Pilihan Mode (Online / Offline)</strong>, responden otomatis terdaftar ke DPT Pemilu aktif.
                         </p>

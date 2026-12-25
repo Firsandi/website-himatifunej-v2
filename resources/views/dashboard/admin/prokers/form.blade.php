@@ -421,13 +421,15 @@
                                         <span class="dash-badge dash-badge-warning">Eksternal</span>
                                     @endif
                                 </div>
-                                <form action="{{ route('dashboard.admin.prokers.committee.destroy', [$proker, $member]) }}" method="POST"
-                                    data-confirm="Hapus panitia {{ $member->name }} dari proker ini?"
-                                    data-confirm-title="Hapus Panitia"
-                                    data-confirm-ok="Ya, Hapus">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold cursor-pointer">Hapus</button>
-                                </form>
+                                @if (auth()->user()?->canManageCriticalSystem())
+                                    <form action="{{ route('dashboard.admin.prokers.committee.destroy', [$proker, $member]) }}" method="POST"
+                                        data-confirm="Hapus panitia {{ $member->name }} dari proker ini?"
+                                        data-confirm-title="Hapus Panitia"
+                                        data-confirm-ok="Ya, Hapus">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-xs font-bold cursor-pointer">Hapus</button>
+                                    </form>
+                                @endif
                             </div>
                         @endforeach
                     </div>

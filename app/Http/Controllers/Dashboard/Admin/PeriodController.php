@@ -71,7 +71,8 @@ class PeriodController extends Controller
         ]);
 
         DB::transaction(function () use ($validated, $request, $period): void {
-            $activate = $request->boolean('is_active');
+            $canActivate = (bool) $request->user()?->canManageCriticalSystem();
+            $activate = $canActivate && $request->boolean('is_active');
             $isActive = $period->is_active || $activate;
 
             if ($activate && ! $period->is_active) {
@@ -83,7 +84,7 @@ class PeriodController extends Controller
                 'is_active' => $isActive,
             ]);
 
-            if ($isActive) {
+            if ($activate && $isActive) {
                 User::deactivateExpiredPengurus($period);
             }
         });

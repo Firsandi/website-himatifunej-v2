@@ -237,6 +237,10 @@ class User extends Authenticatable
 
     public function isPemtekLeader(?Period $period = null): bool
     {
+        if (! $this->is_active) {
+            return false;
+        }
+
         if ($this->isAdmin()) {
             return true;
         }
@@ -247,26 +251,30 @@ class User extends Authenticatable
             return false;
         }
 
+        $divisionName = strtolower((string) $division->name);
         $isPemtekDivision = $division->slug === 'pengembangan-teknologi'
             || strtoupper((string) $division->short_name) === 'PEMTEK'
-            || str_contains(strtolower((string) $division->name), 'pengembangan teknologi');
+            || str_contains($divisionName, 'pengembangan teknologi');
 
-        if ($isPemtekDivision && $assignment?->position === DivisionPosition::KepalaSubdivisi) {
+        if ($isPemtekDivision && in_array($assignment?->position, [DivisionPosition::KepalaSubdivisi, DivisionPosition::KepalaDivisi], true)) {
             return true;
         }
 
-        return $assignment?->position === DivisionPosition::KepalaDivisi
-            && ($division->slug === 'media-teknologi' || strtoupper((string) $division->short_name) === 'MEDIATEK');
+        $isMediatekDivision = $division->slug === 'media-teknologi'
+            || strtoupper((string) $division->short_name) === 'MEDIATEK'
+            || (str_contains($divisionName, 'media') && str_contains($divisionName, 'teknologi'));
+
+        return $assignment?->position === DivisionPosition::KepalaDivisi && $isMediatekDivision;
     }
 
     public function canManageSystem(?Period $period = null): bool
     {
-        return $this->isAdmin() || $this->isPemtek($period);
+        return $this->is_active && ($this->isAdmin() || $this->isPemtek($period));
     }
 
     public function canManageCriticalSystem(?Period $period = null): bool
     {
-        return $this->isAdmin() || $this->isPemtekLeader($period);
+        return $this->is_active && ($this->isAdmin() || $this->isPemtekLeader($period));
     }
 
     public function canParticipateInPlotting(?Period $period = null): bool

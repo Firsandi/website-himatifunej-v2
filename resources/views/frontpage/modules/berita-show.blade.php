@@ -32,7 +32,7 @@
                         <div class="berita-article-content opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
                             data-animate>
                             @php
-                                $postBody = trim($post->body);
+                                $postBody = app(\App\Services\HtmlSanitizer::class)->sanitize($post->body);
                                 $hasCkContentWrapper = preg_match('/^<div\b[^>]*class=(["\'])(?:(?!\1).)*\bck-content\b(?:(?!\1).)*\1[^>]*>/i', $postBody);
                             @endphp
                             <div class="article-body">

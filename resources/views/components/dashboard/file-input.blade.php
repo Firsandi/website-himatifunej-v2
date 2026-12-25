@@ -36,7 +36,7 @@
             </template>
 
             <div class="min-w-0 flex-1">
-                <div class="text-xs font-semibold text-[#102332] leading-snug break-words" x-text="fileName || '{{ $placeholder }}'"></div>
+                <div class="text-xs font-semibold text-[#102332] leading-snug break-words" x-text="fileName || {{ \Illuminate\Support\Js::from($placeholder) }}"></div>
                 @if ($hint)
                     <div class="text-[11px] text-[#5F6368] mt-1 leading-snug break-words">{{ $hint }}</div>
                 @endif

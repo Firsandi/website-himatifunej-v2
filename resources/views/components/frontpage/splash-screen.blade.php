@@ -20,7 +20,8 @@
     <script>
         (function () {
             try {
-                var force = {{ $forcePlay ? 'true' : 'false' }} || window.location.search.indexOf('splash=1') !== -1;
+                var params = new URLSearchParams(window.location.search);
+                var force = {{ $forcePlay ? 'true' : 'false' }} || params.get('splash') === '1';
                 var mobileOnly = {{ $mobileOnly ? 'true' : 'false' }};
                 var replayOnReload = {{ $replayOnReload ? 'true' : 'false' }};
                 var isPwa = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
@@ -36,6 +37,11 @@
 
                 if (force || (replayOnReload && isReload) || (!seen && (isPwa || !sameOriginRef || mobileOnly))) {
                     document.documentElement.classList.add('himatif-splash-active');
+                    window.setTimeout(function () {
+                        if (!window.__himatifSplashMounted) {
+                            document.documentElement.classList.remove('himatif-splash-active');
+                        }
+                    }, 6000);
                 }
             } catch (e) {}
         })();
@@ -49,10 +55,11 @@
     data-mobile-only="{{ $mobileOnly ? '1' : '0' }}"
     data-replay-on-reload="{{ $replayOnReload ? '1' : '0' }}"
     class="himatif-splash"
-    role="presentation"
-    aria-hidden="true"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Animasi pembuka HIMATIF"
     hidden>
-    <canvas data-splash-canvas class="himatif-splash-canvas"></canvas>
+    <canvas data-splash-canvas class="himatif-splash-canvas" aria-hidden="true"></canvas>
 
     <button type="button" data-splash-skip class="himatif-splash-skip" aria-label="Lewati animasi pembuka">
         Lewati

@@ -873,6 +873,7 @@ class NotificationService
         $form->loadMissing('proker:id,name,slug');
 
         $recipients = User::query()
+            ->with('periodAssignments.division')
             ->where('is_active', true)
             ->where('id', '!=', $actor->id)
             ->whereIn('role', [UserRole::Admin, UserRole::Pengurus])

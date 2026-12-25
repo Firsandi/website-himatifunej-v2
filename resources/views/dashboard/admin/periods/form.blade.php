@@ -36,7 +36,7 @@
                 <div class="rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs text-emerald-800 font-medium">
                     Periode ini sedang berstatus <strong>Aktif</strong>. Untuk mengganti periode aktif, gunakan tombol <strong>Set Aktif</strong> pada periode lain di halaman daftar periode.
                 </div>
-            @else
+            @elseif (auth()->user()?->canManageCriticalSystem())
                 <label class="inline-flex items-center gap-2 text-sm font-semibold text-[#102332] cursor-pointer">
                     <input type="checkbox" name="is_active" value="1" @checked(old('is_active', false))
                         class="rounded border-slate-300 text-[#8C2518]">

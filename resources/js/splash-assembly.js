@@ -570,7 +570,10 @@ export function initHimatifSplashScreen() {
         });
     }
 
+    window.__himatifSplashMounted = true;
+
     const img = new Image();
+    img.crossOrigin = 'anonymous';
     img.decoding = 'async';
     img.src = logoSrc;
 
@@ -719,17 +722,24 @@ export function initHimatifSplashScreen() {
         }
     }, 4500);
 
+    const runSequenceSafely = () => {
+        try {
+            startSequence();
+        } catch (err) {
+            markSeenAndCleanup();
+        }
+    };
+
     img.decode()
         .then(() => {
             window.clearTimeout(fallbackTimer);
-            startSequence();
+            runSequenceSafely();
         })
         .catch(() => {
+            window.clearTimeout(fallbackTimer);
             if (img.complete && img.naturalWidth > 0) {
-                window.clearTimeout(fallbackTimer);
-                startSequence();
+                runSequenceSafely();
             } else {
-                window.clearTimeout(fallbackTimer);
                 markSeenAndCleanup();
             }
         });
