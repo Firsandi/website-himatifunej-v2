@@ -104,7 +104,9 @@
                                 <a href="{{ route('frontpage.ithings.show', $product->slug) }}" class="carousel-link-fullwidth group">
                                     <div class="carousel-image-wrapper">
                                         @if ($product->photo)
-                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}" class="transition-transform duration-500 ease-out group-hover:scale-105" />
+                                            <img loading="lazy" decoding="async" src="{{ asset('storage/' . $product->photo) }}" alt="{{ $product->name }}"
+                                                onerror="this.onerror=null;this.src='{{ asset('img/placeholder/product-image-default.svg') }}';"
+                                                class="transition-transform duration-500 ease-out group-hover:scale-105" />
                                         @else
                                             <img loading="lazy" decoding="async" src="{{ asset('img/placeholder/product-image-default.svg') }}"
                                                 alt="{{ $product->name }}" class="transition-transform duration-500 ease-out group-hover:scale-105" />
@@ -127,7 +129,7 @@
     @endif
 
     <div class="ithings-wrapper">
-        <!-- Search, Quick Categories & Unified Filter Popover -->
+        <!-- Search & Unified Filter Popover -->
         @php
             $activeFilterCount = ($categoryId ? 1 : 0) + ($orderType !== '' ? 1 : 0) + ($sort !== 'latest' ? 1 : 0);
         @endphp
@@ -148,23 +150,24 @@
                         :aria-expanded="filterOpen"
                         aria-label="Buka Filter Produk"
                         class="relative shrink-0 inline-flex items-center justify-center gap-1.5 h-[42px] sm:h-[48px] px-3.5 sm:px-4 rounded-full border-2 transition-all duration-200 cursor-pointer leading-none"
-                        :class="filterOpen ? 'bg-[#910E19] border-[#910E19] text-[#FEF9F1] shadow-lg' : 'bg-[#FEF9F1]/10 border-[#FEF9F1]/45 text-[#FEF9F1] hover:bg-[#FEF9F1]/20'">
+                        :class="filterOpen ? 'bg-[#910E19] border-[#910E19] text-[#FEF9F1] shadow-lg' : 'bg-[#FEF9F1]/10 border-[#FEF9F1]/50 text-[#FEF9F1] hover:bg-[#FEF9F1]/20'">
                         <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0 block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
                         </svg>
                         <span class="hidden sm:inline text-xs font-extrabold uppercase tracking-wider leading-none">Filter</span>
                         <span id="ithings-filter-badge"
-                            class="{{ $activeFilterCount > 0 ? 'inline-flex' : 'hidden' }} items-center justify-center min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full bg-[#910E19] text-[#FEF9F1] text-[10px] sm:text-[11px] font-black leading-none">
+                            :class="filterOpen ? 'bg-[#FEF9F1] text-[#910E19]' : 'bg-[#910E19] text-[#FEF9F1]'"
+                            class="{{ $activeFilterCount > 0 ? 'inline-flex' : 'hidden' }} items-center justify-center min-w-[18px] h-[18px] sm:min-w-[20px] sm:h-[20px] px-1 rounded-full text-[10px] sm:text-[11px] font-black leading-none">
                             {{ $activeFilterCount }}
                         </span>
                     </button>
 
-                    <!-- Panduan Pemesanan Button -->
+                    <!-- Panduan Pemesanan Button (Inline with Search & Filter) -->
                     <button type="button" @click="guideOpen = !guideOpen; if (guideOpen) filterOpen = false"
                         :aria-expanded="guideOpen"
                         aria-label="Panduan Pemesanan"
                         class="relative shrink-0 inline-flex items-center justify-center gap-1.5 h-[42px] sm:h-[48px] px-3.5 sm:px-4 rounded-full border-2 transition-all duration-200 cursor-pointer leading-none"
-                        :class="guideOpen ? 'bg-[#910E19] border-[#910E19] text-[#FEF9F1] shadow-lg' : 'bg-[#FEF9F1]/10 border-[#FEF9F1]/45 text-[#FEF9F1] hover:bg-[#FEF9F1]/20'">
+                        :class="guideOpen ? 'bg-[#910E19] border-[#910E19] text-[#FEF9F1] shadow-lg' : 'bg-[#FEF9F1]/10 border-[#FEF9F1]/50 text-[#FEF9F1] hover:bg-[#FEF9F1]/20'">
                         <svg class="w-4 h-4 sm:w-5 sm:h-5 shrink-0 block" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.1">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
@@ -172,27 +175,9 @@
                     </button>
                 </div>
 
-                <!-- Quick Category Pills -->
-                @if ($categories->isNotEmpty())
-                    <div class="mt-4 flex items-center justify-center flex-wrap gap-2 max-w-3xl mx-auto">
-                        <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
-                            data-category-pill data-category-id=""
-                            class="quick-cat-pill {{ ! $categoryId ? 'active' : '' }}">
-                            Semua Produk
-                        </a>
-                        @foreach ($categories as $category)
-                            <a href="{{ route('frontpage.ithings.index', array_filter(['q' => $search ?: null, 'category' => $category->id, 'sort' => $sort !== 'latest' ? $sort : null, 'order_type' => $orderType ?: null])) }}"
-                                data-category-pill data-category-id="{{ $category->id }}"
-                                class="quick-cat-pill {{ (string) $categoryId === (string) $category->id ? 'active' : '' }}">
-                                {{ $category->name }}
-                            </a>
-                        @endforeach
-                    </div>
-                @endif
-
                 <!-- Panduan Pemesanan Panel -->
                 <div x-show="guideOpen" x-cloak x-transition
-                    class="max-w-2xl mx-auto mt-3 rounded-2xl sm:rounded-3xl bg-[#FEF9F1] text-[#013049] p-4 sm:p-5 shadow-2xl border border-[#013049]/15 text-left">
+                    class="max-w-2xl mx-auto mt-2.5 sm:mt-3 rounded-2xl sm:rounded-3xl bg-[#FEF9F1] text-[#013049] p-3.5 sm:p-5 shadow-2xl border border-[#013049]/15 text-left">
                     <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-[#013049]/10">
                         <span class="text-xs sm:text-sm font-black text-[#013049]">Cara Pemesanan di iThings</span>
                         <button type="button" @click="guideOpen = false" class="text-[11px] font-bold text-[#910E19] hover:underline cursor-pointer">Tutup</button>
@@ -219,7 +204,7 @@
 
                 <!-- Unified Filter Panel -->
                 <div x-show="filterOpen" x-cloak x-transition
-                    class="max-w-2xl mx-auto mt-3 rounded-2xl sm:rounded-3xl bg-[#FEF9F1] text-[#013049] p-4 sm:p-5 shadow-2xl border border-[#013049]/15 text-left space-y-3 sm:space-y-4">
+                    class="max-w-2xl mx-auto mt-2.5 sm:mt-3 rounded-2xl sm:rounded-3xl bg-[#FEF9F1] text-[#013049] p-3.5 sm:p-5 shadow-2xl border border-[#013049]/15 text-left space-y-3 sm:space-y-4">
                     <div>
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#013049]/65">Kategori Produk</span>
@@ -364,251 +349,82 @@
         </div>
 
         <div id="ithings-catalog-results" class="transition-all duration-300 ease-out">
-            @php
-                $hasAnyActiveQuery = $search !== '' || $categoryId || $orderType !== '' || $sort !== 'latest';
-            @endphp
-
-            <!-- Catalog Results Bar -->
-            @if ($products->total() > 0)
-                <div class="{{ $products->total() === 1 ? 'max-w-4xl' : 'max-w-6xl' }} mx-auto pt-4 sm:pt-6 px-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[#FEF9F1]/75">
-                    <div class="font-bold">
-                        Menampilkan <span class="text-[#FEF9F1] font-extrabold">{{ $products->count() }}</span>
-                        @if ($products->total() > $products->count())
-                            dari <span class="text-[#FEF9F1] font-extrabold">{{ $products->total() }}</span>
-                        @endif
-                        produk
-                        @if ($search !== '')
-                            untuk "<span class="text-[#FEF9F1] font-extrabold">{{ $search }}</span>"
-                        @endif
-                    </div>
-
-                    @if ($hasAnyActiveQuery)
-                        <a href="{{ route('frontpage.ithings.index') }}" data-reset-inline
-                            class="inline-flex items-center gap-1 rounded-full bg-[#FEF9F1]/12 hover:bg-[#FEF9F1]/22 border border-[#FEF9F1]/25 px-3 py-1 text-[11px] font-bold text-[#FEF9F1] transition">
-                            <span>Reset Pencarian &amp; Filter</span>
-                        </a>
-                    @endif
-                </div>
-            @endif
-
-            <!-- Products Section -->
+            <!-- Products Cards Grid (Dimas signature card design) -->
             <div class="products-cards-section">
-                @if ($products->total() === 1 && $products->count() === 1)
-                    {{-- Flagship Spotlight Layout for Single-Product Drops --}}
-                    @php
-                        $featuredProduct = $products->first();
-                        $featuredPhotos = $featuredProduct->all_photos;
-                        $featuredVariants = $featuredProduct->variant_options;
-                        $featuredExcerpt = \Illuminate\Support\Str::limit(
-                            trim(preg_replace('/\s+/', ' ', strip_tags((string) $featuredProduct->description))),
-                            170
-                        );
-                    @endphp
-                    <article class="flagship-card group max-w-4xl mx-auto opacity-0 translate-y-8 transition-all duration-700 ease-out" data-animate>
-                        <a href="{{ route('frontpage.ithings.show', $featuredProduct->slug) }}"
-                            class="grid grid-cols-1 md:grid-cols-12 items-stretch rounded-[28px] sm:rounded-[34px] bg-[#FEF9F1] text-[#013049] overflow-hidden border border-[#FEF9F1]/30 shadow-[0_24px_60px_rgba(0,0,0,0.38)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_30px_70px_rgba(0,0,0,0.48)]">
-                            <!-- Left Image Frame -->
-                            <div class="md:col-span-5 p-3.5 sm:p-5 bg-[#F5EFE4] flex items-center justify-center">
-                                <div class="relative w-full aspect-square rounded-2xl sm:rounded-[24px] overflow-hidden bg-white shadow-inner">
-                                    <img loading="lazy" decoding="async" src="{{ $featuredPhotos[0] }}" alt="{{ $featuredProduct->name }}"
-                                        onerror="this.onerror=null;this.src='{{ asset('img/placeholder/product-image-default.svg') }}';"
-                                        class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
+                <div class="products-cards-grid">
+                    @forelse ($products as $index => $product)
+                        @php
+                            $cardPhotos = $product->all_photos;
+                        @endphp
+                        <article class="product-card group opacity-0 translate-y-8 transition-all duration-700 ease-out"
+                            style="transition-delay: {{ $index * 70 }}ms" data-animate>
+                            <a href="{{ route('frontpage.ithings.show', $product->slug) }}" class="product-card-link">
+                                <div class="p-2 pb-0 sm:p-3 sm:pb-0">
+                                    <div class="product-card-image rounded-xl sm:rounded-2xl">
+                                        <img loading="lazy" decoding="async" src="{{ $cardPhotos[0] }}" alt="{{ $product->name }}"
+                                            onerror="this.onerror=null;this.src='{{ asset('img/placeholder/product-image-default.svg') }}';"
+                                            class="transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
 
-                                    @if ($featuredProduct->badge_label)
-                                        <span class="absolute top-3 left-3 rounded-full bg-[#910E19] text-[#FEF9F1] px-3 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide shadow-md">
-                                            {{ $featuredProduct->badge_label }}
-                                        </span>
-                                    @endif
-
-                                    @if ($featuredProduct->model_3d_url)
-                                        <span class="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-[#013049]/90 text-[#FEF9F1] px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide shadow-md">
-                                            <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z" />
-                                            </svg>
-                                            <span>3D 360°</span>
-                                        </span>
-                                    @endif
-
-                                    @if (! $featuredProduct->isAvailableForOrder())
-                                        <span class="absolute top-3 right-3 rounded-full bg-slate-800/95 text-[#FEF9F1] px-3 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide shadow-md">
-                                            Habis
-                                        </span>
-                                    @else
-                                        <span class="absolute top-3 right-3 rounded-full px-3 py-1 text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wide shadow-md {{ $featuredProduct->order_type === 'ready' ? 'bg-emerald-100 text-emerald-900' : 'bg-[#013049] text-[#FEF9F1]' }}">
-                                            {{ $featuredProduct->order_type_label }}
-                                        </span>
-                                    @endif
-                                </div>
-                            </div>
-
-                            <!-- Right Details -->
-                            <div class="md:col-span-7 p-5 sm:p-7 md:p-8 flex flex-col justify-between text-left">
-                                <div>
-                                    <div class="flex flex-wrap items-center gap-2 mb-3">
-                                        <span class="inline-flex items-center rounded-full bg-[#013049]/10 text-[#013049] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider">
-                                            {{ $featuredProduct->category?->name ?? 'iThings' }}
-                                        </span>
-                                        @if (($featuredProduct->sold_count ?? 0) > 0)
-                                            <span class="inline-flex items-center gap-1 rounded-full bg-[#910E19]/10 text-[#910E19] px-3 py-1 text-[11px] font-extrabold">
-                                                Terjual {{ (int) $featuredProduct->sold_count }}
+                                        @if ($product->badge_label)
+                                            <span class="absolute top-2 left-2 rounded-full bg-[#013049] text-[#FEF9F1] px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
+                                                {{ $product->badge_label }}
                                             </span>
                                         @endif
-                                    </div>
 
-                                    <h2 class="text-xl sm:text-2xl md:text-3xl font-black text-[#013049] leading-tight group-hover:text-[#910E19] transition-colors">
-                                        {{ $featuredProduct->name }}
-                                    </h2>
-
-                                    <div class="mt-3 flex flex-wrap items-baseline gap-2.5">
-                                        <span class="text-2xl sm:text-3xl font-black text-[#910E19] tracking-tight">
-                                            {{ $featuredProduct->formatted_price }}
-                                        </span>
-                                        @if ($featuredProduct->formatted_compare_price)
-                                            <span class="text-sm font-bold text-[#013049]/45 line-through">
-                                                {{ $featuredProduct->formatted_compare_price }}
-                                            </span>
-                                            <span class="rounded-full bg-[#910E19] text-[#FEF9F1] px-2.5 py-0.5 text-[11px] font-black">
-                                                -{{ $featuredProduct->discount_percent }}%
+                                        @if ($product->model_3d_url)
+                                            <span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#013049]/90 text-[#FEF9F1] px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
+                                                <span>3D 360°</span>
                                             </span>
                                         @endif
-                                    </div>
 
-                                    @if ($featuredExcerpt !== '')
-                                        <p class="mt-3.5 text-xs sm:text-sm text-[#013049]/75 leading-relaxed">
-                                            {{ $featuredExcerpt }}
-                                        </p>
-                                    @endif
-
-                                    @if (! empty($featuredVariants))
-                                        <div class="mt-4">
-                                            <span class="block text-[10px] font-extrabold uppercase tracking-wider text-[#013049]/55 mb-1.5">Pilihan Ukuran / Varian</span>
-                                            <div class="flex flex-wrap gap-1.5">
-                                                @foreach (array_slice($featuredVariants, 0, 7) as $variant)
-                                                    <span class="rounded-lg bg-white border border-[#013049]/15 px-2.5 py-1 text-[11px] font-extrabold text-[#013049]">
-                                                        {{ $variant }}
-                                                    </span>
-                                                @endforeach
-                                                @if (count($featuredVariants) > 7)
-                                                    <span class="rounded-lg bg-[#013049]/8 px-2.5 py-1 text-[11px] font-extrabold text-[#013049]/75">
-                                                        +{{ count($featuredVariants) - 7 }} lainnya
-                                                    </span>
-                                                @endif
-                                            </div>
-                                        </div>
-                                    @endif
-                                </div>
-
-                                <div class="mt-6 pt-4 border-t border-[#013049]/10 flex flex-wrap items-center justify-between gap-3">
-                                    <span class="text-xs font-bold text-[#013049]/65">
-                                        @if ($featuredProduct->isAvailableForOrder())
-                                            Tersedia untuk pemesanan
+                                        @if (! $product->isAvailableForOrder())
+                                            <span class="absolute top-2 right-2 rounded-full bg-slate-800/90 text-[#FEF9F1] px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide">
+                                                Habis
+                                            </span>
                                         @else
-                                            Stok sedang habis
+                                            <span class="absolute top-2 right-2 rounded-full bg-emerald-200 text-emerald-950 px-2 py-0.5 sm:px-2.5 sm:py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
+                                                {{ $product->order_type_label }}
+                                            </span>
                                         @endif
-                                    </span>
-                                    <span class="inline-flex items-center gap-2 rounded-full bg-[#910E19] group-hover:bg-[#740a13] text-[#FEF9F1] px-5 py-2.5 text-xs sm:text-sm font-extrabold shadow-md transition-all">
-                                        <span>Lihat Detail &amp; Pesan</span>
-                                        <svg class="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                                        </svg>
-                                    </span>
-                                </div>
-                            </div>
-                        </a>
-                    </article>
-                @else
-                    {{-- Multi-Product Responsive Grid --}}
-                    <div class="products-cards-grid">
-                        @forelse ($products as $index => $product)
-                            @php
-                                $cardPhotos = $product->all_photos;
-                            @endphp
-                            <article class="product-card group opacity-0 translate-y-8 transition-all duration-700 ease-out"
-                                style="transition-delay: {{ $index * 60 }}ms" data-animate>
-                                <a href="{{ route('frontpage.ithings.show', $product->slug) }}" class="product-card-link">
-                                    <div class="p-2.5 pb-0 sm:p-3.5 sm:pb-0">
-                                        <div class="product-card-image rounded-xl sm:rounded-2xl">
-                                            <img loading="lazy" decoding="async" src="{{ $cardPhotos[0] }}" alt="{{ $product->name }}"
-                                                onerror="this.onerror=null;this.src='{{ asset('img/placeholder/product-image-default.svg') }}';"
-                                                class="transition-transform duration-500 ease-out group-hover:scale-[1.04]" />
-
-                                            @if ($product->badge_label)
-                                                <span class="absolute top-2 left-2 rounded-full bg-[#910E19] text-[#FEF9F1] px-2.5 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
-                                                    {{ $product->badge_label }}
-                                                </span>
-                                            @endif
-
-                                            @if ($product->model_3d_url)
-                                                <span class="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-[#013049]/90 text-[#FEF9F1] px-2 py-0.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
-                                                    <span>3D 360°</span>
-                                                </span>
-                                            @endif
-
-                                            @if (! $product->isAvailableForOrder())
-                                                <span class="absolute top-2 right-2 rounded-full bg-slate-800/95 text-[#FEF9F1] px-2.5 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm">
-                                                    Habis
-                                                </span>
-                                            @else
-                                                <span class="absolute top-2 right-2 rounded-full px-2.5 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide shadow-sm {{ $product->order_type === 'ready' ? 'bg-emerald-100 text-emerald-900' : 'bg-[#013049]/95 text-[#FEF9F1]' }}">
-                                                    {{ $product->order_type_label }}
-                                                </span>
-                                            @endif
-                                        </div>
                                     </div>
+                                </div>
 
-                                    <div class="product-card-content">
-                                        <div class="flex items-center justify-between gap-1.5 mb-1.5">
-                                            <span class="inline-flex items-center rounded-full bg-[#013049]/10 text-[#013049] px-2.5 py-0.5 text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wide truncate max-w-[65%]">
-                                                {{ $product->category?->name ?? 'iThings' }}
-                                            </span>
+                                <div class="product-card-content">
+                                    <h3 class="product-card-title group-hover:text-white transition-colors">
+                                        {{ $product->name }}
+                                    </h3>
 
-                                            @if (($product->sold_count ?? 0) > 0)
-                                                <span class="text-[10px] sm:text-[11px] font-bold text-[#013049]/65 shrink-0">
-                                                    Terjual {{ (int) $product->sold_count }}
-                                                </span>
-                                            @endif
-                                        </div>
-
-                                        <h3 class="product-card-title group-hover:text-[#910E19] transition-colors">
-                                            {{ $product->name }}
-                                        </h3>
-
-                                        <div class="mt-auto pt-3 flex items-end justify-between gap-2">
-                                            <div>
-                                                @if ($product->formatted_compare_price)
-                                                    <div class="flex items-center gap-1.5 mb-0.5">
-                                                        <span class="text-[10px] sm:text-xs font-semibold text-[#013049]/45 line-through">{{ $product->formatted_compare_price }}</span>
-                                                        <span class="rounded-full bg-[#910E19] text-[#FEF9F1] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black">-{{ $product->discount_percent }}%</span>
-                                                    </div>
-                                                @endif
-                                                <span class="product-price">{{ $product->formatted_price }}</span>
+                                    <div class="mt-2 sm:mt-3">
+                                        @if ($product->formatted_compare_price)
+                                            <div class="flex items-center gap-1.5 mb-0.5">
+                                                <span class="text-[10px] sm:text-xs font-semibold text-[#FEF9F1]/65 line-through">{{ $product->formatted_compare_price }}</span>
+                                                <span class="rounded-full bg-[#FEF9F1] text-[#910E19] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black">-{{ $product->discount_percent }}%</span>
                                             </div>
-
-                                            <span class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#910E19] text-[#FEF9F1] shrink-0 shadow-sm transition-transform duration-200 group-hover:translate-x-0.5 group-hover:bg-[#740a13]" aria-hidden="true">
-                                                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-                                                </svg>
-                                            </span>
-                                        </div>
+                                        @endif
+                                        <span class="product-price">{{ $product->formatted_price }}</span>
                                     </div>
-                                </a>
-                            </article>
-                        @empty
-                            <div class="no-products col-span-full text-center py-12 sm:py-16 px-4 text-[#FEF9F1] w-full">
-                                <div class="max-w-md mx-auto rounded-3xl bg-[#02314A] border border-[#FEF9F1]/15 p-8 shadow-xl">
-                                    <h3 class="text-lg sm:text-xl font-extrabold mb-1.5">Tidak ada produk ditemukan</h3>
-                                    <p class="text-xs sm:text-sm text-[#FEF9F1]/75">Silakan coba kata kunci, kategori, atau filter lainnya.</p>
-                                    @if ($hasAnyActiveQuery)
-                                        <a href="{{ route('frontpage.ithings.index') }}" data-reset-inline
-                                            class="mt-4 inline-flex items-center justify-center rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-5 py-2 text-xs font-extrabold transition">
-                                            Tampilkan Semua Produk
-                                        </a>
-                                    @endif
+
+                                    <div class="mt-auto pt-2.5 sm:pt-3 flex items-center justify-between gap-1.5 pr-4 sm:pr-6">
+                                        <span class="inline-flex items-center rounded-full bg-[#FEF9F1] text-[#013049] px-2.5 py-1 sm:px-3 sm:py-1 text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wide truncate max-w-[65%]">
+                                            {{ $product->category?->name ?? 'iThings' }}
+                                        </span>
+
+                                        @if (($product->sold_count ?? 0) > 0)
+                                            <span class="text-[10px] sm:text-xs font-bold text-[#FEF9F1]/80 shrink-0">
+                                                Terjual {{ (int) $product->sold_count }}
+                                            </span>
+                                        @endif
+                                    </div>
                                 </div>
-                            </div>
-                        @endforelse
-                    </div>
-                @endif
+                            </a>
+                        </article>
+                    @empty
+                        <div class="no-products col-span-full text-center py-12 sm:py-16 px-4 text-[#FEF9F1] w-full">
+                            <h3 class="text-lg sm:text-2xl font-bold mb-1.5 sm:mb-2">Tidak ada produk ditemukan</h3>
+                            <p class="text-xs sm:text-base opacity-80">Silakan coba kata kunci atau kategori lain</p>
+                        </div>
+                    @endforelse
+                </div>
             </div>
 
             <!-- Pagination Section (only shown when multiple pages exist) -->
@@ -741,14 +557,14 @@
             .carousel-product-name { color: #FEF9F1; font-size: 1.05rem; font-weight: 800; margin-bottom: 4px; line-height: 1.3; }
             .carousel-product-price { color: #FEF9F1; font-size: 1.25rem; font-weight: 900; }
 
-            .search-section { padding: 36px 0 8px 0; text-align: center; background-color: #013049; }
+            .search-section { padding: 40px 0 18px 0; text-align: center; background-color: #013049; }
             .search-container { max-width: 1000px; margin: 0 auto; width: 100%; }
             .search-input-wrapper { display: flex; justify-content: center; align-items: center; width: 100%; position: relative; }
             .search-input {
                 flex: 1;
                 height: 48px;
                 padding: 10px 50px 10px 22px;
-                border: 2px solid rgba(254, 249, 241, 0.45);
+                border: 2px solid rgba(254, 249, 241, 0.5);
                 border-radius: 999px;
                 font-size: 0.95rem;
                 background: rgba(254, 249, 241, 0.08);
@@ -782,33 +598,6 @@
                 background-repeat: no-repeat;
             }
 
-            .quick-cat-pill {
-                display: inline-flex;
-                align-items: center;
-                padding: 7px 16px;
-                border-radius: 999px;
-                font-size: 0.8rem;
-                font-weight: 800;
-                text-decoration: none;
-                color: rgba(254, 249, 241, 0.85);
-                background: rgba(254, 249, 241, 0.08);
-                border: 1.5px solid rgba(254, 249, 241, 0.22);
-                transition: all 0.2s ease;
-                cursor: pointer;
-            }
-            .quick-cat-pill:hover {
-                background: rgba(254, 249, 241, 0.18);
-                border-color: rgba(254, 249, 241, 0.55);
-                color: #FEF9F1;
-                transform: translateY(-1px);
-            }
-            .quick-cat-pill.active {
-                background: #FEF9F1;
-                border-color: #FEF9F1;
-                color: #013049;
-                box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
-            }
-
             .filter-chip {
                 background: #fff;
                 color: #013049;
@@ -834,38 +623,25 @@
                 box-shadow: 0 6px 14px rgba(145, 14, 25, 0.25);
             }
 
-            .products-cards-section { padding: 24px 0 84px; background-color: #013049; }
-            .products-cards-grid {
-                display: grid;
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-                gap: 24px;
-                max-width: 1080px;
-                margin: 0 auto;
-            }
+            .products-cards-section { padding: 28px 0 80px; background-color: #013049; }
+            .products-cards-grid { display: flex; flex-wrap: wrap; gap: 24px; max-width: 1200px; margin: 0 auto; justify-content: center; }
             .product-card {
-                background: #FEF9F1;
-                border-radius: 26px;
-                border: 1px solid rgba(254, 249, 241, 0.24);
+                width: 340px;
+                flex: 0 0 340px;
+                background: #910E19;
+                border-radius: 24px 24px 72px 24px;
+                border: 1px solid rgba(254, 249, 241, 0.18);
                 overflow: hidden;
-                box-shadow: 0 16px 36px rgba(0, 0, 0, 0.3);
+                box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
                 transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
             }
-            .product-card:hover { transform: translateY(-6px); box-shadow: 0 24px 48px rgba(0, 0, 0, 0.42); }
-            .product-card-link { display: flex; flex-direction: column; text-decoration: none; color: #013049; height: 100%; }
-            .product-card-image { position: relative; aspect-ratio: 1 / 1; overflow: hidden; background: #F5EFE4; }
+            .product-card:hover { transform: translateY(-6px); box-shadow: 0 22px 42px rgba(0, 0, 0, 0.38); }
+            .product-card-link { display: flex; flex-direction: column; text-decoration: none; color: inherit; height: 100%; }
+            .product-card-image { position: relative; height: 230px; overflow: hidden; background: #FEF9F1; }
             .product-card-image img { width: 100%; height: 100%; object-fit: cover; }
-            .product-card-content { padding: 14px 18px 18px; display: flex; flex-direction: column; flex: 1; text-align: left; }
-            .product-card-title {
-                font-size: 1.05rem;
-                font-weight: 800;
-                color: #013049;
-                line-height: 1.35;
-                display: -webkit-box;
-                -webkit-line-clamp: 2;
-                -webkit-box-orient: vertical;
-                overflow: hidden;
-            }
-            .product-price { color: #910E19; font-size: 1.25rem; font-weight: 900; display: block; line-height: 1.15; }
+            .product-card-content { padding: 14px 18px 20px; display: flex; flex-direction: column; flex: 1; text-align: left; }
+            .product-card-title { font-size: 1.1rem; font-weight: 800; color: #FEF9F1; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+            .product-price { color: #FEF9F1; font-size: 1.35rem; font-weight: 900; display: block; line-height: 1.1; }
 
             .pagination-section { text-align: center; padding: 0 0 72px; background-color: #013049; }
             .pagination-wrapper { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -874,29 +650,26 @@
                 color: #FEF9F1;
                 width: 40px;
                 height: 40px;
-                border-radius: 10px;
-                font-size: 1.6rem;
+                border-radius: 6px;
+                font-size: 2.1rem;
                 font-weight: 700;
                 line-height: 1;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 text-decoration: none;
-                transition: background-color 0.2s ease, transform 0.2s ease;
             }
-            .pagination-btn:hover { background: #740a13; transform: translateY(-1px); }
             .page-info {
-                color: #013049;
-                font-weight: 800;
-                font-size: 0.95rem;
-                background: #FEF9F1;
+                color: #FEF9F1;
+                font-weight: 700;
+                font-size: 1rem;
+                background: #910E19;
                 height: 40px;
-                min-width: 64px;
-                padding: 0 12px;
+                min-width: 60px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                border-radius: 10px;
+                border-radius: 6px;
             }
 
             .footer-image-section { width: 100%; text-align: center; margin: auto 0 0 0; }
@@ -926,9 +699,6 @@
                 transform: translateX(-50%);
             }
 
-            @media (max-width: 1024px) {
-                .products-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-            }
             @media (max-width: 768px) {
                 .footer-image-section { display: none; }
                 .ithings-header { padding: 28px 16px 34px; border-radius: 0 0 36px 36px; }
@@ -942,21 +712,21 @@
                 .carousel-overlay { padding: 18px 14px 12px; }
                 .carousel-product-name { font-size: 0.875rem; margin-bottom: 2px; }
                 .carousel-product-price { font-size: 1rem; }
-                .search-section { padding: 20px 0 8px; }
+                .search-section { padding: 20px 0 12px; }
                 .search-input { height: 42px; padding: 8px 42px 8px 16px; font-size: 0.85rem; }
                 .search-input::placeholder { font-size: 0.85rem; }
-                .quick-cat-pill { padding: 6px 12px; font-size: 0.72rem; }
                 .filter-chip { padding: 6px 12px; font-size: 0.75rem; }
-                .products-cards-section { padding: 16px 0 28px; }
-                .products-cards-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+                .products-cards-section { padding: 14px 0 28px; }
+                .products-cards-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
                 .no-products { grid-column: 1 / -1; }
-                .product-card { border-radius: 18px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24); }
+                .product-card { width: 100%; flex: unset; max-width: none; border-radius: 16px 16px 40px 16px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24); }
                 .product-card:hover { transform: none; }
-                .product-card-content { padding: 10px 11px 13px; }
+                .product-card-image { height: auto; aspect-ratio: 1 / 1; }
+                .product-card-content { padding: 10px 11px 14px; }
                 .product-card-title { font-size: 0.85rem; line-height: 1.3; }
                 .product-price { font-size: 0.95rem; }
-                .pagination-section { padding: 8px 0 28px; }
-                .pagination-btn { width: 34px; height: 34px; font-size: 1.3rem; }
+                .pagination-section { padding: 8px 0 32px; }
+                .pagination-btn { width: 34px; height: 34px; font-size: 1.4rem; }
                 .page-info { height: 34px; min-width: 48px; font-size: 0.85rem; }
             }
         </style>
@@ -1127,13 +897,6 @@
                             e.preventDefault();
                             loadCatalog(pageLink.getAttribute('href'));
                             resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                            return;
-                        }
-
-                        const inlineReset = e.target.closest('[data-reset-inline]');
-                        if (inlineReset) {
-                            e.preventDefault();
-                            loadCatalog(buildCatalogUrl({ q: '', category: '', order_type: '', sort: 'latest', page: null }));
                         }
                     });
                 }
