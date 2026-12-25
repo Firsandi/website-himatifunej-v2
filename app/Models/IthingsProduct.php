@@ -118,9 +118,10 @@ class IthingsProduct extends Model
 
         // Default built-in 3D showcase for Jacket iThings if no custom GLB was uploaded
         $haystack = strtolower((string) $this->name.' '.(string) $this->slug);
+        $defaultModelPath = public_path('models/jaket-ithings.glb');
         if ((str_contains($haystack, 'jacket') || str_contains($haystack, 'jaket'))
-            && file_exists(public_path('models/jaket-ithings.glb'))) {
-            return asset('models/jaket-ithings.glb');
+            && file_exists($defaultModelPath)) {
+            return asset('models/jaket-ithings.glb').'?v='.filemtime($defaultModelPath);
         }
 
         return null;

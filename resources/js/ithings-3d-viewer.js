@@ -38,10 +38,12 @@ export function mountIthings3DViewer(container, modelUrl, callbacks = {}) {
         return null;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 0.94;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const width = Math.max(container.clientWidth || 360, 200);
     const height = Math.max(container.clientHeight || 360, 200);
@@ -54,25 +56,28 @@ export function mountIthings3DViewer(container, modelUrl, callbacks = {}) {
 
     const scene = new THREE.Scene();
 
-    // Studio environment lighting
+    // Studio environment lighting (balanced for rich fabric contrast, never washed out)
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.72;
+    scene.environmentIntensity = 0.42;
 
-    const hemiLight = new THREE.HemisphereLight(0xfff9f1, 0x2a3b4c, 0.75);
+    const hemiLight = new THREE.HemisphereLight(0xfff7ed, 0x1e293b, 0.55);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xfff6ea, 1.35);
-    keyLight.position.set(2.4, 3.2, 3.2);
+    const keyLight = new THREE.DirectionalLight(0xfff5e6, 1.35);
+    keyLight.position.set(2.2, 3.0, 2.8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.65);
-    fillLight.position.set(-2.8, 1.4, -2.0);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.45);
+    fillLight.position.set(-2.6, 1.2, 1.2);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xffffff, 0.55);
-    rimLight.position.set(0.0, 2.2, -3.2);
+    const rimLight = new THREE.DirectionalLight(0xfffbeb, 0.65);
+    rimLight.position.set(0.0, 2.0, -3.0);
     scene.add(rimLight);
 
     const camera = new THREE.PerspectiveCamera(34, width / height, 0.05, 50);
@@ -116,6 +121,18 @@ export function mountIthings3DViewer(container, modelUrl, callbacks = {}) {
             if (disposed) return;
 
             const root = gltf.scene;
+            const maxAniso = renderer.capabilities.getMaxAnisotropy();
+            root.traverse((obj) => {
+                if (obj.isMesh) {
+                    obj.castShadow = true;
+                    obj.receiveShadow = true;
+                    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                    mats.forEach((m) => {
+                        if (m?.map) m.map.anisotropy = maxAniso;
+                        if (m?.normalMap) m.normalMap.anisotropy = maxAniso;
+                    });
+                }
+            });
             // Normalize size & center model nicely
             const box = new THREE.Box3().setFromObject(root);
             const size = new THREE.Vector3();
