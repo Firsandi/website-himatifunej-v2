@@ -91,7 +91,7 @@ class Period extends Model
 
     public function canBeDeleted(?User $actor = null): bool
     {
-        if ($actor?->isPemtek()) {
+        if ($actor?->canManageCriticalSystem()) {
             return true;
         }
 

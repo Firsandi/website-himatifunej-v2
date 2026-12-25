@@ -256,9 +256,9 @@
                 </form>
             </div>
 
-            @if (auth()->user()?->canManageSystem())
+            @if (auth()->user()?->canManageCriticalSystem())
                 <div class="dash-card p-5 border-red-200">
-                    <div class="text-xs font-bold uppercase text-red-700 mb-2">Khusus Pengelola Sistem (Admin / PEMTEK)</div>
+                    <div class="text-xs font-bold uppercase text-red-700 mb-2">Khusus Pimpinan Sistem (Kasubdiv PEMTEK / Kadiv MEDIATEK / Admin)</div>
                     <form method="POST" action="{{ route('dashboard.admin.ithings-orders.destroy', $order) }}"
                         data-confirm="Hapus permanen pesanan {{ $order->order_code }}?">
                         @csrf

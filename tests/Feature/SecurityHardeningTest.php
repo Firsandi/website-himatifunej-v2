@@ -70,7 +70,7 @@ class SecurityHardeningTest extends TestCase
         ]);
     }
 
-    private function createPemtekUser(): User
+    private function createPemtekUser(DivisionPosition $position = DivisionPosition::KepalaSubdivisi): User
     {
         $user = User::factory()->create([
             'role' => UserRole::Pengurus,
@@ -83,7 +83,7 @@ class SecurityHardeningTest extends TestCase
             'period_id' => $this->activePeriod->id,
             'user_id' => $user->id,
             'division_id' => $this->divPemtek->id,
-            'position' => DivisionPosition::Anggota,
+            'position' => $position,
         ]);
 
         return $user;
@@ -677,7 +677,7 @@ class SecurityHardeningTest extends TestCase
 
     public function test_external_user_blocked_from_onboarding_bph_proker_and_co_promotion(): void
     {
-        $pemtek = $this->createPemtekUser();
+        $pemtek = $this->createPemtekUser(DivisionPosition::Anggota);
         $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
 
         $proker = Proker::query()->create([

@@ -47,7 +47,7 @@ class NimCheckerAndPaginationTest extends TestCase
             'period_id' => $period->id,
             'user_id' => $this->pemtek->id,
             'division_id' => $pemtekDiv->id,
-            'position' => DivisionPosition::Anggota,
+            'position' => DivisionPosition::KepalaSubdivisi,
         ]);
     }
 

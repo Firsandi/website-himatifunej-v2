@@ -279,15 +279,17 @@
                                             class="dash-btn-sm dash-btn-outline cursor-pointer">
                                             <span x-text="editingId === {{ $pa->id }} ? 'Tutup' : 'Ubah'"></span>
                                         </button>
-                                        <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.destroy', [$user, $pa]) }}"
-                                            data-confirm="Hapus {{ $user->name }} dari periode {{ $pa->period?->name ?? '' }}? Akun anggota tetap tersimpan.">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit"
-                                                class="dash-btn-sm bg-[#F9ECEA] hover:bg-[#8C2518] text-[#8C2518] hover:text-white border border-[#8C2518]/25 transition cursor-pointer">
-                                                Hapus dari Periode
-                                            </button>
-                                        </form>
+                                        @if (auth()->user()?->canManageCriticalSystem())
+                                            <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.destroy', [$user, $pa]) }}"
+                                                data-confirm="Hapus {{ $user->name }} dari periode {{ $pa->period?->name ?? '' }}? Akun anggota tetap tersimpan.">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit"
+                                                    class="dash-btn-sm bg-[#F9ECEA] hover:bg-[#8C2518] text-[#8C2518] hover:text-white border border-[#8C2518]/25 transition cursor-pointer">
+                                                    Hapus dari Periode
+                                                </button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </div>
 

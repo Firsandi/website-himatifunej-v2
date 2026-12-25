@@ -507,7 +507,7 @@ class IthingsOrderController extends Controller
 
     public function destroy(Request $request, IthingsOrder $ithingsOrder): RedirectResponse
     {
-        abort_unless($request->user()?->canManageSystem(), 403, 'Hanya Admin atau PEMTEK yang dapat menghapus data pesanan.');
+        abort_unless($request->user()?->canManageCriticalSystem(), 403, 'Hanya Admin, Kasubdiv PEMTEK, atau Kadiv MEDIATEK yang dapat menghapus data pesanan.');
 
         $proofPath = null;
         $code = $ithingsOrder->order_code;

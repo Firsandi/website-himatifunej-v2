@@ -4,9 +4,11 @@
         title="Divisi"
         description="Daftar divisi dan badan pengurus harian. Urutan tampil pada halaman publik mengikuti nilai Sort Order.">
         <x-slot:actions>
-            <a href="{{ route('dashboard.admin.divisions.create') }}" class="dash-btn dash-btn-primary">
-                + Tambah Divisi
-            </a>
+            @if (auth()->user()?->canManageCriticalSystem())
+                <a href="{{ route('dashboard.admin.divisions.create') }}" class="dash-btn dash-btn-primary">
+                    + Tambah Divisi
+                </a>
+            @endif
         </x-slot:actions>
     </x-dashboard.page-header>
 
@@ -34,14 +36,16 @@
                     </div>
                 </div>
 
-                <div class="pt-4 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
-                    <a href="{{ route('dashboard.admin.divisions.edit', $division) }}" class="dash-btn-sm dash-btn-soft">Edit Divisi</a>
-                    <form action="{{ route('dashboard.admin.divisions.destroy', $division) }}" method="POST" class="inline"
-                        data-confirm="Hapus divisi ini?">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                    </form>
-                </div>
+                @if (auth()->user()?->canManageCriticalSystem())
+                    <div class="pt-4 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
+                        <a href="{{ route('dashboard.admin.divisions.edit', $division) }}" class="dash-btn-sm dash-btn-soft">Edit Divisi</a>
+                        <form action="{{ route('dashboard.admin.divisions.destroy', $division) }}" method="POST" class="inline"
+                            data-confirm="Hapus divisi ini?">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                        </form>
+                    </div>
+                @endif
             </div>
         @empty
             <div class="md:col-span-2 xl:col-span-3 dash-card p-10 text-center text-[#5F6368]">

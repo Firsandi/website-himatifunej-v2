@@ -235,9 +235,38 @@ class User extends Authenticatable
             && ($division->slug === 'media-teknologi' || strtoupper((string) $division->short_name) === 'MEDIATEK');
     }
 
+    public function isPemtekLeader(?Period $period = null): bool
+    {
+        if ($this->isAdmin()) {
+            return true;
+        }
+
+        $assignment = $this->activePeriodAssignment($period);
+        $division = $assignment?->division;
+        if (! $division) {
+            return false;
+        }
+
+        $isPemtekDivision = $division->slug === 'pengembangan-teknologi'
+            || strtoupper((string) $division->short_name) === 'PEMTEK'
+            || str_contains(strtolower((string) $division->name), 'pengembangan teknologi');
+
+        if ($isPemtekDivision && $assignment?->position === DivisionPosition::KepalaSubdivisi) {
+            return true;
+        }
+
+        return $assignment?->position === DivisionPosition::KepalaDivisi
+            && ($division->slug === 'media-teknologi' || strtoupper((string) $division->short_name) === 'MEDIATEK');
+    }
+
     public function canManageSystem(?Period $period = null): bool
     {
         return $this->isAdmin() || $this->isPemtek($period);
+    }
+
+    public function canManageCriticalSystem(?Period $period = null): bool
+    {
+        return $this->isAdmin() || $this->isPemtekLeader($period);
     }
 
     public function canParticipateInPlotting(?Period $period = null): bool

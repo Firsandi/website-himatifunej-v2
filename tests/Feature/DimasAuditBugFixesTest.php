@@ -456,4 +456,100 @@ class DimasAuditBugFixesTest extends TestCase
             ])
             ->assertRedirect();
     }
+
+    public function test_critical_system_actions_are_restricted_to_kasubdiv_pemtek_kadiv_mediatek_and_admin(): void
+    {
+        $period = Period::ensureCurrentYearExists();
+        $mediatek = Division::query()->firstOrCreate(
+            ['slug' => 'media-teknologi'],
+            ['name' => 'Media & Teknologi', 'short_name' => 'MEDIATEK']
+        );
+        $pemtekDiv = Division::query()->firstOrCreate(
+            ['slug' => 'pengembangan-teknologi'],
+            ['name' => 'Pengembangan Teknologi', 'short_name' => 'PEMTEK', 'parent_id' => $mediatek->id]
+        );
+
+        $anggotaPemtek = User::query()->create([
+            'name' => 'Farah Anggota Pemtek',
+            'nim' => '252410102050',
+            'email' => '252410102050@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $anggotaPemtek->id,
+            'division_id' => $pemtekDiv->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $kasubdivPemtek = User::query()->create([
+            'name' => 'Kasubdiv Pemtek',
+            'nim' => '242410102051',
+            'email' => '242410102051@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $kasubdivPemtek->id,
+            'division_id' => $pemtekDiv->id,
+            'position' => DivisionPosition::KepalaSubdivisi,
+        ]);
+
+        $kadivMediatek = User::query()->create([
+            'name' => 'Kadiv Mediatek',
+            'nim' => '232410102052',
+            'email' => '232410102052@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $kadivMediatek->id,
+            'division_id' => $mediatek->id,
+            'position' => DivisionPosition::KepalaDivisi,
+        ]);
+
+        $order = IthingsOrder::query()->create([
+            'order_code' => 'ITH-CRIT-0001',
+            'buyer_name' => 'Pembeli Uji',
+            'buyer_whatsapp' => '6281234567890',
+            'delivery_method' => 'pickup',
+            'subtotal' => 50000,
+            'total_amount' => 50000,
+            'status' => IthingsOrderStatus::Pending,
+            'payment_status' => IthingsPaymentStatus::Unpaid,
+        ]);
+
+        // Anggota PEMTEK: daily access OK, critical/destructive actions 403
+        $this->assertTrue($anggotaPemtek->canManageSystem());
+        $this->assertFalse($anggotaPemtek->canManageCriticalSystem());
+
+        $this->actingAs($anggotaPemtek)->get(route('dashboard.admin.periods.index'))->assertOk();
+        $this->actingAs($anggotaPemtek)->get(route('dashboard.admin.divisions.index'))->assertOk();
+        $this->actingAs($anggotaPemtek)->get(route('dashboard.admin.users.index'))->assertOk();
+
+        $this->actingAs($anggotaPemtek)->post(route('dashboard.admin.periods.store'))->assertForbidden();
+        $this->actingAs($anggotaPemtek)->delete(route('dashboard.admin.periods.destroy', $period))->assertForbidden();
+        $this->actingAs($anggotaPemtek)->get(route('dashboard.admin.divisions.create'))->assertForbidden();
+        $this->actingAs($anggotaPemtek)->get(route('dashboard.admin.users.transfer'))->assertForbidden();
+        $this->actingAs($anggotaPemtek)->post(route('dashboard.admin.users.toggle-status', $kasubdivPemtek))->assertForbidden();
+        $this->actingAs($anggotaPemtek)->delete(route('dashboard.admin.ithings-orders.destroy', $order))->assertForbidden();
+
+        // Kasubdiv PEMTEK & Kadiv MEDIATEK: allowed on critical actions
+        $this->assertTrue($kasubdivPemtek->canManageCriticalSystem());
+        $this->assertTrue($kadivMediatek->canManageCriticalSystem());
+
+        $this->actingAs($kasubdivPemtek)->get(route('dashboard.admin.divisions.create'))->assertOk();
+        $this->actingAs($kasubdivPemtek)->get(route('dashboard.admin.users.transfer'))->assertOk();
+        $this->actingAs($kadivMediatek)->get(route('dashboard.admin.divisions.create'))->assertOk();
+        $this->actingAs($kadivMediatek)->delete(route('dashboard.admin.ithings-orders.destroy', $order))->assertRedirect();
+    }
 }

@@ -50,11 +50,13 @@
                     </span>
                     <div class="flex items-center gap-1.5">
                         <a href="{{ route('dashboard.admin.prokers.edit', $proker) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
-                        <form action="{{ route('dashboard.admin.prokers.destroy', $proker) }}" method="POST" class="inline"
-                            data-confirm="Hapus program kerja ini?">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                        </form>
+                        @if (auth()->user()?->canManageCriticalSystem())
+                            <form action="{{ route('dashboard.admin.prokers.destroy', $proker) }}" method="POST" class="inline"
+                                data-confirm="Hapus program kerja ini?">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                            </form>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -109,11 +111,13 @@
                             </td>
                             <td class="dash-td text-right space-x-1.5 whitespace-nowrap">
                                 <a href="{{ route('dashboard.admin.prokers.edit', $proker) }}" class="dash-btn-sm dash-btn-outline">Edit</a>
-                                <form action="{{ route('dashboard.admin.prokers.destroy', $proker) }}" method="POST" class="inline"
-                                    data-confirm="Hapus program kerja ini?">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                                </form>
+                                @if (auth()->user()?->canManageCriticalSystem())
+                                    <form action="{{ route('dashboard.admin.prokers.destroy', $proker) }}" method="POST" class="inline"
+                                        data-confirm="Hapus program kerja ini?">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                                    </form>
+                                @endif
                             </td>
                         </tr>
                     @empty

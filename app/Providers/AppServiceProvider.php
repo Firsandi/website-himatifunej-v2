@@ -20,6 +20,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::before(fn (User $user): ?bool => $user->is_active ? null : false);
 
         Gate::define('manage-system', fn (User $user): bool => $user->canManageSystem());
+        Gate::define('manage-system-critical', fn (User $user): bool => $user->canManageCriticalSystem());
         Gate::define('manage-plotting', fn (User $user): bool => $user->isBphUmum());
         Gate::define('manage-plotting-actions', fn (User $user): bool => $user->isAdmin() || $user->isBphInti());
         Gate::define('manage-ithings', fn (User $user): bool => $user->canManageIthings());

@@ -4,17 +4,19 @@
         title="Periode"
         description="Periode kepengurusan dibuat otomatis mengikuti tahun kalender ({{ $currentYear }} / {{ $currentYear + 1 }}). Admin cukup mengatur nama kabinet dan menetapkan periode aktif saat kabinet resmi dilantik.">
         <x-slot:actions>
-            @if (! $hasNextYearPeriod)
-                <form action="{{ route('dashboard.admin.periods.store') }}" method="POST" class="inline">
-                    @csrf
-                    <button type="submit" class="dash-btn dash-btn-primary">
-                        + Siapkan Periode {{ $nextYear }} / {{ $nextYear + 1 }}
-                    </button>
-                </form>
-            @else
-                <span class="dash-badge dash-badge-info px-3 py-2 text-xs">
-                    Periode {{ $nextYear }} / {{ $nextYear + 1 }} sudah disiapkan
-                </span>
+            @if (auth()->user()?->canManageCriticalSystem())
+                @if (! $hasNextYearPeriod)
+                    <form action="{{ route('dashboard.admin.periods.store') }}" method="POST" class="inline">
+                        @csrf
+                        <button type="submit" class="dash-btn dash-btn-primary">
+                            + Siapkan Periode {{ $nextYear }} / {{ $nextYear + 1 }}
+                        </button>
+                    </form>
+                @else
+                    <span class="dash-badge dash-badge-info px-3 py-2 text-xs">
+                        Periode {{ $nextYear }} / {{ $nextYear + 1 }} sudah disiapkan
+                    </span>
+                @endif
             @endif
         </x-slot:actions>
     </x-dashboard.page-header>
@@ -43,14 +45,14 @@
                 </div>
 
                 <div class="pt-4 border-t border-[#F2ECE0] flex flex-wrap items-center gap-2">
-                    @if (! $period->is_active)
+                    @if (! $period->is_active && auth()->user()?->canManageCriticalSystem())
                         <form action="{{ route('dashboard.admin.periods.activate', $period) }}" method="POST" class="inline">
                             @csrf
                             <button type="submit" class="dash-btn-sm dash-btn-secondary">Set Aktif</button>
                         </form>
                     @endif
                     <a href="{{ route('dashboard.admin.periods.edit', $period) }}" class="dash-btn-sm dash-btn-soft">Edit Kabinet</a>
-                    @if ($period->canBeDeleted(auth()->user()))
+                    @if (auth()->user()?->canManageCriticalSystem() && $period->canBeDeleted(auth()->user()))
                         <form action="{{ route('dashboard.admin.periods.destroy', $period) }}" method="POST" class="inline ml-auto"
                             data-confirm-title="Hapus Periode"
                             data-confirm-ok="Ya, Hapus Periode"

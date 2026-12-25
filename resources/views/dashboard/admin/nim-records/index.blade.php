@@ -78,14 +78,16 @@
                 </div>
             </form>
 
-            <form method="POST" action="{{ route('dashboard.admin.nim-records.import') }}" enctype="multipart/form-data"
-                class="dash-card p-6 space-y-3">
-                @csrf
-                <h3 class="text-sm font-extrabold text-[#0B2538]">Import CSV (; atau ,)</h3>
-                <x-dashboard.file-input name="file" accept=".csv,.txt" required buttonLabel="Pilih CSV"
-                    placeholder="Unggah file CSV" hint="Format: nim;name;angkatan;status" />
-                <button type="submit" class="w-full dash-btn dash-btn-primary py-2">Import CSV</button>
-            </form>
+            @if (auth()->user()?->canManageCriticalSystem())
+                <form method="POST" action="{{ route('dashboard.admin.nim-records.import') }}" enctype="multipart/form-data"
+                    class="dash-card p-6 space-y-3">
+                    @csrf
+                    <h3 class="text-sm font-extrabold text-[#0B2538]">Import CSV (; atau ,)</h3>
+                    <x-dashboard.file-input name="file" accept=".csv,.txt" required buttonLabel="Pilih CSV"
+                        placeholder="Unggah file CSV" hint="Format: nim;name;angkatan;status" />
+                    <button type="submit" class="w-full dash-btn dash-btn-primary py-2">Import CSV</button>
+                </form>
+            @endif
         </div>
 
         {{-- Filter Bar --}}
@@ -158,18 +160,20 @@
                     </button>
                 </form>
 
-                <form method="POST" action="{{ route('dashboard.admin.nim-records.bulk-destroy') }}"
-                    @submit.prevent="if (confirm('Hapus ' + selected.length + ' data NIM yang dipilih? Tindakan ini tidak dapat dibatalkan.')) $el.submit()">
-                    @csrf
-                    @method('DELETE')
-                    <template x-for="id in selected" :key="'delete-' + id">
-                        <input type="hidden" name="ids[]" :value="id">
-                    </template>
-                    <button type="submit"
-                        class="rounded-xl bg-[#8C2518] hover:bg-red-700 text-white px-3.5 py-1.5 text-xs font-bold transition cursor-pointer">
-                        Hapus Terpilih
-                    </button>
-                </form>
+                @if (auth()->user()?->canManageCriticalSystem())
+                    <form method="POST" action="{{ route('dashboard.admin.nim-records.bulk-destroy') }}"
+                        @submit.prevent="if (confirm('Hapus ' + selected.length + ' data NIM yang dipilih? Tindakan ini tidak dapat dibatalkan.')) $el.submit()">
+                        @csrf
+                        @method('DELETE')
+                        <template x-for="id in selected" :key="'delete-' + id">
+                            <input type="hidden" name="ids[]" :value="id">
+                        </template>
+                        <button type="submit"
+                            class="rounded-xl bg-[#8C2518] hover:bg-red-700 text-white px-3.5 py-1.5 text-xs font-bold transition cursor-pointer">
+                            Hapus Terpilih
+                        </button>
+                    </form>
+                @endif
             </div>
         </div>
 
@@ -219,12 +223,14 @@
                             <a href="https://pddikti.kemdiktisaintek.go.id/search/{{ urlencode($record->nim) }}"
                                 target="_blank" rel="noopener noreferrer"
                                 class="dash-btn-sm dash-btn-soft !px-2.5">PDDikti ↗</a>
-                            <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
-                                data-confirm="Hapus data NIM ini?" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                            </form>
+                            @if (auth()->user()?->canManageCriticalSystem())
+                                <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
+                                    data-confirm="Hapus data NIM ini?" class="inline">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                                </form>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -299,12 +305,14 @@
                                             class="dash-btn-sm dash-btn-soft !px-2.5">
                                             PDDikti ↗
                                         </a>
-                                        <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
-                                            data-confirm="Hapus data NIM ini?" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
-                                        </form>
+                                        @if (auth()->user()?->canManageCriticalSystem())
+                                            <form method="POST" action="{{ route('dashboard.admin.nim-records.destroy', $record) }}"
+                                                data-confirm="Hapus data NIM ini?" class="inline">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="dash-btn-sm dash-btn-danger">Hapus</button>
+                                            </form>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

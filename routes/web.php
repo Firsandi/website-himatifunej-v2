@@ -82,43 +82,48 @@ Route::middleware(['auth', 'role:admin'])
         Route::get('/', [AdminDashboardController::class, 'index'])->name('index');
     });
 
-// System & Organization Management Routes (Admin + Divisi PEMTEK: Kadiv, Kasubdiv, & Anggota)
+// System & Organization Management Routes (Admin + Divisi PEMTEK; aksi kritis/destruktif khusus Kasubdiv PEMTEK, Kadiv MEDIATEK, & Admin)
 Route::middleware(['auth', 'can:manage-system'])
     ->prefix('dashboard/admin')
     ->name('dashboard.admin.')
     ->group(function (): void {
-        Route::resource('periods', AdminPeriodController::class)->only(['index', 'store', 'edit', 'update', 'destroy']);
-        Route::post('periods/{period}/activate', [AdminPeriodController::class, 'activate'])->name('periods.activate');
+        // Operasional harian (semua anggota PEMTEK, Kasubdiv PEMTEK, Kadiv MEDIATEK, & Admin)
+        Route::resource('periods', AdminPeriodController::class)->only(['index', 'edit', 'update']);
 
-        Route::resource('divisions', AdminDivisionController::class)->except(['show']);
+        Route::resource('divisions', AdminDivisionController::class)->only(['index']);
 
         Route::get('users/export', [AdminUserController::class, 'exportCsv'])->name('users.export');
-        Route::post('users/bulk-import', [AdminUserController::class, 'bulkImport'])->name('users.bulk-import');
-        Route::get('users/transfer', [AdminUserController::class, 'transferForm'])->name('users.transfer');
-        Route::post('users/transfer', [AdminUserController::class, 'transferStore'])->name('users.transfer.store');
-        Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
         Route::post('users/{user}/period-assignments', [AdminUserController::class, 'storePeriodAssignment'])->name('users.period-assignments.store');
-        Route::delete('users/{user}/period-assignments/{periodUser}', [AdminUserController::class, 'destroyPeriodAssignment'])->name('users.period-assignments.destroy');
         Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
 
         Route::post('prokers/{proker}/committee', [AdminProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
         Route::delete('prokers/{proker}/committee/{prokerUser}', [AdminProkerController::class, 'destroyCommittee'])->name('prokers.committee.destroy');
-        Route::resource('prokers', AdminProkerController::class)->except(['show']);
+        Route::resource('prokers', AdminProkerController::class)->except(['show', 'destroy']);
 
-        // Publikasi (moved to shared manage-publication gate group below for Admin + BPH Umum + Medfo + Medsos)
-
-        // Pemilu Management (moved to shared manage-pemilu gate group below so BPH/CO Pemilu & BPH Umum also unlock it)
-
-        // iThings (moved to shared manage-ithings gate group below so appointed iThings committee also unlocks it)
-
-        // NIM Checker
         Route::get('nim-records', [AdminNimRecordController::class, 'index'])->name('nim-records.index');
         Route::post('nim-records', [AdminNimRecordController::class, 'store'])->name('nim-records.store');
-        Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
         Route::patch('nim-records/bulk-status', [AdminNimRecordController::class, 'bulkUpdateStatus'])->name('nim-records.bulk-status');
-        Route::delete('nim-records/bulk-destroy', [AdminNimRecordController::class, 'bulkDestroy'])->name('nim-records.bulk-destroy');
         Route::patch('nim-records/{nimRecord}/status', [AdminNimRecordController::class, 'updateStatus'])->name('nim-records.update-status');
-        Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
+
+        // Aksi kritis, struktural, & destruktif (khusus Kasubdiv PEMTEK, Kadiv MEDIATEK, & Admin)
+        Route::middleware('can:manage-system-critical')->group(function (): void {
+            Route::resource('periods', AdminPeriodController::class)->only(['store', 'destroy']);
+            Route::post('periods/{period}/activate', [AdminPeriodController::class, 'activate'])->name('periods.activate');
+
+            Route::resource('divisions', AdminDivisionController::class)->only(['create', 'store', 'edit', 'update', 'destroy']);
+
+            Route::post('users/bulk-import', [AdminUserController::class, 'bulkImport'])->name('users.bulk-import');
+            Route::get('users/transfer', [AdminUserController::class, 'transferForm'])->name('users.transfer');
+            Route::post('users/transfer', [AdminUserController::class, 'transferStore'])->name('users.transfer.store');
+            Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
+            Route::delete('users/{user}/period-assignments/{periodUser}', [AdminUserController::class, 'destroyPeriodAssignment'])->name('users.period-assignments.destroy');
+
+            Route::delete('prokers/{proker}', [AdminProkerController::class, 'destroy'])->name('prokers.destroy');
+
+            Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
+            Route::delete('nim-records/bulk-destroy', [AdminNimRecordController::class, 'bulkDestroy'])->name('nim-records.bulk-destroy');
+            Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
+        });
     });
 
 // Publikasi Routes (Admin + BPH Umum + Medfo + Medsos)

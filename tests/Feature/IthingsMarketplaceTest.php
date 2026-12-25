@@ -101,7 +101,7 @@ class IthingsMarketplaceTest extends TestCase
         $env = $this->createPeriodWithDivisions();
 
         $admin = User::factory()->create(['role' => UserRole::Admin, 'is_active' => true]);
-        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::Anggota);
+        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::KepalaSubdivisi);
         $bph = $this->createUserInDivision($env['period'], $env['bph'], DivisionPosition::Bendahara);
         $regular = $this->createUserInDivision($env['period'], $env['humas'], DivisionPosition::Anggota);
         $external = User::factory()->create(['role' => UserRole::External, 'is_active' => true, 'must_change_password' => false]);
@@ -174,7 +174,7 @@ class IthingsMarketplaceTest extends TestCase
         Mail::fake();
 
         $env = $this->createPeriodWithDivisions();
-        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::Anggota);
+        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::KepalaSubdivisi);
         $bph = $this->createUserInDivision($env['period'], $env['bph'], DivisionPosition::KetuaUmum);
 
         $batch = IthingsBatch::query()->create([
@@ -450,7 +450,7 @@ class IthingsMarketplaceTest extends TestCase
     public function test_promo_management_permissions_and_checkout_security(): void
     {
         $env = $this->createPeriodWithDivisions();
-        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::Anggota);
+        $pemtek = $this->createUserInDivision($env['period'], $env['pemtek'], DivisionPosition::KepalaSubdivisi);
         $bph = $this->createUserInDivision($env['period'], $env['bph'], DivisionPosition::KetuaUmum);
         $committee = $this->createUserInDivision($env['period'], $env['humas'], DivisionPosition::Anggota);
 
