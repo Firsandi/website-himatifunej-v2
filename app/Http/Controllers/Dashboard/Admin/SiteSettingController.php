@@ -23,6 +23,43 @@ class SiteSettingController extends Controller
 
     public function update(Request $request, SiteSetting $siteSetting, HtmlSanitizer $sanitizer): RedirectResponse
     {
+        $editorMode = (string) $request->input('editor_mode', 'json');
+
+        if ($editorMode === 'visual' && is_array($request->input('fields'))) {
+            $validated = $request->validate([
+                'label' => ['required', 'string', 'max:255'],
+                'fields' => ['required', 'array'],
+            ]);
+
+            $existing = is_array($siteSetting->data) ? $siteSetting->data : [];
+            $merged = $existing;
+
+            foreach ($validated['fields'] as $fieldKey => $fieldValue) {
+                if (! array_key_exists($fieldKey, $existing)) {
+                    continue;
+                }
+
+                $stringVal = is_string($fieldValue) ? $fieldValue : (string) ($fieldValue ?? '');
+                if (is_array($existing[$fieldKey]) && array_key_exists('content', $existing[$fieldKey])) {
+                    $merged[$fieldKey]['content'] = $stringVal;
+                } elseif (! is_array($existing[$fieldKey])) {
+                    $merged[$fieldKey] = $stringVal;
+                }
+            }
+
+            $sanitized = $this->sanitizeSettingData($merged, $sanitizer);
+
+            $siteSetting->update([
+                'label' => $validated['label'],
+                'data' => $sanitized,
+            ]);
+
+            return redirect()->route('dashboard.admin.site-settings.index')->with([
+                'type' => 'success',
+                'message' => "Pengaturan \"{$siteSetting->label}\" berhasil disimpan.",
+            ]);
+        }
+
         $validated = $request->validate([
             'label' => ['required', 'string', 'max:255'],
             'data_json' => ['required', 'string'],

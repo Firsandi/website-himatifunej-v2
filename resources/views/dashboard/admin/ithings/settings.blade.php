@@ -62,20 +62,52 @@
                 </div>
             </div>
 
-            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-[#5F6368]">
-                <div class="font-bold text-[#0B2538] mb-1">Placeholder Template WhatsApp:</div>
-                <code>{nama}</code>, <code>{kode}</code>, <code>{rincian}</code>, <code>{subtotal}</code>,
-                <code>{ongkir}</code>, <code>{total}</code>, <code>{info_pengiriman}</code>, <code>{info_ambil_atau_resi}</code>
-            </div>
+            <div x-data="{
+                activeField: 'confirm',
+                insertTag(tag) {
+                    const el = this.activeField === 'ready' ? this.$refs.waReady : this.$refs.waConfirm;
+                    if (!el) return;
+                    const start = el.selectionStart ?? el.value.length;
+                    const end = el.selectionEnd ?? el.value.length;
+                    el.value = el.value.slice(0, start) + tag + el.value.slice(end);
+                    el.focus();
+                    el.setSelectionRange(start + tag.length, start + tag.length);
+                }
+            }" class="space-y-4">
+                <div class="p-4 rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0]/80 space-y-2.5">
+                    <div>
+                        <div class="text-xs font-extrabold text-[#0B2538]">Sisipkan Data Otomatis ke Template WA</div>
+                        <p class="text-[11px] text-[#5F6368] mt-0.5">Klik kotak template di bawah terlebih dahulu, lalu klik tombol variabel yang ingin disisipkan (otomatis terisi data pembeli saat tombol WA diklik).</p>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5">
+                        @foreach ([
+                            '{nama}' => 'Nama Pembeli',
+                            '{kode}' => 'Kode Pesanan',
+                            '{rincian}' => 'Rincian Produk',
+                            '{subtotal}' => 'Subtotal',
+                            '{ongkir}' => 'Ongkir',
+                            '{total}' => 'Total Bayar',
+                            '{info_pengiriman}' => 'Info Pengiriman',
+                            '{info_ambil_atau_resi}' => 'Info Ambil / Resi',
+                        ] as $tag => $tagLabel)
+                            <button type="button" @click="insertTag('{{ $tag }}')"
+                                class="inline-flex items-center gap-1 rounded-full bg-white hover:bg-[#0B2538] text-[#0B2538] hover:text-white border border-[#DDD4C0] px-2.5 py-1 text-[11px] font-bold transition cursor-pointer">
+                                <span>+ {{ $tagLabel }}</span>
+                                <span class="opacity-60 font-mono text-[10px]">{{ $tag }}</span>
+                            </button>
+                        @endforeach
+                    </div>
+                </div>
 
-            <div>
-                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Template WA Konfirmasi Pesanan</label>
-                <textarea name="wa_template_confirm" rows="6" required class="dash-input w-full font-mono text-xs">{{ old('wa_template_confirm', $settings['wa_template_confirm']) }}</textarea>
-            </div>
+                <div>
+                    <label class="block text-sm font-semibold text-[#102332] mb-1.5">Template WA Konfirmasi Pesanan</label>
+                    <textarea x-ref="waConfirm" @focus="activeField = 'confirm'" name="wa_template_confirm" rows="6" required class="dash-input w-full text-sm leading-relaxed">{{ old('wa_template_confirm', $settings['wa_template_confirm']) }}</textarea>
+                </div>
 
-            <div>
-                <label class="block text-sm font-semibold text-[#102332] mb-1.5">Template WA Siap Diambil / Resi Pengiriman</label>
-                <textarea name="wa_template_ready" rows="5" required class="dash-input w-full font-mono text-xs">{{ old('wa_template_ready', $settings['wa_template_ready']) }}</textarea>
+                <div>
+                    <label class="block text-sm font-semibold text-[#102332] mb-1.5">Template WA Siap Diambil / Resi Pengiriman</label>
+                    <textarea x-ref="waReady" @focus="activeField = 'ready'" name="wa_template_ready" rows="5" required class="dash-input w-full text-sm leading-relaxed">{{ old('wa_template_ready', $settings['wa_template_ready']) }}</textarea>
+                </div>
             </div>
 
             <div class="flex justify-end">

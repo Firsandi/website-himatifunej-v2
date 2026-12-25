@@ -28,6 +28,17 @@
         </div>
     @endif
 
+    @php
+        $canEditPlotting = auth()->user()?->can('manage-plotting-actions') ?? false;
+    @endphp
+
+    @if (! $canEditPlotting)
+        <div class="mb-5 rounded-2xl bg-[#0B2538]/5 border border-[#0B2538]/15 px-4 py-3 text-xs sm:text-sm text-[#0B2538] flex items-start gap-2.5">
+            <span class="dash-badge dash-badge-info shrink-0 mt-0.5">Mode Pantau</span>
+            <span>Anda dapat memantau seluruh progres, kuota, dan susunan kepanitiaan secara transparan. Pengaturan jadwal, penetapan BPH Proker, kuota SIE, dan finalisasi plotting khusus dilakukan oleh <strong>BPH Inti (Ketua Umum, Sekretaris, Bendahara)</strong>.</span>
+        </div>
+    @endif
+
     @if (! $activePeriod)
         <div class="dash-card rounded-3xl p-8 text-center text-[#5F6368]">
             Belum ada periode kepengurusan.
@@ -60,6 +71,7 @@
                     </p>
                 </div>
 
+                @if ($canEditPlotting)
                 <div class="flex flex-wrap gap-2">
                     <form action="{{ route('dashboard.plotting.reset') }}" method="POST"
                         data-confirm="Hapus seluruh pengajuan dan penetapan panitia (BPH Proker & SIE) pada seluruh proker aktif di periode ini? Tindakan ini tidak dapat dibatalkan."
@@ -90,12 +102,14 @@
                         </form>
                     @endif
                 </div>
+                @endif
             </div>
 
-            <form action="{{ route('dashboard.plotting.window.update') }}" method="POST" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <form action="{{ route('dashboard.plotting.window.update') }}" method="POST">
                 @csrf
                 @method('PUT')
                 <input type="hidden" name="period_id" value="{{ $activePeriod->id }}">
+                <fieldset @disabled(! $canEditPlotting) class="grid grid-cols-1 md:grid-cols-3 gap-4 disabled:opacity-75">
 
                 <div>
                     <label class="block text-xs font-bold text-[#102332] mb-1">Mulai Pemilihan</label>
@@ -146,8 +160,11 @@
                             <span class="text-[#5F6368]">Jabatan BPH Proker ikut dihitung ke batas maks proker</span>
                         </label>
                     </div>
-                    <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Simpan Pengaturan</button>
+                    @if ($canEditPlotting)
+                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Simpan Pengaturan</button>
+                    @endif
                 </div>
+                </fieldset>
             </form>
         </div>
 
@@ -158,27 +175,32 @@
                     <h2 class="font-display text-lg font-bold text-[#0B2538]">2. Daftar Divisi Panitia (SIE) — Preset Umum</h2>
                     <p class="text-xs text-[#5F6368]">SIE preset umum tersedia di seluruh proker. Untuk SIE yang hanya dibutuhkan proker tertentu, tambahkan langsung di dalam detail masing-masing proker di bawah.</p>
                 </div>
-                <button type="button" @click="openAddSie = !openAddSie"
-                    class="dash-btn-sm dash-btn-secondary cursor-pointer">
-                    <span x-text="openAddSie ? 'Tutup Form' : '+ Tambah Divisi SIE'"></span>
-                </button>
+                @if ($canEditPlotting)
+                    <button type="button" @click="openAddSie = !openAddSie"
+                        class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                        <span x-text="openAddSie ? 'Tutup Form' : '+ Tambah Divisi SIE'"></span>
+                    </button>
+                @endif
             </div>
 
             <div class="flex flex-wrap gap-2 mt-4">
                 @foreach ($memberDivisions as $div)
                     <div class="inline-flex items-center gap-2 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] px-3 py-1.5 text-xs">
                         <span class="font-bold text-[#102332]">{{ $div->name }}</span>
-                        <form action="{{ route('dashboard.plotting.divisions.destroy', $div) }}" method="POST" class="inline"
-                            data-confirm="Hapus divisi {{ $div->name }}? Divisi yang sudah memiliki panitia/jobdesk tidak dapat dihapus."
-                            data-confirm-title="Hapus Divisi SIE"
-                            data-confirm-ok="Ya, Hapus">
-                            @csrf @method('DELETE')
-                            <button type="submit" class="text-[#8C2518] hover:text-red-700 font-extrabold cursor-pointer" title="Hapus divisi">&times;</button>
-                        </form>
+                        @if ($canEditPlotting)
+                            <form action="{{ route('dashboard.plotting.divisions.destroy', $div) }}" method="POST" class="inline"
+                                data-confirm="Hapus divisi {{ $div->name }}? Divisi yang sudah memiliki panitia/jobdesk tidak dapat dihapus."
+                                data-confirm-title="Hapus Divisi SIE"
+                                data-confirm-ok="Ya, Hapus">
+                                @csrf @method('DELETE')
+                                <button type="submit" class="text-[#8C2518] hover:text-red-700 font-extrabold cursor-pointer" title="Hapus divisi">&times;</button>
+                            </form>
+                        @endif
                     </div>
                 @endforeach
             </div>
 
+            @if ($canEditPlotting)
             <form x-show="openAddSie" x-cloak action="{{ route('dashboard.plotting.divisions.store') }}" method="POST"
                 class="mt-4 pt-4 border-t border-[#F2ECE0] grid grid-cols-1 md:grid-cols-12 gap-3">
                 @csrf
@@ -196,6 +218,7 @@
                     <button type="submit" class="w-full dash-btn-sm dash-btn-primary justify-center cursor-pointer">Simpan SIE</button>
                 </div>
             </form>
+            @endif
         </div>
 
         <!-- Keseimbangan Kuota (Supply vs Demand) -->
@@ -363,8 +386,8 @@
                                 <input type="hidden" name="second_year_only" :value="secondYearOnly ? 1 : 0">
                                 <input type="hidden" name="allows_external_committee" :value="allowsExternal ? 1 : 0">
 
-                                <button type="button" @click="selfOpen = !selfOpen"
-                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] cursor-pointer select-none">
+                                <button type="button" @disabled(! $canEditPlotting) @click="selfOpen = !selfOpen"
+                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] {{ $canEditPlotting ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed' }} select-none">
                                     <span class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors"
                                         :class="selfOpen ? 'bg-[#8C2518]' : 'bg-slate-300'">
                                         <span class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform"
@@ -373,8 +396,8 @@
                                     <span>Boleh Pilih Sendiri</span>
                                 </button>
 
-                                <button type="button" @click="secondYearOnly = !secondYearOnly"
-                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] cursor-pointer select-none">
+                                <button type="button" @disabled(! $canEditPlotting) @click="secondYearOnly = !secondYearOnly"
+                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] {{ $canEditPlotting ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed' }} select-none">
                                     <span class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors"
                                         :class="secondYearOnly ? 'bg-[#0B2538]' : 'bg-slate-300'">
                                         <span class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform"
@@ -383,8 +406,8 @@
                                     <span>Khusus Periode Ke-2 (mis. COD)</span>
                                 </button>
 
-                                <button type="button" @click="allowsExternal = !allowsExternal"
-                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] cursor-pointer select-none">
+                                <button type="button" @disabled(! $canEditPlotting) @click="allowsExternal = !allowsExternal"
+                                    class="inline-flex items-center gap-2 font-semibold text-[#102332] {{ $canEditPlotting ? 'cursor-pointer' : 'opacity-70 cursor-not-allowed' }} select-none">
                                     <span class="relative inline-flex h-5 w-9 items-center rounded-full transition-colors"
                                         :class="allowsExternal ? 'bg-[#8C2518]' : 'bg-slate-300'">
                                         <span class="inline-block h-3.5 w-3.5 rounded-full bg-white shadow transition-transform"
@@ -393,7 +416,9 @@
                                     <span>Buka Panitia Eksternal</span>
                                 </button>
 
-                                <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0B2538] hover:bg-[#102332] text-white font-bold cursor-pointer">Simpan Mode</button>
+                                @if ($canEditPlotting)
+                                    <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0B2538] hover:bg-[#102332] text-white font-bold cursor-pointer">Simpan Mode</button>
+                                @endif
                             </form>
                         </div>
 
@@ -436,8 +461,8 @@
                                     <label class="block text-[11px] font-bold uppercase text-[#5F6368] mb-1">
                                         {{ $slot['label'] }}
                                     </label>
-                                    <select name="{{ $field }}" x-model="selected['{{ $field }}']"
-                                        class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                                    <select name="{{ $field }}" x-model="selected['{{ $field }}']" @disabled(! $canEditPlotting)
+                                        class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm disabled:opacity-75">
                                         <option value="">-- Belum Ditunjuk --</option>
                                         @foreach ($eligibleBphUsers as $u)
                                             <option value="{{ $u->id }}"
@@ -460,9 +485,11 @@
                             <p class="text-[11px] text-[#5F6368]">
                                 Pengurus yang ditunjuk sebagai BPH Proker otomatis mendapatkan akses mengatur kepanitiaan SIE (Acara, Perlengkapan, Humas, PDD, CO &amp; Anggota) di menu <strong>Proker Saya</strong>.
                             </p>
-                            <button type="submit" :disabled="hasDuplicate()"
-                                :class="hasDuplicate() ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
-                                class="dash-btn-sm dash-btn-primary">Simpan BPH Proker</button>
+                            @if ($canEditPlotting)
+                                <button type="submit" :disabled="hasDuplicate()"
+                                    :class="hasDuplicate() ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'"
+                                    class="dash-btn-sm dash-btn-primary">Simpan BPH Proker</button>
+                            @endif
                         </div>
                     </form>
 
@@ -473,12 +500,15 @@
                                 <p class="text-xs font-bold uppercase tracking-wider text-[#5F6368]">Kuota Divisi Panitia (SIE)</p>
                                 <span class="text-[11px] text-[#5F6368]">Isi <strong>Eksternal = 0</strong> jika divisi khusus pengurus internal saja.</span>
                             </div>
-                            <button type="button" @click="addCustomSie = !addCustomSie"
-                                class="dash-btn-sm dash-btn-secondary cursor-pointer">
-                                <span x-text="addCustomSie ? 'Tutup Form SIE Khusus' : '+ SIE Khusus ' + @js($proker->name)"></span>
-                            </button>
+                            @if ($canEditPlotting)
+                                <button type="button" @click="addCustomSie = !addCustomSie"
+                                    class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                                    <span x-text="addCustomSie ? 'Tutup Form SIE Khusus' : '+ SIE Khusus ' + @js($proker->name)"></span>
+                                </button>
+                            @endif
                         </div>
 
+                        @if ($canEditPlotting)
                         <form x-show="addCustomSie" x-cloak action="{{ route('dashboard.plotting.divisions.store') }}" method="POST"
                             class="rounded-2xl border border-[#DDD4C0] bg-[#FAF5EB] p-4 grid grid-cols-1 md:grid-cols-12 gap-3">
                             @csrf
@@ -497,6 +527,7 @@
                                 <button type="submit" class="w-full dash-btn-sm dash-btn-primary justify-center cursor-pointer">Tambah</button>
                             </div>
                         </form>
+                        @endif
 
                         @if ($prokerCustomDivs->isNotEmpty())
                             <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -504,11 +535,13 @@
                                 @foreach ($prokerCustomDivs as $customDiv)
                                     <div class="inline-flex items-center gap-1.5 rounded-full bg-[#F9ECEA] border border-[#8C2518]/25 px-2.5 py-1">
                                         <span class="font-bold text-[#8C2518]">{{ $customDiv->name }}</span>
-                                        <form action="{{ route('dashboard.plotting.divisions.destroy', $customDiv) }}" method="POST" class="inline"
-                                            data-confirm="Hapus SIE khusus {{ $customDiv->name }} dari {{ $proker->name }}?">
-                                            @csrf @method('DELETE')
-                                            <button type="submit" class="text-[#8C2518] hover:text-red-700 font-extrabold cursor-pointer" title="Hapus SIE khusus">&times;</button>
-                                        </form>
+                                        @if ($canEditPlotting)
+                                            <form action="{{ route('dashboard.plotting.divisions.destroy', $customDiv) }}" method="POST" class="inline"
+                                                data-confirm="Hapus SIE khusus {{ $customDiv->name }} dari {{ $proker->name }}?">
+                                                @csrf @method('DELETE')
+                                                <button type="submit" class="text-[#8C2518] hover:text-red-700 font-extrabold cursor-pointer" title="Hapus SIE khusus">&times;</button>
+                                            </form>
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -517,6 +550,7 @@
                         <form action="{{ route('dashboard.plotting.quotas.update', $proker) }}" method="POST" class="space-y-3">
                             @csrf
                             @method('PUT')
+                            <fieldset @disabled(! $canEditPlotting) class="space-y-3 disabled:opacity-80">
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                 @foreach ($prokerMemberDivisions as $div)
                                     @php
@@ -555,9 +589,12 @@
                                     </div>
                                 @endforeach
                             </div>
-                            <div class="text-right">
-                                <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">Simpan Kuota</button>
-                            </div>
+                            @if ($canEditPlotting)
+                                <div class="text-right">
+                                    <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">Simpan Kuota</button>
+                                </div>
+                            @endif
+                            </fieldset>
                         </form>
                     </div>
 
@@ -589,27 +626,29 @@
                                         </div>
                                     </div>
                                     <div class="md:col-span-3">
-                                        <select name="proker_division_id" class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2 py-1.5 text-xs">
+                                        <select name="proker_division_id" @disabled(! $canEditPlotting) class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2 py-1.5 text-xs disabled:opacity-75">
                                             @foreach ($prokerMemberDivisions as $div)
                                                 <option value="{{ $div->id }}" @selected($member->proker_division_id === $div->id)>{{ $div->name }}</option>
                                             @endforeach
                                         </select>
                                     </div>
                                     <div class="md:col-span-2">
-                                        <select name="level" class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2 py-1.5 text-xs">
+                                        <select name="level" @disabled(! $canEditPlotting) class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2 py-1.5 text-xs disabled:opacity-75">
                                             <option value="co" @selected($member->level === \App\Enums\ProkerMemberLevel::Co)>CO Divisi</option>
                                             <option value="anggota" @selected($member->level !== \App\Enums\ProkerMemberLevel::Co)>Anggota</option>
                                         </select>
                                     </div>
                                     <div class="md:col-span-2">
-                                        <select name="status" class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2 py-1.5 text-xs">
+                                        <select name="status" @disabled(! $canEditPlotting) class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2 py-1.5 text-xs disabled:opacity-75">
                                             @foreach (\App\Enums\ProkerAssignmentStatus::cases() as $st)
                                                 <option value="{{ $st->value }}" @selected($member->status === $st)>{{ $st->label() }}</option>
                                             @endforeach
                                         </select>
                                     </div>
                                     <div class="md:col-span-1 text-right">
-                                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0B2538] text-white text-xs font-bold cursor-pointer">Simpan</button>
+                                        @if ($canEditPlotting)
+                                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#0B2538] text-white text-xs font-bold cursor-pointer">Simpan</button>
+                                        @endif
                                     </div>
                                 </form>
                             @empty

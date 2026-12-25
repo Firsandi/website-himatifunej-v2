@@ -13,6 +13,7 @@ use App\Models\IthingsOrder;
 use App\Models\IthingsProduct;
 use App\Models\Period;
 use App\Models\PeriodUser;
+use App\Models\SiteSetting;
 use App\Models\User;
 use App\Services\IthingsSettingsService;
 use App\Services\SimpleXlsxExportService;
@@ -322,5 +323,137 @@ class DimasAuditBugFixesTest extends TestCase
         $this->assertDatabaseMissing('period_user', ['id' => $pa25->id]);
         $this->assertDatabaseHas('period_user', ['id' => $pa26->id]);
         $this->assertDatabaseHas('users', ['id' => $pengurus->id]);
+    }
+
+    public function test_site_settings_visual_editor_updates_content_preserves_metadata_and_sanitizes_html(): void
+    {
+        $admin = User::query()->create([
+            'name' => 'Admin SiteSetting',
+            'email' => 'admin.site@example.com',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $setting = SiteSetting::query()->create([
+            'key' => 'header-homepage-audit',
+            'group' => 'frontpage',
+            'label' => 'Konten Header Beranda',
+            'data' => [
+                '1-text' => [
+                    'name' => 'Judul Header',
+                    'type' => 'string',
+                    'content' => 'HIMATIF UNEJ',
+                ],
+                '2-text' => [
+                    'name' => 'Deskripsi Header',
+                    'type' => 'text',
+                    'content' => 'Deskripsi lama.',
+                ],
+            ],
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.site-settings.index'))
+            ->assertOk()
+            ->assertSee('Judul Header')
+            ->assertSee('Deskripsi Header')
+            ->assertSee('Mode JSON');
+
+        $this->actingAs($admin)
+            ->put(route('dashboard.admin.site-settings.update', $setting), [
+                'label' => 'Konten Header Beranda',
+                'editor_mode' => 'visual',
+                'fields' => [
+                    '1-text' => 'HIMATIF UNEJ 2026',
+                    '2-text' => '<p>Baru</p><script>alert(1)</script>',
+                ],
+            ])
+            ->assertRedirect(route('dashboard.admin.site-settings.index'));
+
+        $fresh = $setting->fresh();
+        $this->assertSame('Judul Header', $fresh->data['1-text']['name']);
+        $this->assertSame('string', $fresh->data['1-text']['type']);
+        $this->assertSame('HIMATIF UNEJ 2026', $fresh->data['1-text']['content']);
+        $this->assertStringContainsString('<p>Baru</p>', $fresh->data['2-text']['content']);
+        $this->assertStringNotContainsString('<script>', $fresh->data['2-text']['content']);
+    }
+
+    public function test_plotting_actions_are_restricted_to_bph_inti_while_bph_umum_is_read_only(): void
+    {
+        $period = Period::ensureCurrentYearExists();
+        $bphDiv = Division::query()->firstOrCreate(['slug' => 'bph-plotting-audit'], ['name' => 'BPH', 'is_bph' => true]);
+        $psdmDiv = Division::query()->firstOrCreate(['slug' => 'psdm-plotting-audit'], ['name' => 'PSDM']);
+
+        $ketum = User::query()->create([
+            'name' => 'Ketum Audit',
+            'nim' => '232410102001',
+            'email' => '232410102001@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $ketum->id,
+            'division_id' => $bphDiv->id,
+            'position' => DivisionPosition::KetuaUmum,
+        ]);
+
+        $kadiv = User::query()->create([
+            'name' => 'Kadiv Audit',
+            'nim' => '232410102002',
+            'email' => '232410102002@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+            'must_change_password' => false,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $period->id,
+            'user_id' => $kadiv->id,
+            'division_id' => $psdmDiv->id,
+            'position' => DivisionPosition::KepalaDivisi,
+        ]);
+
+        // Kadiv (BPH Umum non-Inti): can view plotting in read-only mode, cannot mutate
+        $this->actingAs($kadiv)
+            ->get(route('dashboard.plotting.index'))
+            ->assertOk()
+            ->assertSee('Mode Pantau')
+            ->assertDontSee(route('dashboard.plotting.finalize'))
+            ->assertDontSee('Simpan Pengaturan');
+
+        $this->actingAs($kadiv)
+            ->put(route('dashboard.plotting.window.update'), [
+                'period_id' => $period->id,
+                'is_open' => 1,
+                'max_same_division' => 2,
+                'min_prokers' => 1,
+                'max_prokers' => 3,
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($kadiv)
+            ->post(route('dashboard.plotting.finalize'), ['period_id' => $period->id])
+            ->assertForbidden();
+
+        // Ketum (BPH Inti): can view full controls and perform plotting actions
+        $this->actingAs($ketum)
+            ->get(route('dashboard.plotting.index'))
+            ->assertOk()
+            ->assertDontSee('Mode Pantau')
+            ->assertSee('Finalisasi Plotting');
+
+        $this->actingAs($ketum)
+            ->put(route('dashboard.plotting.window.update'), [
+                'period_id' => $period->id,
+                'is_open' => 1,
+                'max_same_division' => 2,
+                'min_prokers' => 1,
+                'max_prokers' => 3,
+            ])
+            ->assertRedirect();
     }
 }

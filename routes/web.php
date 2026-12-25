@@ -272,22 +272,25 @@ Route::middleware(['auth', 'can:manage-ithings'])
         Route::delete('ithings-promos/{ithingsPromo}', [AdminIthingsPromoController::class, 'destroy'])->name('ithings-promos.destroy');
     });
 
-// BPH Umum & Admin Plotting Routes
+// BPH Umum (Pantau Read-Only) & BPH Inti / Admin (Aksi Penuh) Plotting Routes
 Route::middleware(['auth', 'can:manage-plotting'])
     ->prefix('dashboard/plotting')
     ->name('dashboard.plotting.')
     ->group(function (): void {
         Route::get('/', [BphPlottingController::class, 'index'])->name('index');
-        Route::put('window', [BphPlottingController::class, 'updateWindow'])->name('window.update');
-        Route::patch('prokers/{proker}/settings', [BphPlottingController::class, 'updateProkerSettings'])->name('prokers.settings');
-        Route::put('prokers/{proker}/quotas', [BphPlottingController::class, 'updateQuotas'])->name('quotas.update');
-        Route::post('prokers/{proker}/bph', [BphPlottingController::class, 'assignBphProker'])->name('bph.assign');
-        Route::patch('assignments/{prokerUser}', [BphPlottingController::class, 'updateAssignment'])->name('assignments.update');
-        Route::post('finalize', [BphPlottingController::class, 'finalize'])->name('finalize');
-        Route::post('reopen', [BphPlottingController::class, 'reopen'])->name('reopen');
-        Route::post('reset', [BphPlottingController::class, 'reset'])->name('reset');
-        Route::post('divisions', [BphPlottingController::class, 'storeDivision'])->name('divisions.store');
-        Route::delete('divisions/{prokerDivision}', [BphPlottingController::class, 'destroyDivision'])->name('divisions.destroy');
+
+        Route::middleware('can:manage-plotting-actions')->group(function (): void {
+            Route::put('window', [BphPlottingController::class, 'updateWindow'])->name('window.update');
+            Route::patch('prokers/{proker}/settings', [BphPlottingController::class, 'updateProkerSettings'])->name('prokers.settings');
+            Route::put('prokers/{proker}/quotas', [BphPlottingController::class, 'updateQuotas'])->name('quotas.update');
+            Route::post('prokers/{proker}/bph', [BphPlottingController::class, 'assignBphProker'])->name('bph.assign');
+            Route::patch('assignments/{prokerUser}', [BphPlottingController::class, 'updateAssignment'])->name('assignments.update');
+            Route::post('finalize', [BphPlottingController::class, 'finalize'])->name('finalize');
+            Route::post('reopen', [BphPlottingController::class, 'reopen'])->name('reopen');
+            Route::post('reset', [BphPlottingController::class, 'reset'])->name('reset');
+            Route::post('divisions', [BphPlottingController::class, 'storeDivision'])->name('divisions.store');
+            Route::delete('divisions/{prokerDivision}', [BphPlottingController::class, 'destroyDivision'])->name('divisions.destroy');
+        });
     });
 
 // Tahap 3: Pipeline Approval Publikasi (Humas -> Medsos -> PDD -> Medfo -> Ketupel -> BPH Umum)

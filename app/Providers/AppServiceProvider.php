@@ -21,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::define('manage-system', fn (User $user): bool => $user->canManageSystem());
         Gate::define('manage-plotting', fn (User $user): bool => $user->isBphUmum());
+        Gate::define('manage-plotting-actions', fn (User $user): bool => $user->isAdmin() || $user->isBphInti());
         Gate::define('manage-ithings', fn (User $user): bool => $user->canManageIthings());
         Gate::define('manage-pemilu', fn (User $user): bool => $user->canManagePemilu());
         Gate::define('manage-pemilu-full', fn (User $user): bool => $user->canManagePemiluFull());
