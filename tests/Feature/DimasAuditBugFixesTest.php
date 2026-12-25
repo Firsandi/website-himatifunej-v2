@@ -247,4 +247,80 @@ class DimasAuditBugFixesTest extends TestCase
                 ->assertSessionHasErrors('code');
         }
     }
+
+    public function test_admin_can_update_and_remove_user_from_specific_period_without_deleting_account(): void
+    {
+        $admin = User::query()->create([
+            'name' => 'Admin Periode',
+            'email' => 'admin.period@example.com',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $period25 = Period::query()->create([
+            'name' => 'HIMATIF Periode 2025 / 2026',
+            'slug' => '2025-2026',
+            'is_active' => false,
+        ]);
+        $period26 = Period::query()->create([
+            'name' => 'HIMATIF Periode 2026 / 2027',
+            'slug' => '2026-2027',
+            'is_active' => true,
+        ]);
+
+        $bph = Division::query()->create(['name' => 'Badan Pengurus Harian', 'slug' => 'bph', 'is_bph' => true]);
+        $kominfo = Division::query()->create(['name' => 'Kominfo', 'slug' => 'kominfo']);
+        $medfo = Division::query()->create(['name' => 'Media Informasi', 'slug' => 'medfo', 'parent_id' => $kominfo->id]);
+
+        $pengurus = User::query()->create([
+            'name' => 'Aulia Uji',
+            'nim' => '242410102077',
+            'email' => '242410102077@mail.unej.ac.id',
+            'password' => Hash::make('Password123'),
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+        ]);
+
+        $pa25 = PeriodUser::query()->create([
+            'period_id' => $period25->id,
+            'user_id' => $pengurus->id,
+            'division_id' => $bph->id,
+            'position' => DivisionPosition::KetuaUmum,
+        ]);
+        $pa26 = PeriodUser::query()->create([
+            'period_id' => $period26->id,
+            'user_id' => $pengurus->id,
+            'division_id' => $medfo->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        // Index filtered by period shows tree-indented subdivision & quick "Keluarkan" button
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.users.index', ['period_id' => $period25->id]))
+            ->assertOk()
+            ->assertSee('data-subdivision="1"', false)
+            ->assertSee('↳ Media Informasi')
+            ->assertSee('Keluarkan');
+
+        // Edit page lists historical period assignments and allows updating position for a past period
+        $this->actingAs($admin)
+            ->post(route('dashboard.admin.users.period-assignments.store', $pengurus), [
+                'period_id' => $period25->id,
+                'division_id' => $bph->id,
+                'position' => DivisionPosition::Sekretaris->value,
+            ])
+            ->assertRedirect(route('dashboard.admin.users.edit', $pengurus));
+
+        $this->assertEquals(DivisionPosition::Sekretaris, $pa25->fresh()->position);
+
+        // Removing user from period 2025/2026 preserves user account and 2026/2027 assignment
+        $this->actingAs($admin)
+            ->delete(route('dashboard.admin.users.period-assignments.destroy', [$pengurus, $pa25]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('period_user', ['id' => $pa25->id]);
+        $this->assertDatabaseHas('period_user', ['id' => $pa26->id]);
+        $this->assertDatabaseHas('users', ['id' => $pengurus->id]);
+    }
 }

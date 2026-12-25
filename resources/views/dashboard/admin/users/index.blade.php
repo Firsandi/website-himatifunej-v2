@@ -163,8 +163,8 @@
                         {{ $parentDiv->name }}
                     </option>
                     @foreach ($parentDiv->children as $childDiv)
-                        <option value="{{ $childDiv->id }}" @selected((int) $divisionId === (int) $childDiv->id)>
-                            -- {{ $childDiv->name }}
+                        <option value="{{ $childDiv->id }}" data-subdivision="1" @selected((int) $divisionId === (int) $childDiv->id)>
+                            ↳ {{ $childDiv->name }}
                         </option>
                     @endforeach
                 @endforeach
@@ -211,7 +211,17 @@
                     @endif
                 </div>
 
-                <div class="pt-2.5 border-t border-[#F2ECE0] flex items-center justify-end gap-1.5">
+                <div class="pt-2.5 border-t border-[#F2ECE0] flex flex-wrap items-center justify-end gap-1.5">
+                    @if ($periodId && $latestAssignment && ! $user->isExternal())
+                        <form action="{{ route('dashboard.admin.users.period-assignments.destroy', [$user, $latestAssignment]) }}" method="POST" class="inline"
+                            data-confirm="Keluarkan {{ $user->name }} dari periode {{ $latestAssignment->period?->name ?? '' }}? Akun anggota tetap tersimpan.">
+                            @csrf
+                            @method('DELETE')
+                            <button type="submit" class="dash-btn-sm bg-[#F9ECEA] hover:bg-[#8C2518] text-[#8C2518] hover:text-white border border-[#8C2518]/25 !px-2.5 transition cursor-pointer">
+                                Keluarkan
+                            </button>
+                        </form>
+                    @endif
                     <form action="{{ route('dashboard.admin.users.toggle-status', $user) }}" method="POST" class="inline">
                         @csrf
                         <button type="submit" class="dash-btn-sm dash-btn-soft !px-2.5">
@@ -284,6 +294,16 @@
                             </td>
                             <td class="dash-td !px-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center justify-end gap-1.5">
+                                    @if ($periodId && $latestAssignment && ! $user->isExternal())
+                                        <form action="{{ route('dashboard.admin.users.period-assignments.destroy', [$user, $latestAssignment]) }}" method="POST" class="inline"
+                                            data-confirm="Keluarkan {{ $user->name }} dari periode {{ $latestAssignment->period?->name ?? '' }}? Akun anggota tetap tersimpan.">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="dash-btn-sm bg-[#F9ECEA] hover:bg-[#8C2518] text-[#8C2518] hover:text-white border border-[#8C2518]/25 !px-2.5 transition cursor-pointer">
+                                                Keluarkan
+                                            </button>
+                                        </form>
+                                    @endif
                                     <form action="{{ route('dashboard.admin.users.toggle-status', $user) }}" method="POST" class="inline">
                                         @csrf
                                         <button type="submit" class="dash-btn-sm dash-btn-soft !px-2.5">

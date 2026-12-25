@@ -412,6 +412,32 @@
     color: #FEF9F1;
 }
 
+.dash-cselect-item.is-subdivision {
+    padding-left: 1.5rem;
+    font-size: 0.78rem;
+    color: #365066;
+    position: relative;
+}
+
+.dash-cselect-item.is-subdivision::before {
+    content: "";
+    position: absolute;
+    left: 0.85rem;
+    top: 0.35rem;
+    bottom: 0.35rem;
+    width: 1.5px;
+    border-radius: 999px;
+    background-color: rgba(11, 37, 56, 0.2);
+}
+
+.dash-cselect-item.is-subdivision.is-selected {
+    color: #FEF9F1;
+}
+
+.dash-cselect-item.is-subdivision.is-selected::before {
+    background-color: rgba(254, 249, 241, 0.45);
+}
+
 .dash-cselect-item:disabled {
     opacity: 0.45;
     cursor: not-allowed;

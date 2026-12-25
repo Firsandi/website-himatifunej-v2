@@ -77,6 +77,7 @@ function openDropdown(select, trigger, labelEl) {
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'dash-cselect-item';
+            if (opt.dataset.subdivision === '1') item.classList.add('is-subdivision');
             if (opt.selected) item.classList.add('is-selected');
             if (opt.disabled) item.disabled = true;
 

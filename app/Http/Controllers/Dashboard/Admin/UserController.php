@@ -217,10 +217,20 @@ class UserController extends Controller
             ? $user->periodAssignments->firstWhere('period_id', $activePeriod->id)
             : null;
 
+        $periods = Period::query()->orderByDesc('is_active')->orderByDesc('slug')->get();
+        $periodAssignments = $user->periodAssignments
+            ->sortByDesc(fn (PeriodUser $pa): array => [
+                $pa->period?->is_active ? 1 : 0,
+                (string) ($pa->period?->slug ?? ''),
+            ])
+            ->values();
+
         return view('dashboard.admin.users.form', [
             'user' => $user,
             'activePeriod' => $activePeriod,
             'currentAssignment' => $currentAssignment,
+            'periods' => $periods,
+            'periodAssignments' => $periodAssignments,
             'divisions' => Division::query()->with('parent:id,name')->orderBy('sort_order')->get(),
             'positions' => DivisionPosition::cases(),
         ]);
@@ -287,27 +297,82 @@ class UserController extends Controller
 
         $user->update($data);
 
-        if (! $user->isExternal() && ! empty($validated['period_id']) && ! empty($validated['division_id'])) {
-            $division = Division::query()->find((int) $validated['division_id']);
-            $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
-            $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
-            $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
-                ? $requestedPosition
-                : $allowed[0];
+        if (! $user->isExternal() && ! empty($validated['period_id'])) {
+            if (! empty($validated['division_id'])) {
+                $division = Division::query()->find((int) $validated['division_id']);
+                $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
+                $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
+                $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
+                    ? $requestedPosition
+                    : $allowed[0];
 
-            PeriodUser::query()->updateOrCreate(
-                ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
-                [
-                    'division_id' => $division?->id,
-                    'position' => $position,
-                    'sort_order' => $position->priority(),
-                ]
-            );
+                PeriodUser::query()->updateOrCreate(
+                    ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
+                    [
+                        'division_id' => $division?->id,
+                        'position' => $position,
+                        'sort_order' => $position->priority(),
+                    ]
+                );
+            } else {
+                PeriodUser::query()
+                    ->where('period_id', (int) $validated['period_id'])
+                    ->where('user_id', $user->id)
+                    ->delete();
+            }
         }
 
         return redirect()->route('dashboard.admin.users.edit', $user)->with([
             'type' => 'success',
             'message' => 'Data anggota berhasil diperbarui.',
+        ]);
+    }
+
+    public function storePeriodAssignment(Request $request, User $user): RedirectResponse
+    {
+        abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
+        abort_if($user->isExternal(), 422, 'Akun panitia eksternal tidak memiliki penugasan periode pengurus.');
+
+        $validated = $request->validate([
+            'period_id' => ['required', 'integer', 'exists:periods,id'],
+            'division_id' => ['required', 'integer', 'exists:divisions,id'],
+            'position' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        $period = Period::query()->findOrFail((int) $validated['period_id']);
+        $division = Division::query()->findOrFail((int) $validated['division_id']);
+        $allowed = $division->allowedPositions();
+        $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
+        $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
+            ? $requestedPosition
+            : $allowed[0];
+
+        PeriodUser::query()->updateOrCreate(
+            ['period_id' => $period->id, 'user_id' => $user->id],
+            [
+                'division_id' => $division->id,
+                'position' => $position,
+                'sort_order' => $position->priority(),
+            ]
+        );
+
+        return redirect()->route('dashboard.admin.users.edit', $user)->with([
+            'type' => 'success',
+            'message' => "Penugasan {$user->name} pada periode {$period->name} berhasil disimpan ({$division->name} - {$position->value}).",
+        ]);
+    }
+
+    public function destroyPeriodAssignment(User $user, PeriodUser $periodUser): RedirectResponse
+    {
+        abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
+        abort_if((int) $periodUser->user_id !== (int) $user->id, 404);
+
+        $periodName = $periodUser->period?->name ?? 'periode terkait';
+        $periodUser->delete();
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => "{$user->name} berhasil dihapus dari penugasan {$periodName}.",
         ]);
     }
 

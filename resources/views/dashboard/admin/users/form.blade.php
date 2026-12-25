@@ -172,8 +172,8 @@
                                 class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                                 <option value="">-- Tidak Ditugaskan --</option>
                                 @foreach ($divisions as $division)
-                                    <option value="{{ $division->id }}">
-                                        {{ $division->isSubdivision() ? '↳ Subdivisi: ' . $division->name : $division->name }}
+                                    <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
+                                        {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
                                     </option>
                                 @endforeach
                             </select>
@@ -205,5 +205,169 @@
                 <a href="{{ route('dashboard.admin.users.index') }}" class="px-5 py-2.5 rounded-xl bg-slate-100 text-[#102332] text-sm font-bold">Batal</a>
             </div>
         </form>
+
+        @if ($user->exists && ! $user->isExternal() && isset($periods))
+            @php
+                $historyDivMap = $divisions->mapWithKeys(fn ($d) => [
+                    (string) $d->id => collect($d->allowedPositions())->map(fn ($p) => $p->value)->values()->all(),
+                ]);
+            @endphp
+            <div class="mt-6 bg-white rounded-3xl border border-[#DDD4C0]/70 p-6 sm:p-7 space-y-5 shadow-[0_1px_2px_rgba(16,35,50,0.04)]"
+                x-data="{
+                    divMap: @js($historyDivMap),
+                    editingId: null,
+                    editDivId: '',
+                    editPos: '',
+                    addPeriodId: @js((string) ($periods->first()?->id ?? '')),
+                    addDivId: '',
+                    addPos: '',
+                    allowedFor(divId) {
+                        if (!divId || !this.divMap[String(divId)]) return ['Anggota'];
+                        return this.divMap[String(divId)];
+                    },
+                    openEdit(id, divId, pos) {
+                        this.editingId = id;
+                        this.editDivId = String(divId || '');
+                        this.editPos = String(pos || '');
+                        this.syncEditPos();
+                    },
+                    syncEditPos() {
+                        const list = this.allowedFor(this.editDivId);
+                        if (!list.includes(this.editPos)) {
+                            this.editPos = list[list.length - 1] || '';
+                        }
+                    },
+                    syncAddPos() {
+                        const list = this.allowedFor(this.addDivId);
+                        if (!list.includes(this.addPos)) {
+                            this.addPos = list[list.length - 1] || '';
+                        }
+                    }
+                }">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="font-display text-base font-bold text-[#0B2538]">Riwayat &amp; Manajemen Penugasan Periode</h3>
+                        <p class="text-xs text-[#5F6368] mt-0.5">Ubah divisi/jabatan atau hapus anggota dari periode tertentu tanpa menghapus akunnya.</p>
+                    </div>
+                    <span class="dash-badge dash-badge-neutral">{{ ($periodAssignments ?? collect())->count() }} Periode</span>
+                </div>
+
+                @if (($periodAssignments ?? collect())->isNotEmpty())
+                    <div class="divide-y divide-[#F2ECE0] border border-[#DDD4C0]/70 rounded-2xl overflow-hidden">
+                        @foreach ($periodAssignments as $pa)
+                            <div class="p-4 bg-white">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div class="min-w-0 space-y-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-bold text-sm text-[#0B2538]">{{ $pa->period?->name ?? 'Periode #' . $pa->period_id }}</span>
+                                            @if ($pa->period?->is_active)
+                                                <span class="dash-badge dash-badge-success text-[10px]">Aktif</span>
+                                            @endif
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                            <span class="px-2.5 py-0.5 rounded-lg bg-[#FAF5EB] border border-[#DDD4C0] font-semibold text-[#102332]">
+                                                {{ $pa->division?->name ?? 'Tanpa Divisi' }}
+                                            </span>
+                                            <span class="px-2.5 py-0.5 rounded-lg bg-[#0B2538]/10 font-bold text-[#0B2538]">
+                                                {{ $pa->position?->value ?? 'Anggota' }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0">
+                                        <button type="button"
+                                            @click="editingId === {{ $pa->id }} ? editingId = null : openEdit({{ $pa->id }}, '{{ $pa->division_id }}', @js($pa->position?->value ?? ''))"
+                                            class="dash-btn-sm dash-btn-outline cursor-pointer">
+                                            <span x-text="editingId === {{ $pa->id }} ? 'Tutup' : 'Ubah'"></span>
+                                        </button>
+                                        <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.destroy', [$user, $pa]) }}"
+                                            data-confirm="Hapus {{ $user->name }} dari periode {{ $pa->period?->name ?? '' }}? Akun anggota tetap tersimpan.">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                class="dash-btn-sm bg-[#F9ECEA] hover:bg-[#8C2518] text-[#8C2518] hover:text-white border border-[#8C2518]/25 transition cursor-pointer">
+                                                Hapus dari Periode
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+
+                                <form x-show="editingId === {{ $pa->id }}" x-cloak method="POST"
+                                    action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
+                                    class="mt-3 pt-3 border-t border-[#F2ECE0] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                                    @csrf
+                                    <input type="hidden" name="period_id" value="{{ $pa->period_id }}">
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
+                                        <select name="division_id" x-model="editDivId" @change="syncEditPos()" required
+                                            class="dash-select w-full text-xs">
+                                            @foreach ($divisions as $division)
+                                                <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
+                                                    {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Jabatan</label>
+                                        <select name="position" x-model="editPos" required class="dash-select w-full text-xs">
+                                            <template x-for="pos in allowedFor(editDivId)" :key="pos">
+                                                <option :value="pos" x-text="pos" :selected="pos === editPos"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                    <div class="flex items-center gap-2">
+                                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer flex-1 justify-center">Simpan Perubahan</button>
+                                    </div>
+                                </form>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <div class="rounded-2xl border border-dashed border-[#DDD4C0] bg-[#FAF8F4] px-4 py-5 text-center text-xs text-[#5F6368]">
+                        Anggota ini belum memiliki penugasan di periode mana pun.
+                    </div>
+                @endif
+
+                <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
+                    class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0]/70 p-4 space-y-3">
+                    @csrf
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-[#0B2538]">Tambah / Perbarui Penugasan ke Periode</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Periode</label>
+                            <select name="period_id" x-model="addPeriodId" required class="dash-select w-full text-xs">
+                                @foreach ($periods as $p)
+                                    <option value="{{ $p->id }}">{{ $p->name }}{{ $p->is_active ? ' (Aktif)' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
+                            <select name="division_id" x-model="addDivId" @change="syncAddPos()" required class="dash-select w-full text-xs">
+                                <option value="">Pilih Divisi / Subdivisi...</option>
+                                @foreach ($divisions as $division)
+                                    <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
+                                        {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Jabatan</label>
+                            <select name="position" x-model="addPos" :disabled="!addDivId" required class="dash-select w-full text-xs disabled:opacity-60">
+                                <template x-for="pos in allowedFor(addDivId)" :key="pos">
+                                    <option :value="pos" x-text="pos" :selected="pos === addPos"></option>
+                                </template>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex justify-end">
+                        <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                            + Simpan Penugasan Periode
+                        </button>
+                    </div>
+                </form>
+            </div>
+        @endif
     </div>
 </x-dashboard.layout>

@@ -97,6 +97,8 @@ Route::middleware(['auth', 'can:manage-system'])
         Route::get('users/transfer', [AdminUserController::class, 'transferForm'])->name('users.transfer');
         Route::post('users/transfer', [AdminUserController::class, 'transferStore'])->name('users.transfer.store');
         Route::post('users/{user}/toggle-status', [AdminUserController::class, 'toggleStatus'])->name('users.toggle-status');
+        Route::post('users/{user}/period-assignments', [AdminUserController::class, 'storePeriodAssignment'])->name('users.period-assignments.store');
+        Route::delete('users/{user}/period-assignments/{periodUser}', [AdminUserController::class, 'destroyPeriodAssignment'])->name('users.period-assignments.destroy');
         Route::resource('users', AdminUserController::class)->except(['show', 'destroy']);
 
         Route::post('prokers/{proker}/committee', [AdminProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
