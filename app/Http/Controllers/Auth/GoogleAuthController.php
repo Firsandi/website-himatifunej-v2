@@ -142,11 +142,11 @@ class GoogleAuthController extends Controller
         $user->forceFill(['last_login_at' => now()])->save();
 
         if ($user->isPengurus() && ($user->onboarded_at === null || $user->must_change_password)) {
-            return redirect()->route('dashboard.onboarding.show');
+            return redirect()->route('dashboard.onboarding.show')->with('show_dashboard_splash', true);
         }
 
         $defaultRoute = $user->dashboardRoute();
 
-        return redirect()->intended($defaultRoute);
+        return redirect()->intended($defaultRoute)->with('show_dashboard_splash', true);
     }
 }

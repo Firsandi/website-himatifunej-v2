@@ -125,9 +125,10 @@
             .berita-content-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 40px; max-width: 1400px; margin: 0 auto; }
             .berita-featured-image { width: 100%; height: 400px; overflow: hidden; border-radius: 20px; margin-bottom: 30px; }
             .article-image { width: 100%; height: 100%; object-fit: cover; }
-            .article-body { color: #FEF9F1; font-size: 1.1rem; line-height: 1.8; }
-            .article-body h1, .article-body h2, .article-body h3 { color: #FEF9F1; font-weight: 700; margin: 30px 0 20px 0; }
-            .article-body p { margin-bottom: 20px; color: #FEF9F1; }
+            .article-body { color: #FEF9F1; font-size: 1.08rem; line-height: 1.7; }
+            .article-body h1, .article-body h2, .article-body h3, .article-body h4 { color: #FEF9F1; font-weight: 700; margin: 1.25em 0 0.45em 0; line-height: 1.35; }
+            .article-body p, .article-body .ck-content p { margin-top: 0 !important; margin-bottom: 0.2em !important; color: #FEF9F1; line-height: 1.7; }
+            .article-body p:last-child, .article-body .ck-content p:last-child { margin-bottom: 0 !important; }
             .article-body a { color: #93c5fd; text-decoration: underline; }
             .sidebar-title { color: #FEF9F1; font-size: 1.5rem; font-weight: 700; margin-bottom: 25px; text-align: center; }
             .sidebar-posts { display: flex; flex-direction: column; gap: 20px; }

@@ -48,7 +48,7 @@ class HtmlSanitizer
         'ul', 'ol', 'li',
         'blockquote', 'pre', 'code', 'hr',
         'a', 'img', 'figure', 'figcaption',
-        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
+        'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td', 'colgroup', 'col', 'caption',
     ];
 
     /**
@@ -57,15 +57,45 @@ class HtmlSanitizer
      * @var array<string, array<int, string>>
      */
     private const ALLOWED_ATTRIBUTES = [
-        '*' => ['class', 'title'],
+        '*' => ['class', 'title', 'style'],
         'a' => ['href', 'target', 'rel'],
         'img' => ['src', 'alt', 'width', 'height', 'loading', 'decoding'],
         'th' => ['colspan', 'rowspan'],
         'td' => ['colspan', 'rowspan'],
+        'col' => ['span'],
     ];
 
     /**
-     * Sanitize untrusted HTML against XSS while preserving safe formatting markup.
+     * Safe inline CSS properties allowed for rich-text formatting (Word/Google Docs).
+     *
+     * @var array<int, string>
+     */
+    private const ALLOWED_STYLE_PROPERTIES = [
+        'text-align',
+        'text-indent',
+        'color',
+        'background-color',
+        'font-size',
+        'font-family',
+        'font-weight',
+        'font-style',
+        'text-decoration',
+        'margin-left',
+        'margin-right',
+        'padding-left',
+        'vertical-align',
+        'width',
+        'height',
+        'border',
+        'border-color',
+        'border-width',
+        'border-style',
+        'border-collapse',
+    ];
+
+    /**
+     * Sanitize untrusted HTML against XSS while preserving safe formatting markup
+     * and all valid UTF-8 characters/symbols without mojibake.
      */
     public function sanitize(?string $html): string
     {
@@ -74,12 +104,17 @@ class HtmlSanitizer
             return '';
         }
 
-        $dom = new \DOMDocument;
+        // Ensure valid UTF-8 and normalize non-breaking spaces without corrupting symbols
+        if (! mb_check_encoding($content, 'UTF-8')) {
+            $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252,ISO-8859-1,UTF-8');
+        }
+
+        $dom = new \DOMDocument('1.0', 'UTF-8');
         $previousErrorState = libxml_use_internal_errors(true);
-        $dom->loadHTML(
-            '<?xml encoding="utf-8" ?><div data-sanitizer-root="1">'.$content.'</div>',
-            LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
-        );
+        $wrapped = '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div data-sanitizer-root="1">'
+            .$content
+            .'</div></body></html>';
+        $dom->loadHTML($wrapped, LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
         libxml_use_internal_errors($previousErrorState);
 
@@ -149,6 +184,13 @@ class HtmlSanitizer
                         if (! $this->isSafeUrl($attr->value, $attrName === 'href')) {
                             $node->removeAttribute($attr->name);
                         }
+                    } elseif ($attrName === 'style') {
+                        $cleanStyle = $this->sanitizeStyle($attr->value);
+                        if ($cleanStyle === '') {
+                            $node->removeAttribute($attr->name);
+                        } else {
+                            $node->setAttribute('style', $cleanStyle);
+                        }
                     }
                 }
 
@@ -199,5 +241,41 @@ class HtmlSanitizer
         }
 
         return false;
+    }
+
+    /**
+     * Filter inline CSS declarations to an explicit allowlist and block XSS vectors.
+     */
+    private function sanitizeStyle(string $style): string
+    {
+        $declarations = explode(';', $style);
+        $safe = [];
+
+        foreach ($declarations as $decl) {
+            $decl = trim($decl);
+            if ($decl === '' || ! str_contains($decl, ':')) {
+                continue;
+            }
+
+            [$prop, $val] = array_map('trim', explode(':', $decl, 2));
+            $propLower = strtolower($prop);
+
+            if (! in_array($propLower, self::ALLOWED_STYLE_PROPERTIES, true)) {
+                continue;
+            }
+
+            // Reject any CSS expression, url(), javascript:, @import, or escaped control sequences
+            if ($val === '' || preg_match('/(url\s*\(|expression\s*\(|javascript\s*:|vbscript\s*:|@import|behavior\s*:|\\\\)/i', $val)) {
+                continue;
+            }
+
+            if ($propLower === 'text-align' && ! preg_match('/^(left|right|center|justify|start|end)$/i', $val)) {
+                continue;
+            }
+
+            $safe[] = $propLower.': '.$val;
+        }
+
+        return implode('; ', $safe);
     }
 }

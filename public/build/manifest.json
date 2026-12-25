@@ -1,10 +1,10 @@
 {
-  "_certificate-renderer-D9aNiw98.js": {
-    "file": "assets/certificate-renderer-D9aNiw98.js",
-    "name": "certificate-renderer"
+  "_splash-assembly-Duk1lofE.js": {
+    "file": "assets/splash-assembly-Duk1lofE.js",
+    "name": "splash-assembly"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BLNmAezx.css",
+    "file": "assets/app-C3oKJmms.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-BAqjvs9C.css",
+    "file": "assets/dashboard-qZWAkR9p.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-DAp72llZ.css",
+    "file": "assets/frontpage-CdyWKCJX.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"
@@ -31,7 +31,7 @@
     "isEntry": true
   },
   "resources/css/frontpage/ckeditor.css": {
-    "file": "assets/ckeditor-ClQwR7-y.css",
+    "file": "assets/ckeditor-DauPHoBe.css",
     "name": "ckeditor",
     "names": [
       "ckeditor.css"
@@ -46,21 +46,21 @@
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-m85n_G_T.js",
+    "file": "assets/dashboard-Afymlfes.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
     "imports": [
-      "_certificate-renderer-D9aNiw98.js"
+      "_splash-assembly-Duk1lofE.js"
     ]
   },
   "resources/js/frontpage.js": {
-    "file": "assets/frontpage-B-TWq_Kw.js",
+    "file": "assets/frontpage-CPNSdw4u.js",
     "name": "frontpage",
     "src": "resources/js/frontpage.js",
     "isEntry": true,
     "imports": [
-      "_certificate-renderer-D9aNiw98.js"
+      "_splash-assembly-Duk1lofE.js"
     ]
   }
 }

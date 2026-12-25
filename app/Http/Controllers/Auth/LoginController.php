@@ -96,12 +96,12 @@ class LoginController extends Controller
         $user?->forceFill(['last_login_at' => now()])->save();
 
         if ($user && $user->isPengurus() && $user->must_change_password) {
-            return redirect()->route('dashboard.onboarding.show');
+            return redirect()->route('dashboard.onboarding.show')->with('show_dashboard_splash', true);
         }
 
         $defaultRoute = $user?->dashboardRoute() ?? route('dashboard.pengurus.index');
 
-        return redirect()->intended($defaultRoute);
+        return redirect()->intended($defaultRoute)->with('show_dashboard_splash', true);
     }
 
     public function logout(Request $request): RedirectResponse

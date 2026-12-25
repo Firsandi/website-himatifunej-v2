@@ -21,6 +21,8 @@
 </head>
 
 <body class="{{ $pageClass }} text-black">
+    {{ $splash ?? '' }}
+
     <x-frontpage.navbar />
 
     {{ $slot }}

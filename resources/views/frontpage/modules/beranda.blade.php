@@ -1,4 +1,8 @@
 <x-frontpage.layout title="BERANDA" page-class="homepage">
+    <x-slot:splash>
+        <x-frontpage.splash-screen />
+    </x-slot:splash>
+
     <style>
         html,
         body {

@@ -13,9 +13,14 @@
     <link rel="apple-touch-icon" href="{{ asset('img/pwa-192.png') }}">
     <link rel="icon" type="image/png" href="{{ asset('img/favicon-32x32.png') }}" sizes="32x32" />
     @vite(['resources/css/dashboard.css', 'resources/js/dashboard.js'])
+    @stack('styles')
 </head>
 
 <body class="min-h-screen bg-[#FAF5EB] text-[#102332] antialiased">
+    <x-frontpage.splash-screen
+        session-key="himatif_login_splash_seen_v1"
+        :mobile-only="true"
+        :replay-on-reload="true" />
     <div class="min-h-screen grid grid-cols-1 lg:grid-cols-12">
         <!-- Left Full-Height Brand Showcase (Desktop) -->
         <aside class="hidden lg:flex lg:col-span-5 relative bg-[#0B2538] text-white p-10 xl:p-14 flex-col justify-between overflow-hidden">

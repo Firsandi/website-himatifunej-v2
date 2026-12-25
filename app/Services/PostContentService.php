@@ -18,22 +18,22 @@ class PostContentService
             return '<div class="ck-content"></div>';
         }
 
+        if (! mb_check_encoding($content, 'UTF-8')) {
+            $content = mb_convert_encoding($content, 'UTF-8', 'Windows-1252,ISO-8859-1,UTF-8');
+        }
+
         if (! preg_match('/^<div\b[^>]*class=(["\'])(?:(?!\1).)*\bck-content\b(?:(?!\1).)*\1[^>]*>/i', $content)) {
             $content = '<div class="ck-content">'.$content.'</div>';
         }
 
-        $dom = new \DOMDocument;
+        $dom = new \DOMDocument('1.0', 'UTF-8');
         $previousErrorState = libxml_use_internal_errors(true);
-        $dom->loadHTML('<?xml encoding="utf-8" ?>'.$content, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        $wrapped = '<!DOCTYPE html><html><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"></head><body><div data-post-root="1">'
+            .$content
+            .'</div></body></html>';
+        $dom->loadHTML($wrapped, LIBXML_HTML_NODEFDTD);
         libxml_clear_errors();
         libxml_use_internal_errors($previousErrorState);
-
-        foreach ($dom->childNodes as $child) {
-            if ($child instanceof \DOMProcessingInstruction) {
-                $dom->removeChild($child);
-                break;
-            }
-        }
 
         $xpath = new \DOMXPath($dom);
 
@@ -42,8 +42,21 @@ class PostContentService
                 continue;
             }
 
+            if ($node->hasAttribute('data-post-root')) {
+                continue;
+            }
+
             $tag = strtolower($node->tagName);
-            $node->removeAttribute('style');
+
+            // Remove completely empty headings (e.g. <h2>&nbsp;</h2>) that create giant vertical gaps
+            if (in_array($tag, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'], true)) {
+                $plain = trim(str_replace("\xC2\xA0", ' ', $node->textContent));
+                if ($plain === '' && $node->getElementsByTagName('img')->length === 0) {
+                    $node->parentNode?->removeChild($node);
+                    continue;
+                }
+            }
+
             $node->removeAttribute('dir');
             $node->removeAttribute('bgcolor');
             $node->removeAttribute('color');
@@ -89,9 +102,15 @@ class PostContentService
             $image->setAttribute('src', asset('storage/'.$path));
         }
 
-        $html = $dom->saveHTML() ?: $content;
+        $root = $xpath->query('//div[@data-post-root="1"]')->item(0);
+        $html = '';
+        if ($root) {
+            foreach ($root->childNodes as $child) {
+                $html .= $dom->saveHTML($child);
+            }
+        }
 
-        return app(HtmlSanitizer::class)->sanitize($html);
+        return app(HtmlSanitizer::class)->sanitize($html !== '' ? $html : $content);
     }
 
     /**
@@ -143,11 +162,14 @@ class PostContentService
                 ];
             }
 
+            $html = app(DocxToHtmlService::class)->convertBinary($body);
+
             return [
                 'status' => 200,
                 'payload' => [
                     'success' => true,
                     'filename' => "gdocs-{$docId}.docx",
+                    'html' => $html,
                     'docx_base64' => base64_encode($body),
                 ],
             ];

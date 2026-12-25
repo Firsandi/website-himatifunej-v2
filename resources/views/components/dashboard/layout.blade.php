@@ -181,6 +181,10 @@
         }
     }"
     x-init="initPwa()">
+    <x-frontpage.splash-screen
+        session-key="himatif_dashboard_splash_seen_v1"
+        :force-play="(bool) session('show_dashboard_splash')"
+        :replay-on-reload="false" />
     <div class="min-h-screen flex">
         <!-- Mobile Backdrop -->
         <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false"

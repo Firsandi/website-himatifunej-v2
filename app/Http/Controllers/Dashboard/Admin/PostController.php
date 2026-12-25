@@ -6,6 +6,7 @@ use App\Enums\PostStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Post;
+use App\Services\DocxToHtmlService;
 use App\Services\ImageOptimizerService;
 use App\Services\PostContentService;
 use Illuminate\Http\JsonResponse;
@@ -147,6 +148,33 @@ class PostController extends Controller
         $result = $this->postContentService->fetchGoogleDocsAsDocxBase64((string) $request->input('url'));
 
         return response()->json($result['payload'], $result['status']);
+    }
+
+    public function importDocx(Request $request, DocxToHtmlService $docxToHtml): JsonResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:docx', 'max:10240'],
+        ], [
+            'file.required' => 'Pilih file .docx terlebih dahulu.',
+            'file.mimes' => 'File harus berformat .docx (Microsoft Word).',
+            'file.max' => 'Ukuran file .docx maksimal 10 MB.',
+        ]);
+
+        $uploaded = $request->file('file');
+        $html = $docxToHtml->convertFile($uploaded->getRealPath());
+
+        if (trim($html) === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Isi dokumen .docx tidak terbaca atau kosong.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'filename' => $uploaded->getClientOriginalName(),
+            'html' => $html,
+        ]);
     }
 
     public function destroy(Post $post): RedirectResponse

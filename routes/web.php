@@ -129,6 +129,7 @@ Route::middleware(['auth', 'can:manage-publication'])
         Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
 
         Route::post('posts/import-gdocs', [AdminPostController::class, 'importGoogleDocs'])->name('posts.import-gdocs');
+        Route::post('posts/import-docx', [AdminPostController::class, 'importDocx'])->name('posts.import-docx');
         Route::resource('posts', AdminPostController::class)->except(['show']);
 
         Route::resource('review-alumni', AdminAlumniReviewController::class)

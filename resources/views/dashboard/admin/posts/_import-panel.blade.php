@@ -31,9 +31,14 @@
             <input type="file" id="input-docx-file"
                 accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden">
             <p class="text-xs font-bold text-[#102332]">Klik atau tarik file <code>.docx</code> ke sini</p>
-            <p class="text-[11px] text-[#5F6368] mt-0.5">Heading, bold, italic, list, link, tabel, dan gambar akan masuk otomatis.</p>
+            <p class="text-[11px] text-[#5F6368] mt-0.5">Perataan paragraf, awal paragraf menjorok, heading, bold/italic/underline, warna, list, link, tabel, dan gambar ikut terimpor rapi.</p>
         </div>
     </div>
+
+    <label class="inline-flex items-center gap-2 text-xs font-semibold text-[#102332] cursor-pointer">
+        <input type="checkbox" id="chk-auto-italic-import" checked class="rounded border-slate-300 text-[#8C2518]">
+        <span>Otomatis miringkan (<em>italic</em>) istilah asing yang belum dimiringkan saat import</span>
+    </label>
 
     <div id="import-feedback" class="hidden"></div>
 </div>
