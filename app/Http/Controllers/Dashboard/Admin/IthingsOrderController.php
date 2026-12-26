@@ -112,11 +112,31 @@ class IthingsOrderController extends Controller
                 ->get();
         }
 
+        $variantBreakdown = IthingsOrderItem::query()
+            ->selectRaw('COALESCE(NULLIF(TRIM(variant), ""), "Tanpa Varian") as variant_label, SUM(quantity) as total_qty')
+            ->whereHas('order', function ($q) use ($batchFilter): void {
+                $q->where('status', '!=', IthingsOrderStatus::Cancelled->value)
+                    ->when($batchFilter, fn ($sub) => $sub->where('batch_id', (int) $batchFilter));
+            })
+            ->groupBy(DB::raw('COALESCE(NULLIF(TRIM(variant), ""), "Tanpa Varian")'))
+            ->orderByDesc('total_qty')
+            ->limit(10)
+            ->get();
+
+        $totalActivePcs = (int) IthingsOrderItem::query()
+            ->whereHas('order', function ($q) use ($batchFilter): void {
+                $q->where('status', '!=', IthingsOrderStatus::Cancelled->value)
+                    ->when($batchFilter, fn ($sub) => $sub->where('batch_id', (int) $batchFilter));
+            })
+            ->sum('quantity');
+
         return view('dashboard.admin.ithings.orders-index', [
             'orders' => $orders,
             'batches' => $batches,
             'activeBatch' => $activeBatch,
             'stats' => $stats,
+            'variantBreakdown' => $variantBreakdown,
+            'totalActivePcs' => $totalActivePcs,
             'viewMode' => $viewMode,
             'search' => $search,
             'statusFilter' => $statusFilter,

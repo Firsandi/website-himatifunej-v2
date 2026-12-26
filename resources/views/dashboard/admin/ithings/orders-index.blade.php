@@ -52,6 +52,51 @@
         </div>
     @endif
 
+    @if (isset($variantBreakdown) && $variantBreakdown->isNotEmpty())
+        @php
+            $maxVariantQty = max(1, (int) $variantBreakdown->max('total_qty'));
+        @endphp
+        <div class="dash-card p-4 mb-5" x-data="{ openRecap: false }">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B2538]">Rekap Ukuran / Varian</span>
+                    <span class="dash-badge dash-badge-neutral">Total {{ $totalActivePcs ?? 0 }} pcs aktif</span>
+                </div>
+                <button type="button" @click="openRecap = !openRecap"
+                    class="text-xs font-bold text-[#8C2518] hover:underline cursor-pointer"
+                    x-text="openRecap ? 'Sembunyikan Grafik' : 'Lihat Detail Grafik'"></button>
+            </div>
+
+            <!-- Compact Chips Summary (Always Visible) -->
+            <div class="mt-2.5 flex flex-wrap gap-1.5">
+                @foreach ($variantBreakdown as $vRow)
+                    <span class="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] px-3 py-1 text-xs font-bold text-[#0B2538]">
+                        <span>{{ $vRow->variant_label }}</span>
+                        <span class="rounded-full bg-[#8C2518] text-white px-2 py-0.5 text-[10px] font-extrabold">{{ (int) $vRow->total_qty }} pcs</span>
+                    </span>
+                @endforeach
+            </div>
+
+            <!-- Expandable Bar Breakdown -->
+            <div x-show="openRecap" x-cloak x-transition class="mt-3.5 pt-3.5 border-t border-[#F2ECE0] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                @foreach ($variantBreakdown as $vRow)
+                    @php
+                        $pct = (int) round(((int) $vRow->total_qty / $maxVariantQty) * 100);
+                    @endphp
+                    <div class="space-y-1">
+                        <div class="flex items-center justify-between text-xs">
+                            <span class="font-bold text-[#0B2538] truncate pr-2">{{ $vRow->variant_label }}</span>
+                            <span class="font-extrabold text-[#8C2518] shrink-0">{{ (int) $vRow->total_qty }} pcs</span>
+                        </div>
+                        <div class="h-2 w-full rounded-full bg-[#F2ECE0] overflow-hidden">
+                            <div class="h-full rounded-full bg-[#8C2518]" style="width: {{ max(8, $pct) }}%"></div>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     @php
         $activeOrderFilters = ($viewMode !== 'all' ? 1 : 0) + collect([$batchFilter, $deliveryFilter, $statusFilter, $paymentFilter])->filter(fn ($v) => filled($v))->count();
     @endphp

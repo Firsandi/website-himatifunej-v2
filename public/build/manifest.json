@@ -4,7 +4,7 @@
     "name": "splash-assembly"
   },
   "resources/css/app.css": {
-    "file": "assets/app-DLeQSssa.css",
+    "file": "assets/app-DtGmJ6N9.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-C3tj1j7j.css",
+    "file": "assets/dashboard-DVg87gC6.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-COD5QUIo.css",
+    "file": "assets/frontpage-2IKfeDmD.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"

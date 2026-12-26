@@ -277,6 +277,20 @@
                                         Lihat Panduan Ukuran
                                     </button>
                                 @endif
+
+                                <!-- 1-Click Share Buttons -->
+                                <div class="inline-flex items-center gap-1.5" x-data="{ linkCopied: false }">
+                                    <a href="https://wa.me/?text={{ urlencode('Cek ' . $product->name . ' (' . $product->formatted_price . ') di iThings HIMATIF UNEJ: ' . url()->current()) }}"
+                                        target="_blank" rel="noopener noreferrer"
+                                        class="inline-flex items-center gap-1 rounded-full bg-[#25D366]/15 hover:bg-[#25D366] text-[#128C7E] hover:text-white px-3 py-1 text-[11px] sm:text-xs font-extrabold transition">
+                                        <span>Bagikan WA</span>
+                                    </a>
+                                    <button type="button"
+                                        @click="navigator.clipboard?.writeText(window.location.href); linkCopied = true; setTimeout(() => linkCopied = false, 2000)"
+                                        class="inline-flex items-center gap-1 rounded-full bg-[#013049]/8 hover:bg-[#013049] text-[#013049] hover:text-[#FEF9F1] px-3 py-1 text-[11px] sm:text-xs font-extrabold transition cursor-pointer">
+                                        <span x-text="linkCopied ? 'Link Tersalin!' : 'Salin Link'"></span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
