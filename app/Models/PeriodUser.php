@@ -16,6 +16,8 @@ class PeriodUser extends Model
         'division_id',
         'position',
         'sort_order',
+        'photo',
+        'profile_video',
     ];
 
     protected function casts(): array
@@ -38,5 +40,15 @@ class PeriodUser extends Model
     public function division(): BelongsTo
     {
         return $this->belongsTo(Division::class);
+    }
+
+    public function effectivePhoto(): ?string
+    {
+        return $this->photo ?: $this->user?->photo;
+    }
+
+    public function effectiveProfileVideo(): ?string
+    {
+        return $this->profile_video ?: $this->user?->profile_video;
     }
 }

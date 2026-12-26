@@ -264,22 +264,41 @@
                 @if (($periodAssignments ?? collect())->isNotEmpty())
                     <div class="divide-y divide-[#F2ECE0] border border-[#DDD4C0]/70 rounded-2xl overflow-hidden">
                         @foreach ($periodAssignments as $pa)
+                            @php
+                                $paPhoto = $pa->photo ?: $user->photo;
+                            @endphp
                             <div class="p-4 bg-white">
                                 <div class="flex flex-wrap items-center justify-between gap-3">
-                                    <div class="min-w-0 space-y-1">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <span class="font-bold text-sm text-[#0B2538]">{{ $pa->period?->name ?? 'Periode #' . $pa->period_id }}</span>
-                                            @if ($pa->period?->is_active)
-                                                <span class="dash-badge dash-badge-success text-[10px]">Aktif</span>
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="w-12 h-12 rounded-xl overflow-hidden border border-[#DDD4C0] bg-[#FAF8F4] shrink-0 flex items-center justify-center">
+                                            @if ($paPhoto)
+                                                <img src="{{ asset('storage/' . $paPhoto) }}" alt="{{ $user->name }} - {{ $pa->period?->name }}"
+                                                    class="w-full h-full object-cover">
+                                            @else
+                                                <span class="text-xs font-extrabold text-[#5F6368]">{{ strtoupper(substr($user->name, 0, 2)) }}</span>
                                             @endif
                                         </div>
-                                        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-                                            <span class="px-2.5 py-0.5 rounded-lg bg-[#FAF5EB] border border-[#DDD4C0] font-semibold text-[#102332]">
-                                                {{ $pa->division?->name ?? 'Tanpa Divisi' }}
-                                            </span>
-                                            <span class="px-2.5 py-0.5 rounded-lg bg-[#0B2538]/10 font-bold text-[#0B2538]">
-                                                {{ $pa->position?->value ?? 'Anggota' }}
-                                            </span>
+                                        <div class="min-w-0 space-y-1">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span class="font-bold text-sm text-[#0B2538]">{{ $pa->period?->name ?? 'Periode #' . $pa->period_id }}</span>
+                                                @if ($pa->period?->is_active)
+                                                    <span class="dash-badge dash-badge-success text-[10px]">Aktif</span>
+                                                @endif
+                                                @if ($pa->photo)
+                                                    <span class="dash-badge dash-badge-info text-[10px]">Foto Khusus Periode</span>
+                                                @endif
+                                                @if ($pa->profile_video)
+                                                    <span class="dash-badge dash-badge-neutral text-[10px]">Video</span>
+                                                @endif
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                                                <span class="px-2.5 py-0.5 rounded-lg bg-[#FAF5EB] border border-[#DDD4C0] font-semibold text-[#102332]">
+                                                    {{ $pa->division?->name ?? 'Tanpa Divisi' }}
+                                                </span>
+                                                <span class="px-2.5 py-0.5 rounded-lg bg-[#0B2538]/10 font-bold text-[#0B2538]">
+                                                    {{ $pa->position?->value ?? 'Anggota' }}
+                                                </span>
+                                            </div>
                                         </div>
                                     </div>
                                     @if (auth()->user()?->canManageCriticalSystem())
@@ -302,32 +321,58 @@
                                     @endif
                                 </div>
 
-                                <form x-show="editingId === {{ $pa->id }}" x-cloak method="POST"
+                                <form x-show="editingId === {{ $pa->id }}" x-cloak method="POST" enctype="multipart/form-data"
                                     action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
-                                    class="mt-3 pt-3 border-t border-[#F2ECE0] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                                    class="mt-3 pt-3 border-t border-[#F2ECE0] space-y-3">
                                     @csrf
                                     <input type="hidden" name="period_id" value="{{ $pa->period_id }}">
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
-                                        <select name="division_id" x-model="editDivId" @change="syncEditPos()" required
-                                            class="dash-select w-full text-xs">
-                                            @foreach ($divisions as $division)
-                                                <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
-                                                    {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Divisi / Subdivisi</label>
+                                            <select name="division_id" x-model="editDivId" @change="syncEditPos()" required
+                                                class="dash-select w-full text-xs">
+                                                @foreach ($divisions as $division)
+                                                    <option value="{{ $division->id }}" @if ($division->isSubdivision()) data-subdivision="1" @endif>
+                                                        {{ $division->isSubdivision() ? '↳ ' . $division->name : $division->name }}
+                                                    </option>
+                                                @endforeach
+                                            </select>
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Jabatan</label>
+                                            <select name="position" x-model="editPos" required class="dash-select w-full text-xs">
+                                                <template x-for="pos in allowedFor(editDivId)" :key="pos">
+                                                    <option :value="pos" x-text="pos" :selected="pos === editPos"></option>
+                                                </template>
+                                            </select>
+                                        </div>
                                     </div>
-                                    <div>
-                                        <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Jabatan</label>
-                                        <select name="position" x-model="editPos" required class="dash-select w-full text-xs">
-                                            <template x-for="pos in allowedFor(editDivId)" :key="pos">
-                                                <option :value="pos" x-text="pos" :selected="pos === editPos"></option>
-                                            </template>
-                                        </select>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Foto Resmi Periode Ini (Opsional, maks 2 MB)</label>
+                                            <input type="file" name="photo" accept="image/*"
+                                                class="block w-full text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#0B2538] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white cursor-pointer">
+                                            @if ($pa->photo)
+                                                <label class="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-700 cursor-pointer">
+                                                    <input type="checkbox" name="remove_photo" value="1" class="rounded border-slate-300 text-red-600">
+                                                    Hapus foto khusus periode ini
+                                                </label>
+                                            @endif
+                                        </div>
+                                        <div>
+                                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Video Profil Periode Ini (Opsional, MP4/WebM maks 15 MB)</label>
+                                            <input type="file" name="profile_video" accept="video/mp4,video/webm,video/quicktime"
+                                                class="block w-full text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#0B2538] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white cursor-pointer">
+                                            @if ($pa->profile_video)
+                                                <label class="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-700 cursor-pointer">
+                                                    <input type="checkbox" name="remove_profile_video" value="1" class="rounded border-slate-300 text-red-600">
+                                                    Hapus video khusus periode ini
+                                                </label>
+                                            @endif
+                                        </div>
                                     </div>
-                                    <div class="flex items-center gap-2">
-                                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer flex-1 justify-center">Simpan Perubahan</button>
+                                    <div class="flex items-center justify-end">
+                                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Simpan Perubahan Periode</button>
                                     </div>
                                 </form>
                             </div>
@@ -340,7 +385,7 @@
                 @endif
 
                 @if (auth()->user()?->canManageCriticalSystem())
-                    <form method="POST" action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
+                    <form method="POST" enctype="multipart/form-data" action="{{ route('dashboard.admin.users.period-assignments.store', $user) }}"
                         class="rounded-2xl bg-[#FAF8F4] border border-[#DDD4C0]/70 p-4 space-y-3">
                         @csrf
                         <div class="text-xs font-extrabold uppercase tracking-wider text-[#0B2538]">Tambah / Perbarui Penugasan ke Periode</div>
@@ -372,6 +417,11 @@
                                     </template>
                                 </select>
                             </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-[#5F6368] mb-1">Foto Resmi Khusus Periode Ini (Opsional, maks 2 MB)</label>
+                            <input type="file" name="photo" accept="image/*"
+                                class="block w-full text-xs text-slate-600 file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#0B2538] file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white cursor-pointer">
                         </div>
                         <div class="flex justify-end">
                             <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">

@@ -78,10 +78,10 @@ class PengurusService
                     'position_priority' => $position->priority(),
                     'angkatan' => $angkatan,
                     'position_sort' => $assignment->sort_order ?: $position->priority(),
-                    'photo' => $user->photo,
+                    'photo' => $assignment->photo ?: $user->photo,
                     'instagram' => $user->instagram,
                     'linkedin' => $user->linkedin,
-                    'profile_video' => $user->profile_video,
+                    'profile_video' => $assignment->profile_video ?: $user->profile_video,
                 ];
             })
             ->sort(function (array $a, array $b): int {

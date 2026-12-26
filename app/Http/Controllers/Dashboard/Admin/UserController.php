@@ -200,6 +200,8 @@ class UserController extends Controller
                     'division_id' => $division?->id,
                     'position' => $position,
                     'sort_order' => $position->priority(),
+                    'photo' => $photoPath,
+                    'profile_video' => $videoPath,
                 ]
             );
         }
@@ -270,24 +272,25 @@ class UserController extends Controller
             'position' => ['nullable', 'string', 'max:64'],
         ]);
 
+        $oldUserPhoto = $user->photo;
         $photoPath = $user->photo;
+        $uploadedNewPhoto = false;
         if ($request->hasFile('photo')) {
-            if ($photoPath) {
-                Storage::disk('public')->delete($photoPath);
-            }
             $photoPath = $request->file('photo')->store('users/photos', 'public');
+            $uploadedNewPhoto = true;
         }
 
+        $oldUserVideo = $user->profile_video;
         $videoPath = $user->profile_video;
+        $removedVideo = false;
+        $uploadedNewVideo = false;
         if ($request->boolean('remove_profile_video') && $videoPath) {
-            Storage::disk('public')->delete($videoPath);
             $videoPath = null;
+            $removedVideo = true;
         }
         if ($request->hasFile('profile_video')) {
-            if ($videoPath) {
-                Storage::disk('public')->delete($videoPath);
-            }
             $videoPath = $request->file('profile_video')->store('users/videos', 'public');
+            $uploadedNewVideo = true;
         }
 
         $resolvedActive = $actorCanCritical
@@ -334,26 +337,65 @@ class UserController extends Controller
 
                 $user->update($data);
 
-                PeriodUser::query()->updateOrCreate(
+                $assignmentData = [
+                    'division_id' => $division?->id,
+                    'position' => $position,
+                    'sort_order' => $position->priority(),
+                ];
+                if ($uploadedNewPhoto) {
+                    $assignmentData['photo'] = $photoPath;
+                } elseif (! $existingAssignment && $photoPath) {
+                    $assignmentData['photo'] = $photoPath;
+                }
+                if ($uploadedNewVideo) {
+                    $assignmentData['profile_video'] = $videoPath;
+                } elseif ($removedVideo) {
+                    $assignmentData['profile_video'] = null;
+                } elseif (! $existingAssignment && $videoPath) {
+                    $assignmentData['profile_video'] = $videoPath;
+                }
+
+                $oldAssignmentPhoto = $existingAssignment?->photo;
+                $oldAssignmentVideo = $existingAssignment?->profile_video;
+
+                $savedAssignment = PeriodUser::query()->updateOrCreate(
                     ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
-                    [
-                        'division_id' => $division?->id,
-                        'position' => $position,
-                        'sort_order' => $position->priority(),
-                    ]
+                    $assignmentData
                 );
+
+                if ($uploadedNewPhoto && $oldAssignmentPhoto && $oldAssignmentPhoto !== $photoPath) {
+                    $this->deletePublicMediaIfUnused($oldAssignmentPhoto, ignorePeriodUserId: $savedAssignment->id);
+                }
+                if (($uploadedNewVideo || $removedVideo) && $oldAssignmentVideo && $oldAssignmentVideo !== $videoPath) {
+                    $this->deletePublicMediaIfUnused($oldAssignmentVideo, ignorePeriodUserId: $savedAssignment->id);
+                }
             } else {
                 $user->update($data);
 
                 if ($actorCanCritical) {
-                    PeriodUser::query()
+                    $removed = PeriodUser::query()
                         ->where('period_id', (int) $validated['period_id'])
                         ->where('user_id', $user->id)
-                        ->delete();
+                        ->first();
+                    if ($removed) {
+                        $oldPaPhoto = $removed->photo;
+                        $oldPaVideo = $removed->profile_video;
+                        $removed->delete();
+                        $this->deletePublicMediaIfUnused($oldPaPhoto);
+                        $this->deletePublicMediaIfUnused($oldPaVideo);
+                    }
                 }
             }
         } else {
             $user->update($data);
+        }
+
+        // Safely clean up old user-level media only if no historical period still references it
+        if ($uploadedNewPhoto && $oldUserPhoto && $oldUserPhoto !== $photoPath) {
+            $this->deletePublicMediaIfUnused($oldUserPhoto);
+        }
+        if (($uploadedNewVideo || $removedVideo) && $oldUserVideo && $oldUserVideo !== $videoPath) {
+            $this->deletePublicMediaIfUnused($oldUserVideo);
         }
 
         return redirect()->route('dashboard.admin.users.edit', $user)->with([
@@ -372,6 +414,10 @@ class UserController extends Controller
             'period_id' => ['required', 'integer', 'exists:periods,id'],
             'division_id' => ['required', 'integer', 'exists:divisions,id'],
             'position' => ['nullable', 'string', 'max:64'],
+            'photo' => ['nullable', 'image', 'max:2048'],
+            'remove_photo' => ['nullable', 'boolean'],
+            'profile_video' => ['nullable', 'file', 'mimetypes:video/mp4,video/webm,video/quicktime', 'max:15360'],
+            'remove_profile_video' => ['nullable', 'boolean'],
         ]);
 
         $period = Period::query()->findOrFail((int) $validated['period_id']);
@@ -382,14 +428,60 @@ class UserController extends Controller
             ? $requestedPosition
             : $allowed[0];
 
+        $existing = PeriodUser::query()
+            ->where('period_id', $period->id)
+            ->where('user_id', $user->id)
+            ->first();
+
+        $oldPhoto = $existing?->photo;
+        $photoPath = $oldPhoto;
+        if ($request->boolean('remove_photo')) {
+            $photoPath = null;
+        }
+        if ($request->hasFile('photo')) {
+            $photoPath = $request->file('photo')->store('users/photos/periods', 'public');
+        }
+
+        $oldVideo = $existing?->profile_video;
+        $videoPath = $oldVideo;
+        if ($request->boolean('remove_profile_video')) {
+            $videoPath = null;
+        }
+        if ($request->hasFile('profile_video')) {
+            $videoPath = $request->file('profile_video')->store('users/videos/periods', 'public');
+        }
+
         PeriodUser::query()->updateOrCreate(
             ['period_id' => $period->id, 'user_id' => $user->id],
             [
                 'division_id' => $division->id,
                 'position' => $position,
                 'sort_order' => $position->priority(),
+                'photo' => $photoPath,
+                'profile_video' => $videoPath,
             ]
         );
+
+        // Keep user's default fallback photo/video in sync if editing the active period
+        if ($period->is_active) {
+            $userUpdates = [];
+            if ($request->hasFile('photo')) {
+                $userUpdates['photo'] = $photoPath;
+            }
+            if ($request->hasFile('profile_video')) {
+                $userUpdates['profile_video'] = $videoPath;
+            }
+            if ($userUpdates !== []) {
+                $user->update($userUpdates);
+            }
+        }
+
+        if ($oldPhoto && $oldPhoto !== $photoPath) {
+            $this->deletePublicMediaIfUnused($oldPhoto);
+        }
+        if ($oldVideo && $oldVideo !== $videoPath) {
+            $this->deletePublicMediaIfUnused($oldVideo);
+        }
 
         return redirect()->route('dashboard.admin.users.edit', $user)->with([
             'type' => 'success',
@@ -403,12 +495,45 @@ class UserController extends Controller
         abort_if((int) $periodUser->user_id !== (int) $user->id, 404);
 
         $periodName = $periodUser->period?->name ?? 'periode terkait';
+        $oldPhoto = $periodUser->photo;
+        $oldVideo = $periodUser->profile_video;
         $periodUser->delete();
+
+        $this->deletePublicMediaIfUnused($oldPhoto);
+        $this->deletePublicMediaIfUnused($oldVideo);
 
         return redirect()->back()->with([
             'type' => 'success',
             'message' => "{$user->name} berhasil dihapus dari penugasan {$periodName}.",
         ]);
+    }
+
+    private function deletePublicMediaIfUnused(?string $path, ?int $ignorePeriodUserId = null): void
+    {
+        if (! filled($path)) {
+            return;
+        }
+
+        $usedInUsers = User::query()
+            ->where(function ($q) use ($path): void {
+                $q->where('photo', $path)->orWhere('profile_video', $path);
+            })
+            ->exists();
+
+        if ($usedInUsers) {
+            return;
+        }
+
+        $usedInPeriods = PeriodUser::query()
+            ->when($ignorePeriodUserId, fn ($q) => $q->where('id', '!=', $ignorePeriodUserId))
+            ->where(function ($q) use ($path): void {
+                $q->where('photo', $path)->orWhere('profile_video', $path);
+            })
+            ->exists();
+
+        if (! $usedInPeriods) {
+            Storage::disk('public')->delete($path);
+        }
     }
 
     public function toggleStatus(Request $request, User $user): RedirectResponse
