@@ -479,7 +479,9 @@ Route::name('frontpage.')->group(function (): void {
         ->name('ithings.regions.postal-codes');
     Route::get('/ithings/{slug}', [IthingsController::class, 'show'])->name('ithings.show');
 
-    Route::get('/nim-checker', [NimCheckerController::class, 'index'])->name('nim-checker');
+    Route::get('/nim-checker', [NimCheckerController::class, 'index'])
+        ->middleware('throttle:60,1')
+        ->name('nim-checker');
 
     Route::get('/pemilu/info', [PemiluController::class, 'info'])->name('pemilu.info');
     Route::get('/pemilu/kiosk', fn () => redirect()->route('dashboard.admin.elections.kiosk.index'))
@@ -503,7 +505,9 @@ Route::name('frontpage.')->group(function (): void {
         ->middleware('throttle:10,1')
         ->name('forms.submit');
 
-    Route::get('/sertifikat', [FrontpageCertificateController::class, 'index'])->name('certificates.index');
+    Route::get('/sertifikat', [FrontpageCertificateController::class, 'index'])
+        ->middleware('throttle:60,1')
+        ->name('certificates.index');
     Route::get('/sertifikat/unduh/{token}', [FrontpageCertificateController::class, 'download'])->name('certificates.download');
     Route::post('/sertifikat/{certificate}/send-email', [FrontpageCertificateController::class, 'sendEmail'])
         ->middleware('throttle:5,1')

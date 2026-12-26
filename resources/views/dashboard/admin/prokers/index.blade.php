@@ -84,7 +84,8 @@
                                 <div class="flex items-center gap-3">
                                     @if ($proker->logo)
                                         <img src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }}"
-                                            class="w-10 h-10 rounded-xl object-cover border border-[#DDD4C0]/70 shrink-0">
+                                            onerror="this.onerror=null;this.src='{{ asset('img/logo.png') }}';"
+                                            class="w-10 h-10 rounded-xl object-cover border border-[#DDD4C0]/70 shrink-0 bg-[#FAF8F4]">
                                     @else
                                         <div class="w-10 h-10 rounded-xl bg-slate-100 text-[#5F6368] text-xs font-extrabold flex items-center justify-center shrink-0">
                                             PK

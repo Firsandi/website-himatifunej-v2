@@ -113,15 +113,21 @@ class IthingsOrderController extends Controller
         }
 
         $variantBreakdown = IthingsOrderItem::query()
-            ->selectRaw('COALESCE(NULLIF(TRIM(variant), ""), "Tanpa Varian") as variant_label, SUM(quantity) as total_qty')
+            ->selectRaw('variant, SUM(quantity) as total_qty')
             ->whereHas('order', function ($q) use ($batchFilter): void {
                 $q->where('status', '!=', IthingsOrderStatus::Cancelled->value)
                     ->when($batchFilter, fn ($sub) => $sub->where('batch_id', (int) $batchFilter));
             })
-            ->groupBy(DB::raw('COALESCE(NULLIF(TRIM(variant), ""), "Tanpa Varian")'))
-            ->orderByDesc('total_qty')
-            ->limit(10)
-            ->get();
+            ->groupBy('variant')
+            ->get()
+            ->groupBy(fn ($row): string => trim((string) ($row->variant ?? '')) !== '' ? trim((string) $row->variant) : 'Tanpa Varian')
+            ->map(fn ($group, $label) => (object) [
+                'variant_label' => $label,
+                'total_qty' => (int) $group->sum('total_qty'),
+            ])
+            ->sortByDesc('total_qty')
+            ->take(10)
+            ->values();
 
         $totalActivePcs = (int) IthingsOrderItem::query()
             ->whereHas('order', function ($q) use ($batchFilter): void {

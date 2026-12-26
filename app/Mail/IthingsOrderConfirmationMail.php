@@ -6,6 +6,7 @@ use App\Models\IthingsOrder;
 use App\Models\Proker;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
@@ -17,11 +18,19 @@ class IthingsOrderConfirmationMail extends Mailable
 
     public function __construct(
         public readonly IthingsOrder $order,
-    ) {}
+    ) {
+        if (filled(config('mail.mailers.ithings.username')) && filled(config('mail.mailers.ithings.password'))) {
+            $this->mailer('ithings');
+        }
+    }
 
     public function envelope(): Envelope
     {
+        $fromAddress = config('mail.ithings_from.address') ?: config('mail.from.address');
+        $fromName = config('mail.ithings_from.name') ?: 'iThings HIMATIF';
+
         return new Envelope(
+            from: new Address((string) $fromAddress, (string) $fromName),
             subject: "Konfirmasi Pesanan iThings - {$this->order->order_code}",
         );
     }

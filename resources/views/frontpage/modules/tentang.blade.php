@@ -156,7 +156,9 @@
                                     <h2 class="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-[#910E19] mb-3 sm:mb-4 md:mb-6">MISI</h2>
                                 </div>
                                 <div class="space-y-2 text-sm leading-relaxed text-gray-800 sm:space-y-3 md:space-y-4 sm:text-base md:text-lg">
-                                    {!! $visionMission['4-mission_text2']['content'] ?? '
+                                    @if (! empty($visionMission['4-mission_text2']['content']))
+                                        {!! app(\App\Services\HtmlSanitizer::class)->sanitize($visionMission['4-mission_text2']['content']) !!}
+                                    @else
                                         <div class="flex items-start gap-3">
                                             <span class="font-semibold text-gray-700 mt-0.5">1.</span>
                                             <p class="flex-1 text-justify">Menyelenggarakan kegiatan yang bermanfaat untuk mengembangkan IPTEK.</p>
@@ -177,7 +179,7 @@
                                             <span class="font-semibold text-gray-700 mt-0.5">5.</span>
                                             <p class="flex-1 text-justify">Melaksanakan setiap kegiatan dengan berlandaskan kepribadian yang penuh tanggung jawab, profesional dan berakhlak sebagai bentuk pengabdian kepada masyarakat Universitas maupun anggota HIMATIF.</p>
                                         </div>
-                                    ' !!}
+                                    @endif
                                 </div>
                             </div>
                         </div>

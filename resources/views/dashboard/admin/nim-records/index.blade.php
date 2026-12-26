@@ -58,15 +58,15 @@
                 this.selected = [];
             }
         }">
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <form method="POST" action="{{ route('dashboard.admin.nim-records.store') }}"
-                class="lg:col-span-2 dash-card p-6 space-y-4">
+                class="xl:col-span-2 dash-card p-6 space-y-4">
                 @csrf
                 <h3 class="text-sm font-extrabold text-[#0B2538]">Tambah / Update Data NIM</h3>
-                <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
-                    <input type="text" name="nim" placeholder="NIM (242410102056)" required class="dash-input py-2 font-mono">
-                    <input type="text" name="name" placeholder="Nama Lengkap" required class="sm:col-span-2 dash-input py-2">
-                    <input type="text" name="angkatan" placeholder="Angkatan (2024)" required class="dash-input py-2">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <input type="text" name="nim" placeholder="NIM (242410102056)" required class="sm:col-span-4 dash-input py-2 font-mono">
+                    <input type="text" name="name" placeholder="Nama Lengkap" required class="sm:col-span-5 dash-input py-2">
+                    <input type="text" name="angkatan" placeholder="Angkatan (2024)" required class="sm:col-span-3 dash-input py-2">
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <select name="status" class="dash-select py-2">
@@ -80,11 +80,13 @@
 
             @if (auth()->user()?->canManageCriticalSystem())
                 <form method="POST" action="{{ route('dashboard.admin.nim-records.import') }}" enctype="multipart/form-data"
-                    class="dash-card p-6 space-y-3">
+                    class="dash-card p-6 flex flex-col justify-between gap-3">
                     @csrf
-                    <h3 class="text-sm font-extrabold text-[#0B2538]">Import CSV (; atau ,)</h3>
-                    <x-dashboard.file-input name="file" accept=".csv,.txt" required buttonLabel="Pilih CSV"
-                        placeholder="Unggah file CSV" hint="Format: nim;name;angkatan;status" />
+                    <div class="space-y-3">
+                        <h3 class="text-sm font-extrabold text-[#0B2538]">Import CSV (; atau ,)</h3>
+                        <x-dashboard.file-input name="file" accept=".csv,.txt" required buttonLabel="Pilih CSV"
+                            placeholder="Unggah file CSV" hint="Format: nim;name;angkatan;status" />
+                    </div>
                     <button type="submit" class="w-full dash-btn dash-btn-primary py-2">Import CSV</button>
                 </form>
             @endif

@@ -65,7 +65,7 @@
                     <div class="prose prose-lg max-w-6xl opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                         data-animate>
                         <div class="space-y-6 text-lg leading-relaxed text-white">
-                            {!! $proker->description !!}
+                            {!! app(\App\Services\HtmlSanitizer::class)->sanitize($proker->description) !!}
                         </div>
                     </div>
                 </div>

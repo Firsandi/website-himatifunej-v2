@@ -428,10 +428,21 @@
             }
 
             function safeExternalUrl(value) {
-                if (!value) return '';
+                const raw = String(value || '').trim();
+                if (!raw || /^(none|null|n\/a|-+|#+|https?:\/\/none\/?)$/i.test(raw)) return '';
+                let normalized = raw;
+                if (!/^https?:\/\//i.test(normalized)) {
+                    if (/^(www\.|[a-z0-9-]+\.[a-z]{2,})(\/|$)/i.test(normalized)) {
+                        normalized = 'https://' + normalized;
+                    } else {
+                        return '';
+                    }
+                }
                 try {
-                    const url = new URL(value, window.location.origin);
-                    return ['http:', 'https:'].includes(url.protocol) ? url.href : '';
+                    const url = new URL(normalized);
+                    if (!['http:', 'https:'].includes(url.protocol)) return '';
+                    if (!url.hostname || !url.hostname.includes('.') || /^none$/i.test(url.hostname)) return '';
+                    return url.href;
                 } catch (_) {
                     return '';
                 }

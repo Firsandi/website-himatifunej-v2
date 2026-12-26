@@ -32,14 +32,14 @@
         <div class="desktop-nav hidden xl:flex">
             <div class="nav-outer-shape">
                 <div class="nav-inner-pill">
-                    <a id="beranda" href="{{ route('frontpage.homepage') }}" class="nav-item nav-link {{ $isHome ? 'active' : '' }}">Beranda</a>
-                    <a id="tentang" href="{{ route('frontpage.about') }}" class="nav-item nav-link {{ $isAbout ? 'active' : '' }}">Tentang</a>
-                    <a id="pengurus" href="{{ route('frontpage.pengurus') }}" class="nav-item nav-link {{ $isPengurus ? 'active' : '' }}">Divisi &amp; Pengurus</a>
-                    <a id="proker" href="{{ route('frontpage.proker') }}" class="nav-item nav-link {{ $isProker ? 'active' : '' }}">Proker</a>
-                    <a id="berita" href="{{ route('frontpage.berita') }}" class="nav-item nav-link {{ $isBerita ? 'active' : '' }}">Berita</a>
-                    <a id="ithings" href="{{ route('frontpage.ithings.index') }}" class="nav-item nav-link {{ $isIthings ? 'active' : '' }}">Produk kami</a>
+                    <a id="beranda" href="{{ route('frontpage.homepage') }}" class="nav-item nav-link whitespace-nowrap {{ $isHome ? 'active' : '' }}">Beranda</a>
+                    <a id="tentang" href="{{ route('frontpage.about') }}" class="nav-item nav-link whitespace-nowrap {{ $isAbout ? 'active' : '' }}">Tentang</a>
+                    <a id="pengurus" href="{{ route('frontpage.pengurus') }}" class="nav-item nav-link whitespace-nowrap {{ $isPengurus ? 'active' : '' }}">Divisi &amp; Pengurus</a>
+                    <a id="proker" href="{{ route('frontpage.proker') }}" class="nav-item nav-link whitespace-nowrap {{ $isProker ? 'active' : '' }}">Proker</a>
+                    <a id="berita" href="{{ route('frontpage.berita') }}" class="nav-item nav-link whitespace-nowrap {{ $isBerita ? 'active' : '' }}">Berita</a>
+                    <a id="ithings" href="{{ route('frontpage.ithings.index') }}" class="nav-item nav-link whitespace-nowrap {{ $isIthings ? 'active' : '' }}">Produk kami</a>
                     <div class="dropdown-wrapper">
-                        <a id="lainnya" class="nav-item nav-link dropdown-toggle {{ $isLainnya ? 'active' : '' }}">Lainnya ▾</a>
+                        <a id="lainnya" class="nav-item nav-link whitespace-nowrap dropdown-toggle {{ $isLainnya ? 'active' : '' }}">Lainnya ▾</a>
                         <div class="dropdown-menu">
                             <ul class="dropdown-menu-inner">
                                 <li><a id="nim-checker" href="{{ route('frontpage.nim-checker') }}" class="dropdown-item {{ $isNimChecker ? 'active' : '' }}">NIM CHECKER</a></li>

@@ -49,6 +49,18 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        'ithings' => [
+            'transport' => 'smtp',
+            'scheme' => env('ITHINGS_MAIL_SCHEME', env('MAIL_SCHEME')),
+            'url' => env('ITHINGS_MAIL_URL'),
+            'host' => env('ITHINGS_MAIL_HOST', env('MAIL_HOST', '127.0.0.1')),
+            'port' => env('ITHINGS_MAIL_PORT', env('MAIL_PORT', 2525)),
+            'username' => env('ITHINGS_MAIL_USERNAME'),
+            'password' => env('ITHINGS_MAIL_PASSWORD'),
+            'timeout' => null,
+            'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],
@@ -113,6 +125,11 @@ return [
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
+    ],
+
+    'ithings_from' => [
+        'address' => env('ITHINGS_MAIL_FROM_ADDRESS') ?: env('MAIL_FROM_ADDRESS', 'hello@example.com'),
+        'name' => env('ITHINGS_MAIL_FROM_NAME', 'iThings HIMATIF'),
     ],
 
 ];
