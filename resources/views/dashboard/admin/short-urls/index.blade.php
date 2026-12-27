@@ -4,7 +4,7 @@
         title="Short URL"
         description="Buat tautan pendek resmi HIMATIF dan pantau statistik jumlah klik secara real-time." />
 
-    <div x-data="{ editing: null, copiedCode: null }">
+    <div x-data="shortUrlManager()" @keydown.escape.window="editing = null; closeQr()">
         <!-- Summary Cards -->
         <div class="grid grid-cols-3 gap-2.5 sm:gap-4 mb-5 sm:mb-6">
             <x-dashboard.stat-card label="Total Short URL" :value="number_format($stats['total'])" accent="navy" />
@@ -106,12 +106,27 @@
                     </a>
                     <div class="pt-2 border-t border-[#F2ECE0] flex items-center justify-between gap-2">
                         <span class="text-xs font-bold text-[#0B2538]">{{ number_format($item->clicks) }} klik</span>
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center flex-wrap justify-end gap-1.5">
                             <button type="button"
-                                @click="navigator.clipboard.writeText('{{ $fullShortUrl }}'); copiedCode = '{{ $item->code }}'; setTimeout(() => { if (copiedCode === '{{ $item->code }}') copiedCode = null; }, 2000)"
+                                @click="copyUrl('{{ $fullShortUrl }}', '{{ $item->code }}')"
                                 class="dash-btn-sm dash-btn-soft cursor-pointer">
                                 <span x-show="copiedCode !== '{{ $item->code }}'">Salin</span>
                                 <span x-show="copiedCode === '{{ $item->code }}'" x-cloak class="text-emerald-700">Tersalin</span>
+                            </button>
+                            <button type="button"
+                                @click="openQr({{ \Illuminate\Support\Js::from([
+                                    'code' => $item->code,
+                                    'title' => $item->title ?? '',
+                                    'url' => $fullShortUrl,
+                                ]) }})"
+                                class="dash-btn-sm bg-[#0B2538]/10 hover:bg-[#0B2538]/15 text-[#0B2538] font-bold cursor-pointer inline-flex items-center gap-1">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                                    <path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z" />
+                                </svg>
+                                <span>QR</span>
                             </button>
                             <button type="button"
                                 @click="editing = {{ \Illuminate\Support\Js::from([
@@ -164,10 +179,26 @@
                                             /{{ $item->code }}
                                         </a>
                                         <button type="button"
-                                            @click="navigator.clipboard.writeText('{{ $fullShortUrl }}'); copiedCode = '{{ $item->code }}'; setTimeout(() => { if (copiedCode === '{{ $item->code }}') copiedCode = null; }, 2000)"
+                                            @click="copyUrl('{{ $fullShortUrl }}', '{{ $item->code }}')"
                                             class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-[#102332] text-[11px] font-bold cursor-pointer">
                                             <span x-show="copiedCode !== '{{ $item->code }}'">Salin</span>
                                             <span x-show="copiedCode === '{{ $item->code }}'" x-cloak class="text-emerald-700">Tersalin!</span>
+                                        </button>
+                                        <button type="button"
+                                            @click="openQr({{ \Illuminate\Support\Js::from([
+                                                'code' => $item->code,
+                                                'title' => $item->title ?? '',
+                                                'url' => $fullShortUrl,
+                                            ]) }})"
+                                            title="Buat & unduh QR Code"
+                                            class="px-2 py-1 rounded-md bg-[#0B2538]/10 hover:bg-[#0B2538]/15 text-[#0B2538] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
+                                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <rect x="3" y="3" width="7" height="7" rx="1" />
+                                                <rect x="14" y="3" width="7" height="7" rx="1" />
+                                                <rect x="3" y="14" width="7" height="7" rx="1" />
+                                                <path d="M14 14h3v3h-3zM19 14h2v2h-2zM14 19h2v2h-2zM18 18h3v3h-3z" />
+                                            </svg>
+                                            <span>QR</span>
                                         </button>
                                     </div>
                                     @if ($item->title)
@@ -288,5 +319,220 @@
                 </template>
             </div>
         </div>
+        <!-- QR Code Modal -->
+        <div x-show="qrItem !== null" x-cloak x-transition.opacity
+            class="fixed inset-0 z-50 flex items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-4">
+            <div @click.away="closeQr()" class="bg-white rounded-[32px] border border-[#DDD4C0]/70 shadow-2xl max-w-md w-full p-6 sm:p-7 max-h-[92vh] overflow-y-auto">
+                <div class="flex items-start justify-between gap-4 mb-5">
+                    <div class="min-w-0">
+                        <div class="text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8C2518]">QR Code Short URL</div>
+                        <h3 class="font-display text-2xl font-bold text-[#102332] tracking-tight mt-0.5 truncate"
+                            x-text="qrItem?.title || ('/' + (qrItem?.code || ''))"></h3>
+                    </div>
+                    <button type="button" @click="closeQr()"
+                        class="w-9 h-9 rounded-full bg-[#F2ECE0] hover:bg-[#E6DEC8] text-[#102332] flex items-center justify-center font-bold cursor-pointer transition shrink-0">✕</button>
+                </div>
+
+                <!-- QR Preview -->
+                <div class="flex flex-col items-center justify-center rounded-2xl border border-[#DDD4C0]/80 p-5 mb-4"
+                    :class="qrTransparent ? 'bg-[repeating-conic-gradient(#e2e8f0_0%_25%,#ffffff_0%_50%)] [background-size:16px_16px]' : 'bg-[#FAF6EE]'">
+                    <div class="rounded-2xl p-3 shadow-sm border border-[#DDD4C0]/70"
+                        :class="qrTransparent ? 'bg-transparent border-dashed' : 'bg-white'">
+                        <canvas x-ref="qrCanvas" class="block max-w-full h-auto"></canvas>
+                    </div>
+                    <p x-show="qrError" x-cloak class="text-xs text-red-600 font-semibold mt-3" x-text="qrError"></p>
+                </div>
+
+                <!-- Link Display + Copy -->
+                <div class="flex items-center gap-2 rounded-xl bg-[#F2ECE0]/70 border border-[#DDD4C0]/70 px-3 py-2 mb-4">
+                    <span class="font-mono text-xs font-semibold text-[#102332] truncate flex-1" x-text="qrItem?.url"></span>
+                    <button type="button"
+                        @click="qrItem && copyUrl(qrItem.url, 'modal-' + qrItem.code)"
+                        class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-[#DDD4C0] text-[#102332] text-[11px] font-bold cursor-pointer shrink-0">
+                        <span x-show="copiedCode !== ('modal-' + qrItem?.code)">Salin Link</span>
+                        <span x-show="copiedCode === ('modal-' + qrItem?.code)" x-cloak class="text-emerald-700">Tersalin!</span>
+                    </button>
+                </div>
+
+                <!-- Customization Controls -->
+                <div class="space-y-3.5 mb-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="text-xs font-bold text-[#102332]">Warna QR</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="setQrColor('#0B2538')" title="Navy HIMATIF"
+                                class="w-6 h-6 rounded-full bg-[#0B2538] cursor-pointer transition ring-offset-2"
+                                :class="qrColor.toLowerCase() === '#0b2538' ? 'ring-2 ring-[#8C2518]' : 'ring-1 ring-slate-300'"></button>
+                            <button type="button" @click="setQrColor('#8C2518')" title="Maroon HIMATIF"
+                                class="w-6 h-6 rounded-full bg-[#8C2518] cursor-pointer transition ring-offset-2"
+                                :class="qrColor.toLowerCase() === '#8c2518' ? 'ring-2 ring-[#0B2538]' : 'ring-1 ring-slate-300'"></button>
+                            <button type="button" @click="setQrColor('#000000')" title="Hitam"
+                                class="w-6 h-6 rounded-full bg-black cursor-pointer transition ring-offset-2"
+                                :class="qrColor.toLowerCase() === '#000000' ? 'ring-2 ring-[#8C2518]' : 'ring-1 ring-slate-300'"></button>
+                            <label class="inline-flex items-center gap-1 pl-1.5 cursor-pointer" title="Pilih warna custom">
+                                <input type="color" x-model="qrColor" @input="renderQr()"
+                                    class="w-6 h-6 rounded border border-slate-300 cursor-pointer p-0 bg-transparent">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3">
+                        <label for="qr-size" class="text-xs font-bold text-[#102332]">Ukuran Unduh PNG</label>
+                        <select id="qr-size" x-model.number="qrSize"
+                            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#102332]">
+                            <option value="512">512 x 512 px (Web)</option>
+                            <option value="1024">1024 x 1024 px (Standar)</option>
+                            <option value="2048">2048 x 2048 px (Cetak / Poster)</option>
+                        </select>
+                    </div>
+
+                    <label class="flex items-center justify-between gap-3 cursor-pointer">
+                        <span class="text-xs font-bold text-[#102332]">Background Transparan</span>
+                        <input type="checkbox" x-model="qrTransparent" @change="renderQr()"
+                            class="rounded border-[#DDD4C0] text-[#8C2518] focus:ring-[#8C2518]">
+                    </label>
+                </div>
+
+                <!-- Download Actions -->
+                <div class="grid grid-cols-2 gap-2.5 pt-4 border-t border-[#F2ECE0]">
+                    <button type="button" @click="downloadPng()"
+                        class="px-4 py-2.5 rounded-xl bg-[#8C2518] hover:bg-[#721D13] text-white text-xs font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                        <span>Unduh PNG</span>
+                    </button>
+                    <button type="button" @click="downloadSvg()"
+                        class="px-4 py-2.5 rounded-xl bg-[#0B2538] hover:bg-[#081C2B] text-white text-xs font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="7 10 12 15 17 10" />
+                            <line x1="12" y1="15" x2="12" y2="3" />
+                        </svg>
+                        <span>Unduh SVG</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
+
+    @push('scripts')
+        <script>
+            function shortUrlManager() {
+                return {
+                    editing: null,
+                    copiedCode: null,
+                    qrItem: null,
+                    qrColor: '#0B2538',
+                    qrSize: 1024,
+                    qrTransparent: false,
+                    qrError: '',
+
+                    copyUrl(url, key) {
+                        if (!url || !navigator.clipboard) return;
+                        navigator.clipboard.writeText(url);
+                        this.copiedCode = key;
+                        setTimeout(() => {
+                            if (this.copiedCode === key) this.copiedCode = null;
+                        }, 2000);
+                    },
+
+                    openQr(item) {
+                        this.qrItem = item;
+                        this.qrError = '';
+                        this.$nextTick(() => this.renderQr());
+                    },
+
+                    closeQr() {
+                        this.qrItem = null;
+                        this.qrError = '';
+                    },
+
+                    setQrColor(hex) {
+                        this.qrColor = hex;
+                        this.renderQr();
+                    },
+
+                    qrOptions(width) {
+                        return {
+                            width,
+                            margin: 2,
+                            errorCorrectionLevel: 'M',
+                            color: {
+                                dark: this.qrColor || '#0B2538',
+                                light: this.qrTransparent ? '#00000000' : '#FFFFFF',
+                            },
+                        };
+                    },
+
+                    safeFilename(ext) {
+                        const slug = (this.qrItem?.code || 'shortlink')
+                            .replace(/[^A-Za-z0-9_-]+/g, '-')
+                            .replace(/^-+|-+$/g, '') || 'shortlink';
+                        return `qr-${slug}.${ext}`;
+                    },
+
+                    renderQr() {
+                        if (!this.qrItem) return;
+                        const canvas = this.$refs.qrCanvas;
+                        if (!window.QRCode || !canvas) {
+                            this.qrError = 'Generator QR Code belum siap. Muat ulang halaman.';
+                            return;
+                        }
+                        this.qrError = '';
+                        window.QRCode.toCanvas(canvas, this.qrItem.url, this.qrOptions(220), (err) => {
+                            if (err) {
+                                this.qrError = 'Gagal membuat QR Code.';
+                            }
+                        });
+                    },
+
+                    async downloadPng() {
+                        if (!this.qrItem || !window.QRCode) return;
+                        try {
+                            const dataUrl = await window.QRCode.toDataURL(
+                                this.qrItem.url,
+                                this.qrOptions(Number(this.qrSize) || 1024)
+                            );
+                            const link = document.createElement('a');
+                            link.href = dataUrl;
+                            link.download = this.safeFilename('png');
+                            document.body.appendChild(link);
+                            link.click();
+                            link.remove();
+                        } catch (_) {
+                            this.qrError = 'Gagal mengunduh QR Code PNG.';
+                        }
+                    },
+
+                    async downloadSvg() {
+                        if (!this.qrItem || !window.QRCode) return;
+                        try {
+                            const svg = await window.QRCode.toString(this.qrItem.url, {
+                                type: 'svg',
+                                margin: 2,
+                                errorCorrectionLevel: 'M',
+                                color: {
+                                    dark: this.qrColor || '#0B2538',
+                                    light: this.qrTransparent ? '#00000000' : '#FFFFFF',
+                                },
+                            });
+                            const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+                            const blobUrl = URL.createObjectURL(blob);
+                            const link = document.createElement('a');
+                            link.href = blobUrl;
+                            link.download = this.safeFilename('svg');
+                            document.body.appendChild(link);
+                            link.click();
+                            link.remove();
+                            setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+                        } catch (_) {
+                            this.qrError = 'Gagal mengunduh QR Code SVG.';
+                        }
+                    },
+                };
+            }
+        </script>
+    @endpush
 </x-dashboard.layout>

@@ -104,4 +104,23 @@ class ShortUrlTest extends TestCase
 
         $this->assertDatabaseMissing('short_urls', ['id' => $shortUrl->id]);
     }
+
+    public function test_short_url_index_renders_qr_code_generator_controls(): void
+    {
+        $admin = $this->createAdmin();
+        ShortUrl::query()->create([
+            'title' => 'Poster Seminar',
+            'code' => 'seminar/2026',
+            'original_url' => 'https://example.com/seminar',
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.short-urls.index'))
+            ->assertOk()
+            ->assertSee('QR Code Short URL')
+            ->assertSee('Unduh PNG')
+            ->assertSee('Unduh SVG')
+            ->assertSee('shortUrlManager()', false);
+    }
 }
