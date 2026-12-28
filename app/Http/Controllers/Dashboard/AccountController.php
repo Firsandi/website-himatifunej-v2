@@ -13,8 +13,12 @@ use App\Models\User;
 use App\Services\ImageOptimizerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -110,12 +114,68 @@ class AccountController extends Controller
             'password' => Hash::make($validated['password']),
             'must_change_password' => false,
             'password_set_at' => now(),
+            'remember_token' => Str::random(60),
         ])->save();
+
+        Auth::logoutOtherDevices($validated['password']);
+        $this->purgeOtherDatabaseSessions($request, $user);
+        $request->session()->regenerate();
 
         return redirect()->route('dashboard.account.show')->with([
             'type' => 'success',
-            'message' => 'Password pribadi berhasil diperbarui. Kini Anda juga dapat login menggunakan NIM dan password tersebut.',
+            'message' => 'Password pribadi berhasil diperbarui dan semua sesi di perangkat lain telah dikeluarkan.',
         ]);
+    }
+
+    public function logoutOtherDevices(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $hasPassword = ! $user->must_change_password && $user->password_set_at !== null;
+
+        if ($hasPassword) {
+            $validated = $request->validate([
+                'session_password' => ['required', 'string'],
+            ], [
+                'session_password.required' => 'Masukkan password saat ini untuk mengeluarkan perangkat lain.',
+            ]);
+
+            if (! Hash::check($validated['session_password'], (string) $user->password)) {
+                return redirect()->back()->withErrors([
+                    'session_password' => 'Password saat ini tidak sesuai.',
+                ]);
+            }
+
+            Auth::logoutOtherDevices($validated['session_password']);
+        } else {
+            $user->forceFill([
+                'remember_token' => Str::random(60),
+            ])->save();
+        }
+
+        $this->purgeOtherDatabaseSessions($request, $user);
+        $request->session()->regenerate();
+
+        return redirect()->route('dashboard.account.show')->with([
+            'type' => 'success',
+            'message' => 'Berhasil keluar dari semua perangkat lain. Hanya sesi perangkat ini yang tetap aktif.',
+        ]);
+    }
+
+    private function purgeOtherDatabaseSessions(Request $request, User $user): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        $table = (string) config('session.table', 'sessions');
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        DB::table($table)
+            ->where('user_id', $user->id)
+            ->where('id', '!=', $request->session()->getId())
+            ->delete();
     }
 
     public function resetTour(Request $request): RedirectResponse

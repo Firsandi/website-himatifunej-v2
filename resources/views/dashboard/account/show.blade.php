@@ -229,21 +229,54 @@
                             </button>
                         </div>
                     </form>
+
+                    <!-- Manajemen Sesi / Keluar dari Semua Perangkat Lain -->
+                    <div class="pt-4 border-t border-[#F2ECE0] space-y-3">
+                        <div>
+                            <h4 class="font-display text-sm font-bold text-[#0B2538]">Manajemen Sesi Perangkat</h4>
+                            <p class="text-xs text-[#5F6368] mt-0.5 leading-relaxed">
+                                Jika Anda lupa keluar di perangkat lain atau mencurigai ada akses asing, keluarkan semua sesi perangkat lain dari sini.
+                            </p>
+                        </div>
+
+                        <form action="{{ route('dashboard.account.logout-other-devices') }}" method="POST"
+                            class="space-y-3"
+                            data-confirm="Semua sesi login Anda di perangkat dan browser lain akan langsung dihentikan. Lanjutkan?"
+                            data-confirm-title="Keluar dari Perangkat Lain"
+                            data-confirm-ok="Ya, Keluarkan Semua"
+                            data-confirm-variant="danger">
+                            @csrf
+                            @if ($requireCurrentPassword)
+                                <div>
+                                    <label for="session_password" class="block text-xs font-bold text-[#0B2538] mb-1">Konfirmasi Password Saat Ini</label>
+                                    <input id="session_password" type="password" name="session_password" required
+                                        placeholder="Masukkan password Anda saat ini"
+                                        class="w-full rounded-xl border border-[#DDD4C0] px-3.5 py-2.5 text-sm">
+                                    @error('session_password')
+                                        <p class="text-xs font-semibold text-[#8C2518] mt-1">{{ $message }}</p>
+                                    @enderror
+                                </div>
+                            @endif
+                            <button type="submit" class="dash-btn dash-btn-danger cursor-pointer">
+                                Keluar dari Semua Perangkat Lain
+                            </button>
+                        </form>
+                    </div>
                 </div>
             </div>
         @endif
 
         <!-- Riwayat Organisasi & Kepanitiaan -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="dash-card rounded-3xl p-5 sm:p-6 space-y-4">
-                <h3 class="font-display text-lg font-bold text-[#0B2538]">Riwayat Kepengurusan</h3>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+            <div class="dash-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-2.5 sm:space-y-4">
+                <h3 class="font-display text-base sm:text-lg font-bold text-[#0B2538]">Riwayat Kepengurusan</h3>
                 @forelse ($periodAssignments as $item)
-                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 flex items-center justify-between gap-3">
+                    <div class="rounded-xl sm:rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
                         <div class="min-w-0">
-                            <div class="text-sm font-bold text-[#0B2538]">{{ $item->division?->name ?? 'HIMATIF' }}</div>
-                            <div class="text-xs text-[#5F6368] mt-0.5">{{ $item->position?->label() ?? 'Pengurus' }}</div>
+                            <div class="text-xs sm:text-sm font-bold text-[#0B2538] leading-snug">{{ $item->division?->name ?? 'HIMATIF' }}</div>
+                            <div class="text-[11px] sm:text-xs text-[#5F6368] mt-0.5">{{ $item->position?->label() ?? 'Pengurus' }}</div>
                         </div>
-                        <span class="px-3 py-1 rounded-full text-[11px] font-bold {{ $item->period?->is_active ? 'bg-[#0B2538] text-white' : 'bg-[#E6DEC8] text-[#102332]' }} shrink-0">
+                        <span class="self-start sm:self-auto px-2.5 py-0.5 sm:px-3 sm:py-1 rounded-full text-[10px] sm:text-[11px] font-bold {{ $item->period?->is_active ? 'bg-[#0B2538] text-white' : 'bg-[#E6DEC8] text-[#102332]' }} shrink-0">
                             {{ $item->period?->name ?? '-' }}
                         </span>
                     </div>
@@ -252,17 +285,17 @@
                 @endforelse
             </div>
 
-            <div class="dash-card rounded-3xl p-5 sm:p-6 space-y-4">
-                <h3 class="font-display text-lg font-bold text-[#0B2538]">Riwayat Kepanitiaan Proker</h3>
+            <div class="dash-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 space-y-2.5 sm:space-y-4">
+                <h3 class="font-display text-base sm:text-lg font-bold text-[#0B2538]">Riwayat Kepanitiaan Proker</h3>
                 @forelse ($prokerAssignments as $pa)
-                    <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 flex items-center justify-between gap-3">
+                    <div class="rounded-xl sm:rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-3">
                         <div class="min-w-0">
-                            <div class="text-sm font-bold text-[#0B2538]">{{ $pa->proker?->name ?? 'Proker' }}</div>
-                            <div class="text-xs text-[#5F6368] mt-0.5">
+                            <div class="text-xs sm:text-sm font-bold text-[#0B2538] leading-snug">{{ $pa->proker?->name ?? 'Proker' }}</div>
+                            <div class="text-[11px] sm:text-xs text-[#5F6368] mt-0.5">
                                 {{ $pa->prokerDivision?->shortName() ?? $pa->prokerDivision?->name ?? 'Panitia' }}
                             </div>
                         </div>
-                        <span class="dash-badge {{ $pa->level === \App\Enums\ProkerMemberLevel::BphProker ? 'dash-badge-danger' : ($pa->level === \App\Enums\ProkerMemberLevel::Co ? 'dash-badge-warning' : 'dash-badge-info') }} shrink-0">
+                        <span class="self-start sm:self-auto dash-badge {{ $pa->level === \App\Enums\ProkerMemberLevel::BphProker ? 'dash-badge-danger' : ($pa->level === \App\Enums\ProkerMemberLevel::Co ? 'dash-badge-warning' : 'dash-badge-info') }} shrink-0">
                             {{ $pa->level?->label() ?? 'Anggota' }}
                         </span>
                     </div>
