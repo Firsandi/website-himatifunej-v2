@@ -145,22 +145,25 @@
             </x-slot:actions>
         </x-dashboard.page-header>
 
-        <!-- Clean 3-Tab Navigation -->
-        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+        <!-- Clean 3-Tab Navigation (Proportional 3-column on mobile, pill bar on desktop) -->
+        <div class="grid grid-cols-3 sm:inline-flex sm:flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full bg-[#E6DEC8] w-full sm:w-auto">
             <button type="button" @click="activeTab = 'templates'"
                 :class="activeTab === 'templates' ? 'bg-white text-[#0B2538] font-bold shadow-xs' : 'text-[#5F6368] hover:text-[#102332] font-medium'"
-                class="px-4 py-2 rounded-full text-xs sm:text-sm transition cursor-pointer">
-                1. Template &amp; Editor ({{ $templates->count() }})
+                class="px-2 py-2 sm:px-4 rounded-xl sm:rounded-full text-[11px] sm:text-sm transition cursor-pointer text-center truncate">
+                <span class="sm:hidden">Template ({{ $templates->count() }})</span>
+                <span class="hidden sm:inline">1. Template &amp; Editor ({{ $templates->count() }})</span>
             </button>
             <button type="button" @click="activeTab = 'issue'"
                 :class="activeTab === 'issue' ? 'bg-white text-[#0B2538] font-bold shadow-xs' : 'text-[#5F6368] hover:text-[#102332] font-medium'"
-                class="px-4 py-2 rounded-full text-xs sm:text-sm transition cursor-pointer">
-                2. Terbitkan Sertifikat
+                class="px-2 py-2 sm:px-4 rounded-xl sm:rounded-full text-[11px] sm:text-sm transition cursor-pointer text-center truncate">
+                <span class="sm:hidden">Terbitkan</span>
+                <span class="hidden sm:inline">2. Terbitkan Sertifikat</span>
             </button>
             <button type="button" @click="activeTab = 'list'"
                 :class="activeTab === 'list' ? 'bg-white text-[#0B2538] font-bold shadow-xs' : 'text-[#5F6368] hover:text-[#102332] font-medium'"
-                class="px-4 py-2 rounded-full text-xs sm:text-sm transition cursor-pointer">
-                3. Daftar Sertifikat ({{ $certificates->total() }})
+                class="px-2 py-2 sm:px-4 rounded-xl sm:rounded-full text-[11px] sm:text-sm transition cursor-pointer text-center truncate">
+                <span class="sm:hidden">Daftar ({{ $certificates->total() }})</span>
+                <span class="hidden sm:inline">3. Daftar Sertifikat ({{ $certificates->total() }})</span>
             </button>
         </div>
 

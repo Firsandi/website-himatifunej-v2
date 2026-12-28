@@ -1,30 +1,92 @@
-<div class="space-y-6" x-data="{ showMembers: true }">
+<div class="space-y-6" x-data="{ showMembers: true, orgFilterOpen: false }" @keydown.escape.window="orgFilterOpen = false">
+    @php
+        $activeOrgFilters = ($statusFilter !== 'all' ? 1 : 0) + ($periodId ? 1 : 0);
+    @endphp
     <!-- Bar Kontrol Bagan Struktur -->
-    <div class="dash-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <form action="{{ route('dashboard.admin.users.index') }}" method="GET" class="flex flex-wrap items-center gap-2.5">
-            <input type="hidden" name="view" value="org">
-            <input type="hidden" name="role" value="pengurus">
+    <div class="dash-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4">
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Unified Filter Icon Button (Mobile Modal / Desktop Popover) -->
+            <div class="relative shrink-0" @click.outside="if (window.matchMedia('(min-width: 640px)').matches) orgFilterOpen = false">
+                <button type="button" @click="orgFilterOpen = !orgFilterOpen"
+                    :aria-expanded="orgFilterOpen"
+                    class="h-10 inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 rounded-full border text-xs sm:text-sm font-bold transition cursor-pointer shadow-[0_1px_2px_rgba(16,35,50,0.04)] {{ $activeOrgFilters > 0 ? 'bg-[#0B2538] border-[#0B2538] text-white' : 'bg-white border-[#DDD4C0] text-[#0B2538] hover:bg-[#FAF5EB]' }}">
+                    <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                    </svg>
+                    <span>Filter</span>
+                    @if ($activeOrgFilters > 0)
+                        <span class="min-w-[18px] h-[18px] px-1 rounded-full bg-[#8C2518] text-white text-[10px] font-extrabold inline-flex items-center justify-center leading-none">
+                            {{ $activeOrgFilters }}
+                        </span>
+                    @endif
+                </button>
 
-            <div class="flex items-center gap-2">
-                <label for="org_period_id" class="text-xs font-bold text-[#5F6368] uppercase tracking-wider shrink-0">Periode</label>
-                <select id="org_period_id" name="period_id" onchange="this.form.submit()" class="dash-select py-2 text-xs font-semibold">
-                    @foreach ($periods as $period)
-                        <option value="{{ $period->id }}" @selected((int) ($orgPeriod?->id) === (int) $period->id)>
-                            {{ $period->name }}{{ $period->is_active ? ' (Aktif)' : '' }}
-                        </option>
-                    @endforeach
-                </select>
+                <!-- Mobile Backdrop -->
+                <div x-show="orgFilterOpen" x-cloak x-transition.opacity
+                    @click="orgFilterOpen = false"
+                    class="fixed inset-0 z-[75] bg-[#0B2538]/65 backdrop-blur-[3px] sm:hidden"></div>
+
+                <!-- Responsive Filter Sheet -->
+                <form action="{{ route('dashboard.admin.users.index') }}" method="GET"
+                    x-show="orgFilterOpen" x-cloak
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 translate-y-4 sm:-translate-y-1 sm:scale-[0.98]"
+                    x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                    x-transition:leave-end="opacity-0 translate-y-4 sm:-translate-y-1 sm:scale-[0.98]"
+                    class="fixed inset-x-0 bottom-0 z-[80] max-h-[85vh] flex flex-col rounded-t-[28px] bg-white border-t border-[#DDD4C0] shadow-2xl overflow-hidden sm:overflow-visible sm:absolute sm:inset-auto sm:left-0 sm:mt-2 sm:w-80 sm:max-h-none sm:rounded-2xl sm:border sm:z-40">
+                    <input type="hidden" name="view" value="org">
+                    <input type="hidden" name="role" value="pengurus">
+
+                    <div class="px-5 pt-4 pb-3.5 sm:px-4 sm:pt-3.5 sm:pb-2.5 border-b border-[#F2ECE0] shrink-0">
+                        <div class="flex justify-center sm:hidden mb-3">
+                            <span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="sm:hidden text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#8C2518]">Bagan Struktur</div>
+                                <span class="block font-display text-base sm:text-xs font-extrabold sm:uppercase sm:tracking-wider text-[#0B2538]">Filter Struktur</span>
+                            </div>
+                            <button type="button" @click="orgFilterOpen = false"
+                                class="w-8 h-8 sm:w-auto sm:h-auto rounded-full bg-[#F2ECE0] sm:bg-transparent text-xs font-bold text-[#0B2538] sm:text-[#5F6368] flex items-center justify-center cursor-pointer"
+                                aria-label="Tutup">✕</button>
+                        </div>
+                    </div>
+
+                    <div class="px-5 py-4 sm:p-4 overflow-y-auto sm:overflow-visible space-y-3">
+                        <div>
+                            <label for="org_period_id" class="dash-label">Periode Kepengurusan</label>
+                            <select id="org_period_id" name="period_id" class="dash-select w-full">
+                                @foreach ($periods as $period)
+                                    <option value="{{ $period->id }}" @selected((int) ($orgPeriod?->id) === (int) $period->id)>
+                                        {{ $period->name }}{{ $period->is_active ? ' (Aktif)' : '' }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="org_status" class="dash-label">Status Akun</label>
+                            <select id="org_status" name="status" class="dash-select w-full">
+                                <option value="all" @selected($statusFilter === 'all')>Semua Status</option>
+                                <option value="active" @selected($statusFilter === 'active')>Aktif Saja</option>
+                                <option value="inactive" @selected($statusFilter === 'inactive')>Nonaktif Saja</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3 border-t border-[#F2ECE0] bg-[#FAF8F4] sm:bg-transparent flex items-center gap-2 shrink-0">
+                        <button type="submit" class="dash-btn dash-btn-secondary flex-1 justify-center">Terapkan</button>
+                        <a href="{{ route('dashboard.admin.users.index', ['view' => 'org', 'role' => 'pengurus']) }}"
+                            class="dash-btn dash-btn-soft justify-center">Reset</a>
+                    </div>
+                </form>
             </div>
 
-            <div class="flex items-center gap-2">
-                <label for="org_status" class="text-xs font-bold text-[#5F6368] uppercase tracking-wider shrink-0">Status</label>
-                <select id="org_status" name="status" onchange="this.form.submit()" class="dash-select py-2 text-xs font-semibold">
-                    <option value="all" @selected($statusFilter === 'all')>Semua Status</option>
-                    <option value="active" @selected($statusFilter === 'active')>Aktif Saja</option>
-                    <option value="inactive" @selected($statusFilter === 'inactive')>Nonaktif Saja</option>
-                </select>
-            </div>
-        </form>
+            @if ($orgPeriod)
+                <span class="dash-badge dash-badge-neutral">{{ $orgPeriod->name }}</span>
+            @endif
+        </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
             <div class="inline-flex flex-wrap items-center gap-1.5 text-xs">

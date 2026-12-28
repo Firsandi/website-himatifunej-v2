@@ -123,35 +123,33 @@
                                 </tr>
                             @endforeach
                         </tbody>
-                        <tfoot class="bg-[#FAF5EB]/70 text-sm">
-                            <tr>
-                                <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-[#5F6368]">Subtotal Produk</td>
-                                <td class="px-5 py-2.5 text-right font-bold text-[#0B2538]">{{ $order->formatted_subtotal }}</td>
-                            </tr>
-                            @if ((float) $order->discount_amount > 0)
-                                <tr>
-                                    <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-emerald-700">
-                                        Diskon Promo {{ $order->promo_code ? '(' . $order->promo_code . ')' : '' }}
-                                    </td>
-                                    <td class="px-5 py-2.5 text-right font-bold text-emerald-700">- {{ $order->formatted_discount_amount }}</td>
-                                </tr>
-                            @endif
-                            <tr>
-                                <td colspan="4" class="px-5 py-2.5 text-right font-semibold text-[#5F6368]">Ongkos Kirim</td>
-                                <td class="px-5 py-2.5 text-right font-bold text-[#0B2538]">
-                                    @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0)
-                                        <span class="text-amber-700">Belum diinput (via WA)</span>
-                                    @else
-                                        {{ $order->formatted_shipping_cost }}
-                                    @endif
-                                </td>
-                            </tr>
-                            <tr>
-                                <td colspan="4" class="px-5 py-3 text-right font-extrabold text-[#0B2538]">Total Akhir</td>
-                                <td class="px-5 py-3 text-right font-extrabold text-[#8C2518] text-base">{{ $order->formatted_total_amount }}</td>
-                            </tr>
-                        </tfoot>
                     </table>
+                </div>
+                <div class="bg-[#FAF5EB]/70 border-t border-[#F2ECE0] px-4 sm:px-6 py-3.5 space-y-2 text-xs sm:text-sm">
+                    <div class="flex items-center justify-between gap-4">
+                        <span class="font-semibold text-[#5F6368]">Subtotal Produk</span>
+                        <span class="font-bold text-[#0B2538] text-right whitespace-nowrap">{{ $order->formatted_subtotal }}</span>
+                    </div>
+                    @if ((float) $order->discount_amount > 0)
+                        <div class="flex items-center justify-between gap-4 text-emerald-700">
+                            <span class="font-semibold">Diskon Promo {{ $order->promo_code ? '(' . $order->promo_code . ')' : '' }}</span>
+                            <span class="font-bold text-right whitespace-nowrap">- {{ $order->formatted_discount_amount }}</span>
+                        </div>
+                    @endif
+                    <div class="flex items-center justify-between gap-4">
+                        <span class="font-semibold text-[#5F6368]">Ongkos Kirim</span>
+                        <span class="font-bold text-[#0B2538] text-right whitespace-nowrap">
+                            @if ($order->delivery_method === 'shipping' && (float) $order->shipping_cost <= 0)
+                                <span class="text-amber-700">Belum diinput (via WA)</span>
+                            @else
+                                {{ $order->formatted_shipping_cost }}
+                            @endif
+                        </span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 pt-2 border-t border-[#DDD4C0]/70">
+                        <span class="font-extrabold text-[#0B2538]">Total Akhir</span>
+                        <span class="font-extrabold text-[#8C2518] text-sm sm:text-base text-right whitespace-nowrap">{{ $order->formatted_total_amount }}</span>
+                    </div>
                 </div>
             </div>
 

@@ -26,8 +26,8 @@
         </div>
 
         @if ($hasFilters)
-            <!-- Compact Filter Icon Button + Popover -->
-            <div class="relative shrink-0" @click.outside="filterOpen = false">
+            <!-- Compact Filter Icon Button + Responsive Modal (Mobile = Cara Pakai style / Desktop = Popover) -->
+            <div class="relative shrink-0" @click.outside="if (window.matchMedia('(min-width: 640px)').matches) filterOpen = false">
                 <button type="button" @click="filterOpen = !filterOpen"
                     :aria-expanded="filterOpen"
                     class="h-10 sm:h-11 inline-flex items-center gap-1.5 sm:gap-2 px-3.5 sm:px-4 rounded-full border text-xs sm:text-sm font-bold transition cursor-pointer shadow-[0_1px_2px_rgba(16,35,50,0.04)] {{ $activeCount > 0 ? 'bg-[#0B2538] border-[#0B2538] text-white' : 'bg-white border-[#DDD4C0] text-[#0B2538] hover:bg-[#FAF5EB]' }}">
@@ -42,25 +42,47 @@
                     @endif
                 </button>
 
+                <!-- Mobile Backdrop (matches Cara Pakai modal) -->
+                <div x-show="filterOpen" x-cloak x-transition.opacity
+                    @click="filterOpen = false"
+                    class="fixed inset-0 z-[75] bg-[#0B2538]/65 backdrop-blur-[3px] sm:hidden"></div>
+
+                <!-- Filter Sheet (Mobile Cara Pakai style / Desktop Popover) -->
                 <div x-show="filterOpen" x-cloak
-                    x-transition:enter="transition ease-out duration-150"
-                    x-transition:enter-start="opacity-0 -translate-y-1 scale-[0.98]"
-                    x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                    x-transition:leave="transition ease-in duration-100"
-                    x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                    x-transition:leave-end="opacity-0 -translate-y-1 scale-[0.98]"
-                    class="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-[320px] sm:w-80 rounded-2xl bg-white border border-[#DDD4C0] shadow-2xl p-4 space-y-3 z-40">
-                    <div class="flex items-center justify-between pb-2 border-b border-[#F2ECE0]">
-                        <span class="text-xs font-extrabold uppercase tracking-wider text-[#0B2538]">Filter Data</span>
-                        <button type="button" @click="filterOpen = false"
-                            class="text-xs font-bold text-[#5F6368] hover:text-[#0B2538] cursor-pointer" aria-label="Tutup">✕</button>
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 translate-y-4 sm:-translate-y-1 sm:scale-[0.98]"
+                    x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                    x-transition:leave-end="opacity-0 translate-y-4 sm:-translate-y-1 sm:scale-[0.98]"
+                    class="fixed inset-x-0 bottom-0 z-[80] max-h-[85vh] flex flex-col rounded-t-[28px] bg-white border-t border-[#DDD4C0] shadow-2xl overflow-hidden sm:overflow-visible sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-80 sm:max-h-none sm:rounded-2xl sm:border sm:z-40">
+                    <!-- Header -->
+                    <div class="px-5 pt-4 pb-3.5 sm:px-4 sm:pt-3.5 sm:pb-2.5 border-b border-[#F2ECE0] shrink-0">
+                        <div class="flex justify-center sm:hidden mb-3">
+                            <span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="sm:hidden text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#8C2518]">
+                                    Penyaringan
+                                </div>
+                                <span class="block font-display text-base sm:text-xs font-extrabold sm:uppercase sm:tracking-wider text-[#0B2538]">
+                                    Filter Data
+                                </span>
+                            </div>
+                            <button type="button" @click="filterOpen = false"
+                                class="w-8 h-8 sm:w-auto sm:h-auto rounded-full bg-[#F2ECE0] hover:bg-[#E6DEC8] sm:bg-transparent text-xs font-bold text-[#0B2538] sm:text-[#5F6368] hover:text-[#0B2538] flex items-center justify-center shrink-0 cursor-pointer transition"
+                                aria-label="Tutup">✕</button>
+                        </div>
                     </div>
 
-                    <div class="space-y-2.5">
+                    <!-- Scrollable Filter Controls -->
+                    <div class="px-5 py-4 sm:p-4 overflow-y-auto sm:overflow-visible space-y-3 sm:space-y-2.5">
                         {{ $slot }}
                     </div>
 
-                    <div class="pt-2 border-t border-[#F2ECE0] flex items-center gap-2">
+                    <!-- Actions Footer -->
+                    <div class="px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3 border-t border-[#F2ECE0] bg-[#FAF8F4] sm:bg-transparent flex items-center gap-2 shrink-0">
                         <button type="submit" class="dash-btn dash-btn-secondary flex-1 justify-center">
                             Terapkan
                         </button>

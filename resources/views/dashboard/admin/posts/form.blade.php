@@ -219,7 +219,7 @@
                         <span class="text-sm font-extrabold text-[#0B2538]">Mode Fokus Menulis Berita</span>
                         <button type="button" id="btn-exit-fullscreen"
                             class="px-3.5 py-1.5 rounded-full bg-[#0B2538] text-white text-xs font-bold cursor-pointer">
-                            Keluar Mode Fokus (Esc)
+                            Keluar Mode Fokus
                         </button>
                     </div>
                     <div id="editor-action-feedback" class="hidden mb-2.5"></div>

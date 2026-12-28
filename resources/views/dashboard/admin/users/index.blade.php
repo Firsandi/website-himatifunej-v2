@@ -12,7 +12,9 @@
                     default => 'Pengurus',
                 };
             @endphp
-            <div class="relative" x-data="{ moreOpen: false }" @click.outside="moreOpen = false" @keydown.escape.window="moreOpen = false">
+            <div class="relative" x-data="{ moreOpen: false }"
+                @click.outside="if (window.matchMedia('(min-width: 640px)').matches) moreOpen = false"
+                @keydown.escape.window="moreOpen = false">
                 <button type="button" @click="moreOpen = !moreOpen" :aria-expanded="moreOpen"
                     class="dash-btn dash-btn-outline cursor-pointer inline-flex items-center gap-1.5">
                     <span>Aksi Lainnya</span>
@@ -20,36 +22,62 @@
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
                     </svg>
                 </button>
+
+                <!-- Mobile Backdrop -->
+                <div x-show="moreOpen" x-cloak x-transition.opacity
+                    @click="moreOpen = false"
+                    class="fixed inset-0 z-[75] bg-[#0B2538]/65 backdrop-blur-[3px] sm:hidden"></div>
+
+                <!-- Responsive Menu (Mobile Sheet Modal / Desktop Popover) -->
                 <div x-show="moreOpen" x-cloak
-                    x-transition:enter="transition ease-out duration-150"
-                    x-transition:enter-start="opacity-0 -translate-y-1 scale-[0.98]"
-                    x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-                    x-transition:leave="transition ease-in duration-100"
-                    x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-                    x-transition:leave-end="opacity-0 -translate-y-1 scale-[0.98]"
-                    class="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#DDD4C0] shadow-xl p-1.5 z-40 space-y-0.5 text-left">
-                    <a href="{{ route('dashboard.adoption.index') }}"
-                        class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-[#0B2538] hover:bg-[#FAF5EB] transition">
-                        <span>Status Akun Pengurus</span>
-                        <span class="text-[10px] font-semibold text-[#5F6368]">Pantau</span>
-                    </a>
-                    @if (auth()->user()?->canManageCriticalSystem())
-                        <button type="button" @click.stop="moreOpen = false; importOpen = true"
-                            class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-[#0B2538] hover:bg-[#FAF5EB] transition cursor-pointer">
-                            <span>Import Massal</span>
-                            <span class="text-[10px] font-semibold text-[#5F6368]">Batch</span>
-                        </button>
-                        <a href="{{ route('dashboard.admin.users.transfer') }}"
-                            class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-[#0B2538] hover:bg-[#FAF5EB] transition">
-                            <span>Transfer Pengurus</span>
-                            <span class="text-[10px] font-semibold text-[#5F6368]">Periode</span>
+                    x-transition:enter="transition ease-out duration-200"
+                    x-transition:enter-start="opacity-0 translate-y-4 sm:-translate-y-1 sm:scale-[0.98]"
+                    x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100"
+                    x-transition:leave="transition ease-in duration-150"
+                    x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100"
+                    x-transition:leave-end="opacity-0 translate-y-4 sm:-translate-y-1 sm:scale-[0.98]"
+                    class="fixed inset-x-0 bottom-0 z-[80] max-h-[80vh] flex flex-col rounded-t-[28px] bg-white border-t border-[#DDD4C0] shadow-2xl overflow-hidden text-left sm:absolute sm:inset-auto sm:right-0 sm:mt-2 sm:w-60 sm:max-h-none sm:rounded-2xl sm:border sm:p-1.5 sm:z-40">
+                    <!-- Mobile Sheet Header -->
+                    <div class="sm:hidden px-5 pt-4 pb-3 border-b border-[#F2ECE0] shrink-0">
+                        <div class="flex justify-center mb-3">
+                            <span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <div class="text-[10.5px] font-extrabold uppercase tracking-[0.14em] text-[#8C2518]">Keanggotaan</div>
+                                <div class="font-display text-base font-extrabold text-[#0B2538]">Aksi Lainnya</div>
+                            </div>
+                            <button type="button" @click="moreOpen = false"
+                                class="w-8 h-8 rounded-full bg-[#F2ECE0] text-[#0B2538] text-xs font-bold flex items-center justify-center cursor-pointer"
+                                aria-label="Tutup">✕</button>
+                        </div>
+                    </div>
+
+                    <div class="p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] space-y-1.5 overflow-y-auto sm:p-0 sm:space-y-0.5 sm:overflow-visible">
+                        <a href="{{ route('dashboard.adoption.index') }}"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl text-xs font-bold text-[#0B2538] bg-[#FAF8F4] sm:bg-transparent hover:bg-[#FAF5EB] transition">
+                            <span>Status Akun Pengurus</span>
+                            <span class="text-[10px] font-semibold text-[#5F6368] shrink-0">Pantau</span>
                         </a>
-                    @endif
-                    <div class="border-t border-[#F2ECE0] my-1"></div>
-                    <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id', 'role', 'status', 'division_id'])) }}"
-                        class="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-[#0B2538] hover:bg-[#FAF5EB] transition">
-                        <span>Ekspor Data ({{ $exportRoleLabel }})</span>
-                    </a>
+                        @if (auth()->user()?->canManageCriticalSystem())
+                            <button type="button" @click.stop="moreOpen = false; importOpen = true"
+                                class="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl text-xs font-bold text-[#0B2538] bg-[#FAF8F4] sm:bg-transparent hover:bg-[#FAF5EB] transition cursor-pointer">
+                                <span>Import Massal</span>
+                                <span class="text-[10px] font-semibold text-[#5F6368] shrink-0">Batch</span>
+                            </button>
+                            <a href="{{ route('dashboard.admin.users.transfer') }}"
+                                class="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl text-xs font-bold text-[#0B2538] bg-[#FAF8F4] sm:bg-transparent hover:bg-[#FAF5EB] transition">
+                                <span>Transfer Pengurus</span>
+                                <span class="text-[10px] font-semibold text-[#5F6368] shrink-0">Periode</span>
+                            </a>
+                        @endif
+                        <div class="border-t border-[#F2ECE0] my-1.5 sm:my-1"></div>
+                        <a href="{{ route('dashboard.admin.users.export', request()->only(['q', 'period_id', 'role', 'status', 'division_id'])) }}"
+                            class="flex items-center justify-between gap-3 px-3.5 py-2.5 sm:px-3 sm:py-2 rounded-xl text-xs font-bold text-[#0B2538] bg-[#FAF8F4] sm:bg-transparent hover:bg-[#FAF5EB] transition">
+                            <span>Ekspor Data ({{ $exportRoleLabel }})</span>
+                            <span class="text-[10px] font-semibold text-[#5F6368] shrink-0">CSV</span>
+                        </a>
+                    </div>
                 </div>
             </div>
             <a href="{{ route('dashboard.admin.users.create') }}" class="dash-btn dash-btn-primary">

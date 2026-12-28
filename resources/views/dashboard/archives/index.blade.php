@@ -18,13 +18,12 @@
                 @endforeach
             </select>
 
-            <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama proker (mis. DIESGREET, ITDEV, COD)..."
-                class="flex-1 rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-4 py-2 text-xs text-[#102332]">
-
-            <div class="flex items-center gap-2">
-                <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Cari</button>
+            <div class="flex items-center gap-2 flex-1 min-w-0">
+                <input type="text" name="q" value="{{ $search }}" placeholder="Cari nama proker (mis. DIESGREET, ITDEV, COD)..."
+                    class="flex-1 min-w-0 rounded-full border border-[#DDD4C0] bg-[#FAF8F4] px-4 py-2 text-xs text-[#102332]">
+                <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer shrink-0">Cari</button>
                 @if ($periodId || $search !== '')
-                    <a href="{{ route('dashboard.archives.bank.index') }}" class="dash-btn-sm dash-btn-soft">Reset</a>
+                    <a href="{{ route('dashboard.archives.bank.index') }}" class="dash-btn-sm dash-btn-soft shrink-0">Reset</a>
                 @endif
             </div>
         </form>
