@@ -3,6 +3,7 @@
 Dokumen ini dimuat otomatis di setiap percakapan baru pada repository ini. Ikuti seluruh aturan, alur kerja, dan konvensi di bawah ini tanpa menunggu diminta ulang.
 
 > Aturan framework Laravel Boost tambahan tersedia di [CLAUDE.md](CLAUDE.md).
+> Dokumentasi pakem proyek: [ARCHITECTURE.md](docs/ARCHITECTURE.md) | [DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | [SECURITY_AND_COMPLIANCE.md](docs/SECURITY_AND_COMPLIANCE.md) | [HANDOVER_PEMTEK.md](docs/HANDOVER_PEMTEK.md) | [SOSIALISASI_DAN_RAPAT_SOP.md](docs/SOSIALISASI_DAN_RAPAT_SOP.md).
 
 ## 1. Tech Stack & Lingkungan
 

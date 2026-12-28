@@ -121,8 +121,8 @@ class WebPushNotificationTest extends TestCase
     public function test_ithings_order_notification_dispatches_web_push_and_cleans_up_gone_subscriptions(): void
     {
         Http::fake([
-            'https://push.active.example/*' => Http::response('', 201),
-            'https://push.stale.example/*' => Http::response('', 410),
+            'https://fcm.googleapis.com/fcm/send/active-1' => Http::response('', 201),
+            'https://fcm.googleapis.com/fcm/send/stale-2' => Http::response('', 410),
         ]);
 
         $period = Period::query()->create(['name' => 'Kabinet 2026', 'slug' => 'kabinet-2026', 'is_active' => true]);
@@ -135,8 +135,8 @@ class WebPushNotificationTest extends TestCase
 
         $activeSub = PushSubscription::query()->create([
             'user_id' => $bph->id,
-            'endpoint' => 'https://push.active.example/sub/1',
-            'endpoint_hash' => hash('sha256', 'https://push.active.example/sub/1'),
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/active-1',
+            'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/active-1'),
             'public_key' => $activeKeys['p256dh'],
             'auth_token' => $activeKeys['auth'],
             'content_encoding' => 'aes128gcm',
@@ -144,8 +144,8 @@ class WebPushNotificationTest extends TestCase
 
         $staleSub = PushSubscription::query()->create([
             'user_id' => $bph->id,
-            'endpoint' => 'https://push.stale.example/sub/2',
-            'endpoint_hash' => hash('sha256', 'https://push.stale.example/sub/2'),
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/stale-2',
+            'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/stale-2'),
             'public_key' => $staleKeys['p256dh'],
             'auth_token' => $staleKeys['auth'],
             'content_encoding' => 'aes128gcm',

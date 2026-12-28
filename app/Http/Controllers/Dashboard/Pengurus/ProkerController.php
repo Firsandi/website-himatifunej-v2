@@ -19,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -179,7 +180,7 @@ class ProkerController extends Controller
             }
 
             $validated = $request->validate([
-                'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+                'proker_division_id' => ['required', $this->activeDivisionForProkerRule($proker)],
                 'name' => ['required', 'string', 'max:255'],
                 'nim' => ['required', 'string', 'max:32'],
                 'email' => ['nullable', 'email', 'max:255'],
@@ -239,7 +240,7 @@ class ProkerController extends Controller
 
         $validated = $request->validate([
             'user_id' => ['required', 'exists:users,id'],
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => ['required', $this->activeDivisionForProkerRule($proker)],
             'level' => ['nullable', Rule::enum(ProkerMemberLevel::class)],
         ]);
 
@@ -326,7 +327,7 @@ class ProkerController extends Controller
         }
 
         $validated = $request->validate([
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => ['required', $this->activeDivisionForProkerRule($proker)],
             'level' => ['required', Rule::enum(ProkerMemberLevel::class)],
             'status' => ['required', Rule::enum(ProkerAssignmentStatus::class)],
         ]);
@@ -396,7 +397,7 @@ class ProkerController extends Controller
         }
 
         $validated = $request->validate([
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => ['required', $this->activeDivisionForProkerRule($proker)],
             'source' => ['required', Rule::in(['text', 'csv', 'form'])],
             'bulk_rows' => ['nullable', 'string', 'max:20000'],
             'csv_file' => ['nullable', 'file', 'mimes:csv,txt', 'max:2048'],
@@ -540,5 +541,15 @@ class ProkerController extends Controller
                 'emails' => $addedEmails,
             ] : null,
         ]);
+    }
+
+    private function activeDivisionForProkerRule(Proker $proker): Exists
+    {
+        return Rule::exists('proker_divisions', 'id')->where(function ($query) use ($proker): void {
+            $query->where('is_active', true)
+                ->where(function ($sub) use ($proker): void {
+                    $sub->whereNull('proker_id')->orWhere('proker_id', $proker->id);
+                });
+        });
     }
 }

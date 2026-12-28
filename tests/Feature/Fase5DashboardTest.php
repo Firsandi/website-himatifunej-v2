@@ -128,7 +128,7 @@ class Fase5DashboardTest extends TestCase
             'name' => 'Fajar Pratama',
             'email' => 'fajar@himatif.test',
             'nim' => '232410102099',
-            'password' => 'password123',
+            'password' => 'Password123',
             'role' => UserRole::Pengurus->value,
             'is_active' => 1,
             'period_id' => $period2->id,

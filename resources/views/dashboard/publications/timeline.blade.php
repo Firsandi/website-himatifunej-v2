@@ -77,18 +77,18 @@
                 <div class="flex flex-wrap items-center gap-2">
                     <x-dashboard.help-button
                         eyebrow="SOP Timeline Share"
-                        title="Aturan Jadwal Upload IG & WA Story"
-                        summary="Semua jadwal upload wajib diajukan dan mendapat ACC Medsos agar tidak terjadi bentrokan antar proker."
+                        title="Aturan Jadwal Upload IG & WA"
+                        summary="Semua jadwal upload wajib diajukan dan di-ACC Medsos agar tidak bentrok."
                         guide-tab="publikasi"
                         :steps="[
-                            ['role' => 'CO Humas', 'title' => 'Ajukan Jadwal Maksimal H-5', 'detail' => 'Pilih proker, tanggal upload, kanal (Instagram Feed/Story/Reels/TikTok atau Share Story WA per divisi), lalu tautkan ke Tiket 7 Tahap bila sudah tersedia.'],
-                            ['role' => 'Medsos', 'title' => 'Review Eksklusif oleh Tim Medsos', 'detail' => 'Tim Medsos memeriksa ketersediaan slot tanggal dan memberi status ACC atau Minta Revisi beserta catatan. BPH Umum memantau secara read-only.'],
-                            ['role' => 'CO Humas', 'title' => 'Patuhi Jam Konsultasi & Reminder Hari-H', 'detail' => 'Konsultasi bersama Medsos berlangsung pukul 07.00-21.00 WIB. Pada hari-H, CO Humas mengingatkan Medsos sesuai jadwal ACC.'],
-                            ['role' => 'Dua Arah', 'title' => 'Sinkron Otomatis dengan Tiket 7 Tahap', 'detail' => 'Caption dan desain final yang sudah ACC di tiket dapat langsung dilihat dan disalin dari jadwal ini saat konten akan ditayangkan.'],
+                            ['icon' => 'calendar', 'role' => 'CO Humas', 'title' => 'Ajukan Jadwal Maks. H-5', 'detail' => 'Pilih proker, tanggal, kanal (IG atau WA Story per divisi), lalu tautkan ke Tiket 7 Tahap bila ada.'],
+                            ['icon' => 'eye', 'role' => 'Medsos', 'title' => 'Review Slot oleh Tim Medsos', 'detail' => 'Tim Medsos mengecek slot tanggal dan memberi ACC atau Revisi. BPH Umum memantau read-only.'],
+                            ['icon' => 'send', 'role' => 'CO Humas', 'title' => 'Konsultasi & Reminder Hari-H', 'detail' => 'Jam konsultasi 07.00-21.00 WIB. Pada hari-H, CO Humas mengingatkan Medsos sesuai jadwal ACC.'],
+                            ['icon' => 'link', 'tone' => 'emerald', 'role' => 'Sinkron', 'title' => 'Terhubung ke Tiket 7 Tahap', 'detail' => 'Caption dan desain final yang sudah ACC dapat langsung dilihat dan disalin dari jadwal ini.'],
                         ]"
                         :tips="[
                             'Pembagian WA Story mengikuti divisi: BPH, LITBANG, PSDM, HUMAS, dan MEDIATEK.',
-                            'Hindari memesan jadwal mendadak lewat chat pribadi tanpa mengajukan slot di Timeline Share.',
+                            'Hindari pesan slot mendadak lewat chat pribadi tanpa mengajukan di Timeline Share.',
                         ]" />
                     @if ($creatableProkers->isNotEmpty())
                         <button type="button" @click="createOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
@@ -102,7 +102,7 @@
         </x-dashboard.page-header>
 
         <!-- Sub-navigation Switcher -->
-        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
             <a href="{{ route('dashboard.publications.index') }}"
                 class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
                 Pengajuan Konten
@@ -137,21 +137,21 @@
 
         <!-- KPI Ringkas -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="rounded-2xl bg-white border border-[#DDD4C0] p-4">
+            <div class="rounded-[22px] bg-white border border-[#DDD4C0]/80 shadow-[0_1px_2px_rgba(16,35,50,0.04)] p-4 sm:p-5">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Menunggu ACC Medsos</div>
-                <div class="font-display text-2xl font-extrabold text-amber-700 mt-1">{{ $stats['pending'] }}</div>
+                <div class="font-display tabular-nums text-2xl sm:text-3xl font-extrabold text-amber-700 mt-1.5 leading-none">{{ $stats['pending'] }}</div>
             </div>
-            <div class="rounded-2xl bg-white border border-[#DDD4C0] p-4">
+            <div class="rounded-[22px] bg-white border border-[#DDD4C0]/80 shadow-[0_1px_2px_rgba(16,35,50,0.04)] p-4 sm:p-5">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Sudah ACC</div>
-                <div class="font-display text-2xl font-extrabold text-emerald-700 mt-1">{{ $stats['approved'] }}</div>
+                <div class="font-display tabular-nums text-2xl sm:text-3xl font-extrabold text-emerald-700 mt-1.5 leading-none">{{ $stats['approved'] }}</div>
             </div>
-            <div class="rounded-2xl bg-white border border-[#DDD4C0] p-4">
+            <div class="rounded-[22px] bg-white border border-[#DDD4C0]/80 shadow-[0_1px_2px_rgba(16,35,50,0.04)] p-4 sm:p-5">
                 <div class="text-[11px] font-bold uppercase tracking-wider text-[#8C2518]">Instagram</div>
-                <div class="font-display text-2xl font-extrabold text-[#0B2538] mt-1">{{ $stats['instagram'] }}</div>
+                <div class="font-display tabular-nums text-2xl sm:text-3xl font-extrabold text-[#0B2538] mt-1.5 leading-none">{{ $stats['instagram'] }}</div>
             </div>
-            <div class="rounded-2xl bg-[#0B2538] text-white p-4">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#AEBBCB]">WhatsApp Story</div>
-                <div class="font-display text-2xl font-extrabold mt-1">{{ $stats['whatsapp'] }}</div>
+            <div class="rounded-[22px] bg-white border border-[#DDD4C0]/80 shadow-[0_1px_2px_rgba(16,35,50,0.04)] p-4 sm:p-5">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-[#0B2538]">WhatsApp Story</div>
+                <div class="font-display tabular-nums text-2xl sm:text-3xl font-extrabold text-[#0B2538] mt-1.5 leading-none">{{ $stats['whatsapp'] }}</div>
             </div>
         </div>
 

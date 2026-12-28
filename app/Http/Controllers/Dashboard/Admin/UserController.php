@@ -15,8 +15,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -149,7 +151,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['nullable', 'string', 'max:32', 'unique:users,nim'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', Password::min(8)->mixedCase()->numbers()],
             'phone' => ['nullable', 'string', 'max:32'],
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
@@ -160,6 +162,27 @@ class UserController extends Controller
             'position' => ['nullable', 'string', 'max:64'],
         ]);
 
+        $actorCanCritical = (bool) $request->user()?->canManageCriticalSystem();
+        $resolvedDivision = null;
+        $resolvedPosition = null;
+
+        if (! empty($validated['period_id']) && ! empty($validated['division_id'])) {
+            $resolvedDivision = Division::query()->find((int) $validated['division_id']);
+            $allowed = $resolvedDivision ? $resolvedDivision->allowedPositions() : DivisionPosition::cases();
+            $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
+            $resolvedPosition = ($requestedPosition && in_array($requestedPosition, $allowed, true))
+                ? $requestedPosition
+                : $allowed[0];
+
+            if (! $actorCanCritical && $resolvedPosition !== DivisionPosition::Anggota) {
+                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat menetapkan jabatan pimpinan.');
+            }
+
+            if (! $actorCanCritical && $this->isPrivilegedDivision($resolvedDivision)) {
+                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat menempatkan anggota ke divisi dengan hak akses khusus.');
+            }
+        }
+
         $photoPath = $request->hasFile('photo')
             ? $request->file('photo')->store('users/photos', 'public')
             : null;
@@ -168,43 +191,34 @@ class UserController extends Controller
             ? $request->file('profile_video')->store('users/videos', 'public')
             : null;
 
-        $user = User::query()->create([
-            'name' => $validated['name'],
-            'nim' => $validated['nim'] ?: null,
-            'email' => $validated['email'],
-            'password' => Hash::make($validated['password']),
-            'role' => UserRole::Pengurus,
-            'phone' => $validated['phone'] ?? null,
-            'instagram' => $validated['instagram'] ?? null,
-            'linkedin' => $validated['linkedin'] ?? null,
-            'photo' => $photoPath,
-            'profile_video' => $videoPath,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        DB::transaction(function () use ($validated, $request, $photoPath, $videoPath, $resolvedDivision, $resolvedPosition): void {
+            $user = User::query()->create([
+                'name' => $validated['name'],
+                'nim' => $validated['nim'] ?: null,
+                'email' => $validated['email'],
+                'password' => Hash::make($validated['password']),
+                'role' => UserRole::Pengurus,
+                'phone' => $validated['phone'] ?? null,
+                'instagram' => $validated['instagram'] ?? null,
+                'linkedin' => $validated['linkedin'] ?? null,
+                'photo' => $photoPath,
+                'profile_video' => $videoPath,
+                'is_active' => $request->boolean('is_active', true),
+            ]);
 
-        if (! empty($validated['period_id']) && ! empty($validated['division_id'])) {
-            $division = Division::query()->find((int) $validated['division_id']);
-            $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
-            $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
-            $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
-                ? $requestedPosition
-                : $allowed[0];
-
-            if (! $request->user()?->canManageCriticalSystem() && $position !== DivisionPosition::Anggota) {
-                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat menetapkan jabatan pimpinan.');
+            if (! empty($validated['period_id']) && $resolvedDivision && $resolvedPosition) {
+                PeriodUser::query()->updateOrCreate(
+                    ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
+                    [
+                        'division_id' => $resolvedDivision->id,
+                        'position' => $resolvedPosition,
+                        'sort_order' => $resolvedPosition->priority(),
+                        'photo' => $photoPath,
+                        'profile_video' => $videoPath,
+                    ]
+                );
             }
-
-            PeriodUser::query()->updateOrCreate(
-                ['period_id' => (int) $validated['period_id'], 'user_id' => $user->id],
-                [
-                    'division_id' => $division?->id,
-                    'position' => $position,
-                    'sort_order' => $position->priority(),
-                    'photo' => $photoPath,
-                    'profile_video' => $videoPath,
-                ]
-            );
-        }
+        });
 
         return redirect()->route('dashboard.admin.users.index')->with([
             'type' => 'success',
@@ -261,7 +275,7 @@ class UserController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['nullable', 'string', 'max:32', 'unique:users,nim,'.$user->id],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'password' => ['nullable', 'string', 'min:8'],
+            'password' => ['nullable', 'string', Password::min(8)->mixedCase()->numbers()],
             'phone' => ['nullable', 'string', 'max:32'],
             'instagram' => ['nullable', 'string', 'max:255'],
             'linkedin' => ['nullable', 'string', 'max:255'],
@@ -271,6 +285,48 @@ class UserController extends Controller
             'division_id' => ['nullable', 'exists:divisions,id'],
             'position' => ['nullable', 'string', 'max:64'],
         ]);
+
+        if (
+            ! $actorCanCritical
+            && (int) $request->user()?->id !== (int) $user->id
+            && ! empty($validated['password'])
+            && ($user->canManageSystem() || $user->canManagePublication() || $user->isBphUmum())
+        ) {
+            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah password akun dengan hak akses khusus.');
+        }
+
+        $division = null;
+        $position = null;
+        $existingAssignment = null;
+
+        if (! $user->isExternal() && ! empty($validated['period_id']) && ! empty($validated['division_id'])) {
+            $division = Division::query()->find((int) $validated['division_id']);
+            $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
+            $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
+            $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
+                ? $requestedPosition
+                : $allowed[0];
+
+            $existingAssignment = PeriodUser::query()
+                ->where('period_id', (int) $validated['period_id'])
+                ->where('user_id', $user->id)
+                ->first();
+
+            if (! $actorCanCritical && (
+                $position !== DivisionPosition::Anggota
+                || ($existingAssignment && $existingAssignment->position !== DivisionPosition::Anggota)
+            )) {
+                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah jabatan pimpinan.');
+            }
+
+            if (
+                ! $actorCanCritical
+                && $this->isPrivilegedDivision($division)
+                && (int) ($existingAssignment?->division_id ?? 0) !== (int) ($division?->id ?? 0)
+            ) {
+                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat memindahkan anggota ke divisi dengan hak akses khusus.');
+            }
+        }
 
         $oldUserPhoto = $user->photo;
         $photoPath = $user->photo;
@@ -309,32 +365,14 @@ class UserController extends Controller
             'is_active' => $resolvedActive,
         ];
 
-        if (! empty($validated['password'])) {
+        $passwordChanged = ! empty($validated['password']);
+        if ($passwordChanged) {
             $data['password'] = Hash::make($validated['password']);
             $data['remember_token'] = Str::random(60);
         }
 
         if (! $user->isExternal() && ! empty($validated['period_id'])) {
             if (! empty($validated['division_id'])) {
-                $division = Division::query()->find((int) $validated['division_id']);
-                $allowed = $division ? $division->allowedPositions() : DivisionPosition::cases();
-                $requestedPosition = DivisionPosition::tryFrom((string) ($validated['position'] ?? ''));
-                $position = ($requestedPosition && in_array($requestedPosition, $allowed, true))
-                    ? $requestedPosition
-                    : $allowed[0];
-
-                $existingAssignment = PeriodUser::query()
-                    ->where('period_id', (int) $validated['period_id'])
-                    ->where('user_id', $user->id)
-                    ->first();
-
-                if (! $actorCanCritical && (
-                    $position !== DivisionPosition::Anggota
-                    || ($existingAssignment && $existingAssignment->position !== DivisionPosition::Anggota)
-                )) {
-                    abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah jabatan pimpinan.');
-                }
-
                 $user->update($data);
 
                 $assignmentData = [
@@ -388,6 +426,10 @@ class UserController extends Controller
             }
         } else {
             $user->update($data);
+        }
+
+        if ($passwordChanged) {
+            $this->purgeUserDatabaseSessions($user, (int) $request->user()?->id === (int) $user->id ? $request->session()->getId() : null);
         }
 
         // Safely clean up old user-level media only if no historical period still references it
@@ -465,10 +507,10 @@ class UserController extends Controller
         // Keep user's default fallback photo/video in sync if editing the active period
         if ($period->is_active) {
             $userUpdates = [];
-            if ($request->hasFile('photo')) {
+            if ($request->hasFile('photo') || $request->boolean('remove_photo')) {
                 $userUpdates['photo'] = $photoPath;
             }
-            if ($request->hasFile('profile_video')) {
+            if ($request->hasFile('profile_video') || $request->boolean('remove_profile_video')) {
                 $userUpdates['profile_video'] = $videoPath;
             }
             if ($userUpdates !== []) {
@@ -1236,6 +1278,42 @@ class UserController extends Controller
                 'inactive' => $totalSummary - $activeSummary,
             ],
         ];
+    }
+
+    private function isPrivilegedDivision(?Division $division): bool
+    {
+        if (! $division) {
+            return false;
+        }
+
+        if ($division->isBphDivision()) {
+            return true;
+        }
+
+        $slug = strtolower((string) $division->slug);
+        $short = strtoupper((string) $division->short_name);
+        $name = strtolower((string) $division->name);
+
+        return in_array($slug, ['pengembangan-teknologi', 'media-teknologi', 'media-informasi', 'media-sosial'], true)
+            || in_array($short, ['PEMTEK', 'MEDIATEK', 'MEDFO', 'MEDSOS'], true)
+            || str_contains($name, 'pengembangan teknologi');
+    }
+
+    private function purgeUserDatabaseSessions(User $user, ?string $keepSessionId = null): void
+    {
+        if (config('session.driver') !== 'database') {
+            return;
+        }
+
+        $table = (string) config('session.table', 'sessions');
+        if (! Schema::hasTable($table)) {
+            return;
+        }
+
+        DB::table($table)
+            ->where('user_id', $user->id)
+            ->when($keepSessionId !== null, fn ($q) => $q->where('id', '!=', $keepSessionId))
+            ->delete();
     }
 
     private function sanitizeSpreadsheetCell(string $value): string

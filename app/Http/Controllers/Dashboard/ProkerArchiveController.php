@@ -209,19 +209,21 @@ class ProkerArchiveController extends Controller
         }
 
         $ids = $myProkers->pluck('id')->map(fn ($id): int => (int) $id);
-        $baseNames = $myProkers
-            ->map(fn (Proker $p): string => mb_strtolower(trim((string) preg_replace('/\s*(20\d{2}|19\d{2})(\s*\/\s*20\d{2})?\s*$/', '', $p->name))))
-            ->filter()
-            ->unique()
-            ->values();
+        $normalizeBaseName = static fn (string $name): string => mb_strtolower(
+            trim((string) preg_replace('/\s*(20\d{2}|19\d{2})(\s*\/\s*20\d{2})?\s*$/', '', $name))
+        );
 
-        if ($baseNames->isNotEmpty()) {
+        $baseNames = $myProkers
+            ->map(fn (Proker $p): string => $normalizeBaseName((string) $p->name))
+            ->filter(fn (string $base): bool => mb_strlen($base) >= 3)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($baseNames !== []) {
             $relatedIds = Proker::query()
-                ->where(function ($q) use ($baseNames): void {
-                    foreach ($baseNames as $base) {
-                        $q->orWhereRaw('LOWER(name) LIKE ?', ['%'.$base.'%']);
-                    }
-                })
+                ->get(['id', 'name'])
+                ->filter(fn (Proker $candidate): bool => in_array($normalizeBaseName((string) $candidate->name), $baseNames, true))
                 ->pluck('id')
                 ->map(fn ($id): int => (int) $id);
 

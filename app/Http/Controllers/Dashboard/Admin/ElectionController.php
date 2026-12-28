@@ -67,7 +67,7 @@ class ElectionController extends Controller
                 'is_active' => $isActive,
                 'show_results_publicly' => $request->boolean('show_results_publicly'),
                 'auto_send_online_tokens' => $request->boolean('auto_send_online_tokens', true),
-                'kiosk_pin' => $validated['kiosk_pin'] ?? '1234',
+                'kiosk_pin' => ! empty($validated['kiosk_pin']) ? $validated['kiosk_pin'] : (string) random_int(100000, 999999),
             ]);
         });
 
@@ -193,7 +193,7 @@ class ElectionController extends Controller
                 'is_active' => $isActive,
                 'show_results_publicly' => $showResultsPublicly,
                 'auto_send_online_tokens' => $request->boolean('auto_send_online_tokens'),
-                'kiosk_pin' => $validated['kiosk_pin'] ?: ($election->kiosk_pin ?: '1234'),
+                'kiosk_pin' => ! empty($validated['kiosk_pin']) ? $validated['kiosk_pin'] : ($election->kiosk_pin ?: (string) random_int(100000, 999999)),
             ]);
         });
     }

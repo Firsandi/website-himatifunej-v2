@@ -6,18 +6,18 @@
         <x-slot:actions>
             <x-dashboard.help-button
                 eyebrow="Panduan HIMATIF Forms"
-                title="Membuat & Menautkan Formulir Publik"
-                summary="Formulir di sini otomatis terhubung ke tombol Daftar Sekarang di halaman proker publik."
+                title="Membuat & Menautkan Formulir"
+                summary="Formulir aktif yang ditautkan ke proker otomatis tersinkron ke halaman /proker."
                 guide-tab="layanan"
                 guide-section="forms"
                 :steps="[
-                    ['role' => 'Semua Pengurus', 'title' => 'Pilih Template atau Form Kosong', 'detail' => 'Gunakan template siap pakai (Event, Oprek, Survei) untuk formulir mandiri tanpa perlu ACC, lalu bagikan link /f/{slug}.'],
-                    ['role' => 'Pengurus & Kasubdiv PEMTEK', 'title' => 'Tautkan ke Proker (Butuh ACC)', 'detail' => 'Jika ditautkan ke Program Kerja agar tampil di /proker beserta timeline, pengajuan akan masuk antrean ACC Kasubdiv PEMTEK / Kadiv MEDIATEK. Setelah disetujui, Anda mendapat notifikasi dan tombol Salin Link Proker.'],
-                    ['role' => 'Pembuat Form', 'title' => 'Kelola Respon & Ekspor Data', 'detail' => 'Pantau grafik ringkasan, unduh lampiran file responden secara privat, ekspor CSV/Excel/JSON/TSV, atau hubungkan webhook Google Sheets.'],
+                    ['icon' => 'doc', 'role' => 'Semua Pengurus', 'title' => 'Buat dari Template atau Kosong', 'detail' => 'Pakai template Event/Oprek/Survei untuk form mandiri tanpa ACC, lalu bagikan link /f/{slug}.'],
+                    ['icon' => 'link', 'tone' => 'maroon', 'role' => 'Pengurus & PEMTEK', 'title' => 'Tautkan ke Proker (ACC PEMTEK)', 'detail' => 'Penautan ke Program Kerja agar tayang di /proker masuk antrean ACC Kasubdiv PEMTEK / Kadiv MEDIATEK.'],
+                    ['icon' => 'check', 'tone' => 'emerald', 'role' => 'Pembuat Form', 'title' => 'Pantau Respon & Ekspor Data', 'detail' => 'Cek grafik ringkasan, unduh lampiran privat responden, ekspor CSV/Excel/JSON, atau sambungkan Google Sheets.'],
                 ]"
                 :tips="[
-                    'File unggahan responden disimpan di penyimpanan privat dan hanya bisa dibuka oleh pengelola formulir yang berwenang.',
-                    'Untuk formulir DPT Pemilu, hanya panitia dengan izin kelola Pemilu yang dapat menautkan election_id.',
+                    'Lampiran responden tersimpan privat dan hanya bisa dibuka pengelola formulir.',
+                    'Penautan DPT Pemilu (election_id) khusus panitia berizin kelola Pemilu.',
                 ]" />
         </x-slot:actions>
     </x-dashboard.page-header>

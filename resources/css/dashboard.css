@@ -72,12 +72,12 @@
 @layer components {
     /* Elevated Bento Cards */
     .dash-card {
-        @apply bg-white rounded-[28px] border border-[#DDD4C0]/60 shadow-[0_1px_2px_rgba(16,35,50,0.04),0_18px_40px_-26px_rgba(16,35,50,0.22)];
+        @apply bg-white rounded-[28px] border border-[#DDD4C0]/80 shadow-[0_1px_2px_rgba(16,35,50,0.04),0_10px_28px_-20px_rgba(16,35,50,0.16)];
     }
 
     /* Tables */
     .dash-table-wrap {
-        @apply bg-white rounded-[28px] border border-[#DDD4C0]/60 shadow-[0_1px_2px_rgba(16,35,50,0.04),0_18px_40px_-26px_rgba(16,35,50,0.22)] overflow-hidden;
+        @apply bg-white rounded-[28px] border border-[#DDD4C0]/80 shadow-[0_1px_2px_rgba(16,35,50,0.04),0_10px_28px_-20px_rgba(16,35,50,0.16)] overflow-hidden;
     }
 
     .dash-table {
@@ -85,7 +85,7 @@
     }
 
     .dash-thead {
-        @apply bg-[#F2ECE0]/85 text-[#5F6368] uppercase text-[11px] tracking-[0.12em] font-bold border-b border-[#DDD4C0]/80;
+        @apply bg-[#F6F1E6] text-[#5F6368] uppercase text-[11px] tracking-[0.08em] font-bold border-b border-[#DDD4C0]/80;
     }
 
     .dash-th {
@@ -97,7 +97,7 @@
     }
 
     .dash-tr {
-        @apply hover:bg-[#FAF5EB]/70 transition-colors;
+        @apply border-b border-[#F2ECE0] last:border-b-0 hover:bg-[#FAF5EB]/65 transition-colors;
     }
 
     /* Pill Buttons */
@@ -143,11 +143,11 @@
     }
 
     .dash-input {
-        @apply w-full rounded-2xl border border-[#DDD4C0] bg-[#F2ECE0]/60 px-4 py-2.5 text-sm text-[#102332] placeholder:text-[#5F6368]/70;
+        @apply w-full rounded-2xl border border-[#DDD4C0] hover:border-[#C9BEA6] bg-[#FAF8F4] px-4 py-2.5 text-sm text-[#102332] placeholder:text-[#5F6368]/70;
     }
 
     .dash-select {
-        @apply rounded-2xl border border-[#DDD4C0] bg-[#F2ECE0]/60 px-4 py-2.5 text-sm text-[#102332];
+        @apply rounded-2xl border border-[#DDD4C0] hover:border-[#C9BEA6] bg-[#FAF8F4] px-4 py-2.5 text-sm text-[#102332];
     }
 
     /* Pill Badges */

@@ -44,11 +44,41 @@ class NotificationController extends Controller
             $notification->forceFill(['read_at' => now()])->save();
         }
 
-        if (filled($notification->action_url)) {
+        if (filled($notification->action_url) && $this->isSafeInternalRedirect((string) $notification->action_url, $request)) {
             return redirect()->to($notification->action_url);
         }
 
         return redirect()->route('dashboard.notifications.index');
+    }
+
+    private function isSafeInternalRedirect(string $url, Request $request): bool
+    {
+        $trimmed = trim($url);
+        if ($trimmed === '' || preg_match('/[\r\n]/', $trimmed) === 1) {
+            return false;
+        }
+
+        if (str_starts_with($trimmed, '/') && ! str_starts_with($trimmed, '//')) {
+            return true;
+        }
+
+        $parts = parse_url($trimmed);
+        if (! is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return false;
+        }
+
+        $allowedHosts = array_filter([
+            strtolower((string) $request->getHost()),
+            strtolower((string) parse_url((string) config('app.url'), PHP_URL_HOST)),
+        ]);
+
+        return in_array($host, $allowedHosts, true);
     }
 
     public function markAllRead(Request $request): RedirectResponse
@@ -67,7 +97,7 @@ class NotificationController extends Controller
     public function subscribePush(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'endpoint' => ['required', 'url:https,http', 'max:2000'],
+            'endpoint' => ['required', 'url:https', 'max:2000'],
             'keys' => ['required', 'array'],
             'keys.p256dh' => ['required', 'string', 'max:255'],
             'keys.auth' => ['required', 'string', 'max:255'],
@@ -75,6 +105,13 @@ class NotificationController extends Controller
         ]);
 
         $endpoint = $validated['endpoint'];
+        if (! WebPushService::isAllowedPushEndpoint($endpoint)) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Endpoint layanan Web Push tidak diizinkan.',
+            ], 422);
+        }
+
         $endpointHash = hash('sha256', $endpoint);
 
         PushSubscription::query()->updateOrCreate(

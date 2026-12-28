@@ -16,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ProkerController extends Controller
@@ -120,7 +121,7 @@ class ProkerController extends Controller
             'proker' => $proker,
             'divisions' => Division::query()->whereNull('parent_id')->orderBy('sort_order')->get(),
             'periods' => Period::query()->orderByDesc('slug')->get(),
-            'prokerDivisions' => ProkerDivision::query()->orderBy('sort_order')->get(),
+            'prokerDivisions' => ProkerDivision::query()->forProker($proker->id)->where('is_active', true)->orderBy('sort_order')->get(),
             'users' => $users,
         ]);
     }
@@ -215,7 +216,15 @@ class ProkerController extends Controller
     public function storeCommittee(Request $request, Proker $proker, ExternalCommitteeAccountService $externalService): RedirectResponse
     {
         $validated = $request->validate([
-            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'proker_division_id' => [
+                'required',
+                Rule::exists('proker_divisions', 'id')->where(function ($query) use ($proker): void {
+                    $query->where('is_active', true)
+                        ->where(function ($sub) use ($proker): void {
+                            $sub->whereNull('proker_id')->orWhere('proker_id', $proker->id);
+                        });
+                }),
+            ],
             'name' => ['required', 'string', 'max:255'],
             'nim' => ['required', 'string', 'max:32'],
             'email' => ['nullable', 'email', 'max:255'],

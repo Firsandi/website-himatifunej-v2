@@ -2,6 +2,12 @@
 
 Dokumen ini menjadi panduan operasional bagi Divisi **Pengembangan Teknologi (PEMTEK)** dan **Media & Teknologi (MEDIATEK)** untuk mengelola, mendeploy, dan merawat Portal HIMATIF V2 lintas periode kepengurusan.
 
+> **Dokumen Pakem Terkait**:
+> - Arsitektur Teknis & Peta Domain: [ARCHITECTURE.md](./ARCHITECTURE.md)
+> - Standar UI/UX Clean Minimalist: [DESIGN_SYSTEM.md](./DESIGN_SYSTEM.md)
+> - Standar Keamanan & Otorisasi: [SECURITY_AND_COMPLIANCE.md](./SECURITY_AND_COMPLIANCE.md)
+> - Sosialisasi Pengurus & SOP Humas/Medsos: [SOSIALISASI_DAN_RAPAT_SOP.md](./SOSIALISASI_DAN_RAPAT_SOP.md)
+
 ---
 
 ## 1. Ringkasan Teknologi
@@ -96,3 +102,34 @@ Di **cPanel → Cron Jobs**, pasang 1 jadwal **Once Per Minute (`* * * * *`)**:
 - [ ] Hapus 2 akun dummy QA dengan `ea-php83 artisan qa:cleanup-dummies`.
 - [ ] Pastikan Cron Job `schedule:run` aktif di cPanel.
 - [ ] Pastikan `storage/backups/` memiliki minimal 1 backup database terbaru.
+
+---
+
+## 7. Runbook Pergantian Periode Kepengurusan Tahunan
+
+Ikuti urutan langkah berikut setiap awal kepengurusan baru agar data historis, masa jabatan 3 periode, dan plotting proker tetap rapi:
+
+1. **Pastikan Arsip Periode Lama Lengkap**:
+   - Minta BPH Proker periode sebelumnya melengkapi 6 slot arsip inti (Proposal, RAB, LPJ, Notulensi, Dokumentasi, Sertifikat) pada tiap proker sehingga bisa diakses lewat Bank Referensi Arsip (`/dashboard/arsip-proker`).
+2. **Buat & Aktifkan Periode Baru**:
+   - Buka **Organisasi -> Periode** (`/dashboard/admin/periods`), buat periode baru (misal `2027/2028`), lalu klik **Aktifkan** (khusus Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin).
+3. **Transfer Pengurus Lanjut & Impor Pengurus Baru**:
+   - Gunakan menu **Transfer Periode** (`/dashboard/admin/users/transfer`) untuk memindahkan pengurus yang lanjut ke periode baru; pengurus yang tidak dicentang otomatis dinonaktifkan.
+   - Tambahkan pengurus baru melalui **Impor Massal** di `/dashboard/admin/users` (password acak otomatis dibuat, pengurus baru login lewat Google Email Kampus `@mail.unej.ac.id` dan menjalani Onboarding Wizard).
+4. **Sinkronisasi Masa Jabatan**:
+   - Jalankan `ea-php83 artisan periods:sync-current` (atau tunggu scheduler harian) untuk memastikan pengurus yang telah melewati batas 3 periode otomatis nonaktif.
+5. **Siapkan Master Proker & Buka Plotting**:
+   - Tambahkan master program kerja untuk periode aktif di `/dashboard/admin/prokers`.
+   - Koordinasi dengan BPH Inti untuk mengatur kuota SIE, toggle `Buka Panitia Eksternal`, penunjukan BPH Proker, dan jadwal window di **Panel Plotting BPH** (`/dashboard/plotting`).
+
+---
+
+## 8. Troubleshooting Cepat di Produksi (cPanel)
+
+| Gejala | Penyebab Umum | Solusi Cepat |
+|---|---|---|
+| **`419 Page Expired`** saat login | `SESSION_SECURE_COOKIE=true` diaktifkan saat SSL/HTTPS belum aktif, atau `APP_URL` tidak cocok dengan domain yang dibuka | Pastikan akses melalui `https://`, sesuaikan `APP_URL=https://v2.himatifunej.my.id`, lalu jalankan `ea-php83 artisan optimize:clear && ea-php83 artisan optimize`. |
+| **Gambar `/storage/...` 404** | Symlink `public/storage` belum dibuat atau terputus | Jalankan `ea-php83 artisan storage:link` dari root repo cPanel. Pastikan folder `storage/app/public/` tidak terhapus. |
+| **Notifikasi Web Push gagal di Brave / iOS** | Browser Brave memblokir Google Push Messaging secara default; iOS Safari mewajibkan aplikasi di-install ke Home Screen dulu | Brave: aktifkan `Use Google services for push messaging` di `brave://settings/privacy`. iOS: pilih *Share -> Add to Home Screen* lalu aktifkan notifikasi dari ikon PWA. |
+| **Email tidak terkirim (OTP/Token/Reset)** | Kredensial SMTP `.env` salah, port diblokir, atau batas kirim hosting tercapai | Uji langsung dengan `ea-php83 artisan mail:test <email>` dan periksa log di `storage/logs/laravel.log`. |
+| **Error setelah `git pull` / migrasi gagal** | Cache config lama atau perubahan skema perlu rollback | Cek `storage/logs/laravel.log`. Jika perlu restore database dari backup otomatis `deploy-cpanel.sh`, ekstrak file terbaru di `storage/backups/db-*.sql.gz` dan impor ulang ke database MySQL cPanel. |

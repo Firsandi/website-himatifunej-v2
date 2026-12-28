@@ -205,7 +205,7 @@ class ElectionService
 
         return DB::transaction(function () use ($kiosk, $candidate): array {
             $lockedKiosk = ElectionKiosk::query()->whereKey($kiosk->id)->lockForUpdate()->first();
-            if (! $lockedKiosk || ! $lockedKiosk->active_voter_id) {
+            if (! $lockedKiosk || ! $lockedKiosk->is_enabled || ! $lockedKiosk->active_voter_id) {
                 return ['ok' => false, 'message' => 'Sesi bilik tidak aktif atau sudah berakhir. Silakan hubungi panitia di pintu.'];
             }
 

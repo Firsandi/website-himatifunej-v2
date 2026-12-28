@@ -22,28 +22,28 @@
         previewModal: null,
     }">
         <x-dashboard.page-header
-            eyebrow="Publikasi Proker"
-            title="Publikasi Proker"
-            description="Pantau antrean skrip CO Humas, review Medsos, desain CO PDD, review Medfo, pengajuan Ketupel ke BPH, hingga ACC final BPH Umum dalam satu tempat.">
+            eyebrow="Alur 7 Tahap"
+            title="Approval Publikasi"
+            description="Pantau antrean skrip Humas, review Medsos, desain PDD, review Medfo, pengajuan Ketupel, hingga ACC final BPH Umum.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-dashboard.help-button
                         eyebrow="SOP Approval Publikasi"
-                        title="Alur 7 Tahap Approval Publikasi"
-                        summary="Seluruh pengajuan dan revisi konten wajib melewati tiket ini agar jejak review dan jadwal tayang tercatat rapi."
+                        title="Alur 7 Tahap Publikasi"
+                        summary="Ringkasan urutan review konten proker dari skrip hingga tayang."
                         guide-tab="publikasi"
                         :steps="[
-                            ['role' => 'CO Humas', 'title' => 'Tahap 1: Buat Tiket & Kirim Skrip', 'detail' => 'BPH Proker atau CO Humas membuat tiket dan menyetor draft skrip/caption. Anggota biasa non-CO tidak mengajukan langsung ke Medsos.'],
-                            ['role' => 'Medsos', 'title' => 'Tahap 2: Review Skrip oleh Medsos', 'detail' => 'Tim Medsos memeriksa bahasa, CTA, dan kesesuaian konten lalu klik ACC atau kirim catatan revisi balik ke CO Humas.'],
-                            ['role' => 'CO PDD', 'title' => 'Tahap 3: Setor Link Desain', 'detail' => 'Setelah skrip ACC, CO PDD menyetor link Canva, Figma, atau Drive sesuai skrip yang telah disetujui.'],
-                            ['role' => 'Medfo', 'title' => 'Tahap 4: Review Visual oleh Medfo', 'detail' => 'Tim Medfo memeriksa kualitas visual dan brand guideline HIMATIF (ACC atau minta revisi desain).'],
-                            ['role' => 'Ketupel', 'title' => 'Tahap 5: Pengajuan ke BPH Umum', 'detail' => 'Ketua Pelaksana atau BPH Proker mengajukan konten yang sudah lolos Medfo kepada BPH Umum untuk persetujuan final.'],
-                            ['role' => 'BPH Umum', 'title' => 'Tahap 6: ACC Final BPH Umum', 'detail' => 'BPH Umum memberikan ACC final. Status tiket berubah menjadi Siap Tayang.'],
-                            ['role' => 'CO / Medsos', 'title' => 'Tahap 7: Tandai Sudah Tayang', 'detail' => 'Setelah konten diunggah sesuai jadwal Timeline Share, tandai tiket Sudah Tayang dan sertakan link unggahan bila ada.'],
+                            ['icon' => 'doc', 'role' => 'CO Humas', 'title' => 'Buat Tiket & Setor Skrip', 'detail' => 'BPH Proker atau CO Humas membuat tiket dan menyetor draft skrip/caption.'],
+                            ['icon' => 'eye', 'role' => 'Medsos', 'title' => 'Review Skrip', 'detail' => 'Tim Medsos mengecek bahasa & CTA lalu klik ACC atau kirim revisi.'],
+                            ['icon' => 'spark', 'role' => 'CO PDD', 'title' => 'Setor Link Desain', 'detail' => 'CO PDD menyetor link Canva, Figma, atau Drive sesuai skrip ACC.'],
+                            ['icon' => 'eye', 'role' => 'Medfo', 'title' => 'Review Visual', 'detail' => 'Tim Medfo mengecek kualitas visual dan standar brand HIMATIF.'],
+                            ['icon' => 'send', 'role' => 'Ketupel', 'title' => 'Ajukan ke BPH Umum', 'detail' => 'Ketupel atau BPH Proker mengajukan konten lolos Medfo untuk ACC final.'],
+                            ['icon' => 'lock', 'tone' => 'maroon', 'role' => 'BPH Umum', 'title' => 'ACC Final BPH', 'detail' => 'BPH Umum menyetujui konten sehingga status menjadi Siap Tayang.'],
+                            ['icon' => 'check', 'tone' => 'emerald', 'role' => 'CO / Medsos', 'title' => 'Tandai Sudah Tayang', 'detail' => 'Tandai tiket Sudah Tayang dan sertakan tautan unggahan setelah dipublikasikan.'],
                         ]"
                         :tips="[
-                            'Sistem mengirim pengingat otomatis 6 jam, 24 jam, dan eskalasi 48 jam bagi tiket yang belum direview (menghormati jam tenang 22.00-07.00 WIB).',
-                            'Selaraskan tanggal unggah dengan tab Timeline Share (IG & WA) agar tidak bentrok dengan proker lain.',
+                            'Pengingat otomatis aktif di 6, 24, dan 48 jam (menghormati jam tenang 22.00-07.00 WIB).',
+                            'Selaraskan tanggal unggah di tab Jadwal Upload (IG & WA) agar tidak bentrok.',
                         ]" />
                     @if ($creatableProkers->isNotEmpty())
                         <button type="button" @click="createModalOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
@@ -55,7 +55,7 @@
         </x-dashboard.page-header>
 
         <!-- Sub-navigation Switcher -->
-        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
             <a href="{{ route('dashboard.publications.index') }}"
                 class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
                 Pengajuan Konten
@@ -72,28 +72,47 @@
             </div>
         @endif
 
-        <!-- Ringkasan Statistik -->
+        <!-- Ringkasan Statistik (Klik untuk Filter Cepat) -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <a href="{{ route('dashboard.publications.index', ['scope' => 'action', 'proker_id' => $prokerId]) }}"
-                class="rounded-2xl sm:rounded-3xl p-4 sm:p-5 border transition {{ $scope === 'action' ? 'bg-[#8C2518] text-white border-[#8C2518] shadow-md' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:border-[#8C2518]/50' }}">
-                <div class="text-[11px] font-bold uppercase tracking-wider {{ $scope === 'action' ? 'text-[#F9ECEA]' : 'text-[#8C2518]' }}">Perlu Tindakan Saya</div>
-                <div class="font-display text-3xl font-extrabold mt-1">{{ $actionRequiredCount }}</div>
+                class="rounded-[22px] sm:rounded-[26px] p-4 sm:p-5 border transition {{ $scope === 'action' ? 'bg-[#8C2518] text-white border-[#8C2518] shadow-sm' : 'bg-white text-[#0B2538] border-[#DDD4C0]/80 hover:border-[#8C2518]/50 shadow-[0_1px_2px_rgba(16,35,50,0.04)]' }}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider {{ $scope === 'action' ? 'text-[#F9ECEA]' : 'text-[#8C2518]' }}">Perlu Tindakan Saya</span>
+                    <span class="w-2 h-2 rounded-full {{ $scope === 'action' ? 'bg-white' : 'bg-[#8C2518]' }}"></span>
+                </div>
+                <div class="font-display tabular-nums text-3xl font-extrabold mt-2 leading-none">{{ $actionRequiredCount }}</div>
+                <div class="text-[11px] mt-1.5 {{ $scope === 'action' ? 'text-[#F9ECEA]/90' : 'text-[#5F6368]' }}">Menunggu giliran Anda</div>
             </a>
 
-            <div class="rounded-2xl sm:rounded-3xl bg-white border border-[#DDD4C0] p-4 sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Dalam Review</div>
-                <div class="font-display text-3xl font-extrabold text-[#0B2538] mt-1">{{ $inReviewCount }}</div>
-            </div>
+            <a href="{{ route('dashboard.publications.index', ['scope' => 'all', 'proker_id' => $prokerId]) }}"
+                class="rounded-[22px] sm:rounded-[26px] p-4 sm:p-5 border transition {{ $scope !== 'action' && $statusFilter === '' ? 'bg-white border-[#0B2538]/40 ring-2 ring-[#0B2538]/10 shadow-xs' : 'bg-white border-[#DDD4C0]/80 hover:border-[#0B2538]/40 shadow-[0_1px_2px_rgba(16,35,50,0.04)]' }}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#5F6368]">Dalam Review</span>
+                    <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+                </div>
+                <div class="font-display tabular-nums text-3xl font-extrabold text-[#0B2538] mt-2 leading-none">{{ $inReviewCount }}</div>
+                <div class="text-[11px] text-[#5F6368] mt-1.5">Berjalan lintas tim</div>
+            </a>
 
-            <div class="rounded-2xl sm:rounded-3xl bg-white border border-[#DDD4C0] p-4 sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Siap Tayang</div>
-                <div class="font-display text-3xl font-extrabold text-emerald-700 mt-1">{{ $readyCount }}</div>
-            </div>
+            <a href="{{ route('dashboard.publications.index', ['scope' => 'all', 'status' => 'ready_to_publish', 'proker_id' => $prokerId]) }}"
+                class="rounded-[22px] sm:rounded-[26px] p-4 sm:p-5 border transition {{ $statusFilter === 'ready_to_publish' ? 'bg-emerald-50/70 border-emerald-500/50 ring-2 ring-emerald-500/15' : 'bg-white border-[#DDD4C0]/80 hover:border-emerald-500/40 shadow-[0_1px_2px_rgba(16,35,50,0.04)]' }}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Siap Tayang</span>
+                    <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                </div>
+                <div class="font-display tabular-nums text-3xl font-extrabold text-emerald-700 mt-2 leading-none">{{ $readyCount }}</div>
+                <div class="text-[11px] text-[#5F6368] mt-1.5">ACC final BPH selesai</div>
+            </a>
 
-            <div class="rounded-2xl sm:rounded-3xl bg-[#0B2538] text-white p-4 sm:p-5">
-                <div class="text-[11px] font-bold uppercase tracking-wider text-[#AEBBCB]">Sudah Tayang</div>
-                <div class="font-display text-3xl font-extrabold mt-1">{{ $publishedCount }}</div>
-            </div>
+            <a href="{{ route('dashboard.publications.index', ['scope' => 'all', 'status' => 'published', 'proker_id' => $prokerId]) }}"
+                class="rounded-[22px] sm:rounded-[26px] p-4 sm:p-5 border transition {{ $statusFilter === 'published' ? 'bg-[#FAF5EB] border-[#0B2538]/40 ring-2 ring-[#0B2538]/10' : 'bg-white border-[#DDD4C0]/80 hover:border-[#0B2538]/40 shadow-[0_1px_2px_rgba(16,35,50,0.04)]' }}">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-[#0B2538]">Sudah Tayang</span>
+                    <span class="w-2 h-2 rounded-full bg-[#0B2538]"></span>
+                </div>
+                <div class="font-display tabular-nums text-3xl font-extrabold text-[#0B2538] mt-2 leading-none">{{ $publishedCount }}</div>
+                <div class="text-[11px] text-[#5F6368] mt-1.5">Terpublikasi di kanal</div>
+            </a>
         </div>
 
         <!-- Filter Bar -->
@@ -149,14 +168,21 @@
                     $chronologicalLogs = $ticket->logs->sortBy('id')->values();
                     $latestLog = $chronologicalLogs->last();
                     $commentCount = $chronologicalLogs->where('action', 'comment')->count();
+                    $isActionable = $canSubmitScript || $canSubmitDesign || $canSubmitToBph || $canReview || $canPublish;
                 @endphp
 
-                <div class="dash-card rounded-3xl overflow-hidden"
+                <div class="dash-card rounded-3xl overflow-hidden {{ $isActionable ? 'border-[#8C2518]/45 ring-1 ring-[#8C2518]/10' : '' }}"
                     x-data="{
                         showLogs: {{ (int) session('open_discussion') === $ticket->id ? 'true' : 'false' }},
+                        copiedCaption: false,
                         replyToId: null,
                         replyToAuthor: '',
                         replyToSnippet: '',
+                        copyCaption(text) {
+                            navigator.clipboard?.writeText(text);
+                            this.copiedCaption = true;
+                            setTimeout(() => { this.copiedCaption = false; }, 1800);
+                        },
                         setReply(id, author, snippet) {
                             this.replyToId = id;
                             this.replyToAuthor = author;
@@ -184,6 +210,11 @@
                                     <span class="dash-badge whitespace-nowrap {{ $ticket->status->badgeClass() }}">
                                         {{ $ticket->status->label() }}
                                     </span>
+                                    @if ($isActionable)
+                                        <span class="px-2.5 py-0.5 rounded-full bg-[#F9ECEA] border border-[#8C2518]/25 text-[#8C2518] text-[10.5px] font-bold">
+                                            Giliran Anda
+                                        </span>
+                                    @endif
                                 </div>
                                 <h3 class="font-display text-lg font-bold text-[#0B2538] leading-snug">{{ $ticket->title }}</h3>
                                 <div class="flex flex-wrap items-center gap-3 text-xs text-[#5F6368]">
@@ -268,29 +299,54 @@
                             </div>
                         </div>
 
-                        <!-- Stepper Visual 7 Tahap -->
-                        <div class="overflow-x-auto pb-1">
-                            <div class="flex items-center gap-1.5 min-w-max">
+                        <!-- Stepper Visual 7 Tahap (Linear Desktop + Compact Mobile) -->
+                        <div class="rounded-2xl bg-[#FAF8F4] border border-[#EDE6D6] p-3.5 sm:px-5 sm:py-4">
+                            <!-- Mobile Progress Header -->
+                            <div class="flex items-center justify-between gap-2 md:hidden mb-2.5">
+                                <span class="text-xs font-bold text-[#0B2538]">
+                                    Tahap {{ $stepNum }} dari 7 - {{ $steps[$stepNum] ?? $ticket->status->label() }}
+                                </span>
+                                <span class="font-mono text-[11px] font-bold {{ $ticket->status === \App\Enums\PublicationTicketStatus::Published ? 'text-emerald-700' : ($isRevision ? 'text-[#8C2518]' : 'text-[#5F6368]') }}">
+                                    {{ $ticket->status === \App\Enums\PublicationTicketStatus::Published ? '100%' : (int) round((($stepNum - 1) / 7) * 100) . '%' }}
+                                </span>
+                            </div>
+                            <div class="h-1.5 w-full rounded-full bg-[#EAE2D3] overflow-hidden md:hidden">
+                                <div class="h-full rounded-full transition-all {{ $ticket->status === \App\Enums\PublicationTicketStatus::Published ? 'bg-emerald-600' : ($isRevision ? 'bg-[#8C2518]' : 'bg-[#0B2538]') }}"
+                                    style="width: {{ $ticket->status === \App\Enums\PublicationTicketStatus::Published ? 100 : max(12, (int) round(($stepNum / 7) * 100)) }}%"></div>
+                            </div>
+
+                            <!-- Desktop 7-Column Linear Stepper -->
+                            <div class="hidden md:grid grid-cols-7 gap-2 relative">
                                 @foreach ($steps as $num => $stepLabel)
                                     @php
                                         $isDone = $stepNum > $num || $ticket->status === \App\Enums\PublicationTicketStatus::Published;
                                         $isCurrent = $stepNum === $num && $ticket->status !== \App\Enums\PublicationTicketStatus::Published;
                                     @endphp
-                                    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold {{ $isDone ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : ($isCurrent ? ($isRevision ? 'bg-[#F9ECEA] text-[#8C2518] border border-[#8C2518]/30' : 'bg-[#0B2538] text-white') : 'bg-[#FAF5EB] text-[#5F6368] border border-[#F2ECE0]') }}">
-                                        <span>{{ $isDone ? '✓' : $num }}</span>
-                                        <span>{{ $stepLabel }}</span>
+                                    <div class="flex flex-col items-center text-center gap-1.5 relative">
+                                        <span class="w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center transition {{ $isDone ? 'bg-emerald-600 text-white' : ($isCurrent ? ($isRevision ? 'bg-[#8C2518] text-white ring-4 ring-[#8C2518]/15' : 'bg-[#0B2538] text-white ring-4 ring-[#0B2538]/12') : 'bg-white text-[#5F6368] border border-[#DDD4C0]') }}">
+                                            {{ $isDone ? '✓' : $num }}
+                                        </span>
+                                        <span class="text-[11px] leading-tight {{ $isDone ? 'font-semibold text-emerald-700' : ($isCurrent ? ($isRevision ? 'font-bold text-[#8C2518]' : 'font-bold text-[#0B2538]') : 'font-medium text-[#5F6368]') }}">
+                                            {{ $num }}. {{ $stepLabel }}
+                                        </span>
                                     </div>
-                                    @if ($num < 7)
-                                        <span class="text-[#DDD4C0] text-xs">&rarr;</span>
-                                    @endif
                                 @endforeach
                             </div>
                         </div>
 
                         <!-- Skrip & Lampiran Desain -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 space-y-2">
-                                <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Skrip &amp; Caption (Humas)</div>
+                            <div class="rounded-2xl bg-[#FAF8F4] border border-[#EDE6D6] p-4 space-y-2.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Skrip &amp; Caption (Humas)</div>
+                                    @if ($ticket->script_content)
+                                        <button type="button"
+                                            @click="copyCaption({{ \Illuminate\Support\Js::from($ticket->script_content) }})"
+                                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-[#DDD4C0] hover:border-[#0B2538]/40 text-[10.5px] font-bold text-[#0B2538] transition cursor-pointer">
+                                            <span x-text="copiedCaption ? 'Tersalin ✓' : 'Salin Caption'"></span>
+                                        </button>
+                                    @endif
+                                </div>
                                 @if ($ticket->script_content)
                                     <p class="text-xs text-[#102332] whitespace-pre-line leading-relaxed">{{ \Illuminate\Support\Str::limit($ticket->script_content, 240) }}</p>
                                 @elseif (! $scriptPlatform)
@@ -313,7 +369,7 @@
                                 @endif
                             </div>
 
-                            <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-3.5 space-y-2">
+                            <div class="rounded-2xl bg-[#FAF8F4] border border-[#EDE6D6] p-4 space-y-2.5">
                                 <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#5F6368]">Desain / Video (PDD)</div>
                                 @if ($designPlatform)
                                     <div class="flex flex-wrap items-center gap-2">

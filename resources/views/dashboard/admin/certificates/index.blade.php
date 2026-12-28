@@ -125,17 +125,17 @@
                     <x-dashboard.help-button
                         eyebrow="Panduan E-Sertifikat"
                         title="Penerbitan E-Sertifikat Dinamis"
-                        summary="Render PNG dan PDF dilakukan langsung di browser penerima tanpa membebani storage server."
+                        summary="Render PNG & PDF dilakukan langsung di browser penerima (0 beban server)."
                         guide-tab="layanan"
                         guide-section="sertifikat"
                         :steps="[
-                            ['role' => 'PDD / BPH', 'title' => '1. Unggah Template & Atur Posisi Teks', 'detail' => 'Gunakan gambar kosong ukuran 2000 x 1414 px (A4 Landscape, maks 8 MB) dengan patokan safe area PDD. Klik langsung canvas editor untuk mengatur posisi Nama, Peran, dan Nomor.'],
-                            ['role' => 'BPH / PEMTEK', 'title' => '2. Terbitkan Sertifikat', 'detail' => 'Pilih jalur paling cepat: 1-Klik Tarik Panitia Proker, 1-Klik Tarik Pengurus Periode, Impor Massal (CSV/teks), atau Tambah Satuan.'],
-                            ['role' => 'Penerima', 'title' => '3. Bagikan Link /sertifikat', 'detail' => 'Gunakan tombol Salin Link atau arahkan peserta internal dan eksternal ke portal /sertifikat untuk mengunduh PNG/PDF atau kirim ke email terdaftar.'],
+                            ['icon' => 'upload', 'role' => 'PDD / BPH', 'title' => 'Unggah Template & Atur Posisi Teks', 'detail' => 'Gunakan gambar kosong 2000 x 1414 px (maks 8 MB), lalu klik canvas editor untuk mengatur posisi Nama, Peran, dan Nomor.'],
+                            ['icon' => 'award', 'tone' => 'maroon', 'role' => 'BPH / PEMTEK', 'title' => 'Terbitkan Sertifikat', 'detail' => 'Pilih 1-Klik Tarik Panitia Proker, Tarik Pengurus Periode, Impor Massal CSV, atau Tambah Satuan.'],
+                            ['icon' => 'link', 'tone' => 'emerald', 'role' => 'Penerima', 'title' => 'Bagikan Link /sertifikat', 'detail' => 'Salin link atau arahkan peserta ke portal /sertifikat untuk unduh PNG/PDF atau kirim ke email terdaftar.'],
                         ]"
                         :tips="[
-                            'Email penerima selalu disembunyikan sebagian (masked) di halaman publik demi privasi.',
-                            'Unduhan publik menggunakan token unik (public_token) dan tidak memakai ID numerik.',
+                            'Email penerima disamarkan (masked) di halaman publik demi privasi.',
+                            'Unduhan publik memakai token unik (public_token), bukan ID numerik.',
                         ]" />
                     <a href="{{ route('frontpage.certificates.index') }}" target="_blank" rel="noopener noreferrer"
                         class="dash-btn dash-btn-outline dash-btn-sm">

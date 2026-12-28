@@ -43,7 +43,7 @@
 @endphp
 
 <x-dashboard.layout :title="'Kelola Proker: ' . $proker->name" :header="'Kelola Proker: ' . $proker->name">
-    <div class="space-y-6 max-w-5xl" x-data="{
+    <div class="space-y-6 max-w-6xl" x-data="{
         activeTab: @js($initialTab),
         activeDivision: @js($initialDivision),
         filterStatus: 'all',
@@ -169,17 +169,17 @@
                 <x-dashboard.help-button
                     eyebrow="Panduan Kelola Proker"
                     title="Empat Tab Ruang Kerja Proker"
-                    summary="Semua operasional proker terpusat dalam empat tab sesuai peran Anda di kepanitiaan."
+                    summary="Operasional proker terpusat dalam 4 tab sesuai peran kepanitiaan."
                     guide-tab="proker"
                     :steps="[
-                        ['role' => 'BPH Proker', 'title' => 'Tab Info & Pendaftaran', 'detail' => 'Perbarui deskripsi, Instagram, dan Contact Person. Jika proker sudah ditautkan ke HIMATIF Forms aktif, tombol daftar di /proker otomatis tersinkronisasi.'],
-                        ['role' => 'BPH Proker', 'title' => 'Tab Kepanitiaan', 'detail' => 'Kelola anggota SIE resmi serta impor massal Panitia Eksternal (paste, CSV, atau tarik dari formulir) bila toggle eksternal aktif.'],
-                        ['role' => 'Anggota & CO', 'title' => 'Tab Jobdesk', 'detail' => 'Setor link dokumen atau unggah file langsung ke penyimpanan privat. CO Divisi dapat memberi review cepat ACC Selesai atau Minta Revisi.'],
-                        ['role' => 'BPH & CO', 'title' => 'Tab Arsip & Dokumen', 'detail' => 'Lengkapi 6 slot arsip inti (Proposal, RAB, LPJ, Notulensi, Dokumentasi, Sertifikat) dan arsip fleksibel sebagai referensi periode berikutnya.'],
+                        ['icon' => 'doc', 'role' => 'BPH Proker', 'title' => 'Info & Pendaftaran', 'detail' => 'Atur deskripsi, Instagram, dan CP. Tautan HIMATIF Forms aktif otomatis tersinkron ke /proker.'],
+                        ['icon' => 'users', 'role' => 'BPH Proker', 'title' => 'Kepanitiaan', 'detail' => 'Kelola anggota SIE resmi serta impor massal Panitia Eksternal bila toggle aktif.'],
+                        ['icon' => 'upload', 'tone' => 'maroon', 'role' => 'Anggota & CO', 'title' => 'Jobdesk', 'detail' => 'Setor link atau unggah file privat. CO Divisi bisa langsung klik ACC Selesai atau Minta Revisi.'],
+                        ['icon' => 'folder', 'tone' => 'emerald', 'role' => 'BPH & CO', 'title' => 'Arsip & Dokumen', 'detail' => 'Lengkapi 6 slot arsip inti (Proposal, RAB, LPJ, Notulensi, Dokumentasi, Sertifikat) sebagai referensi.'],
                     ]"
                     :tips="[
-                        'File lampiran jobdesk disimpan secara privat dan hanya bisa diakses panitia yang berwenang.',
-                        'Gunakan tombol Referensi Periode Lalu atau fitur Salin Jobdesk dari Periode Lalu agar tidak menyusun daftar tugas dari nol.',
+                        'Lampiran jobdesk disimpan privat dan hanya bisa dibuka panitia berwenang.',
+                        'Pakai tombol Referensi Periode Lalu atau Salin Jobdesk agar tidak mulai dari nol.',
                     ]" />
                 <a href="{{ route('dashboard.archives.bank.index', ['q' => trim((string) preg_replace('/\s*20\d{2}.*$/', '', $proker->name))]) }}"
                     class="dash-btn-sm dash-btn-soft">

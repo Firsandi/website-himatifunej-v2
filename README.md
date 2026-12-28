@@ -1,6 +1,6 @@
 # Website HIMATIF UNEJ v2
 
-Portal web resmi dan sistem manajemen organisasi **Himpunan Mahasiswa Informatika (HIMATIF) Fakultas Ilmu Komputer Universitas Jember** versi 2.
+Portal web resmi dan sistem manajemen organisasi **Himpunan Mahasiswa Teknologi Informasi (HIMATIF) Fakultas Ilmu Komputer Universitas Jember** versi 2.
 
 Dibangun ulang dengan arsitektur modern menggunakan **Laravel 13**, **Tailwind CSS**, **Alpine.js**, dan **MySQL 8**.
 
@@ -29,6 +29,21 @@ Dibangun ulang dengan arsitektur modern menggunakan **Laravel 13**, **Tailwind C
 - **Form Builder (HIMATIF Forms)**: 3-tab builder (*Pertanyaan*, *Pengaturan*, *Respon*), template cepat, ringkasan grafik respons, export **CSV / Excel / JSON / Salin TSV ke Google Sheets**, sinkronisasi Google Sheets via Apps Script Webhook, serta integrasi otomatis ke DPT Pemilu.
 - **Manajemen E-Sertifikat Dinamis**: Editor posisi teks pada canvas + patokan safe area PDD (2000 x 1414 px), 1-klik tarik Panitia Proker, 1-klik tarik Pengurus Periode, impor massal, tambah satuan, dan hapus massal.
 - **Manajemen Berita, Pemilu, iThings, Review Alumni, Short URL, NIM Checker (update AJAX instan & link PDDikti), & Konten Halaman**.
+
+---
+
+## Dokumentasi Lengkap
+
+Seluruh panduan teknis, desain, keamanan, dan operasional tersimpan terpusat tanpa duplikasi:
+
+| Dokumen | Fokus & Kegunaan |
+|---|---|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arsitektur sistem, struktur controller/service/enum, peta 7 domain & 35 model database, dual-disk storage, scheduler, dan workflow Git/Vite/Graphify. |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Pakem UI/UX *Clean Minimalist HIMATIF* (Frontpage vs Dashboard PDH, proporsi warna 70-20-10, tipografi, komponen Blade, serta aturan *Do & Don't*). |
+| [docs/SECURITY_AND_COMPLIANCE.md](docs/SECURITY_AND_COMPLIANCE.md) | Model autentikasi, matriks Gate/Policy RBAC, kontrol anti-SSRF/anti-IDOR/anti-escalation, integritas Pemilu & Kiosk, dan suite test regresi. |
+| [docs/HANDOVER_PEMTEK.md](docs/HANDOVER_PEMTEK.md) | Panduan serah terima operasional PEMTEK, SOP deploy cPanel (`scripts/deploy-cpanel.sh`), runbook pergantian periode tahunan, dan troubleshooting produksi. |
+| [docs/SOSIALISASI_DAN_RAPAT_SOP.md](docs/SOSIALISASI_DAN_RAPAT_SOP.md) | Katalog fitur untuk pengurus, strategi sosialisasi, SOP Publikasi 7 Tahap & Timeline Share, serta template broadcast WA. |
+| [AGENTS.md](AGENTS.md) | Ringkasan konvensi proyek dan memori teknis otomatis untuk asisten pengembangan AI. |
 
 ---
 

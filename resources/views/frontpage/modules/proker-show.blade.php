@@ -191,11 +191,22 @@
                             @endif
 
                             @if (! empty($proker->link_contact_person))
-                                <a target="_blank" rel="noopener noreferrer"
-                                    href="https://wa.me/+62{{ substr($proker->link_contact_person, 1) }}"
-                                    class="flex items-center space-x-3 px-6 py-3 border border-green-500 text-green-500 hover:bg-gradient-to-r hover:from-green-400 hover:to-green-600 hover:text-white rounded-full transition-all duration-300 hover:scale-105">
-                                    <span class="font-semibold">Contact Person</span>
-                                </a>
+                                @php
+                                    $rawCp = trim((string) $proker->link_contact_person);
+                                    if (preg_match('/^https?:\/\/(wa\.me|api\.whatsapp\.com)\//i', $rawCp)) {
+                                        $cpHref = $rawCp;
+                                    } else {
+                                        $normalizedWa = app(\App\Services\IthingsSettingsService::class)->normalizeWhatsapp($rawCp);
+                                        $cpHref = $normalizedWa !== '' ? 'https://wa.me/' . $normalizedWa : null;
+                                    }
+                                @endphp
+                                @if ($cpHref)
+                                    <a target="_blank" rel="noopener noreferrer"
+                                        href="{{ $cpHref }}"
+                                        class="flex items-center space-x-3 px-6 py-3 border border-green-500 text-green-500 hover:bg-gradient-to-r hover:from-green-400 hover:to-green-600 hover:text-white rounded-full transition-all duration-300 hover:scale-105">
+                                        <span class="font-semibold">Contact Person</span>
+                                    </a>
+                                @endif
                             @endif
                         </div>
 

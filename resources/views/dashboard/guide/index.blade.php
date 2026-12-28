@@ -99,40 +99,30 @@
         </section>
 
         <!-- Navigasi Tab Panduan -->
+        @php
+            $guideTabs = [
+                ['id' => 'akun', 'label' => 'Akun & Notif', 'icon' => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z'],
+                ['id' => 'plotting', 'label' => 'Plotting Proker', 'icon' => 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z'],
+                ['id' => 'proker', 'label' => 'Proker & Rapat', 'icon' => 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2'],
+                ['id' => 'publikasi', 'label' => 'Publikasi', 'icon' => 'M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z'],
+                ['id' => 'layanan', 'label' => 'Event & Layanan', 'icon' => 'M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z'],
+            ];
+            if ($canSeeSystemTab) {
+                $guideTabs[] = ['id' => 'sistem', 'label' => 'Sistem & PEMTEK', 'icon' => 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'];
+            }
+        @endphp
         <div id="panduan-tabs" class="scroll-mt-6 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-            <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
-                <button type="button" @click="go('akun')"
-                    class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'akun' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
-                    1. Akun, App &amp; Notif
-                </button>
-                <button type="button" @click="go('plotting')"
-                    class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'plotting' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
-                    2. Plotting Proker
-                </button>
-                <button type="button" @click="go('proker')"
-                    class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'proker' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
-                    3. Proker, Jobdesk &amp; Rapat
-                </button>
-                <button type="button" @click="go('publikasi')"
-                    class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'publikasi' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
-                    4. Publikasi &amp; Timeline
-                </button>
-                <button type="button" @click="go('layanan', section)"
-                    class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                    :class="tab === 'layanan' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
-                    5. Event &amp; Layanan
-                </button>
-                @if ($canSeeSystemTab)
-                    <button type="button" @click="go('sistem')"
-                        class="px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
-                        :class="tab === 'sistem' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
-                        6. Sistem &amp; PEMTEK
+            <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
+                @foreach ($guideTabs as $gt)
+                    <button type="button" @click="{{ $gt['id'] === 'layanan' ? 'go(\'layanan\', section)' : 'go(\'' . $gt['id'] . '\')' }}"
+                        class="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer"
+                        :class="tab === '{{ $gt['id'] }}' ? 'bg-white text-[#102332] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="{{ $gt['icon'] }}" />
+                        </svg>
+                        <span>{{ $gt['label'] }}</span>
                     </button>
-                @endif
+                @endforeach
             </div>
         </div>
 
@@ -198,10 +188,10 @@
                         <h3 class="font-bold text-sm text-[#0B2538]">Plotting Mandiri (Pilih SIE)</h3>
                     </div>
                     <ol class="space-y-2.5 text-xs text-[#102332] list-decimal list-inside leading-relaxed">
-                        <li>Buka menu <strong>Plotting Proker</strong> lalu cek jadwal buka/tutup serta batas pilihan sesuai aturan pemerataan.</li>
-                        <li>Klik proker untuk membaca gambaran kegiatan, sisa kuota tiap divisi SIE, dan daftar tupoksi/jobdesk utamanya.</li>
-                        <li>Klik <strong>Pilih SIE</strong>. Selama masa pemilihan belum difinalisasi, Anda masih dapat membatalkan pilihan.</li>
-                        <li>Setelah BPH Umum melakukan <strong>Finalisasi</strong>, status berubah menjadi <strong>Ditetapkan</strong> dan proker otomatis muncul di menu <strong>Proker Saya</strong>.</li>
+                        <li>Buka menu <strong>Plotting Proker</strong> lalu cek status jadwal (Sedang Dibuka) serta batas pilihan sesuai aturan pemerataan.</li>
+                        <li>Klik proker bertanda <strong>Plotting Terbuka</strong> untuk membaca gambaran kegiatan, sisa kuota tiap SIE, dan tupoksi utamanya.</li>
+                        <li>Klik <strong>Pilih SIE</strong> (status <strong>Diajukan</strong>). Pembatalan mandiri hanya bisa dilakukan selama jadwal masih dibuka dan status belum <strong>Ditetapkan</strong>.</li>
+                        <li>Setelah diverifikasi <strong>BPH Proker</strong> dan difinalisasi <strong>BPH Inti</strong>, status berubah menjadi <strong>Ditetapkan</strong> dan proker otomatis muncul di menu <strong>Proker Saya</strong>.</li>
                     </ol>
                     <div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-[11.5px] text-amber-900">
                         <strong>Catatan Periode ke-3:</strong> Pengurus yang sudah memasuki periode ke-3 tidak mengikuti plotting mandiri (menu otomatis disembunyikan). Pengurus lebih dari 3 periode dinonaktifkan otomatis lewat sinkronisasi periode tahunan.
@@ -210,14 +200,14 @@
 
                 <div class="rounded-2xl bg-[#FAF8F4] border border-[#F2ECE0] p-4 sm:p-5 space-y-3">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="dash-badge dash-badge-danger">BPH Umum</span>
+                        <span class="dash-badge dash-badge-danger">BPH Inti &amp; BPH Umum</span>
                         <h3 class="font-bold text-sm text-[#0B2538]">Panel Plotting &amp; Penetapan BPH Proker</h3>
                     </div>
                     <ol class="space-y-2.5 text-xs text-[#102332] list-decimal list-inside leading-relaxed">
-                        <li>Buka menu <strong>Panel Plotting</strong> untuk mengatur jadwal buka/tutup window dan aturan pemerataan proker.</li>
-                        <li>Tetapkan <strong>BPH Proker</strong> (Ketua Pelaksana, Sekretaris, Bendahara) dan atur kuota internal tiap SIE (bisa tambah SIE kustom sesuai kebutuhan proker).</li>
+                        <li><strong>BPH Inti</strong> (Ketua Umum, Sekretaris, Bendahara) membuka menu <strong>Panel Plotting</strong> untuk mengatur jadwal buka/tutup window dan aturan pemerataan proker.</li>
+                        <li>Atur daftar SIE preset umum (atau SIE khusus per proker), tetapkan <strong>BPH Proker</strong>, dan atur kuota internal tiap SIE.</li>
                         <li>Aktifkan toggle <strong>Buka Panitia Eksternal</strong> hanya pada proker yang menerima volunteer luar (proker internal-only akan otomatis menyembunyikan kuota eksternal).</li>
-                        <li>Pantau pengajuan masuk, lalu klik <strong>Finalisasi</strong> setelah jadwal ditutup. Tersedia tombol <em>Reopen</em> bila perlu revisi susulan.</li>
+                        <li><strong>BPH Umum</strong> (Kadiv/Kasubdiv) memantau progres lewat <em>Mode Pantau</em>, <strong>BPH Proker</strong> memverifikasi pengajuan SIE, lalu <strong>BPH Inti</strong> mengklik <strong>Finalisasi</strong> setelah jadwal ditutup (tersedia tombol <em>Buka Kembali / Override BPH</em> bila perlu revisi).</li>
                     </ol>
                 </div>
             </div>

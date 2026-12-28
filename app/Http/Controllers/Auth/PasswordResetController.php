@@ -57,6 +57,7 @@ class PasswordResetController extends Controller
         }
 
         $targetEmail = $user->campusEmail() ?? $user->email;
+        $maskedTargetEmail = $this->maskEmail($targetEmail);
 
         // Cegah spam: cooldown 60 detik per akun
         $existing = DB::table('password_reset_tokens')
@@ -69,8 +70,8 @@ class PasswordResetController extends Controller
                 $remaining = max(1, 60 - $elapsed);
 
                 return back()->with([
-                    'status' => "Tautan reset sudah dikirim ke {$targetEmail}. Tunggu {$remaining} detik sebelum mengirim ulang.",
-                    'reset_sent_to' => $targetEmail,
+                    'status' => "Tautan reset sudah dikirim ke {$maskedTargetEmail}. Tunggu {$remaining} detik sebelum mengirim ulang.",
+                    'reset_sent_to' => $maskedTargetEmail,
                     'cooldown' => $remaining,
                 ])->onlyInput('identifier');
             }
@@ -108,10 +109,29 @@ class PasswordResetController extends Controller
         }
 
         return back()->with([
-            'status' => "Tautan reset password berhasil dikirim ke {$targetEmail}. Cek kotak masuk atau folder spam Anda.",
-            'reset_sent_to' => $targetEmail,
+            'status' => "Tautan reset password berhasil dikirim ke {$maskedTargetEmail}. Cek kotak masuk atau folder spam Anda.",
+            'reset_sent_to' => $maskedTargetEmail,
             'cooldown' => 60,
         ])->onlyInput('identifier');
+    }
+
+    private function maskEmail(string $email): string
+    {
+        if (! str_contains($email, '@')) {
+            return '***';
+        }
+
+        [$local, $domain] = explode('@', $email, 2);
+        $len = strlen($local);
+        if ($len <= 2) {
+            $maskedLocal = substr($local, 0, 1).'***';
+        } elseif ($len <= 5) {
+            $maskedLocal = substr($local, 0, 1).'***'.substr($local, -1);
+        } else {
+            $maskedLocal = substr($local, 0, 2).'***'.substr($local, -2);
+        }
+
+        return $maskedLocal.'@'.$domain;
     }
 
     public function showResetForm(Request $request, string $token): View

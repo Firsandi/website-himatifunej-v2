@@ -1,23 +1,23 @@
 <x-dashboard.layout title="Plotting Proker" header="Plotting Proker">
     <x-dashboard.page-header
-        eyebrow="BPH Umum & PEMTEK"
+        eyebrow="Panel Plotting BPH"
         title="Plotting Proker"
-        description="Atur jadwal pemilihan, tetapkan BPH Proker (Ketua Pelaksana, Sekretaris, Bendahara), dan atur kuota divisi untuk proker aktif. Kepanitiaan SIE selanjutnya diatur oleh masing-masing BPH Proker.">
+        description="Atur jadwal pemilihan, kelola divisi SIE, tetapkan BPH Proker (Ketua Pelaksana, Sekretaris, Bendahara), dan atur kuota proker aktif. Verifikasi anggota SIE selanjutnya dilakukan oleh masing-masing BPH Proker.">
         <x-slot:actions>
             <x-dashboard.help-button
                 eyebrow="Panduan Panel Plotting"
-                title="Alur Plotting Kepanitiaan (BPH Umum)"
-                summary="Empat langkah singkat mengatur pemilihan SIE dan menetapkan struktur BPH Proker pada periode aktif."
+                title="Alur Plotting Kepanitiaan"
+                summary="Empat langkah mengatur pemilihan SIE dan menetapkan struktur proker periode aktif."
                 guide-tab="plotting"
                 :steps="[
-                    ['role' => 'BPH Umum', 'title' => 'Atur Jadwal & Aturan Pemerataan', 'detail' => 'Tentukan waktu buka dan tutup plotting serta batas jumlah proker yang dapat dipilih pengurus periode 1 dan 2.'],
-                    ['role' => 'BPH Umum', 'title' => 'Tetapkan BPH Proker & Kuota SIE', 'detail' => 'Tunjuk Ketua Pelaksana, Sekretaris, dan Bendahara Proker, atur kuota tiap SIE, serta aktifkan toggle Buka Panitia Eksternal bila proker menerima volunteer luar.'],
-                    ['role' => 'BPH Umum', 'title' => 'Pantau Pengajuan Masuk', 'detail' => 'Cek daftar pengajuan SIE dari pengurus. Pengurus periode ke-3 dan BPH Umum otomatis dikecualikan dari plotting mandiri.'],
-                    ['role' => 'BPH Umum', 'title' => 'Finalisasi Plotting', 'detail' => 'Setelah jadwal ditutup, klik Finalisasi agar status kepanitiaan berubah menjadi Ditetapkan dan menu Kelola Proker langsung terbuka bagi panitia.'],
+                    ['icon' => 'calendar', 'role' => 'BPH Inti', 'title' => 'Atur Jadwal & Batas Kuota', 'detail' => 'Tentukan waktu buka/tutup plotting serta batas min/maks proker pengurus periode 1 dan 2.'],
+                    ['icon' => 'users', 'role' => 'BPH Inti', 'title' => 'Kelola SIE & Tetapkan BPH Proker', 'detail' => 'Atur SIE preset/khusus, tunjuk BPH Proker, isi kuota tiap SIE, dan aktifkan toggle Panitia Eksternal bila perlu.'],
+                    ['icon' => 'eye', 'role' => 'BPH Proker & Umum', 'title' => 'Pantau & Verifikasi Pengajuan', 'detail' => 'BPH Umum memantau progres (Mode Pantau), sementara BPH Proker memverifikasi pengajuan SIE masuk.'],
+                    ['icon' => 'lock', 'tone' => 'emerald', 'role' => 'BPH Inti', 'title' => 'Finalisasi Plotting Periode', 'detail' => 'Kunci penetapan agar template jobdesk dibuat otomatis dan menu Proker Saya terbuka bagi panitia.'],
                 ]"
                 :tips="[
-                    'Proker internal-only akan otomatis menyembunyikan input kuota eksternal.',
-                    'Jika ada revisi pasca penutupan, gunakan tombol Buka Kembali (Reopen) tanpa menghapus penetapan yang sudah ada.',
+                    'Aksi edit, reset, finalisasi, dan Buka Kembali (Override BPH) khusus BPH Inti.',
+                    'Pengurus periode ke-3 dan BPH Umum otomatis dikecualikan dari plotting mandiri.',
                 ]" />
         </x-slot:actions>
     </x-dashboard.page-header>

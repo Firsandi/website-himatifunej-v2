@@ -11,9 +11,23 @@ use Illuminate\View\View;
 
 class SiteSettingController extends Controller
 {
+    /**
+     * Internal/module settings that must never be exposed or edited via Konten Website.
+     *
+     * @var array<int, string>
+     */
+    private const RESTRICTED_GROUPS = ['system', 'ithings'];
+
+    /**
+     * @var array<int, string>
+     */
+    private const RESTRICTED_KEYS = ['webpush_vapid_keys', 'ithings_store_settings'];
+
     public function index(): View
     {
         $settings = SiteSetting::query()
+            ->whereNotIn('group', self::RESTRICTED_GROUPS)
+            ->whereNotIn('key', self::RESTRICTED_KEYS)
             ->orderBy('group')
             ->orderBy('key')
             ->get();
@@ -23,6 +37,13 @@ class SiteSettingController extends Controller
 
     public function update(Request $request, SiteSetting $siteSetting, HtmlSanitizer $sanitizer): RedirectResponse
     {
+        abort_if(
+            in_array($siteSetting->group, self::RESTRICTED_GROUPS, true)
+                || in_array($siteSetting->key, self::RESTRICTED_KEYS, true),
+            403,
+            'Pengaturan sistem dan toko iThings tidak dapat diubah melalui halaman Konten Website.'
+        );
+
         $editorMode = (string) $request->input('editor_mode', 'json');
 
         if ($editorMode === 'visual' && is_array($request->input('fields'))) {

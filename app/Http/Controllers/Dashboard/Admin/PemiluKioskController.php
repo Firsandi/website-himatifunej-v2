@@ -53,6 +53,13 @@ class PemiluKioskController extends Controller
 
     public function heartbeat(ElectionKiosk $kiosk): JsonResponse
     {
+        if (! $kiosk->is_enabled) {
+            return response()->json([
+                'state' => 'disabled',
+                'message' => 'Bilik suara sedang dinonaktifkan.',
+            ], 403);
+        }
+
         $kiosk->loadMissing('election');
         $election = $kiosk->election;
 
@@ -114,6 +121,13 @@ class PemiluKioskController extends Controller
 
     public function submitVote(Request $request, ElectionKiosk $kiosk): JsonResponse
     {
+        if (! $kiosk->is_enabled) {
+            return response()->json([
+                'ok' => false,
+                'message' => 'Bilik suara sedang dinonaktifkan.',
+            ], 422);
+        }
+
         $kiosk->loadMissing('election');
         $election = $kiosk->election;
 
@@ -138,8 +152,15 @@ class PemiluKioskController extends Controller
     public function verifyExitPin(Request $request, ElectionKiosk $kiosk): JsonResponse
     {
         $kiosk->loadMissing('election');
-        $expectedPin = (string) ($kiosk->election?->kiosk_pin ?: '1234');
+        $expectedPin = trim((string) ($kiosk->election?->kiosk_pin ?? ''));
         $submittedPin = trim((string) $request->input('pin', ''));
+
+        if ($expectedPin === '') {
+            return response()->json([
+                'ok' => false,
+                'message' => 'PIN keamanan bilik belum dikonfigurasi oleh panitia.',
+            ], 422);
+        }
 
         if ($submittedPin === '' || ! hash_equals($expectedPin, $submittedPin)) {
             return response()->json([

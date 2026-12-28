@@ -584,11 +584,11 @@
             </header>
 
             <!-- Desktop Topbar (lg+) -->
-            <header class="hidden lg:flex px-4 sm:px-8 lg:px-10 pt-5 pb-2 items-center justify-between gap-4 sticky top-0 z-30 bg-[#FAF5EB]/85 backdrop-blur-md">
+            <header class="hidden lg:flex px-4 sm:px-8 lg:px-10 py-3.5 items-center justify-between gap-4 sticky top-0 z-30 bg-[#FAF5EB]/90 backdrop-blur-md border-b border-[#DDD4C0]/50">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#DDD4C0]/70 text-xs shadow-[0_1px_2px_rgba(16,35,50,0.04)] min-w-0">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#DDD4C0]/80 text-xs shadow-[0_1px_2px_rgba(16,35,50,0.04)] min-w-0">
                         <span class="text-[#5F6368] font-medium shrink-0">{{ $sectionLabel }}</span>
-                        <span class="text-[#DDD4C0]">/</span>
+                        <span class="text-[#5F6368]/60">/</span>
                         <span class="text-[#102332] font-semibold truncate">{{ $header }}</span>
                     </div>
                 </div>
@@ -718,7 +718,7 @@
             <main class="flex-1 px-4 sm:px-8 lg:px-10 py-5 pb-24 lg:pb-8 max-w-7xl w-full mx-auto">
                 @if (count($sectionTabs) > 0)
                     <div class="mb-6 overflow-x-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-                        <nav aria-label="Submenu {{ $sectionLabel }}" class="inline-flex items-center gap-1 p-1 rounded-full bg-[#E6DEC8]">
+                        <nav aria-label="Submenu {{ $sectionLabel }}" class="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
                             @foreach ($sectionTabs as $tab)
                                 <a href="{{ $tab['href'] }}"
                                     class="inline-flex items-center h-9 px-4 rounded-full text-xs sm:text-sm whitespace-nowrap transition {{ $tab['active'] ? 'bg-white text-[#102332] font-bold shadow-xs' : 'text-[#5F6368] hover:text-[#102332] font-medium' }}">

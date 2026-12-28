@@ -24,6 +24,77 @@ class WebPushService
     public const string SETTING_KEY = 'webpush_vapid_keys';
 
     /**
+     * Allowlisted browser Web Push service hosts (exact match or leading-dot suffix).
+     *
+     * @var array<int, string>
+     */
+    private const ALLOWED_ENDPOINT_HOSTS = [
+        'fcm.googleapis.com',
+        'android.googleapis.com',
+        'updates.push.services.mozilla.com',
+        '.push.services.mozilla.com',
+        '.push.apple.com',
+        '.notify.windows.com',
+        '.push.samsungosp.com',
+    ];
+
+    /**
+     * Validate that a Web Push subscription endpoint is strictly HTTPS, uses standard port 443,
+     * belongs to a recognized browser Push Service, and does not resolve to private/reserved IPs.
+     */
+    public static function isAllowedPushEndpoint(string $endpoint): bool
+    {
+        $parts = parse_url(trim($endpoint));
+        if (! is_array($parts)) {
+            return false;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower(rtrim((string) ($parts['host'] ?? ''), '.'));
+        $port = $parts['port'] ?? null;
+
+        if ($scheme !== 'https' || $host === '' || isset($parts['user']) || isset($parts['pass'])) {
+            return false;
+        }
+
+        if ($port !== null && (int) $port !== 443) {
+            return false;
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return false;
+        }
+
+        $hostAllowed = false;
+        foreach (self::ALLOWED_ENDPOINT_HOSTS as $allowed) {
+            if (str_starts_with($allowed, '.')) {
+                if (str_ends_with($host, $allowed) && strlen($host) > strlen($allowed)) {
+                    $hostAllowed = true;
+                    break;
+                }
+            } elseif ($host === $allowed) {
+                $hostAllowed = true;
+                break;
+            }
+        }
+
+        if (! $hostAllowed) {
+            return false;
+        }
+
+        $resolvedIps = @gethostbynamel($host);
+        if (is_array($resolvedIps)) {
+            foreach ($resolvedIps as $ip) {
+                if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    /**
      * @return array{public_key: string, private_key: string, subject: string}
      */
     public function getVapidKeys(): array
@@ -122,6 +193,14 @@ class WebPushService
      */
     public function sendToSubscription(PushSubscription $subscription, array $payload): bool
     {
+        if (! self::isAllowedPushEndpoint((string) $subscription->endpoint)) {
+            Log::warning('Blocked Web Push delivery to disallowed endpoint.', [
+                'subscription_id' => $subscription->id,
+            ]);
+
+            return false;
+        }
+
         $vapid = $this->getVapidKeys();
         $json = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         if ($json === false) {
@@ -137,6 +216,7 @@ class WebPushService
         $authHeader = $this->buildVapidAuthorizationHeader($subscription->endpoint, $vapid);
 
         $response = Http::timeout(8)
+            ->withOptions(['allow_redirects' => false])
             ->withHeaders([
                 'Authorization' => $authHeader,
                 'Content-Encoding' => 'aes128gcm',

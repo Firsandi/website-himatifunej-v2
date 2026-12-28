@@ -7,16 +7,16 @@
             <x-dashboard.help-button
                 eyebrow="Panduan Plotting Mandiri"
                 title="Cara Memilih Divisi (SIE) Proker"
-                summary="Tiga langkah cepat mendaftar kepanitiaan proker selama jadwal plotting dibuka BPH Umum."
+                summary="Tiga langkah singkat mendaftar kepanitiaan saat jadwal dibuka BPH Inti."
                 guide-tab="plotting"
                 :steps="[
-                    ['role' => 'Pengurus', 'title' => 'Cek Status & Sisa Kuota', 'detail' => 'Perhatikan masa buka plotting di bagian atas dan informasi kelayakan Anda. Pengajuan hanya dapat dilakukan saat status Sedang Dibuka.'],
-                    ['role' => 'Pengurus', 'title' => 'Baca Detail Proker & Tupoksi SIE', 'detail' => 'Klik proker untuk melihat daftar divisi SIE beserta rincian jobdesk utamanya agar pilihan sesuai minat dan waktu Anda.'],
-                    ['role' => 'Pengurus', 'title' => 'Pilih SIE & Tunggu Finalisasi', 'detail' => 'Kirim pilihan Anda sesuai aturan pemerataan. Anda masih dapat membatalkan selama belum difinalisasi. Setelah Difinalisasi, proker muncul di menu Proker Saya.'],
+                    ['icon' => 'calendar', 'role' => 'Pengurus', 'title' => 'Cek Status & Sisa Kuota', 'detail' => 'Pastikan status Sedang Dibuka dan cek sisa kuota pada proker bertanda Plotting Terbuka.'],
+                    ['icon' => 'doc', 'role' => 'Pengurus', 'title' => 'Baca Detail & Tupoksi SIE', 'detail' => 'Buka kartu proker untuk melihat gambaran acara, BPH Proker, dan tugas tiap SIE.'],
+                    ['icon' => 'check', 'tone' => 'emerald', 'role' => 'Pengurus', 'title' => 'Ajukan SIE & Tunggu Penetapan', 'detail' => 'Kirim pilihan untuk ditinjau BPH Proker. Pembatalan mandiri bisa dilakukan selama jadwal dibuka dan belum Ditetapkan.'],
                 ]"
                 :tips="[
-                    'Pengurus periode ke-3 dan BPH Umum tidak mengikuti pemilihan SIE mandiri.',
-                    'Nyalakan notifikasi push di dashboard agar menerima pengingat sebelum plotting ditutup.',
+                    'Pengurus periode ke-3 dan BPH Umum tidak mengikuti plotting mandiri.',
+                    'Proker bertanda Penunjukan Langsung ditentukan langsung oleh BPH Proker.',
                 ]" />
         </x-slot:actions>
     </x-dashboard.page-header>

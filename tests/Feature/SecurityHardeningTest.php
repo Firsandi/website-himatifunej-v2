@@ -16,9 +16,11 @@ use App\Models\Certificate;
 use App\Models\CustomForm;
 use App\Models\Division;
 use App\Models\Election;
+use App\Models\ElectionKiosk;
 use App\Models\NimRecord;
 use App\Models\Period;
 use App\Models\PeriodUser;
+use App\Models\PortalNotification;
 use App\Models\Post;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
@@ -1096,5 +1098,266 @@ class SecurityHardeningTest extends TestCase
 
         Storage::disk('local')->assertMissing($pddPath);
         Storage::disk('local')->assertMissing($acaraPath);
+    }
+
+    public function test_site_settings_blocks_system_vapid_and_ithings_settings_from_publication_role(): void
+    {
+        $divMedfo = Division::query()->create([
+            'name' => 'Media Informasi',
+            'short_name' => 'MEDFO',
+            'slug' => 'media-informasi',
+            'sort_order' => 3,
+        ]);
+
+        $medfo = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'user_id' => $medfo->id,
+            'division_id' => $divMedfo->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $publicSetting = SiteSetting::query()->create([
+            'group' => 'beranda',
+            'key' => 'home_header',
+            'label' => 'Header Beranda',
+            'data' => ['title' => 'HIMATIF'],
+        ]);
+        $vapidSetting = SiteSetting::query()->create([
+            'group' => 'system',
+            'key' => 'webpush_vapid_keys',
+            'label' => 'VAPID Keys PWA Web Push',
+            'data' => ['public_key' => 'pub', 'private_key_encrypted' => 'secret-cipher'],
+        ]);
+        $ithingsSetting = SiteSetting::query()->create([
+            'group' => 'ithings',
+            'key' => 'ithings_store_settings',
+            'label' => 'Pengaturan Toko iThings',
+            'data' => ['whatsapp_number' => '6281234567890'],
+        ]);
+
+        $this->actingAs($medfo)
+            ->get(route('dashboard.admin.site-settings.index'))
+            ->assertOk()
+            ->assertSee('Header Beranda')
+            ->assertDontSee('webpush_vapid_keys')
+            ->assertDontSee('secret-cipher')
+            ->assertDontSee('ithings_store_settings');
+
+        $this->actingAs($medfo)
+            ->put(route('dashboard.admin.site-settings.update', $vapidSetting), [
+                'label' => 'Hacked',
+                'data_json' => json_encode(['public_key' => 'evil']),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($medfo)
+            ->put(route('dashboard.admin.site-settings.update', $ithingsSetting), [
+                'label' => 'Hacked',
+                'data_json' => json_encode(['whatsapp_number' => '6289999999999']),
+            ])
+            ->assertForbidden();
+
+        $this->actingAs($medfo)
+            ->put(route('dashboard.admin.site-settings.update', $publicSetting), [
+                'label' => 'Header Beranda Updated',
+                'data_json' => json_encode(['title' => 'HIMATIF UNEJ']),
+            ])
+            ->assertRedirect(route('dashboard.admin.site-settings.index'));
+    }
+
+    public function test_web_push_subscribe_blocks_ssrf_endpoints_and_allows_official_push_hosts(): void
+    {
+        $user = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'is_active' => true,
+        ]);
+
+        $badEndpoints = [
+            'http://127.0.0.1:2082/internal',
+            'https://127.0.0.1/secret',
+            'https://169.254.169.254/latest/meta-data/',
+            'https://evil.example.com/push',
+            'https://fcm.googleapis.com:8443/fcm/send/abc',
+            'https://fcm.googleapis.com@127.0.0.1/fcm/send/abc',
+        ];
+
+        foreach ($badEndpoints as $endpoint) {
+            $this->actingAs($user)
+                ->postJson(route('dashboard.notifications.push.subscribe'), [
+                    'endpoint' => $endpoint,
+                    'keys' => ['p256dh' => 'test-pub-key', 'auth' => 'test-auth'],
+                ])
+                ->assertStatus(422);
+        }
+
+        $this->actingAs($user)
+            ->postJson(route('dashboard.notifications.push.subscribe'), [
+                'endpoint' => 'https://fcm.googleapis.com/fcm/send/valid-token-123',
+                'keys' => ['p256dh' => 'test-pub-key', 'auth' => 'test-auth'],
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => true]);
+    }
+
+    public function test_non_critical_pemtek_cannot_escalate_divisions_or_leave_orphaned_users(): void
+    {
+        $anggotaPemtek = $this->createPemtekUser(DivisionPosition::Anggota);
+        $targetUser = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102077',
+            'email' => '242410102077@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+        PeriodUser::query()->create([
+            'period_id' => $this->activePeriod->id,
+            'user_id' => $targetUser->id,
+            'division_id' => $this->divPsdm->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        // Attempt to create user with leadership position -> 403 AND no orphaned user in DB
+        $this->actingAs($anggotaPemtek)
+            ->post(route('dashboard.admin.users.store'), [
+                'name' => 'Orphan Candidate',
+                'nim' => '242410102088',
+                'email' => '242410102088@mail.unej.ac.id',
+                'password' => 'StrongPass123',
+                'period_id' => $this->activePeriod->id,
+                'division_id' => $this->divPsdm->id,
+                'position' => DivisionPosition::KepalaDivisi->value,
+            ])
+            ->assertForbidden();
+
+        $this->assertDatabaseMissing('users', ['email' => '242410102088@mail.unej.ac.id']);
+
+        // Attempt to escalate another user into PEMTEK division -> 403
+        $this->actingAs($anggotaPemtek)
+            ->put(route('dashboard.admin.users.update', $targetUser), [
+                'name' => $targetUser->name,
+                'nim' => $targetUser->nim,
+                'email' => $targetUser->email,
+                'period_id' => $this->activePeriod->id,
+                'division_id' => $this->divPemtek->id,
+                'position' => DivisionPosition::Anggota->value,
+            ])
+            ->assertForbidden();
+
+        // Weak password rejected
+        $this->actingAs($anggotaPemtek)
+            ->post(route('dashboard.admin.users.store'), [
+                'name' => 'Weak Pass User',
+                'email' => 'weakpass@mail.unej.ac.id',
+                'password' => 'weakpass',
+            ])
+            ->assertSessionHasErrors('password');
+    }
+
+    public function test_kiosk_rejects_default_1234_pin_when_unset_and_rejects_disabled_kiosk(): void
+    {
+        $admin = User::factory()->create([
+            'role' => UserRole::Admin,
+            'is_active' => true,
+        ]);
+
+        $election = Election::query()->create([
+            'year' => 2027,
+            'theme' => 'Pemilu Aman',
+            'campaign_start_at' => now()->subDay(),
+            'voting_start_at' => now()->subHour(),
+            'voting_end_at' => now()->addHours(3),
+            'is_active' => true,
+            'kiosk_pin' => '',
+        ]);
+
+        $kiosk = ElectionKiosk::query()->create([
+            'election_id' => $election->id,
+            'name' => 'Bilik Nonaktif',
+            'code' => 'BILIK-X',
+            'pairing_pin' => '9876',
+            'is_enabled' => false,
+        ]);
+
+        $this->actingAs($admin)
+            ->postJson(route('dashboard.admin.elections.kiosk.verify-pin', $kiosk), ['pin' => '1234'])
+            ->assertStatus(422);
+
+        $this->actingAs($admin)
+            ->postJson(route('dashboard.admin.elections.kiosk.heartbeat', $kiosk))
+            ->assertForbidden();
+    }
+
+    public function test_notification_open_blocks_external_open_redirect_and_password_reset_masks_email(): void
+    {
+        Mail::fake();
+
+        $user = User::factory()->create([
+            'role' => UserRole::Pengurus,
+            'nim' => '242410102091',
+            'email' => '242410102091@mail.unej.ac.id',
+            'is_active' => true,
+        ]);
+
+        $notif = PortalNotification::query()->create([
+            'user_id' => $user->id,
+            'type' => 'system',
+            'title' => 'External Test',
+            'body' => 'Testing redirect safety',
+            'action_url' => 'https://evil.example.com/phishing',
+        ]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard.notifications.open', $notif))
+            ->assertRedirect(route('dashboard.notifications.index'));
+
+        // Password reset masks email address in flash message
+        auth()->logout();
+        $response = $this->post(route('password.email'), [
+            'identifier' => '242410102091',
+        ]);
+        $response->assertRedirect();
+        $status = (string) session('status');
+        $this->assertStringNotContainsString('242410102091@mail.unej.ac.id', $status);
+        $this->assertStringContainsString('***', $status);
+    }
+
+    public function test_proker_committee_rejects_cross_proker_division_id(): void
+    {
+        $pemtek = $this->createPemtekUser();
+
+        $prokerA = Proker::query()->create([
+            'name' => 'Proker Alpha',
+            'slug' => 'proker-alpha',
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPemtek->id,
+            'status' => true,
+            'allows_external_committee' => true,
+        ]);
+        $prokerB = Proker::query()->create([
+            'name' => 'Proker Beta',
+            'slug' => 'proker-beta',
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPemtek->id,
+            'status' => true,
+        ]);
+
+        $foreignDivision = ProkerDivision::query()->create([
+            'proker_id' => $prokerB->id,
+            'name' => 'SIE Khusus Beta',
+            'slug' => 'sie-khusus-beta',
+            'is_bph_proker' => false,
+            'is_active' => true,
+        ]);
+
+        $this->actingAs($pemtek)
+            ->post(route('dashboard.admin.prokers.committee.store', $prokerA), [
+                'proker_division_id' => $foreignDivision->id,
+                'name' => 'Eksternal Uji',
+                'nim' => '252410102099',
+            ])
+            ->assertSessionHasErrors('proker_division_id');
     }
 }

@@ -240,10 +240,14 @@ Route::middleware(['auth', 'can:manage-pemilu'])
         Route::delete('elections/{election}/tps/kiosks/{kiosk}', [AdminTpsOperatorController::class, 'destroyKiosk'])->name('elections.tps.kiosks.destroy');
 
         Route::get('elections-kiosk', [AdminPemiluKioskController::class, 'index'])->name('elections.kiosk.index');
-        Route::post('elections-kiosk/{kiosk}/heartbeat', [AdminPemiluKioskController::class, 'heartbeat'])->name('elections.kiosk.heartbeat');
-        Route::post('elections-kiosk/{kiosk}/vote', [AdminPemiluKioskController::class, 'submitVote'])->name('elections.kiosk.vote');
+        Route::post('elections-kiosk/{kiosk}/heartbeat', [AdminPemiluKioskController::class, 'heartbeat'])
+            ->middleware('throttle:60,1,kiosk-heartbeat')
+            ->name('elections.kiosk.heartbeat');
+        Route::post('elections-kiosk/{kiosk}/vote', [AdminPemiluKioskController::class, 'submitVote'])
+            ->middleware('throttle:30,1,kiosk-vote')
+            ->name('elections.kiosk.vote');
         Route::post('elections-kiosk/{kiosk}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPin'])
-            ->middleware('throttle:5,1')
+            ->middleware('throttle:5,1,kiosk-verify-pin')
             ->name('elections.kiosk.verify-pin');
     });
 
