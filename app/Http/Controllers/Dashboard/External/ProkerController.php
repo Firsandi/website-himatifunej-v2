@@ -12,7 +12,9 @@ use App\Models\ProkerUser;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProkerController extends Controller
@@ -124,42 +126,84 @@ class ProkerController extends Controller
             ? trim($validated['submission_note'])
             : null;
 
-        $filePath = $jobdesk->submission_file_path;
-        $fileName = $jobdesk->submission_file_name;
-
-        if ($request->boolean('remove_file') && $filePath) {
-            $jobdesk->deleteSubmissionFile();
-            $filePath = null;
-            $fileName = null;
-        }
-
+        $newStoredPath = null;
+        $newStoredName = null;
         if ($request->hasFile('submission_file')) {
-            if ($filePath) {
-                $jobdesk->deleteSubmissionFile();
-            }
-
             $file = $request->file('submission_file');
-            $filePath = $file->store('jobdesks/submissions', 'local');
-            $fileName = $file->getClientOriginalName();
+            $newStoredPath = $file->store('jobdesks/submissions', 'local');
+            $newStoredName = $file->getClientOriginalName();
         }
 
-        $hasAnySubmission = $url !== null || $filePath !== null || $note !== null;
-        $nextStatus = $jobdesk->status;
-        if (($url !== null || $filePath !== null) && $jobdesk->status === JobdeskStatus::Pending) {
-            $nextStatus = JobdeskStatus::InProgress;
+        $oldFileToDelete = null;
+        $hasDeliverable = false;
+        $hasAnySubmission = false;
+
+        try {
+            $jobdesk = DB::transaction(function () use (
+                $request,
+                $jobdesk,
+                $url,
+                $note,
+                $newStoredPath,
+                $newStoredName,
+                &$oldFileToDelete,
+                &$hasDeliverable,
+                &$hasAnySubmission
+            ): ProkerJobdesk {
+                $locked = ProkerJobdesk::query()->whereKey($jobdesk->id)->lockForUpdate()->firstOrFail();
+
+                $filePath = $locked->submission_file_path;
+                $fileName = $locked->submission_file_name;
+
+                if ($request->boolean('remove_file') && $filePath) {
+                    $oldFileToDelete = $filePath;
+                    $filePath = null;
+                    $fileName = null;
+                }
+
+                if ($newStoredPath !== null) {
+                    if ($filePath) {
+                        $oldFileToDelete = $filePath;
+                    }
+                    $filePath = $newStoredPath;
+                    $fileName = $newStoredName;
+                }
+
+                $hasDeliverable = $url !== null || $filePath !== null;
+                $hasAnySubmission = $hasDeliverable || $note !== null;
+                $nextStatus = $locked->status;
+                if ($hasDeliverable && $locked->status === JobdeskStatus::Pending) {
+                    $nextStatus = JobdeskStatus::InProgress;
+                }
+
+                $locked->update([
+                    'submission_url' => $url,
+                    'submission_file_path' => $filePath,
+                    'submission_file_name' => $fileName,
+                    'submission_note' => $note,
+                    'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
+                    'submitted_at' => $hasAnySubmission ? now() : null,
+                    'status' => $nextStatus,
+                ]);
+
+                return $locked;
+            });
+        } catch (\Throwable $e) {
+            if ($newStoredPath !== null) {
+                Storage::disk('local')->delete($newStoredPath);
+            }
+            throw $e;
         }
 
-        $jobdesk->update([
-            'submission_url' => $url,
-            'submission_file_path' => $filePath,
-            'submission_file_name' => $fileName,
-            'submission_note' => $note,
-            'submitted_by' => $hasAnySubmission ? $request->user()->id : null,
-            'submitted_at' => $hasAnySubmission ? now() : null,
-            'status' => $nextStatus,
-        ]);
+        if ($oldFileToDelete !== null && $oldFileToDelete !== $jobdesk->submission_file_path) {
+            foreach (['local', 'public'] as $disk) {
+                if (Storage::disk($disk)->exists($oldFileToDelete)) {
+                    Storage::disk($disk)->delete($oldFileToDelete);
+                }
+            }
+        }
 
-        if ($url !== null || $filePath !== null) {
+        if ($hasDeliverable) {
             $notifications->notifyJobdeskSubmitted($jobdesk, $request->user());
         }
 

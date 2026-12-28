@@ -311,7 +311,9 @@ Route::middleware(['auth', 'role:admin,pengurus'])
     ->name('dashboard.publications.')
     ->group(function (): void {
         Route::get('/', [PublicationTicketController::class, 'index'])->name('index');
-        Route::post('/', [PublicationTicketController::class, 'store'])->name('store');
+        Route::post('/', [PublicationTicketController::class, 'store'])
+            ->middleware('throttle:20,1')
+            ->name('store');
         Route::post('{ticket}/script', [PublicationTicketController::class, 'submitScript'])->name('submit-script');
         Route::post('{ticket}/design', [PublicationTicketController::class, 'submitDesign'])->name('submit-design');
         Route::post('{ticket}/submit-bph', [PublicationTicketController::class, 'submitToBph'])->name('submit-bph');
@@ -340,6 +342,9 @@ Route::middleware(['auth'])
         Route::get('akun', [AccountController::class, 'show'])->name('account.show');
         Route::put('akun/profil', [AccountController::class, 'updateProfile'])->name('account.profile.update');
         Route::put('akun/password', [AccountController::class, 'updatePassword'])->name('account.password.update');
+        Route::post('akun/logout-other-devices', [AccountController::class, 'logoutOtherDevices'])
+            ->middleware('throttle:5,1')
+            ->name('account.logout-other-devices');
         Route::post('akun/reset-tour', [AccountController::class, 'resetTour'])->name('account.reset-tour');
         Route::get('akun/{user}', [AccountController::class, 'showMember'])->name('account.member');
 
@@ -381,7 +386,9 @@ Route::middleware(['auth', 'role:pengurus'])
     ->group(function (): void {
         Route::get('/', [PengurusDashboardController::class, 'index'])->name('index');
         Route::get('plotting', [PengurusPlottingController::class, 'index'])->name('plotting.index');
-        Route::post('plotting/{proker}/apply', [PengurusPlottingController::class, 'apply'])->name('plotting.apply');
+        Route::post('plotting/{proker}/apply', [PengurusPlottingController::class, 'apply'])
+            ->middleware('throttle:15,1')
+            ->name('plotting.apply');
         Route::delete('plotting/{prokerUser}', [PengurusPlottingController::class, 'cancel'])->name('plotting.cancel');
         Route::get('prokers', [PengurusProkerController::class, 'index'])->name('prokers.index');
         Route::get('prokers/{proker}/edit', [PengurusProkerController::class, 'edit'])->name('prokers.edit');
@@ -399,7 +406,9 @@ Route::middleware(['auth', 'role:pengurus'])
         Route::post('prokers/{proker}/archives', [ProkerArchiveController::class, 'store'])->name('prokers.archives.store');
         Route::delete('prokers/{proker}/archives/{archive}', [ProkerArchiveController::class, 'destroy'])->name('prokers.archives.destroy');
         Route::patch('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'update'])->name('prokers.jobdesks.update');
-        Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [PengurusJobdeskController::class, 'submit'])->name('prokers.jobdesks.submit');
+        Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [PengurusJobdeskController::class, 'submit'])
+            ->middleware('throttle:20,1')
+            ->name('prokers.jobdesks.submit');
         Route::post('prokers/{proker}/jobdesks/{jobdesk}/review', [PengurusJobdeskController::class, 'review'])->name('prokers.jobdesks.review');
         Route::delete('prokers/{proker}/jobdesks/{jobdesk}', [PengurusJobdeskController::class, 'destroy'])->name('prokers.jobdesks.destroy');
     });
@@ -412,7 +421,9 @@ Route::middleware(['auth', 'role:external'])
         Route::get('/', [ExternalDashboardController::class, 'index'])->name('index');
         Route::get('prokers', [ExternalProkerController::class, 'index'])->name('prokers.index');
         Route::get('prokers/{proker}', [ExternalProkerController::class, 'show'])->name('prokers.show');
-        Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [ExternalProkerController::class, 'submitJobdesk'])->name('prokers.jobdesks.submit');
+        Route::post('prokers/{proker}/jobdesks/{jobdesk}/submit', [ExternalProkerController::class, 'submitJobdesk'])
+            ->middleware('throttle:20,1')
+            ->name('prokers.jobdesks.submit');
     });
 
 // Frontpage Routes
@@ -421,7 +432,9 @@ Route::name('frontpage.')->group(function (): void {
     Route::get('/tentang', [HomeController::class, 'about'])->name('about');
 
     Route::get('/pengurus', [PengurusController::class, 'index'])->name('pengurus');
-    Route::get('/pengurus/filter', [PengurusController::class, 'filter'])->name('pengurus.filter');
+    Route::get('/pengurus/filter', [PengurusController::class, 'filter'])
+        ->middleware('throttle:60,1')
+        ->name('pengurus.filter');
 
     Route::get('/proker', [ProkerController::class, 'index'])->name('proker');
     Route::get('/proker/{proker}', [ProkerController::class, 'show'])->name('proker.show');
@@ -498,6 +511,7 @@ Route::name('frontpage.')->group(function (): void {
 
     Route::get('/s/{code}', ShortUrlRedirectController::class)
         ->where('code', '[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*')
+        ->middleware('throttle:90,1')
         ->name('short-url.redirect');
 
     Route::get('/f/{slug}', [PublicFormController::class, 'show'])->name('forms.show');

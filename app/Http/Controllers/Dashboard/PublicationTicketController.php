@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -140,48 +141,99 @@ class PublicationTicketController extends Controller
             ? PublicationTicketStatus::ReviewMedsos
             : PublicationTicketStatus::DraftScript;
 
-        $ticket = PublicationTicket::query()->create([
-            'proker_id' => $proker->id,
-            'created_by' => $user->id,
-            'title' => trim($validated['title']),
-            'content_type' => $validated['content_type'],
-            'target_publish_at' => $validated['target_publish_at'] ?? null,
-            'status' => $status,
-            'script_content' => trim((string) ($validated['script_content'] ?? '')) ?: null,
-            'script_url' => trim((string) ($validated['script_url'] ?? '')) ?: null,
-        ]);
+        $cleanTitle = trim($validated['title']);
+        $lockKey = 'pub-ticket-store:'.$user->id.':'.$proker->id.':'.md5(mb_strtolower($cleanTitle).'|'.$validated['content_type']);
 
-        $ticket->logs()->create([
-            'user_id' => $user->id,
-            'action' => $submitNow ? 'submitted_script' : 'created',
-            'from_status' => null,
-            'to_status' => $status->value,
-            'note' => $submitNow ? 'Tiket dibuat & langsung diajukan ke Review Medsos.' : 'Draft skrip dibuat.',
-        ]);
+        $isDuplicate = false;
+        $linkedScheduleCount = 0;
+
+        $ticket = Cache::lock($lockKey, 10)->block(5, function () use (
+            $proker,
+            $user,
+            $cleanTitle,
+            $validated,
+            $status,
+            $submitNow,
+            &$isDuplicate,
+            &$linkedScheduleCount
+        ): PublicationTicket {
+            return DB::transaction(function () use (
+                $proker,
+                $user,
+                $cleanTitle,
+                $validated,
+                $status,
+                $submitNow,
+                &$isDuplicate,
+                &$linkedScheduleCount
+            ): PublicationTicket {
+                // Idempotency guard: prevent duplicate ticket creation on rapid double-click (15s window)
+                $existing = PublicationTicket::query()
+                    ->where('proker_id', $proker->id)
+                    ->where('created_by', $user->id)
+                    ->where('title', $cleanTitle)
+                    ->where('content_type', $validated['content_type'])
+                    ->where('created_at', '>=', now()->subSeconds(15))
+                    ->lockForUpdate()
+                    ->first();
+
+                if ($existing) {
+                    $isDuplicate = true;
+
+                    return $existing;
+                }
+
+                $created = PublicationTicket::query()->create([
+                    'proker_id' => $proker->id,
+                    'created_by' => $user->id,
+                    'title' => $cleanTitle,
+                    'content_type' => $validated['content_type'],
+                    'target_publish_at' => $validated['target_publish_at'] ?? null,
+                    'status' => $status,
+                    'script_content' => trim((string) ($validated['script_content'] ?? '')) ?: null,
+                    'script_url' => trim((string) ($validated['script_url'] ?? '')) ?: null,
+                    'stage_entered_at' => now(),
+                ]);
+
+                $created->logs()->create([
+                    'user_id' => $user->id,
+                    'action' => $submitNow ? 'submitted_script' : 'created',
+                    'from_status' => null,
+                    'to_status' => $status->value,
+                    'note' => $submitNow ? 'Tiket dibuat & langsung diajukan ke Review Medsos.' : 'Draft skrip dibuat.',
+                ]);
+
+                if (! empty($validated['schedule_id'])) {
+                    $schedule = PublicationSchedule::query()->whereKey((int) $validated['schedule_id'])->lockForUpdate()->first();
+                    if ($schedule && (int) $schedule->proker_id === (int) $proker->id) {
+                        $schedule->update(['ticket_id' => $created->id]);
+                        $linkedScheduleCount = 1;
+
+                        $normalizedNotes = mb_strtolower(trim((string) $schedule->notes));
+                        if ($normalizedNotes !== '') {
+                            $linkedScheduleCount += PublicationSchedule::query()
+                                ->where('proker_id', $proker->id)
+                                ->where('id', '!=', $schedule->id)
+                                ->whereNull('ticket_id')
+                                ->whereRaw('LOWER(TRIM(notes)) = ?', [$normalizedNotes])
+                                ->update(['ticket_id' => $created->id]);
+                        }
+                    }
+                }
+
+                return $created;
+            });
+        });
+
+        if ($isDuplicate) {
+            return redirect()->route('dashboard.publications.index', ['proker_id' => $proker->id])->with([
+                'type' => 'info',
+                'message' => "Tiket \"{$ticket->title}\" sudah tercatat sebelumnya (permintaan ganda diabaikan).",
+            ]);
+        }
 
         if ($submitNow) {
             $notifications->notifyTicketStageChanged($ticket->load('proker', 'creator'), $user);
-        } else {
-            $ticket->forceFill(['stage_entered_at' => now()])->save();
-        }
-
-        $linkedScheduleCount = 0;
-        if (! empty($validated['schedule_id'])) {
-            $schedule = PublicationSchedule::query()->find((int) $validated['schedule_id']);
-            if ($schedule && (int) $schedule->proker_id === (int) $proker->id) {
-                $schedule->update(['ticket_id' => $ticket->id]);
-                $linkedScheduleCount = 1;
-
-                $normalizedNotes = mb_strtolower(trim((string) $schedule->notes));
-                if ($normalizedNotes !== '') {
-                    $linkedScheduleCount += PublicationSchedule::query()
-                        ->where('proker_id', $proker->id)
-                        ->where('id', '!=', $schedule->id)
-                        ->whereNull('ticket_id')
-                        ->whereRaw('LOWER(TRIM(notes)) = ?', [$normalizedNotes])
-                        ->update(['ticket_id' => $ticket->id]);
-                }
-            }
         }
 
         $baseMsg = $submitNow
