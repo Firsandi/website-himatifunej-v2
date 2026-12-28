@@ -1,5 +1,17 @@
 <x-frontpage.layout :title="$post->title" page-class="berita">
     <div class="berita-header">
+        <div class="max-w-[1000px] mx-auto mb-4 sm:mb-6 flex items-center gap-2 text-xs sm:text-sm font-bold text-[#013049]/75 text-left">
+            <a href="{{ route('frontpage.berita') }}"
+                class="inline-flex items-center gap-1.5 rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-3.5 py-1.5 text-xs font-extrabold transition shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Kembali ke Berita</span>
+            </a>
+            <span class="text-[#013049]/35">/</span>
+            <span class="text-[#013049] font-extrabold truncate">{{ $post->category?->name ?? 'Artikel' }}</span>
+        </div>
+
         <div class="header-title-section opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
             <span class="berita-title">BERITA TERKINI</span>
             <span class="berita-subtitle">TEKNOLOGI INFORMASI</span>

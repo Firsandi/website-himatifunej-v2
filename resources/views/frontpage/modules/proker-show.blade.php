@@ -16,7 +16,18 @@
 
         <!-- Hero Section -->
         <section class="bg-[#FEF9F1] relative overflow-hidden text-white rounded-b-[2.5rem] sm:rounded-b-[6rem]">
-            <div class="relative z-10 container px-4 py-10 mx-auto sm:py-16 md:px-6 md:py-24">
+            <div class="relative z-10 container px-4 pt-6 pb-10 mx-auto sm:py-16 md:px-6 md:py-24">
+                <div class="mb-5 sm:mb-8 lg:ml-16 flex items-center gap-2 text-xs sm:text-sm font-bold text-[#013049]/75">
+                    <a href="{{ route('frontpage.proker') }}"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-3.5 py-1.5 text-xs font-extrabold transition shrink-0">
+                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                        </svg>
+                        <span>Kembali ke Proker</span>
+                    </a>
+                    <span class="text-[#013049]/35">/</span>
+                    <span class="text-[#013049] font-extrabold truncate">{{ $proker->division?->short_name ?? $proker->division?->name ?? 'Program Kerja' }}</span>
+                </div>
                 <div class="flex flex-col items-center gap-8 sm:gap-12 lg:flex-row">
                     <div class="flex-1 text-center lg:text-left lg:ml-16">
                         <div class="inline-block mb-3 sm:mb-6 opacity-0 translate-y-8 transition-all duration-1000 ease-out"

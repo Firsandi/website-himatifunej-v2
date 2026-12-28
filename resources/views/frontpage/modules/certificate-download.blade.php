@@ -2,7 +2,7 @@
     @php
         $payload = $certificate->renderPayload();
     @endphp
-    <section class="min-h-screen bg-[#002F49] py-12 px-4 sm:px-6"
+    <div class="min-h-screen bg-[#013049]"
         x-data="{
             payload: @js($payload),
             ready: false,
@@ -32,8 +32,24 @@
                 }
             }
         }">
-        <div class="max-w-4xl mx-auto space-y-6">
-            <div class="bg-[#FEF9F1] rounded-3xl shadow-xl p-6 sm:p-8 space-y-5">
+        <!-- Frontpage Signature Cream Top Bar -->
+        <div class="bg-[#FEF9F1] pt-6 pb-5 sm:pt-10 sm:pb-8 px-4 sm:px-6 rounded-b-[28px] sm:rounded-b-[64px]">
+            <div class="max-w-4xl mx-auto flex items-center gap-2 text-xs sm:text-sm font-bold text-[#013049]/75">
+                <a href="{{ route('frontpage.certificates.index') }}"
+                    class="inline-flex items-center gap-1.5 rounded-full bg-[#910E19] hover:bg-[#740a13] text-[#FEF9F1] px-3.5 py-1.5 text-xs font-extrabold transition shrink-0 shadow">
+                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                    <span>Kembali ke E-Sertifikat</span>
+                </a>
+                <span class="text-[#013049]/35">/</span>
+                <span class="text-[#013049] font-extrabold truncate">{{ $certificate->category }}</span>
+            </div>
+        </div>
+
+        <section class="py-6 sm:py-10 px-4 sm:px-6">
+            <div class="max-w-4xl mx-auto space-y-4 sm:space-y-6">
+                <div class="bg-[#FEF9F1] rounded-3xl shadow-xl p-5 sm:p-8 space-y-5 opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#DDD4C0] pb-5">
                     <div class="space-y-1">
                         <span class="inline-block px-3 py-1 rounded-full bg-[#910E19] text-white text-[11px] font-extrabold uppercase tracking-wider">
@@ -74,6 +90,7 @@
                     </a>
                 </div>
             </div>
-        </div>
-    </section>
+            </div>
+        </section>
+    </div>
 </x-frontpage.layout>

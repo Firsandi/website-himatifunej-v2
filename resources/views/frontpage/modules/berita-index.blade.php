@@ -22,7 +22,7 @@
     <div class="berita-wrapper">
         <!-- Search Section -->
         <div class="search-section">
-            <form action="{{ route('frontpage.berita') }}" method="GET"
+            <form id="berita-search-form" action="{{ route('frontpage.berita') }}" method="GET"
                 class="search-container opacity-0 translate-y-8 transition-all duration-1000 ease-out" data-animate>
                 <div class="search-input-wrapper">
                     <input type="search" name="q" value="{{ $search }}" class="search-input"
@@ -32,6 +32,7 @@
             </form>
         </div>
 
+        <div id="berita-catalog-results" class="transition-all duration-300 ease-out">
         <!-- Berita Cards Grid -->
         <div class="berita-cards-section">
             <div class="berita-cards-grid">
@@ -99,6 +100,7 @@
                 </div>
             </div>
         @endif
+        </div>
 
         <!-- Footer Image -->
         <div class="footer-image-section">
@@ -321,6 +323,90 @@
                         el.classList.add('opacity-100', 'translate-x-0');
                     });
                 }, 300);
+
+                const searchForm = document.getElementById('berita-search-form');
+                const resultsContainer = document.getElementById('berita-catalog-results');
+                let activeFetchController = null;
+
+                function renderBeritaSkeleton(count = 6) {
+                    const cards = Array.from({ length: count }, () => `
+                        <div class="berita-card animate-pulse pointer-events-none">
+                            <div class="berita-card-image bg-[#FEF9F1]/15"></div>
+                            <div class="berita-card-content space-y-2.5">
+                                <div class="h-3 bg-[#FEF9F1]/25 rounded w-1/3"></div>
+                                <div class="h-4 bg-[#FEF9F1]/35 rounded w-11/12"></div>
+                                <div class="h-4 bg-[#FEF9F1]/30 rounded w-3/4"></div>
+                                <div class="h-3 bg-[#FEF9F1]/20 rounded w-full"></div>
+                                <div class="h-3 bg-[#FEF9F1]/20 rounded w-5/6"></div>
+                            </div>
+                        </div>
+                    `).join('');
+                    return `<div class="berita-cards-section"><div class="berita-cards-grid">${cards}</div></div>`;
+                }
+
+                async function loadBerita(targetUrl, pushHistory = true) {
+                    if (!resultsContainer) return;
+                    const urlObj = targetUrl instanceof URL ? targetUrl : new URL(targetUrl, window.location.origin);
+
+                    if (activeFetchController) activeFetchController.abort();
+                    activeFetchController = new AbortController();
+
+                    resultsContainer.innerHTML = renderBeritaSkeleton(6);
+
+                    try {
+                        const res = await fetch(urlObj.toString(), {
+                            signal: activeFetchController.signal,
+                            headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                        });
+                        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+                        const html = await res.text();
+                        const doc = new DOMParser().parseFromString(html, 'text/html');
+                        const nextResults = doc.getElementById('berita-catalog-results');
+                        if (!nextResults) {
+                            window.location.href = urlObj.toString();
+                            return;
+                        }
+
+                        resultsContainer.innerHTML = nextResults.innerHTML;
+                        resultsContainer.querySelectorAll('[data-animate]').forEach((el) => {
+                            el.classList.remove('opacity-0', 'translate-y-8');
+                            el.classList.add('opacity-100', 'translate-y-0');
+                        });
+
+                        if (pushHistory) {
+                            window.history.pushState({ beritaUrl: urlObj.toString() }, '', urlObj.toString());
+                        }
+                    } catch (err) {
+                        if (err.name === 'AbortError') return;
+                        window.location.href = urlObj.toString();
+                    }
+                }
+
+                if (searchForm) {
+                    searchForm.addEventListener('submit', (e) => {
+                        e.preventDefault();
+                        const url = new URL(searchForm.action, window.location.origin);
+                        const q = (searchForm.querySelector('[name="q"]')?.value || '').trim();
+                        if (q) url.searchParams.set('q', q);
+                        loadBerita(url);
+                    });
+                }
+
+                if (resultsContainer) {
+                    resultsContainer.addEventListener('click', (e) => {
+                        const pageLink = e.target.closest('.pagination-btn');
+                        if (pageLink && pageLink.getAttribute('href')) {
+                            e.preventDefault();
+                            loadBerita(pageLink.getAttribute('href'));
+                            resultsContainer.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }
+                    });
+                }
+
+                window.addEventListener('popstate', () => {
+                    loadBerita(window.location.href, false);
+                });
             });
         </script>
     @endpush

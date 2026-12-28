@@ -1,5 +1,5 @@
 <x-frontpage.layout title="E-Sertifikat HIMATIF" page-class="blog">
-    <section class="min-h-screen bg-[#002F49] py-14 px-4 sm:px-6"
+    <div class="bg-[#013049] min-h-screen"
         x-data="{
             previewCert: null,
             emailCert: null,
@@ -34,28 +34,47 @@
                 }
             }
         }">
-        <div class="max-w-4xl mx-auto space-y-6">
-            <!-- Hero Search Card -->
-            <div class="bg-[#FEF9F1] rounded-3xl shadow-xl p-6 sm:p-10 text-center space-y-4">
-                <span class="inline-block px-4 py-1 rounded-full bg-[#910E19] text-white text-xs font-extrabold uppercase tracking-wider">
-                    Portal E-Sertifikat HIMATIF
-                </span>
-                <h1 class="text-2xl sm:text-4xl font-extrabold text-[#002F49]">Cari &amp; Unduh Sertifikat Anda</h1>
-                <p class="text-sm sm:text-base text-slate-600 max-w-xl mx-auto">
-                    Terbuka untuk <strong>peserta internal maupun eksternal</strong> (lomba nasional seperti TIC, seminar, pelatihan, dan kepanitiaan HIMATIF). Masukkan <strong>Nama Lengkap</strong>, <strong>NIM/ID</strong>, <strong>Asal Instansi</strong>, atau <strong>No. Sertifikat</strong> untuk langsung mengunduh PNG/PDF atau kirim ke email Anda.
-                </p>
+        <!-- Frontpage Signature Curved Cream Header -->
+        <div class="cert-header relative bg-[#FEF9F1] pt-8 pb-10 sm:pt-14 sm:pb-16 px-4 sm:px-6 text-center rounded-b-[36px] sm:rounded-b-[100px] overflow-hidden">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/3.png') }}"
+                class="header-decoration-left opacity-0 -translate-x-8 transition-all duration-1000 ease-out hidden md:block"
+                data-animate-left alt="">
+            <img loading="lazy" decoding="async" src="{{ asset('img/bagian/4.png') }}"
+                class="header-decoration-right opacity-0 translate-x-8 transition-all duration-1000 ease-out hidden md:block"
+                data-animate-right alt="">
 
+            <div class="relative z-10 max-w-3xl mx-auto space-y-3 sm:space-y-4">
+                <span class="inline-block px-6 py-2.5 sm:px-8 sm:py-3.5 rounded-full bg-[#910E19] text-[#FEF9F1] text-lg sm:text-3xl font-black tracking-wide shadow-[0_6px_18px_rgba(145,14,25,0.24)] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                    data-animate>
+                    E-SERTIFIKAT
+                </span>
+                <h1 class="text-2xl sm:text-4xl font-black text-[#013049] leading-tight opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
+                    data-animate>
+                    Cari &amp; Unduh Sertifikat Anda
+                </h1>
+                <p class="text-sm sm:text-base text-[#013049]/80 max-w-2xl mx-auto leading-relaxed opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
+                    data-animate>
+                    Terbuka untuk <strong>peserta internal maupun eksternal</strong> (lomba nasional seperti TIC, seminar, pelatihan, dan kepanitiaan HIMATIF). Masukkan <strong>Nama Lengkap</strong>, <strong>NIM/ID</strong>, <strong>Asal Instansi</strong>, atau <strong>No. Sertifikat</strong>.
+                </p>
+            </div>
+        </div>
+
+        <section class="py-7 sm:py-12 px-4 sm:px-6">
+            <div class="max-w-4xl mx-auto space-y-5 sm:space-y-6">
+                <!-- Pill Search Bar (consistent with Berita & iThings) -->
                 <form action="{{ route('frontpage.certificates.index') }}" method="GET"
-                    class="flex flex-col sm:flex-row gap-2.5 max-w-xl mx-auto pt-2">
-                    <input type="search" name="q" value="{{ $query }}" required minlength="3"
-                        placeholder="Cari Nama, NIM, Instansi, atau No. Sertifikat (min. 3 karakter)..."
-                        class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 focus:border-[#002F49] focus:outline-none">
+                    class="flex flex-col sm:flex-row gap-2.5 max-w-2xl mx-auto opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-300"
+                    data-animate>
+                    <div class="relative flex-1 min-w-0">
+                        <input type="search" name="q" value="{{ $query }}" required minlength="3"
+                            placeholder="Cari Nama, NIM, Instansi, atau No. Sertifikat (min. 3 karakter)..."
+                            class="w-full h-11 sm:h-12 rounded-full border-2 border-[#FEF9F1]/80 bg-[#02314A] px-5 text-sm text-[#FEF9F1] placeholder:text-[#FEF9F1]/70 focus:border-[#FEF9F1] focus:outline-none">
+                    </div>
                     <button type="submit"
-                        class="px-6 py-3 rounded-xl bg-[#910E19] hover:bg-[#760b14] text-white text-sm font-extrabold cursor-pointer transition shrink-0">
+                        class="h-11 sm:h-12 px-6 rounded-full bg-[#910E19] hover:bg-[#760b14] text-[#FEF9F1] text-sm font-extrabold cursor-pointer transition shrink-0 shadow-lg">
                         Cari Sertifikat
                     </button>
                 </form>
-            </div>
 
             @if (session('success'))
                 <div class="rounded-2xl bg-emerald-50 border border-emerald-200 px-5 py-4 text-sm font-bold text-emerald-800">
@@ -228,6 +247,28 @@
                     </form>
                 </template>
             </div>
-        </div>
-    </section>
+            </div>
+        </section>
+    </div>
+
+    @push('scripts')
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                setTimeout(() => {
+                    document.querySelectorAll('.cert-header [data-animate]').forEach((el) => {
+                        el.classList.remove('opacity-0', 'translate-y-8');
+                        el.classList.add('opacity-100', 'translate-y-0');
+                    });
+                    document.querySelectorAll('.cert-header [data-animate-left]').forEach((el) => {
+                        el.classList.remove('opacity-0', '-translate-x-8');
+                        el.classList.add('opacity-100', 'translate-x-0');
+                    });
+                    document.querySelectorAll('.cert-header [data-animate-right]').forEach((el) => {
+                        el.classList.remove('opacity-0', 'translate-x-8');
+                        el.classList.add('opacity-100', 'translate-x-0');
+                    });
+                }, 250);
+            });
+        </script>
+    @endpush
 </x-frontpage.layout>
