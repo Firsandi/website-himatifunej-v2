@@ -39,7 +39,7 @@
                         <span class="inline-block px-3 py-1 rounded-full bg-[#910E19] text-white text-[11px] font-extrabold uppercase tracking-wider">
                             {{ $certificate->category }}
                         </span>
-                        <h1 class="text-xl sm:text-2xl font-extrabold text-[#002F49]">{{ $certificate->title }}</h1>
+                        <h1 class="text-2xl font-extrabold text-[#002F49] leading-tight">{{ $certificate->title }}</h1>
                         <p class="text-sm text-slate-600">
                             Diberikan kepada <strong class="text-[#002F49]">{{ $certificate->recipient_name }}</strong>
                             @if ($certificate->recipient_role)

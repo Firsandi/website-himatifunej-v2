@@ -3,7 +3,7 @@
         <span class="inline-block bg-[#910E19] text-[#FEF9F1] px-4 py-1 sm:px-5 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-extrabold tracking-widest uppercase">
             iThings Checkout
         </span>
-        <h1 class="text-xl sm:text-3xl md:text-4xl font-black text-[#013049] mt-2 sm:mt-3">Form Pemesanan</h1>
+        <h1 class="text-2xl sm:text-3xl md:text-4xl font-black text-[#013049] mt-2 sm:mt-3">Form Pemesanan</h1>
         @if ($activeBatch)
             <div class="inline-flex flex-wrap items-center justify-center gap-1.5 mt-2.5 px-3 py-1 rounded-full bg-[#013049] text-[#FEF9F1] text-[11px] sm:text-xs font-bold">
                 <span>{{ $activeBatch->name }}</span>
@@ -404,7 +404,7 @@
                     <!-- Left: Buyer & Delivery Form -->
                     <div class="lg:col-span-3 bg-[#FEF9F1] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xl space-y-4 text-[#013049]">
                         <div>
-                            <h2 class="text-sm sm:text-lg font-black border-b border-[#910E19]/20 pb-1.5">1. Data Pembeli</h2>
+                            <h2 class="text-base sm:text-lg font-black border-b border-[#910E19]/20 pb-1.5">1. Data Pembeli</h2>
                             <div class="grid grid-cols-2 gap-2 mt-3">
                                 <button type="button" @click="buyerType = 'ti'"
                                     :class="buyerType === 'ti' ? 'bg-[#013049] text-[#FEF9F1] border-[#013049]' : 'bg-white text-[#013049] border-[#013049]/20'"

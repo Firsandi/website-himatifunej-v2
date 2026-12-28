@@ -933,15 +933,22 @@
             }
 
             @media(max-width:768px) {
-                .hero-section { padding: 60px 0; }
-                .hero-container { padding: 0 25px; }
-                .hero-title { font-size: 2.2rem; }
-                .person-image { width: 500px; }
-                .badge-text { font-size: 18px; padding: 16px 40px; }
+                .hero-section { padding: 40px 0 48px; }
+                .hero-container { padding: 0 16px; }
+                .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); line-height: 1.25; }
+                .person-image { width: min(100%, 340px); }
+                .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 26px; }
+                .description-text p { font-size: var(--fp-m-body, 0.875rem); line-height: 1.65; }
+                .apa-kami-lakukan h2,
+                .divisi-section h2,
+                .visi-misi-section h2,
+                .kata-mereka-section h2 { font-size: var(--fp-m-section-title, 1.25rem) !important; line-height: 1.3; }
+                .apa-kami-lakukan h3 { font-size: var(--fp-m-card-title, 0.9375rem); }
+                .apa-kami-lakukan p { font-size: var(--fp-m-body, 0.875rem); line-height: 1.6; }
                 .apa-kami-lakukan .grid { grid-template-columns: 1fr; }
                 .apa-kami-lakukan .max-w-7xl { flex-direction: column !important; }
                 .apa-kami-lakukan .w-full { text-align: center !important; }
-                .adinadunadan-image { width: 350px !important; margin: 0 auto 40px auto !important; transform: none !important; position: relative !important; display: block !important; }
+                .adinadunadan-image { width: min(100%, 280px) !important; margin: 0 auto 28px auto !important; transform: none !important; position: relative !important; display: block !important; }
                 .divisi-section .divisi-list { grid-template-columns: repeat(2, 1fr); }
                 .visi-misi-section .content { gap: 15px !important; }
                 .visi-misi-section .photo { margin-bottom: 15px !important; }
@@ -949,11 +956,11 @@
             }
 
             @media(max-width:576px) {
-                .hero-container { padding: 0 20px; }
-                .hero-title { font-size: 2rem; }
-                .person-image { width: 400px; }
-                .badge-text { font-size: 16px; padding: 14px 30px; }
-                .description-text p { font-size: 0.95rem; }
+                .hero-container { padding: 0 16px; }
+                .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); }
+                .person-image { width: min(100%, 300px); }
+                .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 24px; }
+                .description-text p { font-size: var(--fp-m-body, 0.875rem); }
                 .divisi-section .divisi-list { grid-template-columns: 1fr; }
             }
 

@@ -3,8 +3,8 @@
         <span class="inline-block bg-emerald-700 text-white px-4 py-1.5 sm:px-6 sm:py-2 rounded-full text-[11px] sm:text-sm font-extrabold tracking-widest uppercase">
             Pesanan Tercatat
         </span>
-        <h1 class="text-xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Terima Kasih, {{ $order->buyer_name }}</h1>
-        <p class="text-xs sm:text-sm md:text-base font-semibold text-[#013049]/80 max-w-2xl mx-auto mt-2 sm:mt-3">
+        <h1 class="text-2xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Terima Kasih, {{ $order->buyer_name }}</h1>
+        <p class="text-sm sm:text-base font-semibold text-[#013049]/80 max-w-2xl mx-auto mt-2 sm:mt-3">
             Pesanan Anda sudah masuk ke sistem. Langkah terakhir, silakan kirim konfirmasi pesanan ke admin melalui WhatsApp di bawah ini.
             @if ($order->buyer_email)
                 Salinan kode pesanan juga telah dikirim ke <strong>{{ $order->buyer_email }}</strong>.

@@ -16,8 +16,8 @@
         <span class="inline-block bg-[#910E19] text-[#FEF9F1] px-4 py-1.5 sm:px-6 sm:py-2 rounded-full text-[11px] sm:text-sm font-extrabold tracking-widest uppercase">
             Pembayaran Pesanan
         </span>
-        <h1 class="text-xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Selesaikan Pembayaran</h1>
-        <p class="text-xs sm:text-sm md:text-base font-semibold text-[#013049]/80 max-w-2xl mx-auto mt-2 sm:mt-3">
+        <h1 class="text-2xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Selesaikan Pembayaran</h1>
+        <p class="text-sm sm:text-base font-semibold text-[#013049]/80 max-w-2xl mx-auto mt-2 sm:mt-3">
             Periksa rincian pesanan Anda, selesaikan pembayaran, lalu klik tombol <strong>Pesan</strong> di bawah.
         </p>
     </div>

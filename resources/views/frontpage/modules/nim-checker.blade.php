@@ -110,10 +110,17 @@
             }
             .more-btn:hover { background: #fff; color: #910E19; border: 1px solid #910E19; }
             @media (max-width: 768px) {
-                .nim-wrapper { padding: 10px; }
-                .title { font-size: 1.5rem; padding: 8px 18px; }
-                .subtitle { font-size: 2rem; }
-                .desc { font-size: 0.85rem; }
+                .nim-wrapper { padding: 12px 0 36px; }
+                .nim-main { padding: 24px 16px 0; }
+                .title { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 22px; margin-top: 12px; margin-bottom: 12px; }
+                .subtitle { font-size: var(--fp-m-hero-title, 1.5rem); line-height: 1.25; margin-top: 8px; margin-bottom: 8px; }
+                .desc { font-size: var(--fp-m-body, 0.875rem); margin-bottom: 20px; }
+                .search-form { margin-bottom: 24px; }
+                .search-form input[type="search"] { padding: 10px 44px 10px 16px; border-width: 2px; font-size: var(--fp-m-body, 0.875rem); }
+                .search-form input[type="search"]::placeholder { font-size: var(--fp-m-body, 0.875rem); }
+                .nim-list { gap: 12px; margin-bottom: 24px; }
+                .nim-item { padding: 12px 14px; font-size: var(--fp-m-body, 0.875rem); line-height: 1.55; }
+                .more-btn { font-size: var(--fp-m-body, 0.875rem); padding: 10px 20px; }
             }
         </style>
     @endpush

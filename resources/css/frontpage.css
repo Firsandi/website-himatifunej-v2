@@ -20,6 +20,19 @@
 }
 
 @layer base {
+    :root {
+        /* Unified Mobile Frontpage Typography Scale (<= 768px) */
+        --fp-m-hero-title: 1.5rem;      /* 24px - Judul utama halaman (H1) */
+        --fp-m-pill-title: 1.125rem;    /* 18px - Pill header seksi */
+        --fp-m-section-title: 1.25rem;  /* 20px - Judul seksi (H2) */
+        --fp-m-subtitle: 0.9375rem;     /* 15px - Subjudul / lead */
+        --fp-m-card-title: 0.9375rem;   /* 15px - Judul kartu 1 kolom */
+        --fp-m-card-title-sm: 0.875rem; /* 14px - Judul kartu 2 kolom */
+        --fp-m-body: 0.875rem;          /* 14px - Teks isi & paragraf */
+        --fp-m-meta: 0.75rem;           /* 12px - Tanggal, excerpt, helper */
+        --fp-m-badge: 0.6875rem;        /* 11px - Badge & tag kecil */
+    }
+
     [x-cloak] {
         display: none !important;
     }

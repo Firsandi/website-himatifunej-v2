@@ -199,9 +199,9 @@
                 position: relative;
             }
             .berita-card:hover { transform: translateY(-10px); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4); }
-            .berita-card-link { display: block; text-decoration: none; color: inherit; height: 100%; }
-            .berita-card-image { position: relative; height: 250px; overflow: hidden; }
-            .berita-card-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+            .berita-card-link { display: flex; flex-direction: column; text-decoration: none; color: inherit; height: 100%; }
+            .berita-card-image { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; flex-shrink: 0; }
+            .berita-card-image img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.3s ease; }
             .berita-card:hover .berita-card-image img { transform: scale(1.1); }
             .berita-category-badge {
                 position: absolute;
@@ -215,7 +215,7 @@
                 font-weight: 600;
                 box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
             }
-            .berita-card-content { padding: 25px; display: flex; flex-direction: column; height: calc(100% - 250px); }
+            .berita-card-content { padding: 25px; display: flex; flex-direction: column; flex: 1; }
             .berita-date { color: rgba(254, 249, 241, 0.8); font-size: 0.9rem; margin-bottom: 10px; font-weight: 500; }
             .berita-card-title { font-size: 1.3rem; font-weight: 700; color: #FEF9F1; margin-bottom: 15px; line-height: 1.4; }
             .berita-card-excerpt { color: rgba(254, 249, 241, 0.9); line-height: 1.6; margin-bottom: 20px; flex-grow: 1; font-size: 0.95rem; }
@@ -244,16 +244,16 @@
                 .footer-image-section { display: none; }
                 .berita-header { padding: 28px 16px 36px; border-radius: 0 0 36px 36px; }
                 .berita-wrapper { padding: 0 12px; }
-                .berita-title { font-size: 1.35rem; padding: 8px 22px; margin: 0 0 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
-                .berita-subtitle { font-size: 1.15rem; margin-bottom: 12px; }
+                .berita-title { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 22px; margin: 0 0 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+                .berita-subtitle { font-size: var(--fp-m-subtitle, 0.9375rem); margin-bottom: 12px; }
                 .search-section { padding: 20px 0 12px; }
                 .search-input {
                     height: 42px;
                     padding: 8px 42px 8px 16px;
                     border-width: 2px;
-                    font-size: 0.85rem;
+                    font-size: var(--fp-m-body, 0.875rem);
                 }
-                .search-input::placeholder { font-size: 0.85rem; }
+                .search-input::placeholder { font-size: var(--fp-m-body, 0.875rem); }
                 .search-button { right: 6px; width: 32px; height: 32px; }
                 .search-button::before { width: 18px; height: 18px; }
                 .berita-cards-section { padding: 14px 0 24px; }
@@ -268,22 +268,22 @@
                     max-width: none;
                     border-radius: 14px;
                 }
-                .berita-card-image { height: 115px; }
+                .berita-card-image { aspect-ratio: 16 / 9; }
                 .berita-category-badge {
                     top: 8px;
                     left: 8px;
                     padding: 3px 8px;
-                    font-size: 0.65rem;
+                    font-size: var(--fp-m-badge, 0.6875rem);
                     border-radius: 999px;
                 }
                 .berita-card-content {
                     padding: 10px 11px 12px;
-                    height: calc(100% - 115px);
+                    flex: 1;
                 }
-                .berita-date { font-size: 0.68rem; margin-bottom: 4px; }
+                .berita-date { font-size: var(--fp-m-badge, 0.6875rem); margin-bottom: 4px; }
                 .berita-card-title {
-                    font-size: 0.85rem;
-                    line-height: 1.3;
+                    font-size: var(--fp-m-card-title-sm, 0.875rem);
+                    line-height: 1.35;
                     margin-bottom: 6px;
                     display: -webkit-box;
                     -webkit-line-clamp: 2;
@@ -291,15 +291,15 @@
                     overflow: hidden;
                 }
                 .berita-card-excerpt {
-                    font-size: 0.72rem;
-                    line-height: 1.4;
+                    font-size: var(--fp-m-meta, 0.75rem);
+                    line-height: 1.45;
                     margin-bottom: 8px;
                     display: -webkit-box;
                     -webkit-line-clamp: 2;
                     -webkit-box-orient: vertical;
                     overflow: hidden;
                 }
-                .read-more-btn { font-size: 0.72rem; }
+                .read-more-btn { font-size: var(--fp-m-meta, 0.75rem); }
             }
         </style>
     @endpush

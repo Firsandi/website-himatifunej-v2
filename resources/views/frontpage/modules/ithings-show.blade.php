@@ -244,7 +244,7 @@
                                 @endif
                             </div>
 
-                            <h1 class="text-xl sm:text-2xl lg:text-3xl font-black text-[#013049] leading-tight m-0">
+                            <h1 class="text-2xl lg:text-3xl font-black text-[#013049] leading-tight m-0">
                                 {{ $product->name }}
                             </h1>
 

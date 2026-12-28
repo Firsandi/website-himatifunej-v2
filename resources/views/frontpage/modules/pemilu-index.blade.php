@@ -249,13 +249,22 @@
                 70% { transform: translateY(-5px); }
             }
             @media (max-width: 768px) {
-                .pemilu-title { font-size: 2.5rem; }
-                .candidate-grid { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 0 20px; }
+                .pemilu-header { padding: 28px 16px 36px; border-radius: 0 0 36px 36px; margin-bottom: 24px; }
+                .pemilu-wrapper { padding: 24px 12px 40px; }
+                .pemilu-title { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 22px; margin: 0 0 12px; }
+                .pemilu-subtitle { font-size: var(--fp-m-subtitle, 0.9375rem); margin-bottom: 16px; }
+                .candidate-grid { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 0 12px; }
                 .badge-wrapper { order: 1; margin-bottom: 0; width: 100%; }
                 .candidate-photo-section { order: 2; width: 100%; display: flex; justify-content: center; }
-                .photo-name-card { width: 250px; }
-                .candidate-info { order: 3; width: 100%; padding: 0 20px; margin-top: 0; }
-                .candidate-photo-frame { width: 180px; height: 180px; }
+                .photo-name-card { width: 240px; }
+                .candidate-name { font-size: var(--fp-m-card-title, 0.9375rem); margin-bottom: 14px; }
+                .candidate-info { order: 3; width: 100%; padding: 0 4px; margin-top: 0; gap: 16px; }
+                .candidate-photo-frame { width: 170px; height: 170px; }
+                .info-header { padding: 12px 16px; font-size: var(--fp-m-section-title, 1.25rem); }
+                .info-content { padding: 16px; font-size: var(--fp-m-body, 0.875rem); line-height: 1.65; }
+                .vote-section { padding: 36px 16px; }
+                .vote-text { font-size: var(--fp-m-subtitle, 0.9375rem); margin-bottom: 18px; }
+                .vote-button { padding: 12px 28px; font-size: var(--fp-m-body, 0.875rem); }
                 .reasons-grid { grid-template-columns: 1fr; }
             }
         </style>

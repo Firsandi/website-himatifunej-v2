@@ -8,18 +8,18 @@
             data-animate-right alt="">
 
         <!-- Hero Section -->
-        <section class="bg-[#FEF9F1] relative px-4 py-16 overflow-hidden md:px-6 md:py-24">
+        <section class="bg-[#FEF9F1] relative px-4 py-10 overflow-hidden md:px-6 md:py-24">
             <div class="relative z-10 flex justify-center container-responsive">
                 <div class="flex flex-col items-center">
-                    <div class="inline-block px-4 py-3 sm:px-8 sm:py-4 mb-6 text-white rounded-full bg-[#910E19] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                    <div class="inline-block px-5 py-2.5 sm:px-8 sm:py-4 mb-3 sm:mb-6 text-white rounded-full bg-[#910E19] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                         data-animate>
                         <span class="text-lg font-bold pengurus-title sm:text-xl md:text-4xl lg:text-6xl">DIVISI &amp; PENGURUS</span>
                     </div>
-                    <h1 class="mb-6 text-xl font-black text-gray-900 transition-all duration-1000 ease-out delay-200 translate-y-8 opacity-0 md:text-8xl"
+                    <h1 class="mb-3 sm:mb-6 text-2xl sm:text-4xl font-black text-gray-900 transition-all duration-1000 ease-out delay-200 translate-y-8 opacity-0 md:text-8xl"
                         data-animate>
                         HIMATIF
                     </h1>
-                    <p class="max-w-6xl text-lg leading-relaxed text-center text-gray-600 transition-all duration-1000 ease-out translate-y-8 opacity-0 delay-400"
+                    <p class="max-w-6xl text-sm sm:text-base md:text-lg leading-relaxed text-center text-gray-600 transition-all duration-1000 ease-out translate-y-8 opacity-0 delay-400"
                         data-animate>
                         {{ $header['2-text2']['content'] ?? 'HIMATIF memiliki struktur kepengurusan yang bertanggung jawab atas berbagai aspek dan kegiatan organisasi. Setiap divisi memiliki tugas pokok dan fungsi masing-masing untuk mencapai tujuan organisasi secara keseluruhan.' }}
                     </p>
@@ -130,9 +130,9 @@
                                 @endif
 
                                 @if ($isSubdivision)
-                                    <h3 class="text-2xl font-bold text-center text-white">{{ $divisionName }}</h3>
+                                    <h3 class="text-lg sm:text-2xl font-bold text-center text-white">{{ $divisionName }}</h3>
                                 @else
-                                    <h2 class="mb-12 text-2xl font-bold text-center text-white md:text-3xl">
+                                    <h2 class="mb-8 sm:mb-12 text-xl sm:text-2xl font-bold text-center text-white md:text-3xl">
                                         {{ $divisionName }}
                                     </h2>
                                 @endif
@@ -460,7 +460,7 @@
                                      class="object-contain w-full h-full" alt="Logo ${escapeHtml(name)}" />
                             </div>
                         ` : ''}
-                        <${titleTag} class="text-center text-white ${isSub ? 'text-2xl font-bold' : 'text-2xl md:text-3xl font-bold mb-12'}">
+                        <${titleTag} class="text-center text-white ${isSub ? 'text-lg sm:text-2xl font-bold' : 'text-xl sm:text-2xl md:text-3xl font-bold mb-8 sm:mb-12'}">
                             ${escapeHtml(name)}
                         </${titleTag}>
                     </div>
@@ -549,8 +549,8 @@
                                      class="absolute inset-0 w-full h-full object-cover z-[20] profile-image transition-all duration-1000 ease-out"
                                      alt="${escapeHtml(user.name)}" loading="lazy">
                                 <div class="relative z-[60] w-full px-4 py-3 text-center member-info-overlay">
-                                    <h4 class="text-xl font-bold text-white member-name-text">${escapeHtml(user.name)}</h4>
-                                    <p class="text-sm text-white/90">${escapeHtml(user.position)}</p>
+                                    <h4 class="text-base sm:text-xl font-bold text-white member-name-text">${escapeHtml(user.name)}</h4>
+                                    <p class="text-xs sm:text-sm text-white/90">${escapeHtml(user.position)}</p>
                                 </div>
                             </div>
                             <div class="bg-[#910E19] flex justify-between px-6 py-3 rounded-b-2xl">

@@ -178,12 +178,8 @@
             if (!btn || !editor) return;
             const blocks = getActiveParagraphBlocks(editor);
             const active = blocks.length > 0 && blocks.every((b) => parsePxValue(b.getAttribute('paraTextIndent')) > 0);
-            btn.classList.toggle('bg-[#0B2538]', active);
-            btn.classList.toggle('text-white', active);
-            btn.classList.toggle('border-[#0B2538]', active);
-            btn.classList.toggle('bg-white', !active);
-            btn.classList.toggle('text-[#0B2538]', !active);
-            btn.classList.toggle('border-[#DDD4C0]', !active);
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         }
 
         function InlineImageUploadAdapterPlugin(editor) {
@@ -214,8 +210,8 @@
             statsEl.textContent = `${words.toLocaleString('id-ID')} kata | ${chars.toLocaleString('id-ID')} karakter`;
         }
 
-        function showFeedback(type, message) {
-            const box = document.getElementById('import-feedback');
+        function showFeedback(type, message, targetId = 'import-feedback') {
+            const box = document.getElementById(targetId);
             if (!box) return;
             const styles = {
                 success: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
@@ -223,8 +219,15 @@
                 warning: 'bg-amber-50 text-amber-800 border border-amber-200',
                 info: 'bg-sky-50 text-sky-800 border border-sky-200',
             };
-            box.className = `mt-3 rounded-xl px-3 py-2 text-xs font-semibold ${styles[type] || styles.info}`;
+            const marginClass = targetId === 'editor-action-feedback' ? 'mb-2.5' : 'mt-3';
+            box.className = `${marginClass} rounded-xl px-3 py-2 text-xs font-semibold ${styles[type] || styles.info}`;
             box.textContent = message;
+            if (targetId === 'editor-action-feedback') {
+                clearTimeout(box._hideTimer);
+                box._hideTimer = setTimeout(() => {
+                    box.className = 'hidden mb-2.5';
+                }, 5000);
+            }
         }
 
         function maybeFillTitle(html, fallbackName) {
@@ -247,7 +250,9 @@
             'software engineering', 'web development', 'mobile development', 'game development',
             'open recruitment', 'sharing session', 'grand opening', 'closing ceremony', 'opening ceremony',
             'welcoming party', 'awarding night', 'keynote speaker', 'guest star', 'master of ceremony',
-            'best speaker', 'best team', 'best paper', 'runner-up', 'first winner', 'second winner',
+            'best speaker', 'best team', 'best paper', 'best practice', 'best practices',
+            'case study', 'use case', 'grand final', 'semi final', 'open house', 'study tour', 'talk show',
+            'runner-up', 'first winner', 'second winner', 'third winner',
             'public speaking', 'problem solving', 'critical thinking', 'time management', 'soft skill', 'soft skills',
             'hard skill', 'hard skills', 'media partner', 'media partners', 'live streaming', 'ice breaking',
             'open gate', 'dress code', 'free entry', 'save the date', 'coming soon', 'stay tuned',
@@ -255,35 +260,54 @@
             'campus hiring', 'career fair', 'job fair', 'fresh graduate', 'fresh graduates',
             'content creator', 'digital marketing', 'social media', 'personal branding', 'event organizer',
             'project manager', 'product manager', 'quality assurance', 'tech stack', 'source code',
-            'open source', 'version control', 'landing page', 'pre-order', 'ready stock', 'sold out',
-            'follow-up', 'kick-off', 'on-site', 'off-site', 'standby', 'check-in', 'check-out',
+            'open source', 'open-source', 'version control', 'landing page', 'pre-order', 'pre order',
+            'ready stock', 'sold out', 'real-time', 'user-friendly', 'cross-platform', 'multi-platform',
+            'hands-on', 'step-by-step', 'face-to-face', 'one-on-one', 'up-to-date',
+            'follow-up', 'follow up', 'kick-off', 'kick off', 'on-site', 'off-site', 'standby', 'stand by',
+            'check-in', 'check in', 'check-out', 'check out', 'front end', 'back end', 'full stack',
             'dies natalis', 'civitas academica', 'cum laude', 'alma mater', 'status quo', 'vice versa', 'ad hoc', 'de facto', 'de jure',
             // Single foreign words commonly missed in Indonesian articles (excluding absorbed KBBI words)
-            'workshop', 'webinar', 'bootcamp', 'hackathon', 'talkshow', 'podcast', 'mentoring', 'coaching',
-            'networking', 'benchmarking', 'brainstorming', 'pitching', 'onboarding', 'upgrading', 'gathering',
-            'bonding', 'outing', 'farewell', 'inauguration', 'launching', 'release', 'closing', 'awarding',
-            'online', 'offline', 'hybrid', 'virtual', 'remote', 'streaming', 'livestream',
-            'website', 'dashboard', 'platform', 'software', 'hardware', 'firmware', 'framework', 'library',
-            'frontend', 'front-end', 'backend', 'back-end', 'fullstack', 'full-stack', 'devops', 'database',
-            'coding', 'programming', 'developer', 'programmer', 'designer', 'engineer', 'startup',
-            'deployment', 'debugging', 'testing', 'hosting', 'domain', 'server', 'cloud',
-            'feedback', 'deadline', 'rundown', 'briefing', 'meeting', 'timeline', 'milestone', 'roadmap',
-            'guideline', 'guidelines', 'template', 'slide', 'slides', 'submission', 'registration',
-            'link', 'upload', 'download', 'update', 'upgrade', 'login', 'logout', 'sign-up', 'signup',
-            'doorprize', 'merchandise', 'sponsorship', 'sponsor', 'voucher', 'cashless', 'e-wallet', 'e-certificate',
+            'workshop', 'workshops', 'webinar', 'webinars', 'bootcamp', 'bootcamps', 'hackathon', 'hackathons',
+            'talkshow', 'roadshow', 'showcase', 'podcast', 'mentoring', 'coaching', 'mentorship', 'fellowship',
+            'networking', 'benchmarking', 'brainstorming', 'brainstorm', 'pitching', 'onboarding', 'upgrading', 'gathering',
+            'bonding', 'outing', 'farewell', 'inauguration', 'launching', 'launch', 'release', 'closing', 'awarding',
+            'event', 'events', 'team', 'teams', 'member', 'members', 'speaker', 'speakers', 'session', 'sessions',
+            'participant', 'participants', 'project', 'projects', 'support', 'mentor', 'mentors', 'moderator', 'co-host',
+            'online', 'offline', 'hybrid', 'virtual', 'remote', 'streaming', 'livestream', 'realtime',
+            'website', 'websites', 'dashboard', 'dashboards', 'platform', 'platforms', 'software', 'hardware', 'firmware',
+            'framework', 'frameworks', 'library', 'libraries', 'frontend', 'front-end', 'backend', 'back-end',
+            'fullstack', 'full-stack', 'devops', 'database', 'databases', 'e-learning',
+            'coding', 'programming', 'developer', 'developers', 'programmer', 'programmers', 'designer', 'designers', 'engineer', 'engineers',
+            'startup', 'startups', 'deployment', 'debugging', 'testing', 'hosting', 'domain', 'server', 'cloud',
+            'design', 'research', 'analysis', 'review', 'summary', 'content', 'video', 'file', 'files', 'folder',
+            'install', 'setup', 'error', 'bug', 'bugs', 'feature', 'features', 'version', 'draft', 'publish',
+            'schedule', 'reminder', 'notification', 'account', 'profile', 'email', 'client', 'browser',
+            'mobile', 'desktop', 'laptop', 'device', 'devices', 'screen', 'display', 'layout', 'style', 'theme',
+            'tech', 'technology', 'digital', 'innovation', 'creative', 'community', 'experience', 'knowledge',
+            'discussion', 'presentation', 'evaluation', 'report', 'solution', 'solutions', 'application', 'system', 'network', 'security',
+            'feedback', 'deadline', 'deadlines', 'rundown', 'rundowns', 'briefing', 'meeting', 'timeline', 'milestone', 'roadmap',
+            'guideline', 'guidelines', 'template', 'templates', 'slide', 'slides', 'submission', 'submissions', 'registration',
+            'link', 'links', 'upload', 'uploads', 'download', 'downloads', 'update', 'updates', 'upgrade', 'upgrades',
+            'login', 'logout', 'sign-up', 'signup', 'doorprize', 'doorprizes', 'merchandise', 'sponsorship', 'sponsor', 'sponsors',
+            'voucher', 'vouchers', 'cashless', 'e-wallet', 'e-certificate',
             'leadership', 'teamwork', 'mindset', 'skill', 'skills', 'insight', 'insights', 'impact',
             'branding', 'copywriting', 'storytelling', 'engagement', 'trending', 'viral', 'highlight', 'highlights',
             'recap', 'aftermovie', 'teaser', 'trailer', 'banner', 'poster', 'pamphlet', 'flyer', 'feed', 'feeds', 'reels', 'story',
-            'challenge', 'competition', 'finalist', 'winner', 'committee', 'volunteer', 'internship', 'career',
-            'portfolio', 'resume', 'interview', 'curriculum vitae', 'output', 'outcome', 'input', 'workflow', 'pipeline',
+            'challenge', 'challenges', 'competition', 'competitions', 'finalist', 'finalists', 'winner', 'winners',
+            'committee', 'volunteer', 'volunteers', 'internship', 'internships', 'career', 'takeaway', 'takeaways',
+            'portfolio', 'portfolios', 'resume', 'interview', 'interviews', 'curriculum vitae', 'output', 'outcome', 'input',
+            'workflow', 'workflows', 'pipeline', 'pipelines', 'partnership', 'collaboration', 'conference', 'symposium',
+            'ui/ux', 'q&a', 'rsvp', 'mou', 'moa', 'kpi',
         ].sort((a, b) => b.length - a.length);
 
+        const ID_PREFIX_BOUNDARY = '(?:di|ke|se|ter|meng|men|mem|me|peng|pen|pem|pe|ber|per)-';
+        const ID_SUFFIX_BOUNDARY = '-(?:nya|ku|mu|lah|kah|pun)(?![\\p{L}\\p{N}_])';
         let FOREIGN_ITALIC_REGEX = null;
         try {
             FOREIGN_ITALIC_REGEX = new RegExp(
-                '(?<![\\p{L}\\p{N}_-])(' +
+                `(?:(?<![\\p{L}\\p{N}_-])|(?<=${ID_PREFIX_BOUNDARY}))(` +
                 FOREIGN_ITALIC_TERMS.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')).join('|') +
-                ')(?![\\p{L}\\p{N}_-])',
+                `)(?:(?![\\p{L}\\p{N}_-])|(?=${ID_SUFFIX_BOUNDARY}))`,
                 'giu'
             );
         } catch (e) {
@@ -293,6 +317,19 @@
                 ')\\b',
                 'gi'
             );
+        }
+
+        const URL_OR_EMAIL_TOKEN_REGEX = /(?:https?:\/\/|www\.)\S+|\S+@\S+/gi;
+
+        function isInsideUrlOrEmail(text, startIndex, endIndex) {
+            URL_OR_EMAIL_TOKEN_REGEX.lastIndex = 0;
+            let m;
+            while ((m = URL_OR_EMAIL_TOKEN_REGEX.exec(text)) !== null) {
+                if (startIndex >= m.index && endIndex <= m.index + m[0].length) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         function autoItalicizeForeignTerms(rawHtml) {
@@ -307,35 +344,41 @@
             while ((current = walker.nextNode())) {
                 const parent = current.parentElement;
                 if (!parent) continue;
-                // Never modify text already italicized, inside code/pre, or containing raw URLs/emails
-                if (parent.closest('em, i, code, pre, script, style')) continue;
+                // Never modify text already italicized, inside links, code/pre, or inline italic style
+                if (parent.closest('em, i, a, code, pre, script, style, [style*="italic"]')) continue;
                 if (!current.nodeValue || !current.nodeValue.trim()) continue;
                 textNodes.push(current);
             }
 
             textNodes.forEach((node) => {
                 const text = node.nodeValue;
-                // Skip raw URLs or email addresses
-                if (/https?:\/\/|www\.|@/i.test(text)) return;
-
                 FOREIGN_ITALIC_REGEX.lastIndex = 0;
                 if (!FOREIGN_ITALIC_REGEX.test(text)) return;
 
                 FOREIGN_ITALIC_REGEX.lastIndex = 0;
                 const frag = doc.createDocumentFragment();
                 let lastIndex = 0;
+                let replaced = false;
                 let match;
 
                 while ((match = FOREIGN_ITALIC_REGEX.exec(text)) !== null) {
-                    if (match.index > lastIndex) {
-                        frag.appendChild(doc.createTextNode(text.slice(lastIndex, match.index)));
+                    const matchStart = match.index;
+                    const matchEnd = matchStart + match[0].length;
+                    if (isInsideUrlOrEmail(text, matchStart, matchEnd)) {
+                        continue;
+                    }
+                    if (matchStart > lastIndex) {
+                        frag.appendChild(doc.createTextNode(text.slice(lastIndex, matchStart)));
                     }
                     const em = doc.createElement('em');
                     em.textContent = match[0];
                     frag.appendChild(em);
                     count++;
-                    lastIndex = match.index + match[0].length;
+                    replaced = true;
+                    lastIndex = matchEnd;
                 }
+
+                if (!replaced) return;
 
                 if (lastIndex < text.length) {
                     frag.appendChild(doc.createTextNode(text.slice(lastIndex)));
@@ -629,10 +672,13 @@
                         if (res.count > 0) {
                             editor.setData(res.html);
                             updateWordStats(res.html);
-                            showFeedback('success', `${res.count} istilah asing berhasil dimiringkan otomatis (sesuai EYD).`);
+                            syncFirstIndentButton(editor);
+                            window.syncPostEditorRuler?.();
+                            showFeedback('success', `${res.count} istilah asing berhasil dimiringkan otomatis (sesuai EYD).`, 'editor-action-feedback');
                         } else {
-                            showFeedback('info', 'Semua istilah asing di artikel sudah dimiringkan.');
+                            showFeedback('info', 'Tidak ditemukan istilah asing baru dari kamus EYD (untuk kata lain, blok kata lalu klik I / Ctrl+I).', 'editor-action-feedback');
                         }
+                        editor.editing.view.focus();
                     });
 
                     editor.editing.view.document.on('clipboardInput', (evt, data) => {

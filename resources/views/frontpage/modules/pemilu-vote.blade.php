@@ -195,8 +195,17 @@
             }
             .submit-button:hover { background: #FEF9F1; color: #910E19; transform: translateY(-3px); }
             @media (max-width: 768px) {
-                .pemilu-title { font-size: 2rem; padding: 15px 30px; }
-                .candidate-photo-vote-frame { width: 180px; height: 180px; }
+                .pemilu-header { padding: 28px 16px 36px; border-radius: 0 0 36px 36px; margin-bottom: 24px; }
+                .pemilu-wrapper { padding: 24px 12px 40px; }
+                .pemilu-title { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 22px; margin: 0 0 12px; }
+                .pemilu-subtitle { font-size: var(--fp-m-subtitle, 0.9375rem); margin-bottom: 16px; }
+                .form-inputs-section { padding: 16px 8px; margin-bottom: 28px; }
+                .input-label { font-size: var(--fp-m-body, 0.875rem); margin-bottom: 8px; }
+                .form-input { padding: 12px 16px; font-size: var(--fp-m-body, 0.875rem); border-width: 2px; }
+                .paslon-badge-vote { font-size: var(--fp-m-body, 0.875rem); padding: 6px 16px; margin-bottom: 14px; }
+                .candidate-photo-vote-frame { width: 170px; height: 170px; }
+                .candidate-name-vote { font-size: var(--fp-m-card-title, 0.9375rem); margin-bottom: 14px; }
+                .submit-button { padding: 13px 36px; font-size: var(--fp-m-subtitle, 0.9375rem); }
             }
         </style>
     @endpush

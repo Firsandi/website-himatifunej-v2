@@ -4,7 +4,7 @@
             Lacak Pesanan
         </span>
         <h1 class="text-2xl sm:text-3xl md:text-5xl font-black text-[#013049] mt-2.5 sm:mt-4">Status Pesanan iThings</h1>
-        <p class="text-xs sm:text-sm md:text-base font-semibold text-[#013049]/80 max-w-xl mx-auto mt-2 sm:mt-3">
+        <p class="text-sm sm:text-base font-semibold text-[#013049]/80 max-w-xl mx-auto mt-2 sm:mt-3">
             Masukkan Kode Pesanan dan 4 digit terakhir nomor WhatsApp Anda untuk melihat status pesanan.
         </p>
     </div>

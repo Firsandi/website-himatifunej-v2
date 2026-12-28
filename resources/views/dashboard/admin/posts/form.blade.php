@@ -147,6 +147,16 @@
             max-width: 900px;
             margin: 0 auto;
         }
+        #btn-toggle-first-indent.is-active {
+            background-color: #0B2538 !important;
+            border-color: #0B2538 !important;
+            color: #FFFFFF !important;
+        }
+        #btn-toggle-first-indent.is-active:hover {
+            background-color: #133A56 !important;
+            border-color: #133A56 !important;
+            color: #FFFFFF !important;
+        }
         @media (max-width: 639px) {
             .post-editor-shell .ck.ck-editor__main > .ck-editor__editable {
                 min-height: 300px;
@@ -184,9 +194,10 @@
                             <span>Auto-Italic Asing</span>
                         </button>
                         <button type="button" id="btn-toggle-first-indent"
+                            aria-pressed="false"
                             title="Buat baris pertama paragraf menjorok ke dalam (Pintasan: Tab / Shift+Tab)"
                             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#DDD4C0] bg-white hover:bg-[#FAF5EB] text-[#0B2538] text-xs font-bold cursor-pointer transition">
-                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 6h18M9 12h12M3 18h18M3 10l3 2-3 2" />
                             </svg>
                             <span>Paragraf Menjorok</span>
@@ -211,6 +222,7 @@
                             Keluar Mode Fokus (Esc)
                         </button>
                     </div>
+                    <div id="editor-action-feedback" class="hidden mb-2.5"></div>
                     <textarea name="body" id="post-body-editor" rows="14"
                         class="w-full rounded-xl border border-[#DDD4C0] px-4 py-2.5 text-sm">{{ old('body', $post->body) }}</textarea>
                     <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#5F6368] px-1">
@@ -226,14 +238,17 @@
                 <label class="block text-sm font-bold text-[#102332] mb-1.5">Banner Berita</label>
                 @if ($post->photo)
                     <img src="{{ asset('storage/' . $post->photo) }}" alt="{{ $post->title }}"
-                        class="w-full h-40 object-cover rounded-xl mb-3 border border-[#DDD4C0]/70">
+                        class="w-full aspect-video object-cover rounded-xl mb-3 border border-[#DDD4C0]/70">
                 @endif
                 <x-dashboard.file-input
                     name="photo"
                     accept="image/*"
                     button-label="Pilih Banner"
                     placeholder="Belum ada banner baru dipilih"
-                    hint="Format JPG, PNG, atau WebP (maksimal 2 MB)" />
+                    hint="Format JPG, PNG, atau WebP (maksimal 2 MB)." />
+                <p class="mt-1.5 text-[11px] leading-relaxed text-[#5F6368]">
+                    Rasio ideal <strong class="text-[#102332]">16:9</strong> (mis. 1600x900 px atau 1280x720 px) - tampil penuh tanpa terpotong di desktop maupun mobile.
+                </p>
             </div>
 
             <div>

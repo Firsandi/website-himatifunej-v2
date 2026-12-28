@@ -8,17 +8,17 @@
             data-animate-right alt="">
 
         <!-- Tentang HIMATIF Section -->
-        <section class="bg-[#FEF9F1] px-4 py-16 sm:py-24 md:py-32 lg:py-40 z-20">
+        <section class="bg-[#FEF9F1] px-4 py-10 sm:py-24 md:py-32 lg:py-40 z-20">
             <div class="container mx-auto max-w-7xl">
-                <div class="flex flex-col items-center gap-8 sm:gap-12 lg:gap-16 xl:flex-row">
+                <div class="flex flex-col items-center gap-6 sm:gap-12 lg:gap-16 xl:flex-row">
                     <!-- Left Content -->
                     <div class="flex-1 w-full text-center xl:text-left">
-                        <div class="inline-block px-4 py-3 sm:px-6 sm:py-4 lg:px-8 lg:py-4 mb-4 sm:mb-6 text-white rounded-full bg-[#910E19] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                        <div class="inline-block px-5 py-2.5 sm:px-6 sm:py-4 lg:px-8 lg:py-4 mb-3 sm:mb-6 text-white rounded-full bg-[#910E19] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                             data-animate>
                             <span
                                 class="text-lg font-bold sm:text-2xl md:text-4xl lg:text-5xl xl:text-6xl">TENTANG</span>
                         </div>
-                        <h1 class="mb-4 text-3xl font-black text-gray-900 transition-all duration-1000 ease-out delay-200 translate-y-8 opacity-0 sm:mb-6 sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl"
+                        <h1 class="mb-3 text-2xl font-black text-gray-900 transition-all duration-1000 ease-out delay-200 translate-y-8 opacity-0 sm:mb-6 sm:text-4xl md:text-6xl lg:text-7xl xl:text-8xl"
                             data-animate>
                             HIMATIF
                         </h1>

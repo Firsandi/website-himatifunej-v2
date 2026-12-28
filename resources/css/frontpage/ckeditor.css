@@ -59,3 +59,42 @@
 .ck-content > h6 {
     font-weight: 700;
 }
+
+@media (max-width: 768px) {
+    .ck-content > p,
+    .ck-content p,
+    .ck-content ol,
+    .ck-content ul {
+        font-size: var(--fp-m-body, 0.875rem);
+        line-height: 1.7;
+    }
+
+    .ck-content > blockquote,
+    .ck-content > dl,
+    .ck-content > dd,
+    .ck-content > h2,
+    .ck-content > h3,
+    .ck-content > h4,
+    .ck-content > h5,
+    .ck-content > h6,
+    .ck-content > hr,
+    .ck-content > figure,
+    .ck-content > ol,
+    .ck-content > pre {
+        line-height: 1.45;
+    }
+
+    .ck-content > h2 {
+        font-size: var(--fp-m-section-title, 1.25rem);
+    }
+
+    .ck-content > h3 {
+        font-size: 1.0625rem;
+    }
+
+    .ck-content > h4,
+    .ck-content > h5,
+    .ck-content > h6 {
+        font-size: var(--fp-m-subtitle, 0.9375rem);
+    }
+}

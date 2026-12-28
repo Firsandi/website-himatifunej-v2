@@ -15,30 +15,30 @@
             data-animate-right alt="">
 
         <!-- Hero Section -->
-        <section class="bg-[#FEF9F1] relative overflow-hidden text-white rounded-b-[6rem]">
-            <div class="relative z-10 container px-4 py-16 mx-auto md:px-6 md:py-24">
-                <div class="flex flex-col items-center gap-12 lg:flex-row">
+        <section class="bg-[#FEF9F1] relative overflow-hidden text-white rounded-b-[2.5rem] sm:rounded-b-[6rem]">
+            <div class="relative z-10 container px-4 py-10 mx-auto sm:py-16 md:px-6 md:py-24">
+                <div class="flex flex-col items-center gap-8 sm:gap-12 lg:flex-row">
                     <div class="flex-1 text-center lg:text-left lg:ml-16">
-                        <div class="inline-block mb-6 opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                        <div class="inline-block mb-3 sm:mb-6 opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                             data-animate>
-                            <span class="text-3xl text-red-700 font-bold">Program Kerja</span>
+                            <span class="text-lg sm:text-2xl md:text-3xl text-red-700 font-bold">Program Kerja</span>
                         </div>
 
-                        <div class="flex justify-center mb-8 lg:justify-start opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
+                        <div class="flex justify-center mb-5 sm:mb-8 lg:justify-start opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
                             data-animate>
-                            <div class="flex items-center justify-center w-32 h-32 p-4 bg-white shadow-lg rounded-2xl">
+                            <div class="flex items-center justify-center w-24 h-24 sm:w-32 sm:h-32 p-3 sm:p-4 bg-white shadow-lg rounded-2xl">
                                 @if ($proker->logo)
                                     <img loading="lazy" decoding="async" src="{{ asset('storage/' . $proker->logo) }}" alt="{{ $proker->name }} Logo"
                                         class="object-contain w-full h-full">
                                 @else
-                                    <div class="flex items-center justify-center w-full h-full text-4xl text-gray-400">
+                                    <div class="flex items-center justify-center w-full h-full text-3xl sm:text-4xl text-gray-400">
                                         💼
                                     </div>
                                 @endif
                             </div>
                         </div>
 
-                        <h1 class="mb-6 text-4xl font-black text-gray-900 md:text-5xl lg:text-6xl opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
+                        <h1 class="mb-4 sm:mb-6 text-2xl sm:text-4xl font-black text-gray-900 md:text-5xl lg:text-6xl leading-tight opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
                             data-animate>
                             {{ $proker->name }}
                         </h1>
@@ -46,7 +46,7 @@
                         @if ($registrationUrl)
                             <a href="{{ $registrationUrl }}"
                                 @if (! $activeForm) target="_blank" rel="noopener noreferrer" @endif
-                                class="inline-flex items-center px-6 py-3 border rounded-full bg-red-700 opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-600 cursor-pointer hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300"
+                                class="inline-flex items-center px-5 py-2.5 sm:px-6 sm:py-3 text-sm sm:text-base border rounded-full bg-red-700 opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-600 cursor-pointer hover:bg-red-800 focus:outline-none focus:ring-4 focus:ring-red-300"
                                 data-animate>
                                 <span class="font-semibold">
                                     {{ strtolower($proker->name) === 'ithings' ? 'Pesan Sekarang' : 'Daftar Sekarang' }}
@@ -59,12 +59,12 @@
         </section>
 
         <!-- Content Section -->
-        <section class="py-16 bg-[#02314A]">
+        <section class="py-10 sm:py-16 bg-[#02314A]">
             <div class="container px-4 mx-auto md:px-6">
                 <div class="max-w-6xl mx-auto">
-                    <div class="prose prose-lg max-w-6xl opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                    <div class="prose prose-sm sm:prose-lg max-w-6xl opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                         data-animate>
-                        <div class="space-y-6 text-lg leading-relaxed text-white">
+                        <div class="space-y-4 sm:space-y-6 text-sm sm:text-base md:text-lg leading-relaxed text-white">
                             {!! app(\App\Services\HtmlSanitizer::class)->sanitize($proker->description) !!}
                         </div>
                     </div>
@@ -82,7 +82,7 @@
                         <div id="accordion-timeline" class="px-2">
                             <button type="button" @click="timelineOpen = !timelineOpen"
                                 class="flex items-center justify-between w-full py-5 font-medium text-white border-b border-gray-200 gap-3">
-                                <span class="text-lg font-semibold">Timeline</span>
+                                <span class="text-base sm:text-lg font-semibold">Timeline</span>
                                 <svg class="w-4 h-4 shrink-0 transition-transform duration-200"
                                     :class="{ 'rotate-180': timelineOpen }"
                                     xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
@@ -108,7 +108,7 @@
                                             @endphp
                                             <li class="mb-10 ms-4">
                                                 <div class="absolute w-3 h-3 {{ $dotColor }} rounded-full mt-1.5 -start-1.5 border border-white"></div>
-                                                <time class="mb-1 text-sm font-normal leading-none text-gray-300">
+                                                <time class="mb-1 text-xs sm:text-sm font-normal leading-none text-gray-300">
                                                     @if ($startTs && $endTs)
                                                         @if (date('d-m-Y', $endTs) === date('d-m-Y', $startTs))
                                                             {{ tgl_indo(date('Y-m-d', $endTs)) }}
@@ -117,7 +117,7 @@
                                                         @endif
                                                     @endif
                                                 </time>
-                                                <h3 class="text-lg font-semibold text-white">{{ $timeline[0] ?? '' }}</h3>
+                                                <h3 class="text-sm sm:text-lg font-semibold text-white">{{ $timeline[0] ?? '' }}</h3>
                                             </li>
                                         @endforeach
                                     </ol>
@@ -130,7 +130,7 @@
                         <div class="px-2 mt-4">
                             <button type="button" @click="galleryOpen = !galleryOpen"
                                 class="flex items-center justify-between w-full py-5 font-medium text-white border-b border-gray-200 gap-3">
-                                <span class="text-lg font-semibold">Galeri</span>
+                                <span class="text-base sm:text-lg font-semibold">Galeri</span>
                                 <svg class="w-4 h-4 shrink-0 transition-transform duration-200"
                                     :class="{ 'rotate-180': galleryOpen }"
                                     xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">

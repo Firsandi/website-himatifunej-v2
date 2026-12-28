@@ -8,18 +8,18 @@
             data-animate-right alt="">
 
         <!-- Hero Section -->
-        <section class="bg-[#FEF9F1] relative px-4 py-16 overflow-hidden md:px-6 md:py-24">
+        <section class="bg-[#FEF9F1] relative px-4 py-10 overflow-hidden md:px-6 md:py-24">
             <div class="container relative z-10 mx-auto flex justify-center">
                 <div class="flex flex-col items-center">
-                    <div class="inline-block px-8 py-4 mb-6 text-white rounded-full bg-[#910E19] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
+                    <div class="inline-block px-5 py-2.5 sm:px-8 sm:py-4 mb-3 sm:mb-6 text-white rounded-full bg-[#910E19] opacity-0 translate-y-8 transition-all duration-1000 ease-out"
                         data-animate>
-                        <span class="proker-title text-xl md:text-6xl font-bold">PROGRAM KERJA</span>
+                        <span class="proker-title text-lg sm:text-xl md:text-6xl font-bold">PROGRAM KERJA</span>
                     </div>
-                    <h1 class="mb-6 text-xl font-black text-gray-900 md:text-8xl opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
+                    <h1 class="mb-3 sm:mb-6 text-2xl sm:text-4xl font-black text-gray-900 md:text-8xl opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-200"
                         data-animate>
                         HIMATIF
                     </h1>
-                    <p class="max-w-6xl text-lg leading-relaxed text-gray-600 text-center opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
+                    <p class="max-w-6xl text-sm sm:text-base md:text-lg leading-relaxed text-gray-600 text-center opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-400"
                         data-animate>
                         {{ $header['2-text2']['content'] ?? 'Program kerja HIMATIF merupakan sejumlah kegiatan dan inisiatif yang ditujukan untuk meningkatkan kualitas mahasiswa Teknologi Informasi.' }}
                     </p>
@@ -69,19 +69,19 @@
                                         {{ $proker->name }}
                                     </h3>
 
-                                    <p class="flex-1 mb-2 md:mb-4 text-[11px] sm:text-xs md:text-base leading-snug md:leading-relaxed text-white text-opacity-90 line-clamp-2 md:line-clamp-none">
+                                    <p class="flex-1 mb-2 md:mb-4 text-xs md:text-base leading-snug md:leading-relaxed text-white text-opacity-90 line-clamp-2 md:line-clamp-none">
                                         {{ Str::limit(strip_tags($proker->description), 85) }}
                                     </p>
 
                                     <div class="flex items-end justify-between mt-auto pr-5 md:pr-0">
-                                        <span class="px-2.5 py-1 md:px-4 md:py-2 text-[10px] md:text-sm font-bold tracking-wide text-gray-900 bg-white rounded-full truncate max-w-full">
+                                        <span class="px-2.5 py-1 md:px-4 md:py-2 text-[11px] md:text-sm font-bold tracking-wide text-gray-900 bg-white rounded-full truncate max-w-full">
                                             {{ $divisionName }}
                                         </span>
                                     </div>
 
                                     @if ($proker->isEffectivelyRegistrationOpen())
                                         <div class="absolute top-2.5 right-2.5 md:top-6 md:right-6">
-                                            <span class="inline-block px-2 py-0.5 md:px-3 md:py-1 text-[10px] md:text-xs font-semibold text-green-900 bg-green-200 rounded-full">
+                                            <span class="inline-block px-2 py-0.5 md:px-3 md:py-1 text-[11px] md:text-xs font-semibold text-green-900 bg-green-200 rounded-full">
                                                 Buka
                                             </span>
                                         </div>

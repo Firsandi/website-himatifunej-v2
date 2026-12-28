@@ -123,8 +123,8 @@
             .berita-date-header { color: #013049; font-size: 0.95rem; font-weight: 500; }
             .berita-content-section { padding: 60px 0; background-color: #013049; }
             .berita-content-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 40px; max-width: 1400px; margin: 0 auto; }
-            .berita-featured-image { width: 100%; height: 400px; overflow: hidden; border-radius: 20px; margin-bottom: 30px; }
-            .article-image { width: 100%; height: 100%; object-fit: cover; }
+            .berita-featured-image { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 20px; margin-bottom: 30px; background: rgba(254, 249, 241, 0.06); }
+            .article-image { width: 100%; height: 100%; object-fit: cover; display: block; }
             .article-body { color: #FEF9F1; font-size: 1.08rem; line-height: 1.7; }
             .article-body h1, .article-body h2, .article-body h3, .article-body h4 { color: #FEF9F1; font-weight: 700; margin: 1.25em 0 0.45em 0; line-height: 1.35; }
             .article-body p, .article-body .ck-content p { margin-top: 0 !important; margin-bottom: 0.2em !important; color: #FEF9F1; line-height: 1.7; }
@@ -157,8 +157,22 @@
             }
             @media (max-width: 768px) {
                 .footer-image-section { display: none; }
-                .berita-show-title { font-size: 1.8rem; }
-                .berita-featured-image { height: 240px; }
+                .berita-header { padding: 28px 16px 36px; border-radius: 0 0 36px 36px; }
+                .berita-wrapper { padding: 0 16px; }
+                .header-title-section { gap: 10px; margin-bottom: 16px; }
+                .berita-title { font-size: var(--fp-m-pill-title, 1.125rem); padding: 8px 20px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22); }
+                .berita-subtitle { font-size: var(--fp-m-subtitle, 0.9375rem); }
+                .berita-show-title { font-size: var(--fp-m-hero-title, 1.5rem); line-height: 1.25; margin-bottom: 10px; }
+                .berita-date-header { font-size: var(--fp-m-meta, 0.75rem); }
+                .berita-content-section { padding: 28px 0 36px; }
+                .berita-content-grid { gap: 28px; }
+                .berita-featured-image { border-radius: 14px; margin-bottom: 20px; }
+                .article-body { font-size: var(--fp-m-body, 0.875rem); line-height: 1.7; }
+                .sidebar-title { font-size: var(--fp-m-section-title, 1.25rem); margin-bottom: 16px; text-align: left; }
+                .sidebar-post-item { padding: 12px; gap: 12px; }
+                .sidebar-post-title { font-size: var(--fp-m-body, 0.875rem); margin-bottom: 4px; }
+                .sidebar-post-excerpt { font-size: var(--fp-m-meta, 0.75rem); }
+                .view-all-link { font-size: var(--fp-m-body, 0.875rem); padding: 10px 22px; }
             }
         </style>
     @endpush
