@@ -51,7 +51,7 @@
     </section>
 
     {{-- APA YANG KAMI LAKUKAN --}}
-    <section class="apa-kami-lakukan relative py-20" style="background: linear-gradient(to bottom, #FEF9F1, #002F49);">
+    <section class="apa-kami-lakukan relative py-20" style="background: linear-gradient(to bottom, #FEF9F1, #013049);">
         <div class="decorative-side right-side-apa opacity-0 translate-x-8 transition-all duration-1000 ease-out"
             data-animate-right>
             <img loading="lazy" decoding="async" src="{{ asset('img/bagian/5.png') }}" alt="decorative right">
@@ -709,8 +709,9 @@
             }
 
             .card-img {
-                background: #ddd;
-                height: 250px;
+                background: #FFFFFF;
+                height: 220px;
+                padding: 16px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
@@ -722,7 +723,7 @@
             .card-img img {
                 width: 100%;
                 height: 100%;
-                object-fit: cover;
+                object-fit: contain;
                 object-position: center;
                 display: block;
             }
@@ -933,12 +934,34 @@
             }
 
             @media(max-width:768px) {
-                .hero-section { padding: 40px 0 48px; }
-                .hero-container { padding: 0 16px; }
-                .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); line-height: 1.25; }
-                .person-image { width: min(100%, 340px); }
-                .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 26px; }
+                .apa-kami-lakukan,
+                .visi-misi-section,
+                .divisi-section,
+                #proker-section,
+                #alumni-section {
+                    margin-top: -2px;
+                    border: 0 !important;
+                }
+
+                .hero-section { padding: 36px 0 44px; }
+                .hero-container { padding: 0 16px; align-items: center; }
+                .left-content { width: 100%; padding-right: 0; margin-bottom: 0; }
+                .right-content { width: 100%; display: flex; justify-content: center; align-items: center; margin: 0 auto 20px auto; }
+                .person-wrapper { width: 100%; display: flex; justify-content: center; align-items: center; }
+                .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); line-height: 1.25; margin: 0 auto 16px auto; }
+                .person-image { width: min(100%, 280px); margin: 0 auto; display: block; }
+                .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 24px; }
                 .description-text p { font-size: var(--fp-m-body, 0.875rem); line-height: 1.65; }
+
+                .apa-kami-lakukan .title,
+                .visi-misi-section .title,
+                .divisi-section .title,
+                .section-title {
+                    font-size: var(--fp-m-pill-title, 1.125rem) !important;
+                    padding: 9px 22px !important;
+                    margin-bottom: 18px !important;
+                }
+
                 .apa-kami-lakukan h2,
                 .divisi-section h2,
                 .visi-misi-section h2,
@@ -948,18 +971,57 @@
                 .apa-kami-lakukan .grid { grid-template-columns: 1fr; }
                 .apa-kami-lakukan .max-w-7xl { flex-direction: column !important; }
                 .apa-kami-lakukan .w-full { text-align: center !important; }
-                .adinadunadan-image { width: min(100%, 280px) !important; margin: 0 auto 28px auto !important; transform: none !important; position: relative !important; display: block !important; }
-                .divisi-section .divisi-list { grid-template-columns: repeat(2, 1fr); }
-                .visi-misi-section .content { gap: 15px !important; }
-                .visi-misi-section .photo { margin-bottom: 15px !important; }
+                .adinadunadan-image { width: min(100%, 260px) !important; margin: 0 auto 24px auto !important; transform: none !important; position: relative !important; display: block !important; }
+
+                .visi-misi-section { padding: 36px 16px; }
+                .visi-misi-section .content { gap: 14px !important; }
+                .visi-misi-section .box { padding: 14px 16px; font-size: var(--fp-m-body, 0.875rem); line-height: 1.6; }
+                .visi-misi-section .box h3 { font-size: var(--fp-m-card-title, 0.9375rem); }
+                .visi-misi-section .photo { margin-bottom: 12px !important; }
+                .visi-misi-section .photo img { width: min(100%, 250px); margin: 0 auto; transform: none; }
+
+                .divisi-section { padding: 36px 16px; }
+                .divisi-section .divisi-list { grid-template-columns: 1fr; gap: 18px; }
+                .divisi-section .logo-wrapper { width: 76px; height: 76px; margin-bottom: 8px; }
+                .divisi-section .divisi-item strong { font-size: var(--fp-m-body, 0.875rem); }
+                .divisi-section .divisi-item p { font-size: var(--fp-m-meta, 0.75rem); line-height: 1.4; }
+
+                #proker-section,
+                #alumni-section { padding: 36px 16px; }
+                .navigation-wrapper { padding: 0 4px; margin-bottom: 16px; }
+                .nav-button-inner { width: 32px; height: 32px; }
+                .proker-swiper,
+                .alumni-swiper { padding-bottom: 36px; }
+
+                .proker-card { flex: unset; border-radius: 16px; padding-bottom: 34px; clip-path: none; }
+                .card-img { height: 175px; padding: 12px; border-radius: 16px 16px 0 0; background: #FFFFFF; }
+                .card-img img { object-fit: contain; }
+                .card-content { padding: 12px 14px; }
+                .card-content h3 { font-size: var(--fp-m-card-title, 0.9375rem); margin-bottom: 6px; line-height: 1.3; }
+                .card-content p { font-size: var(--fp-m-meta, 0.75rem); line-height: 1.5; }
+                .card-icon { width: 28px; height: 28px; font-size: 14px; bottom: 8px; right: 8px; }
+
+                .alumni-card { flex: unset; height: 265px; }
+                .alumni-card-front,
+                .alumni-card-back { border-radius: 16px; clip-path: none; }
+                .alumni-image-content { padding: 16px 14px 8px; }
+                .alumni-card-image { width: 84px; height: 84px; border-width: 2px; }
+                .alumni-card-content { padding: 10px 14px 14px; margin-top: 6px; width: 90%; min-height: 100px; border-radius: 14px 14px 0 0; }
+                .alumni-name { font-size: var(--fp-m-card-title-sm, 0.875rem); margin-bottom: 4px; }
+                .alumni-motivation { font-size: var(--fp-m-meta, 0.75rem) !important; line-height: 1.45; }
+                .alumni-card-back { padding: 14px 16px; }
+                .alumni-card-back h4 { font-size: var(--fp-m-card-title-sm, 0.875rem); margin-bottom: 6px; }
+                .alumni-workplace { font-size: var(--fp-m-meta, 0.75rem); margin-bottom: 10px; }
+                .alumni-experience { font-size: var(--fp-m-meta, 0.75rem); line-height: 1.5; }
+
                 .decorative-side { display: none !important; }
             }
 
             @media(max-width:576px) {
                 .hero-container { padding: 0 16px; }
                 .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); }
-                .person-image { width: min(100%, 300px); }
-                .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 24px; }
+                .person-image { width: min(100%, 250px); margin: 0 auto; }
+                .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 9px 22px; }
                 .description-text p { font-size: var(--fp-m-body, 0.875rem); }
                 .divisi-section .divisi-list { grid-template-columns: 1fr; }
             }
