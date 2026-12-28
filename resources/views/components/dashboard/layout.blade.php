@@ -699,7 +699,11 @@
                                 <div class="text-[10.5px] text-[#5F6368] leading-tight">{{ $user?->role?->label() }}</div>
                             </div>
                         </a>
-                        <form action="{{ route('logout') }}" method="POST">
+                        <form action="{{ route('logout') }}" method="POST"
+                            data-confirm="Apakah Anda yakin ingin keluar dari sistem dashboard HIMATIF?"
+                            data-confirm-title="Konfirmasi Keluar"
+                            data-confirm-ok="Ya, Keluar"
+                            data-confirm-variant="danger">
                             @csrf
                             <button type="submit"
                                 class="px-3.5 py-1.5 rounded-full bg-[#F2ECE0] hover:bg-[#F9ECEA] hover:text-[#8C2518] text-[#102332] text-xs font-semibold transition cursor-pointer">
@@ -997,7 +1001,11 @@
                         </div>
                     </div>
                 </div>
-                <form action="{{ route('logout') }}" method="POST">
+                <form action="{{ route('logout') }}" method="POST"
+                    data-confirm="Apakah Anda yakin ingin keluar dari sistem dashboard HIMATIF?"
+                    data-confirm-title="Konfirmasi Keluar"
+                    data-confirm-ok="Ya, Keluar"
+                    data-confirm-variant="danger">
                     @csrf
                     <button type="submit" class="px-3 py-1.5 rounded-full bg-[#8C2518] text-white text-xs font-bold cursor-pointer">
                         Keluar

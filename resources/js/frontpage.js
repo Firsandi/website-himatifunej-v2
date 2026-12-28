@@ -2,6 +2,7 @@ import Alpine from 'alpinejs';
 import Swiper from 'swiper/bundle';
 import './certificate-renderer';
 import { initHimatifSplashScreen } from './splash-assembly';
+import { initSubmitGuard } from './submit-guard';
 
 window.Alpine = Alpine;
 window.Swiper = Swiper;
@@ -63,4 +64,5 @@ window.initHimatifAnimations = function initHimatifAnimations() {
 document.addEventListener('DOMContentLoaded', () => {
     initHimatifSplashScreen();
     window.initHimatifAnimations();
+    initSubmitGuard();
 });
