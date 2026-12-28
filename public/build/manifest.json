@@ -1,10 +1,10 @@
 {
-  "_splash-assembly-DQ0oAZlw.js": {
-    "file": "assets/splash-assembly-DQ0oAZlw.js",
-    "name": "splash-assembly"
+  "_submit-guard-VKuBkQqi.js": {
+    "file": "assets/submit-guard-VKuBkQqi.js",
+    "name": "submit-guard"
   },
   "resources/css/app.css": {
-    "file": "assets/app-BmxvrJF-.css",
+    "file": "assets/app-CQvHYlWK.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-CCYJ9Jju.css",
+    "file": "assets/dashboard-DhN2j8gl.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-BEo0sY_K.css",
+    "file": "assets/frontpage-B6bSYB8N.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"
@@ -46,21 +46,21 @@
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-BtHWoPh9.js",
+    "file": "assets/dashboard-DoTLFvc2.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
     "imports": [
-      "_splash-assembly-DQ0oAZlw.js"
+      "_submit-guard-VKuBkQqi.js"
     ]
   },
   "resources/js/frontpage.js": {
-    "file": "assets/frontpage-Bqi3ybNn.js",
+    "file": "assets/frontpage-mZfxEM07.js",
     "name": "frontpage",
     "src": "resources/js/frontpage.js",
     "isEntry": true,
     "imports": [
-      "_splash-assembly-DQ0oAZlw.js"
+      "_submit-guard-VKuBkQqi.js"
     ]
   },
   "resources/js/ithings-3d-viewer.js": {
