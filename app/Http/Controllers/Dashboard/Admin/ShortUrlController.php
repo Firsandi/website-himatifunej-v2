@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Proker;
 use App\Models\ShortUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,17 +18,26 @@ class ShortUrlController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         $shortUrls = ShortUrl::query()
-            ->with('creator')
+            ->with(['creator', 'proker.period'])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
                     $sub->where('code', 'like', "%{$search}%")
                         ->orWhere('title', 'like', "%{$search}%")
-                        ->orWhere('original_url', 'like', "%{$search}%");
+                        ->orWhere('original_url', 'like', "%{$search}%")
+                        ->orWhereHas('proker', fn ($p) => $p->where('name', 'like', "%{$search}%"));
                 });
             })
             ->latest('id')
             ->paginate(15)
             ->withQueryString();
+
+        $prokers = Proker::query()
+            ->with('period:id,name,is_active')
+            ->select(['id', 'period_id', 'name', 'logo', 'status'])
+            ->orderByDesc('status')
+            ->orderByDesc('period_id')
+            ->orderBy('name')
+            ->get();
 
         $stats = [
             'total' => ShortUrl::query()->count(),
@@ -35,7 +45,7 @@ class ShortUrlController extends Controller
             'clicks' => (int) ShortUrl::query()->sum('clicks'),
         ];
 
-        return view('dashboard.admin.short-urls.index', compact('shortUrls', 'search', 'stats'));
+        return view('dashboard.admin.short-urls.index', compact('shortUrls', 'prokers', 'search', 'stats'));
     }
 
     private const RESERVED_FIRST_SEGMENTS = [
@@ -59,6 +69,7 @@ class ShortUrlController extends Controller
             'code' => ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)*$/', 'unique:short_urls,code'],
             'original_url' => ['required', 'url', 'regex:/^https?:\/\//i', 'max:2000'],
             'expires_at' => ['nullable', 'date'],
+            'proker_id' => ['nullable', 'integer', 'exists:prokers,id'],
         ], [
             'code.regex' => 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), garis bawah (_), atau garis miring (/) seperti oprec/namalink.',
             'code.unique' => 'Alias short URL sudah dipakai, silakan pilih alias lain.',
@@ -83,6 +94,7 @@ class ShortUrlController extends Controller
             'is_active' => $request->boolean('is_active', true),
             'expires_at' => $validated['expires_at'] ?? null,
             'created_by' => $request->user()?->id,
+            'proker_id' => $validated['proker_id'] ?? null,
         ]);
 
         return redirect()->route('dashboard.admin.short-urls.index')->with([
@@ -109,6 +121,7 @@ class ShortUrlController extends Controller
             ],
             'original_url' => ['required', 'url', 'regex:/^https?:\/\//i', 'max:2000'],
             'expires_at' => ['nullable', 'date'],
+            'proker_id' => ['nullable', 'integer', 'exists:prokers,id'],
         ], [
             'code.regex' => 'Alias hanya boleh berisi huruf, angka, tanda hubung (-), garis bawah (_), atau garis miring (/) seperti oprec/namalink.',
             'code.unique' => 'Alias short URL sudah dipakai.',
@@ -128,6 +141,7 @@ class ShortUrlController extends Controller
             'original_url' => $validated['original_url'],
             'is_active' => $request->boolean('is_active'),
             'expires_at' => $validated['expires_at'] ?? null,
+            'proker_id' => $validated['proker_id'] ?? null,
         ]);
 
         return redirect()->route('dashboard.admin.short-urls.index')->with([

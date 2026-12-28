@@ -43,12 +43,27 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-end">
+                <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-end">
                     <div>
                         <label for="title" class="block text-xs font-bold text-[#102332] mb-1.5">Judul / Catatan (Opsional)</label>
                         <input id="title" type="text" name="title" value="{{ old('title') }}"
                             placeholder="Contoh: Form Oprek Pengurus 2026"
                             class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
+                    </div>
+                    <div>
+                        <label for="proker_id" class="block text-xs font-bold text-[#102332] mb-1.5">Tautkan ke Proker (Opsional)</label>
+                        <select id="proker_id" name="proker_id"
+                            class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#102332]">
+                            <option value="">Tidak ditautkan ke proker</option>
+                            @foreach ($prokers as $proker)
+                                <option value="{{ $proker->id }}" @selected((string) old('proker_id') === (string) $proker->id)>
+                                    {{ $proker->name }}{{ $proker->period ? ' - '.$proker->period->name : '' }}{{ $proker->logo ? '' : ' (tanpa logo)' }}
+                                </option>
+                            @endforeach
+                        </select>
+                        @error('proker_id')
+                            <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
                     <div>
                         <label for="expires_at" class="block text-xs font-bold text-[#102332] mb-1.5">Kadaluarsa (Opsional)</label>
@@ -84,6 +99,7 @@
                 @php
                     $fullShortUrl = $item->shortLink();
                     $isExpired = $item->expires_at !== null && $item->expires_at->isPast();
+                    $prokerLogoUrl = $item->prokerLogoUrl();
                 @endphp
                 <div class="dash-card p-4 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
@@ -94,6 +110,14 @@
                             </a>
                             @if ($item->title)
                                 <div class="text-xs font-semibold text-[#0B2538] mt-0.5">{{ $item->title }}</div>
+                            @endif
+                            @if ($item->proker)
+                                <div class="inline-flex items-center gap-1.5 mt-1 px-2 py-0.5 rounded-full bg-[#F2ECE0] text-[#0B2538] text-[10.5px] font-bold">
+                                    @if ($prokerLogoUrl)
+                                        <img src="{{ $prokerLogoUrl }}" alt="{{ $item->proker->name }}" class="w-3.5 h-3.5 rounded-sm object-contain bg-white">
+                                    @endif
+                                    <span>{{ $item->proker->name }}</span>
+                                </div>
                             @endif
                         </div>
                         <span class="dash-badge shrink-0 {{ ($item->is_active && ! $isExpired) ? 'dash-badge-success' : 'dash-badge-neutral' }}">
@@ -118,6 +142,8 @@
                                     'code' => $item->code,
                                     'title' => $item->title ?? '',
                                     'url' => $fullShortUrl,
+                                    'proker_name' => $item->proker?->name ?? '',
+                                    'proker_logo' => $prokerLogoUrl,
                                 ]) }})"
                                 class="dash-btn-sm bg-[#0B2538]/10 hover:bg-[#0B2538]/15 text-[#0B2538] font-bold cursor-pointer inline-flex items-center gap-1">
                                 <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -135,6 +161,7 @@
                                     'code' => $item->code,
                                     'title' => $item->title ?? '',
                                     'original_url' => $item->original_url,
+                                    'proker_id' => $item->proker_id ? (string) $item->proker_id : '',
                                     'is_active' => (bool) $item->is_active,
                                     'expires_at' => $item->expires_at?->format('Y-m-d\TH:i') ?? '',
                                 ]) }}"
@@ -170,6 +197,7 @@
                             @php
                                 $fullShortUrl = $item->shortLink();
                                 $isExpired = $item->expires_at !== null && $item->expires_at->isPast();
+                                $prokerLogoUrl = $item->prokerLogoUrl();
                             @endphp
                             <tr class="hover:bg-[#F2ECE0]/60/60">
                                 <td class="px-6 py-4">
@@ -189,6 +217,8 @@
                                                 'code' => $item->code,
                                                 'title' => $item->title ?? '',
                                                 'url' => $fullShortUrl,
+                                                'proker_name' => $item->proker?->name ?? '',
+                                                'proker_logo' => $prokerLogoUrl,
                                             ]) }})"
                                             title="Buat & unduh QR Code"
                                             class="px-2 py-1 rounded-md bg-[#0B2538]/10 hover:bg-[#0B2538]/15 text-[#0B2538] text-[11px] font-bold cursor-pointer inline-flex items-center gap-1">
@@ -203,6 +233,14 @@
                                     </div>
                                     @if ($item->title)
                                         <div class="text-xs text-[#5F6368] mt-1">{{ $item->title }}</div>
+                                    @endif
+                                    @if ($item->proker)
+                                        <div class="inline-flex items-center gap-1.5 mt-1.5 px-2 py-0.5 rounded-full bg-[#F2ECE0] text-[#0B2538] text-[10.5px] font-bold">
+                                            @if ($prokerLogoUrl)
+                                                <img src="{{ $prokerLogoUrl }}" alt="{{ $item->proker->name }}" class="w-3.5 h-3.5 rounded-sm object-contain bg-white">
+                                            @endif
+                                            <span>{{ $item->proker->name }}</span>
+                                        </div>
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 max-w-xs">
@@ -242,6 +280,7 @@
                                             'code' => $item->code,
                                             'title' => $item->title ?? '',
                                             'original_url' => $item->original_url,
+                                            'proker_id' => $item->proker_id ? (string) $item->proker_id : '',
                                             'is_active' => (bool) $item->is_active,
                                             'expires_at' => $item->expires_at?->format('Y-m-d\TH:i') ?? '',
                                         ]) }}"
@@ -297,6 +336,17 @@
                         <div>
                             <label class="dash-label">Judul / Catatan</label>
                             <input type="text" name="title" x-model="editing.title" class="dash-input">
+                        </div>
+                        <div>
+                            <label class="dash-label">Tautkan ke Proker (Opsional)</label>
+                            <select name="proker_id" x-model="editing.proker_id" class="dash-input bg-white">
+                                <option value="">Tidak ditautkan ke proker</option>
+                                @foreach ($prokers as $proker)
+                                    <option value="{{ $proker->id }}">
+                                        {{ $proker->name }}{{ $proker->period ? ' - '.$proker->period->name : '' }}{{ $proker->logo ? '' : ' (tanpa logo)' }}
+                                    </option>
+                                @endforeach
+                            </select>
                         </div>
                         <div>
                             <label class="dash-label">Kadaluarsa (Opsional)</label>
@@ -356,6 +406,34 @@
 
                 <!-- Customization Controls -->
                 <div class="space-y-3.5 mb-5">
+                    <div>
+                        <span class="block text-xs font-bold text-[#102332] mb-2">Logo Tengah QR</span>
+                        <div class="grid gap-1.5" :class="qrItem?.proker_logo ? 'grid-cols-3' : 'grid-cols-2'">
+                            <template x-if="qrItem?.proker_logo">
+                                <button type="button" @click="setQrLogoMode('proker')"
+                                    class="px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5"
+                                    :class="qrLogoMode === 'proker' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#102332] border-slate-300 hover:bg-slate-50'">
+                                    <img :src="qrItem.proker_logo" alt="Logo Proker" class="w-4 h-4 rounded-sm object-contain bg-white p-0.5 shrink-0">
+                                    <span class="truncate">Logo Proker</span>
+                                </button>
+                            </template>
+                            <button type="button" @click="setQrLogoMode('himatif')"
+                                class="px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition inline-flex items-center justify-center gap-1.5"
+                                :class="qrLogoMode === 'himatif' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#102332] border-slate-300 hover:bg-slate-50'">
+                                <img src="{{ asset('img/logo.png') }}" alt="Logo HIMATIF" class="w-4 h-4 rounded-sm object-contain bg-white p-0.5 shrink-0">
+                                <span class="truncate">HIMATIF</span>
+                            </button>
+                            <button type="button" @click="setQrLogoMode('none')"
+                                class="px-2.5 py-2 rounded-xl border text-[11px] font-bold cursor-pointer transition inline-flex items-center justify-center"
+                                :class="qrLogoMode === 'none' ? 'bg-[#0B2538] text-white border-[#0B2538]' : 'bg-white text-[#102332] border-slate-300 hover:bg-slate-50'">
+                                Tanpa Logo
+                            </button>
+                        </div>
+                        <p x-show="qrItem?.proker_name && !qrItem?.proker_logo" x-cloak class="text-[11px] text-[#5F6368] mt-1.5">
+                            Proker <span class="font-semibold" x-text="qrItem?.proker_name"></span> belum memiliki logo. Unggah logo di menu Proker agar muncul di sini.
+                        </p>
+                    </div>
+
                     <div class="flex items-center justify-between gap-3">
                         <span class="text-xs font-bold text-[#102332]">Warna QR</span>
                         <div class="flex items-center gap-1.5">
@@ -427,7 +505,10 @@
                     qrColor: '#0B2538',
                     qrSize: 1024,
                     qrTransparent: false,
+                    qrLogoMode: 'none',
                     qrError: '',
+                    himatifLogoUrl: {{ \Illuminate\Support\Js::from(asset('img/logo.png')) }},
+                    logoCache: {},
 
                     copyUrl(url, key) {
                         if (!url || !navigator.clipboard) return;
@@ -441,6 +522,7 @@
                     openQr(item) {
                         this.qrItem = item;
                         this.qrError = '';
+                        this.qrLogoMode = item?.proker_logo ? 'proker' : 'none';
                         this.$nextTick(() => this.renderQr());
                     },
 
@@ -454,11 +536,26 @@
                         this.renderQr();
                     },
 
+                    setQrLogoMode(mode) {
+                        this.qrLogoMode = mode;
+                        this.renderQr();
+                    },
+
+                    activeLogoUrl() {
+                        if (this.qrLogoMode === 'proker') {
+                            return this.qrItem?.proker_logo || null;
+                        }
+                        if (this.qrLogoMode === 'himatif') {
+                            return this.himatifLogoUrl;
+                        }
+                        return null;
+                    },
+
                     qrOptions(width) {
                         return {
                             width,
                             margin: 2,
-                            errorCorrectionLevel: 'M',
+                            errorCorrectionLevel: this.activeLogoUrl() ? 'H' : 'M',
                             color: {
                                 dark: this.qrColor || '#0B2538',
                                 light: this.qrTransparent ? '#00000000' : '#FFFFFF',
@@ -473,7 +570,104 @@
                         return `qr-${slug}.${ext}`;
                     },
 
-                    renderQr() {
+                    loadLogoImage(url) {
+                        if (!url) return Promise.resolve(null);
+                        if (this.logoCache[url]) return Promise.resolve(this.logoCache[url]);
+
+                        return new Promise((resolve) => {
+                            const img = new Image();
+                            img.crossOrigin = 'anonymous';
+                            img.onload = () => {
+                                this.logoCache[url] = img;
+                                resolve(img);
+                            };
+                            img.onerror = () => resolve(null);
+                            img.src = url;
+                        });
+                    },
+
+                    drawRoundedRect(ctx, x, y, width, height, radius) {
+                        const r = Math.min(radius, width / 2, height / 2);
+                        ctx.beginPath();
+                        ctx.moveTo(x + r, y);
+                        ctx.arcTo(x + width, y, x + width, y + height, r);
+                        ctx.arcTo(x + width, y + height, x, y + height, r);
+                        ctx.arcTo(x, y + height, x, y, r);
+                        ctx.arcTo(x, y, x + width, y, r);
+                        ctx.closePath();
+                    },
+
+                    drawLogoOnCanvas(canvas, img) {
+                        if (!canvas || !img || !img.naturalWidth || !img.naturalHeight) return;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) return;
+
+                        const size = Math.min(canvas.width, canvas.height);
+                        const badgeSize = Math.round(size * 0.24);
+                        const badgeX = Math.round((canvas.width - badgeSize) / 2);
+                        const badgeY = Math.round((canvas.height - badgeSize) / 2);
+                        const radius = Math.round(badgeSize * 0.2);
+
+                        ctx.save();
+                        this.drawRoundedRect(ctx, badgeX, badgeY, badgeSize, badgeSize, radius);
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.fill();
+                        ctx.lineWidth = Math.max(1, Math.round(size * 0.004));
+                        ctx.strokeStyle = '#E2E8F0';
+                        ctx.stroke();
+
+                        const pad = Math.round(badgeSize * 0.14);
+                        const maxLogo = badgeSize - pad * 2;
+                        const scale = Math.min(maxLogo / img.naturalWidth, maxLogo / img.naturalHeight);
+                        const drawW = Math.round(img.naturalWidth * scale);
+                        const drawH = Math.round(img.naturalHeight * scale);
+                        const drawX = Math.round((canvas.width - drawW) / 2);
+                        const drawY = Math.round((canvas.height - drawH) / 2);
+
+                        ctx.drawImage(img, drawX, drawY, drawW, drawH);
+                        ctx.restore();
+                    },
+
+                    logoToDataUri(img) {
+                        if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+                        try {
+                            const size = 256;
+                            const temp = document.createElement('canvas');
+                            temp.width = size;
+                            temp.height = size;
+                            const ctx = temp.getContext('2d');
+                            if (!ctx) return null;
+                            const scale = Math.min(size / img.naturalWidth, size / img.naturalHeight);
+                            const drawW = Math.round(img.naturalWidth * scale);
+                            const drawH = Math.round(img.naturalHeight * scale);
+                            const drawX = Math.round((size - drawW) / 2);
+                            const drawY = Math.round((size - drawH) / 2);
+                            ctx.drawImage(img, drawX, drawY, drawW, drawH);
+                            return temp.toDataURL('image/png');
+                        } catch (_) {
+                            return null;
+                        }
+                    },
+
+                    async renderQrToCanvas(canvas, width) {
+                        if (!this.qrItem || !window.QRCode || !canvas) return;
+                        await new Promise((resolve, reject) => {
+                            window.QRCode.toCanvas(canvas, this.qrItem.url, this.qrOptions(width), (err) => {
+                                if (err) reject(err);
+                                else resolve();
+                            });
+                        });
+
+                        const logoUrl = this.activeLogoUrl();
+                        if (logoUrl) {
+                            const img = await this.loadLogoImage(logoUrl);
+                            if (img) {
+                                this.drawLogoOnCanvas(canvas, img);
+                            }
+                        }
+                    },
+
+                    async renderQr() {
                         if (!this.qrItem) return;
                         const canvas = this.$refs.qrCanvas;
                         if (!window.QRCode || !canvas) {
@@ -481,20 +675,19 @@
                             return;
                         }
                         this.qrError = '';
-                        window.QRCode.toCanvas(canvas, this.qrItem.url, this.qrOptions(220), (err) => {
-                            if (err) {
-                                this.qrError = 'Gagal membuat QR Code.';
-                            }
-                        });
+                        try {
+                            await this.renderQrToCanvas(canvas, 220);
+                        } catch (_) {
+                            this.qrError = 'Gagal membuat QR Code.';
+                        }
                     },
 
                     async downloadPng() {
                         if (!this.qrItem || !window.QRCode) return;
                         try {
-                            const dataUrl = await window.QRCode.toDataURL(
-                                this.qrItem.url,
-                                this.qrOptions(Number(this.qrSize) || 1024)
-                            );
+                            const offscreen = document.createElement('canvas');
+                            await this.renderQrToCanvas(offscreen, Number(this.qrSize) || 1024);
+                            const dataUrl = offscreen.toDataURL('image/png');
                             const link = document.createElement('a');
                             link.href = dataUrl;
                             link.download = this.safeFilename('png');
@@ -509,15 +702,36 @@
                     async downloadSvg() {
                         if (!this.qrItem || !window.QRCode) return;
                         try {
-                            const svg = await window.QRCode.toString(this.qrItem.url, {
+                            const logoUrl = this.activeLogoUrl();
+                            let svg = await window.QRCode.toString(this.qrItem.url, {
                                 type: 'svg',
                                 margin: 2,
-                                errorCorrectionLevel: 'M',
+                                errorCorrectionLevel: logoUrl ? 'H' : 'M',
                                 color: {
                                     dark: this.qrColor || '#0B2538',
                                     light: this.qrTransparent ? '#00000000' : '#FFFFFF',
                                 },
                             });
+
+                            if (logoUrl) {
+                                const img = await this.loadLogoImage(logoUrl);
+                                const dataUri = this.logoToDataUri(img);
+                                const vbMatch = svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/);
+                                if (dataUri && vbMatch) {
+                                    const vbSize = parseFloat(vbMatch[1]) || 41;
+                                    const badgeSize = +(vbSize * 0.24).toFixed(3);
+                                    const badgePos = +((vbSize - badgeSize) / 2).toFixed(3);
+                                    const radius = +(badgeSize * 0.2).toFixed(3);
+                                    const logoSize = +(badgeSize * 0.76).toFixed(3);
+                                    const logoPos = +((vbSize - logoSize) / 2).toFixed(3);
+                                    const strokeW = +(vbSize * 0.005).toFixed(3);
+                                    const overlay =
+                                        `<rect x="${badgePos}" y="${badgePos}" width="${badgeSize}" height="${badgeSize}" rx="${radius}" ry="${radius}" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="${strokeW}" />` +
+                                        `<image x="${logoPos}" y="${logoPos}" width="${logoSize}" height="${logoSize}" href="${dataUri}" preserveAspectRatio="xMidYMid meet" />`;
+                                    svg = svg.replace('</svg>', `${overlay}</svg>`);
+                                }
+                            }
+
                             const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
                             const blobUrl = URL.createObjectURL(blob);
                             const link = document.createElement('a');

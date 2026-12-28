@@ -3,6 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\Division;
+use App\Models\Period;
+use App\Models\Proker;
 use App\Models\ShortUrl;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -121,6 +124,49 @@ class ShortUrlTest extends TestCase
             ->assertSee('QR Code Short URL')
             ->assertSee('Unduh PNG')
             ->assertSee('Unduh SVG')
+            ->assertSee('Logo Tengah QR')
             ->assertSee('shortUrlManager()', false);
+    }
+
+    public function test_admin_can_link_short_url_to_proker_for_qr_logo(): void
+    {
+        $admin = $this->createAdmin();
+        $period = Period::query()->create([
+            'name' => 'Periode 2026',
+            'slug' => 'periode-2026',
+            'is_active' => true,
+        ]);
+        $division = Division::query()->create([
+            'name' => 'PEMTEK',
+            'slug' => 'pemtek',
+        ]);
+        $proker = Proker::query()->create([
+            'period_id' => $period->id,
+            'division_id' => $division->id,
+            'name' => 'IT Convert 2026',
+            'slug' => 'it-convert-2026',
+            'logo' => 'prokers/it-convert.png',
+            'status' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->post(route('dashboard.admin.short-urls.store'), [
+                'title' => 'Pendaftaran IT Convert',
+                'code' => 'itc2026',
+                'original_url' => 'https://example.com/itc',
+                'proker_id' => $proker->id,
+                'is_active' => '1',
+            ])
+            ->assertRedirect(route('dashboard.admin.short-urls.index'));
+
+        $shortUrl = ShortUrl::query()->where('code', 'itc2026')->firstOrFail();
+        $this->assertSame($proker->id, $shortUrl->proker_id);
+        $this->assertStringContainsString('storage/prokers/it-convert.png', (string) $shortUrl->prokerLogoUrl());
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.short-urls.index'))
+            ->assertOk()
+            ->assertSee('IT Convert 2026')
+            ->assertSee('storage/prokers/it-convert.png');
     }
 }
