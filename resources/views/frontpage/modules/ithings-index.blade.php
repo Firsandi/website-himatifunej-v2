@@ -390,27 +390,27 @@
                                 </div>
 
                                 <div class="product-card-content">
-                                    <h3 class="product-card-title group-hover:text-white transition-colors">
+                                    <h3 class="product-card-title group-hover:text-[#910E19] transition-colors">
                                         {{ $product->name }}
                                     </h3>
 
                                     <div class="mt-2 sm:mt-3">
                                         @if ($product->formatted_compare_price)
                                             <div class="flex items-center gap-1.5 mb-0.5">
-                                                <span class="text-[10px] sm:text-xs font-semibold text-[#FEF9F1]/65 line-through">{{ $product->formatted_compare_price }}</span>
-                                                <span class="rounded-full bg-[#FEF9F1] text-[#910E19] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black">-{{ $product->discount_percent }}%</span>
+                                                <span class="text-[10px] sm:text-xs font-semibold text-[#013049]/50 line-through">{{ $product->formatted_compare_price }}</span>
+                                                <span class="rounded-full bg-[#910E19]/12 text-[#910E19] px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black">-{{ $product->discount_percent }}%</span>
                                             </div>
                                         @endif
                                         <span class="product-price">{{ $product->formatted_price }}</span>
                                     </div>
 
                                     <div class="mt-auto pt-2.5 sm:pt-3 flex items-center justify-between gap-1.5 pr-4 sm:pr-6">
-                                        <span class="inline-flex items-center rounded-full bg-[#FEF9F1] text-[#013049] px-2.5 py-1 sm:px-3 sm:py-1 text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wide truncate max-w-[65%]">
+                                        <span class="inline-flex items-center rounded-full bg-[#013049]/8 text-[#013049] px-2.5 py-1 sm:px-3 sm:py-1 text-[9px] sm:text-[11px] font-extrabold uppercase tracking-wide truncate max-w-[65%]">
                                             {{ $product->category?->name ?? 'iThings' }}
                                         </span>
 
                                         @if (($product->sold_count ?? 0) > 0)
-                                            <span class="text-[10px] sm:text-xs font-bold text-[#FEF9F1]/80 shrink-0">
+                                            <span class="text-[10px] sm:text-xs font-bold text-[#013049]/65 shrink-0">
                                                 Terjual {{ (int) $product->sold_count }}
                                             </span>
                                         @endif
@@ -628,20 +628,20 @@
             .product-card {
                 width: 340px;
                 flex: 0 0 340px;
-                background: #910E19;
+                background: #FFFFFF;
                 border-radius: 24px 24px 72px 24px;
-                border: 1px solid rgba(254, 249, 241, 0.18);
+                border: 1px solid rgba(1, 48, 73, 0.12);
                 overflow: hidden;
-                box-shadow: 0 14px 32px rgba(0, 0, 0, 0.28);
+                box-shadow: 0 14px 32px rgba(0, 0, 0, 0.24);
                 transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
             }
-            .product-card:hover { transform: translateY(-6px); box-shadow: 0 22px 42px rgba(0, 0, 0, 0.38); }
+            .product-card:hover { transform: translateY(-6px); box-shadow: 0 22px 42px rgba(0, 0, 0, 0.34); }
             .product-card-link { display: flex; flex-direction: column; text-decoration: none; color: inherit; height: 100%; }
-            .product-card-image { position: relative; height: 230px; overflow: hidden; background: #FEF9F1; }
-            .product-card-image img { width: 100%; height: 100%; object-fit: cover; }
+            .product-card-image { position: relative; height: 230px; overflow: hidden; background: #FFFFFF; padding: 10px; }
+            .product-card-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
             .product-card-content { padding: 14px 18px 20px; display: flex; flex-direction: column; flex: 1; text-align: left; }
-            .product-card-title { font-size: 1.1rem; font-weight: 800; color: #FEF9F1; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-            .product-price { color: #FEF9F1; font-size: 1.35rem; font-weight: 900; display: block; line-height: 1.1; }
+            .product-card-title { font-size: 1.1rem; font-weight: 800; color: #013049; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+            .product-price { color: #910E19; font-size: 1.35rem; font-weight: 900; display: block; line-height: 1.1; }
 
             .pagination-section { text-align: center; padding: 0 0 72px; background-color: #013049; }
             .pagination-wrapper { display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -813,6 +813,27 @@
                     return url;
                 }
 
+                function renderIthingsSkeleton(count = 6) {
+                    const cards = Array.from({ length: count }, () => `
+                        <article class="product-card animate-pulse pointer-events-none">
+                            <div class="p-2 pb-0 sm:p-3 sm:pb-0">
+                                <div class="product-card-image rounded-xl sm:rounded-2xl bg-slate-200/80"></div>
+                            </div>
+                            <div class="product-card-content space-y-2.5">
+                                <div class="h-4 bg-slate-200 rounded-md w-4/5"></div>
+                                <div class="h-3.5 bg-slate-200 rounded-md w-3/5"></div>
+                                <div class="h-5 bg-[#910E19]/20 rounded-md w-2/5 mt-2"></div>
+                                <div class="pt-2 flex items-center justify-between gap-2">
+                                    <div class="h-5 bg-slate-200 rounded-full w-20"></div>
+                                    <div class="h-3.5 bg-slate-200 rounded w-14"></div>
+                                </div>
+                            </div>
+                        </article>
+                    `).join('');
+
+                    return `<div class="products-cards-section"><div class="products-cards-grid">${cards}</div></div>`;
+                }
+
                 async function loadCatalog(targetUrl, pushHistory = true) {
                     if (!resultsContainer) return;
 
@@ -822,8 +843,9 @@
                     if (activeFetchController) activeFetchController.abort();
                     activeFetchController = new AbortController();
 
-                    resultsContainer.style.opacity = '0.4';
-                    resultsContainer.style.transform = 'translateY(6px)';
+                    resultsContainer.innerHTML = renderIthingsSkeleton(6);
+                    resultsContainer.style.opacity = '1';
+                    resultsContainer.style.transform = 'translateY(0)';
 
                     try {
                         const res = await fetch(urlObj.toString(), {
