@@ -43,7 +43,7 @@ export function initSubmitGuard() {
             if (method === 'GET') return;
 
             // If a data-confirm modal is intercepting this form, wait until confirmed
-            if (form.hasAttribute('data-confirm') && form.dataset.confirmed !== '1') return;
+            if (form.hasAttribute('data-confirm') && !['1', 'true'].includes(form.dataset.confirmed || '')) return;
 
             if (form.dataset.submitting === '1') {
                 event.preventDefault();

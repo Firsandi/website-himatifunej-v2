@@ -1,10 +1,10 @@
 {
-  "_submit-guard-VKuBkQqi.js": {
-    "file": "assets/submit-guard-VKuBkQqi.js",
+  "_submit-guard-DTAnvZ8G.js": {
+    "file": "assets/submit-guard-DTAnvZ8G.js",
     "name": "submit-guard"
   },
   "resources/css/app.css": {
-    "file": "assets/app-CQvHYlWK.css",
+    "file": "assets/app-Bd4qv9zD.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-DhN2j8gl.css",
+    "file": "assets/dashboard-DKT6q50j.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-B6bSYB8N.css",
+    "file": "assets/frontpage-DWgwpUbn.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"
@@ -46,21 +46,21 @@
     "isEntry": true
   },
   "resources/js/dashboard.js": {
-    "file": "assets/dashboard-DoTLFvc2.js",
+    "file": "assets/dashboard-8bG1jN9n.js",
     "name": "dashboard",
     "src": "resources/js/dashboard.js",
     "isEntry": true,
     "imports": [
-      "_submit-guard-VKuBkQqi.js"
+      "_submit-guard-DTAnvZ8G.js"
     ]
   },
   "resources/js/frontpage.js": {
-    "file": "assets/frontpage-mZfxEM07.js",
+    "file": "assets/frontpage-B_5I3rPD.js",
     "name": "frontpage",
     "src": "resources/js/frontpage.js",
     "isEntry": true,
     "imports": [
-      "_submit-guard-VKuBkQqi.js"
+      "_submit-guard-DTAnvZ8G.js"
     ]
   },
   "resources/js/ithings-3d-viewer.js": {
