@@ -184,4 +184,49 @@ class BackblazeBackupAndPrivateDiskTest extends TestCase
         $downloadResponse->assertOk();
         $downloadResponse->assertHeader('X-Content-Type-Options', 'nosniff');
     }
+
+    public function test_backup_b2_restore_lists_and_restores_db_and_storage_files(): void
+    {
+        Storage::fake('b2');
+        Storage::fake('public');
+        Storage::fake('local');
+
+        Storage::disk('b2')->put('backups/db/db-himatif-20261229-023000.sql.gz', 'fake-gzip-db');
+        Storage::disk('b2')->put('backups/storage/public/posts/photo.jpg', 'restored-public-photo');
+        Storage::disk('b2')->put('backups/storage/private/jobdesks/submissions/doc.pdf', 'restored-private-doc');
+
+        // 1. --list menampilkan ringkasan backup
+        $this->artisan('backup:b2-restore', ['--list' => true])
+            ->expectsOutputToContain('db-himatif-20261229-023000.sql.gz')
+            ->expectsOutputToContain('1 file')
+            ->assertExitCode(0);
+
+        // 2. --files=all memulihkan public & private
+        $this->artisan('backup:b2-restore', ['--files' => 'all'])
+            ->expectsOutputToContain('2 dipulihkan, 0 dilewati')
+            ->assertExitCode(0);
+
+        Storage::disk('public')->assertExists('posts/photo.jpg');
+        Storage::disk('local')->assertExists('jobdesks/submissions/doc.pdf');
+
+        // Jalankan ulang tanpa --overwrite -> semua dilewati
+        $this->artisan('backup:b2-restore', ['--files' => 'all'])
+            ->expectsOutputToContain('0 dipulihkan, 2 dilewati')
+            ->assertExitCode(0);
+
+        // 3. --db=latest mengunduh dump ke storage/backups/restored-...
+        $expectedRestored = storage_path('backups/restored-db-himatif-20261229-023000.sql.gz');
+        @unlink($expectedRestored);
+
+        try {
+            $this->artisan('backup:b2-restore', ['--db' => 'latest'])
+                ->expectsOutputToContain('Backup database berhasil diunduh ke:')
+                ->assertExitCode(0);
+
+            $this->assertFileExists($expectedRestored);
+            $this->assertSame('fake-gzip-db', file_get_contents($expectedRestored));
+        } finally {
+            @unlink($expectedRestored);
+        }
+    }
 }

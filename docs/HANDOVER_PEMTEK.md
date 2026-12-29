@@ -27,7 +27,8 @@ Dokumen ini menjadi panduan operasional bagi Divisi **Pengembangan Teknologi (PE
 |---|---|
 | **Admin** (`role = admin`) | Akun darurat (*break-glass*) dengan akses penuh seluruh sistem (tidak dikelola lewat UI `UserController`). |
 | **Divisi PEMTEK** (Kasubdiv & Anggota `pengembangan-teknologi`) + **Kadiv MEDIATEK** | Gate `manage-system`: Keanggotaan (tab Pengurus vs Panitia Eksternal + Import Massal), Periode, Divisi, Master Proker, Data NIM, Pengaturan Situs, Publikasi, Form, E-Sertifikat, Short URL, Pantauan Adopsi. |
-| **BPH Umum** (Ketum, Sekre, Bendahara, Kadiv, Kasubdiv) | Panel Plotting BPH (termasuk toggle `Buka Panitia Eksternal`), ACC Final Publikasi, Pantauan Adopsi, Lihat Profil Pengurus lain, Pemilu Full, iThings, Publikasi. Menu pilih SIE mandiri otomatis disembunyikan. |
+| **BPH Inti** (Ketum, Sekre, Bendahara) | Semua akses BPH Umum ditambah wewenang **ACC Final & Rollback ACC** pada Approval Publikasi. |
+| **BPH Umum** (Kadiv, Kasubdiv) | Panel Plotting BPH (termasuk toggle `Buka Panitia Eksternal`), Feedback & React **Aman** pada Approval Publikasi, Pantauan Adopsi, Lihat Profil Pengurus lain, Pemilu Full, iThings, Publikasi. Menu pilih SIE mandiri otomatis disembunyikan. |
 | **Subdivisi Medsos** (`media-sosial`) | Review & ACC/Revisi skrip publikasi (Tahap 2), review khusus **Timeline Share (IG & WA)**, Publikasi & Berita, Short URL. |
 | **Subdivisi Medfo** (`media-informasi`) | Review & ACC/Revisi visual desain publikasi (Tahap 4), Publikasi & Berita, Short URL. |
 | **Panitia Pemilu** (`manage-pemilu` / `manage-pemilu-full`) | BPH Proker Pemilu & Admin/BPH Umum memegang kontrol penuh (`manage-pemilu-full`); CO Divisi Pemilu mengelola operasional DPT, kandidat, TPS Operator, dan Bilik Kiosk. |
@@ -74,11 +75,75 @@ GOOGLE_CLIENT_SECRET=...
 GOOGLE_REDIRECT_URI=https://v2.himatifunej.my.id/auth/google/callback
 ```
 
-### B. Cron Job (Untuk Reminder 6/24/48 Jam & Scheduler Pemilu)
+### B. Cron Job (Untuk Reminder 6/24/48 Jam, Scheduler Pemilu & Backup Harian B2)
 Di **cPanel → Cron Jobs**, pasang 1 jadwal **Once Per Minute (`* * * * *`)**:
 ```bash
 /usr/local/bin/ea-php83 /home/himatif1/repositories/website-himatifunej-v2/artisan schedule:run >> /dev/null 2>&1
 ```
+
+> **Alias Terminal cPanel (Disarankan, cukup jalankan sekali)**:
+> Agar perintah `php`, `composer`, `b2backup`, dan `b2restore` langsung memakai PHP 8.3 di Terminal cPanel tanpa mengetik path panjang:
+> ```bash
+> cat << 'EOF' >> ~/.bashrc
+> alias php="/usr/local/bin/ea-php83"
+> alias composer="/usr/local/bin/ea-php83 $(which composer)"
+> alias b2backup="/usr/local/bin/ea-php83 /home/himatif1/repositories/website-himatifunej-v2/artisan backup:b2"
+> alias b2restore="/usr/local/bin/ea-php83 /home/himatif1/repositories/website-himatifunej-v2/artisan backup:b2-restore"
+> EOF
+> source ~/.bashrc
+> ```
+> Setelah itu di Terminal cPanel cukup ketik `b2backup --test`, `b2backup`, `b2restore --list`, `b2restore --db=latest`, atau `b2restore --files=all`.
+
+### C. Backup Off-site Backblaze B2 (Setup, Pengambilan & Restore)
+Website menggunakan **Backblaze B2** (Private Bucket, free tier 10 GB tanpa kartu kredit, region disarankan `US West`) untuk backup otomatis harian pukul **02:30 WIB** melalui cron `schedule:run` (aktif otomatis selama variabel `B2_*` terisi di `.env`):
+
+```env
+FILESYSTEM_PRIVATE_DISK=local
+
+B2_KEY_ID=...
+B2_APPLICATION_KEY=...
+B2_REGION=us-west-004
+B2_BUCKET=nama-bucket-private
+B2_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+B2_USE_PATH_STYLE_ENDPOINT=true
+B2_BACKUP_PREFIX=backups
+B2_BACKUP_RETENTION_DAYS=14
+```
+
+- **Struktur folder di bucket B2**:
+  - `backups/db/` → dump database MySQL (`.sql.gz`, otomatis hapus file lebih tua dari `B2_BACKUP_RETENTION_DAYS` hari; di cPanel hanya dipertahankan 2 file terbaru).
+  - `backups/storage/public/` → sinkronisasi *incremental* seluruh foto/media publik (`storage/app/public/`).
+  - `backups/storage/private/` → sinkronisasi *incremental* seluruh lampiran privat (`storage/app/private/`).
+  - `backups/archives/` → file arsip `.tar.gz` cPanel jika diunggah lewat `--archive=... --delete-local`.
+- **Lifecycle Bucket**: Di dashboard Backblaze → *Buckets → Lifecycle Settings*, pilih **Keep only the last version of the file** agar versi file lama tidak menumpuk kuota gratis 10 GB.
+- **Saklar Lampiran Privat**: Secara default lampiran privat disimpan di disk `local`. Jika ingin upload baru (jobdesk, HIMATIF Forms, bukti bayar iThings) langsung disimpan di Backblaze B2, ubah `FILESYSTEM_PRIVATE_DISK=b2` di `.env` lalu `optimize:clear` (file lama di `local`/`public` tetap terbaca lewat fallback otomatis).
+
+#### Cara Mengambil / Restore Backup dari Backblaze B2
+1. **Via Command `backup:b2-restore` di Terminal cPanel (Paling Cepat & Aman)**:
+   - Lihat daftar backup DB, arsip, dan jumlah file di B2:
+     ```bash
+     /usr/local/bin/ea-php83 artisan backup:b2-restore --list
+     # (atau cukup: b2restore --list jika alias sudah dipasang)
+     ```
+   - Unduh backup database terbaru ke `storage/backups/restored-*.sql.gz`:
+     ```bash
+     /usr/local/bin/ea-php83 artisan backup:b2-restore --db=latest
+     ```
+     Lalu impor ke MySQL cPanel (atau via phpMyAdmin):
+     ```bash
+     gunzip < storage/backups/restored-db-xxx.sql.gz | mysql -u <DB_USER> -p <DB_DATABASE>
+     ```
+   - Pulihkan file upload `storage/app/` secara streaming (otomatis melewati file yang sudah ada di cPanel kecuali ditambah `--overwrite`):
+     ```bash
+     /usr/local/bin/ea-php83 artisan backup:b2-restore --files=all
+     # Bisa juga parsial: --files=public atau --files=private
+     ```
+   - Unduh arsip `.tar.gz` tertentu dari `backups/archives/`:
+     ```bash
+     /usr/local/bin/ea-php83 artisan backup:b2-restore --archive=nama-backup.tar.gz
+     ```
+2. **Via Web Dashboard Backblaze (Alternatif untuk unduh satuan ke laptop)**:
+   - Login ke Backblaze → **Buckets → Browse Files** → buka `backups/db/`, `backups/storage/public/`, atau `backups/storage/private/` → pilih file → klik **Download**.
 
 ---
 
@@ -94,6 +159,7 @@ Di **cPanel → Cron Jobs**, pasang 1 jadwal **Once Per Minute (`* * * * *`)**:
 | `ea-php83 artisan backup:b2 --test` | Uji koneksi tulis/hapus ke Backblaze B2. |
 | `ea-php83 artisan backup:b2` | Backup DB (`.sql.gz`) + sync incremental `storage/app/public` & `storage/app/private` ke Backblaze B2 (otomatis jalan harian 02:30 jika `B2_*` terisi). |
 | `ea-php83 artisan backup:b2 --archive=<path> --delete-local` | Unggah file arsip `.tar.gz` cPanel ke `backups/archives/` di B2 via stream lalu hapus lokal setelah terverifikasi. |
+| `ea-php83 artisan backup:b2-restore --list` | Lihat daftar backup DB, arsip, & file di Backblaze B2 (mendukung `--db=latest`, `--files=all\|public\|private`, `--archive=<file>`). |
 | `ea-php83 artisan db:seed --class=QaDummyAccountsSeeder --force` | Buat 2 akun dummy QA untuk pengujian fungsional. |
 | `ea-php83 artisan qa:cleanup-dummies` | Hapus bersih 2 akun dummy QA sebelum rilis publik. |
 
