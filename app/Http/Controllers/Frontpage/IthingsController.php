@@ -15,6 +15,7 @@ use App\Models\PortalNotification;
 use App\Services\IthingsPromoService;
 use App\Services\IthingsSettingsService;
 use App\Services\NotificationService;
+use App\Support\PrivateStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -483,10 +484,11 @@ class IthingsController extends Controller
             ? 'qris'
             : (($validated['payment_method'] ?? 'qris') === 'cash' ? 'cash' : 'qris');
 
-        $proofPath = $proofFile ? $proofFile->store('ithings/payment-proofs', 'local') : null;
+        $privateDisk = PrivateStorage::disk();
+        $proofPath = $proofFile ? $proofFile->store('ithings/payment-proofs', $privateDisk) : null;
 
         try {
-            $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService, $idempotencyKey, $paymentMethod, $proofPath, &$isDuplicate): IthingsOrder {
+            $order = DB::transaction(function () use ($validated, $normalizedWa, $activeBatch, $promoService, $idempotencyKey, $paymentMethod, $proofPath, $privateDisk, &$isDuplicate): IthingsOrder {
                 if ($idempotencyKey !== null) {
                     $lockedExisting = IthingsOrder::query()
                         ->where('idempotency_key', $idempotencyKey)
@@ -495,7 +497,7 @@ class IthingsController extends Controller
                     if ($lockedExisting) {
                         $isDuplicate = true;
                         if ($proofPath) {
-                            Storage::disk('local')->delete($proofPath);
+                            Storage::disk($privateDisk)->delete($proofPath);
                         }
 
                         return $lockedExisting;
@@ -615,7 +617,7 @@ class IthingsController extends Controller
             });
         } catch (QueryException $e) {
             if ($proofPath) {
-                Storage::disk('local')->delete($proofPath);
+                Storage::disk($privateDisk)->delete($proofPath);
             }
 
             if ($idempotencyKey !== null && ($e->getCode() === '23000' || str_contains($e->getMessage(), 'idempotency_key'))) {
@@ -630,7 +632,7 @@ class IthingsController extends Controller
             throw $e;
         } catch (\Throwable $e) {
             if ($proofPath) {
-                Storage::disk('local')->delete($proofPath);
+                Storage::disk($privateDisk)->delete($proofPath);
             }
 
             throw $e;
@@ -771,10 +773,10 @@ class IthingsController extends Controller
         }
 
         if (filled($order->payment_proof_path)) {
-            Storage::disk('local')->delete($order->payment_proof_path);
+            $order->deletePaymentProof();
         }
 
-        $path = $request->file('payment_proof')->store('ithings/payment-proofs', 'local');
+        $path = $request->file('payment_proof')->store('ithings/payment-proofs', PrivateStorage::disk());
 
         $order->update([
             'payment_proof_path' => $path,
@@ -858,7 +860,7 @@ class IthingsController extends Controller
             }
 
             if (filled($order->payment_proof_path)) {
-                Storage::disk('local')->delete($order->payment_proof_path);
+                $order->deletePaymentProof();
             }
 
             PortalNotification::query()

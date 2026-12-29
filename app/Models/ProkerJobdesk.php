@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\JobdeskStatus;
+use App\Support\PrivateStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
@@ -189,38 +190,19 @@ class ProkerJobdesk extends Model
 
     /**
      * Resolve which filesystem disk currently holds the uploaded submission file.
-     * Prefers private 'local' disk and falls back to legacy 'public' disk.
+     * Prefers configured private disk, falls back to 'local' and legacy 'public' disk.
      */
     public function resolveSubmissionFileDisk(): ?string
     {
-        $path = trim((string) $this->submission_file_path);
-        if ($path === '') {
-            return null;
-        }
-
-        if (Storage::disk('local')->exists($path)) {
-            return 'local';
-        }
-
-        if (Storage::disk('public')->exists($path)) {
-            return 'public';
-        }
-
-        return null;
+        return PrivateStorage::resolveDisk($this->submission_file_path);
     }
 
     /**
-     * Delete the uploaded submission file from both private and legacy public disks.
+     * Delete the uploaded submission file from active private and fallback disks.
      */
     public function deleteSubmissionFile(): void
     {
-        $path = trim((string) $this->submission_file_path);
-        if ($path === '') {
-            return;
-        }
-
-        Storage::disk('local')->delete($path);
-        Storage::disk('public')->delete($path);
+        PrivateStorage::delete($this->submission_file_path);
     }
 
     /**

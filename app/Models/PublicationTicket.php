@@ -65,6 +65,11 @@ class PublicationTicket extends Model
         return $this->hasMany(PublicationTicketLog::class)->latest('id');
     }
 
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(PublicationTicketReaction::class)->oldest('id');
+    }
+
     /**
      * Auto-detect external platform from a URL (Google Docs/Drive/Canva/Figma/etc.).
      *
@@ -184,9 +189,30 @@ class PublicationTicket extends Model
         return match ($this->status) {
             PublicationTicketStatus::ReviewMedsos => $user->isAdmin() || $user->isBphUmum() || $user->isMedsos(),
             PublicationTicketStatus::ReviewMedfo => $user->isAdmin() || $user->isBphUmum() || $user->isMedfo(),
-            PublicationTicketStatus::ReviewBph => $user->isAdmin() || $user->isBphUmum(),
+            PublicationTicketStatus::ReviewBph => $user->isAdmin() || $user->isBphInti(),
             default => false,
         };
+    }
+
+    public function userCanRollbackApproval(User $user): bool
+    {
+        if ($this->status !== PublicationTicketStatus::ReadyToPublish) {
+            return false;
+        }
+
+        return $user->isAdmin() || $user->isBphInti();
+    }
+
+    public function userCanReactAman(User $user): bool
+    {
+        if (! in_array($this->status, [
+            PublicationTicketStatus::ReviewBph,
+            PublicationTicketStatus::ReadyToPublish,
+        ], true)) {
+            return false;
+        }
+
+        return $user->isAdmin() || $user->isBphUmum();
     }
 
     public static function userCanCreateForProker(User $user, Proker $proker): bool

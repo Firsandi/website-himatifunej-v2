@@ -330,6 +330,8 @@ Route::middleware(['auth', 'role:admin,pengurus'])
         Route::post('{ticket}/design', [PublicationTicketController::class, 'submitDesign'])->name('submit-design');
         Route::post('{ticket}/submit-bph', [PublicationTicketController::class, 'submitToBph'])->name('submit-bph');
         Route::post('{ticket}/review', [PublicationTicketController::class, 'review'])->name('review');
+        Route::post('{ticket}/rollback', [PublicationTicketController::class, 'rollbackApproval'])->name('rollback');
+        Route::post('{ticket}/react', [PublicationTicketController::class, 'toggleReaction'])->name('react');
         Route::post('{ticket}/comment', [PublicationTicketController::class, 'comment'])->name('comment');
         Route::post('{ticket}/publish', [PublicationTicketController::class, 'publish'])->name('publish');
         Route::delete('{ticket}', [PublicationTicketController::class, 'destroy'])->name('destroy');

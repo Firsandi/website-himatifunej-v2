@@ -8,6 +8,7 @@ use App\Models\CustomForm;
 use App\Models\CustomFormAnswer;
 use App\Models\CustomFormField;
 use App\Services\ElectionService;
+use App\Support\PrivateStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -148,7 +149,7 @@ class PublicFormController extends Controller
 
                 if ($field->type === 'file') {
                     if ($request->hasFile($key)) {
-                        $filePath = $request->file($key)->store("forms/{$form->id}", 'local');
+                        $filePath = $request->file($key)->store("forms/{$form->id}", PrivateStorage::disk());
                     }
                 } elseif ($field->type === 'checkbox') {
                     $selected = $validated[$key] ?? [];

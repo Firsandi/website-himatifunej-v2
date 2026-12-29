@@ -18,13 +18,14 @@
         designModal: null,
         submitBphModal: null,
         reviewModal: null,
+        rollbackModal: null,
         publishModal: null,
         previewModal: null,
     }">
         <x-dashboard.page-header
             eyebrow="Alur 7 Tahap"
             title="Approval Publikasi"
-            description="Pantau antrean skrip Humas, review Medsos, desain PDD, review Medfo, pengajuan Ketupel, hingga ACC final BPH Umum.">
+            description="Pantau antrean skrip Humas, review Medsos, desain PDD, review Medfo, pengajuan Ketupel, feedback BPH Umum, hingga ACC final BPH Inti.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
                     <x-dashboard.help-button
@@ -37,8 +38,8 @@
                             ['icon' => 'eye', 'role' => 'Medsos', 'title' => 'Review Skrip', 'detail' => 'Tim Medsos mengecek bahasa & CTA lalu klik ACC atau kirim revisi.'],
                             ['icon' => 'spark', 'role' => 'CO PDD', 'title' => 'Setor Link Desain', 'detail' => 'CO PDD menyetor link Canva, Figma, atau Drive sesuai skrip ACC.'],
                             ['icon' => 'eye', 'role' => 'Medfo', 'title' => 'Review Visual', 'detail' => 'Tim Medfo mengecek kualitas visual dan standar brand HIMATIF.'],
-                            ['icon' => 'send', 'role' => 'Ketupel', 'title' => 'Ajukan ke BPH Umum', 'detail' => 'Ketupel atau BPH Proker mengajukan konten lolos Medfo untuk ACC final.'],
-                            ['icon' => 'lock', 'tone' => 'maroon', 'role' => 'BPH Umum', 'title' => 'ACC Final BPH', 'detail' => 'BPH Umum menyetujui konten sehingga status menjadi Siap Tayang.'],
+                            ['icon' => 'send', 'role' => 'Ketupel', 'title' => 'Ajukan ke BPH', 'detail' => 'Ketupel atau BPH Proker mengajukan konten lolos Medfo untuk konsultasi BPH Umum & ACC BPH Inti.'],
+                            ['icon' => 'lock', 'tone' => 'maroon', 'role' => 'BPH Inti', 'title' => 'ACC Final BPH Inti', 'detail' => 'BPH Umum memberi feedback atau react Aman; ACC final diberikan BPH Inti dan dapat di-rollback bila ada kejanggalan sebelum tayang.'],
                             ['icon' => 'check', 'tone' => 'emerald', 'role' => 'CO / Medsos', 'title' => 'Tandai Sudah Tayang', 'detail' => 'Tandai tiket Sudah Tayang dan sertakan tautan unggahan setelah dipublikasikan.'],
                         ]"
                         :tips="[
@@ -164,7 +165,12 @@
                     $canSubmitDesign = $ticket->userCanSubmitDesign($user);
                     $canSubmitToBph = $ticket->userCanSubmitToBph($user);
                     $canReview = $ticket->userCanReviewCurrentStage($user);
+                    $canRollback = $ticket->userCanRollbackApproval($user);
+                    $canReactAman = $ticket->userCanReactAman($user);
                     $canPublish = $ticket->userCanMarkPublished($user);
+                    $amanReactions = $ticket->reactions->where('reaction', \App\Models\PublicationTicketReaction::REACTION_AMAN)->values();
+                    $amanNames = $amanReactions->map(fn ($r) => $r->user?->name ?? 'BPH')->values()->all();
+                    $hasReactedAman = $amanReactions->contains(fn ($r) => (int) $r->user_id === (int) $user->id);
                     $chronologicalLogs = $ticket->logs->sortBy('id')->values();
                     $latestLog = $chronologicalLogs->last();
                     $commentCount = $chronologicalLogs->where('action', 'comment')->count();
@@ -178,6 +184,32 @@
                         replyToId: null,
                         replyToAuthor: '',
                         replyToSnippet: '',
+                        amanReacted: {{ $hasReactedAman ? 'true' : 'false' }},
+                        amanCount: {{ count($amanNames) }},
+                        amanUsers: @js($amanNames),
+                        amanBusy: false,
+                        async toggleAman(url) {
+                            if (this.amanBusy) return;
+                            this.amanBusy = true;
+                            try {
+                                const res = await fetch(url, {
+                                    method: 'POST',
+                                    headers: {
+                                        'Accept': 'application/json',
+                                        'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                                    }
+                                });
+                                if (!res.ok) throw new Error('Gagal');
+                                const data = await res.json();
+                                this.amanReacted = Boolean(data.reacted);
+                                this.amanCount = Number(data.count || 0);
+                                this.amanUsers = Array.isArray(data.users) ? data.users : [];
+                            } catch (e) {
+                                window.location.reload();
+                            } finally {
+                                this.amanBusy = false;
+                            }
+                        },
                         copyCaption(text) {
                             navigator.clipboard?.writeText(text);
                             this.copiedCaption = true;
@@ -270,7 +302,7 @@
                                             'title' => $ticket->title,
                                         ]) }}"
                                         class="dash-btn-sm dash-btn-primary cursor-pointer">
-                                        Ajukan ke BPH Umum &rarr;
+                                        Ajukan ke BPH &rarr;
                                     </button>
                                 @endif
 
@@ -282,7 +314,24 @@
                                             'stage' => $ticket->status->label(),
                                         ]) }}"
                                         class="dash-btn-sm dash-btn-primary cursor-pointer">
-                                        Review (ACC / Revisi)
+                                        {{ $ticket->status === \App\Enums\PublicationTicketStatus::ReviewBph ? 'Review BPH Inti (ACC / Revisi)' : 'Review (ACC / Revisi)' }}
+                                    </button>
+                                @elseif ($ticket->status === \App\Enums\PublicationTicketStatus::ReviewBph && $canReactAman)
+                                    <button type="button"
+                                        @click="showLogs = true; $nextTick(() => $refs.commentInput?.focus())"
+                                        class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                                        Beri Feedback BPH Umum
+                                    </button>
+                                @endif
+
+                                @if ($canRollback)
+                                    <button type="button"
+                                        @click="rollbackModal = {{ \Illuminate\Support\Js::from([
+                                            'action' => route('dashboard.publications.rollback', $ticket),
+                                            'title' => $ticket->title,
+                                        ]) }}"
+                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold transition cursor-pointer">
+                                        Rollback ACC
                                     </button>
                                 @endif
 
@@ -405,6 +454,47 @@
                             </div>
                         </div>
 
+                        @if ($canReactAman || $amanReactions->isNotEmpty())
+                            <div class="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#FAF8F4] border border-[#EDE6D6] px-4 py-2.5 text-xs">
+                                <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+                                    @if ($canReactAman)
+                                        <button type="button"
+                                            @click="toggleAman({{ \Illuminate\Support\Js::from(route('dashboard.publications.react', $ticket)) }})"
+                                            :disabled="amanBusy"
+                                            :class="amanReacted ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-[#0B2538] border-[#DDD4C0] hover:border-emerald-500/60 hover:text-emerald-700'"
+                                            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-bold transition cursor-pointer disabled:opacity-60">
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            <span x-text="amanReacted ? 'Aman' : 'Tandai Aman'"></span>
+                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums"
+                                                :class="amanReacted ? 'bg-white/20 text-white' : 'bg-[#F2ECE0] text-[#0B2538]'"
+                                                x-text="amanCount"></span>
+                                        </button>
+                                    @else
+                                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            <span>React Aman BPH: <span x-text="amanCount"></span></span>
+                                        </span>
+                                    @endif
+
+                                    <div class="text-[11.5px] text-[#5F6368] min-w-0" x-show="amanCount > 0" x-cloak>
+                                        <span>Ditandai aman oleh: </span>
+                                        <span class="font-semibold text-[#102332]" x-text="amanUsers.join(', ')"></span>
+                                    </div>
+                                    <div class="text-[11.5px] text-[#5F6368] italic" x-show="amanCount === 0" x-cloak>
+                                        Belum ada react Aman dari BPH Umum.
+                                    </div>
+                                </div>
+
+                                @if ($ticket->status === \App\Enums\PublicationTicketStatus::ReviewBph && ! $canReview && $canReactAman)
+                                    <span class="text-[11px] text-[#5F6368] shrink-0">ACC final diberikan oleh <strong class="text-[#0B2538]">BPH Inti</strong></span>
+                                @endif
+                            </div>
+                        @endif
+
                         <!-- Catatan Terakhir & Toggle Riwayat -->
                         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F2ECE0] text-xs">
                             <div class="text-[#5F6368] min-w-0">
@@ -451,12 +541,13 @@
                                     $isOwn = (int) $log->user_id === (int) $user->id;
                                     $authorName = $log->user?->name ?? 'Sistem';
                                     $snippet = \Illuminate\Support\Str::limit(trim((string) $log->note), 90);
-                                    $actionBadge = match ($log->action) {
-                                        'approved' => ['ACC', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
-                                        'revised' => ['Revisi', 'bg-[#F9ECEA] text-[#8C2518] border-[#8C2518]/25'],
-                                        'published' => ['Tayang', 'bg-emerald-100 text-emerald-800 border-emerald-300'],
-                                        'submitted' => ['Diajukan', 'bg-sky-50 text-sky-700 border-sky-200'],
-                                        'created' => ['Dibuat', 'bg-[#F2ECE0] text-[#5F6368] border-[#DDD4C0]'],
+                                    $actionBadge = match (true) {
+                                        $log->action === 'rollback_bph' => ['Rollback ACC', 'bg-amber-50 text-amber-800 border-amber-300'],
+                                        str_starts_with((string) $log->action, 'approved') => ['ACC', 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+                                        str_starts_with((string) $log->action, 'revised') => ['Revisi', 'bg-[#F9ECEA] text-[#8C2518] border-[#8C2518]/25'],
+                                        $log->action === 'published' => ['Tayang', 'bg-emerald-100 text-emerald-800 border-emerald-300'],
+                                        str_starts_with((string) $log->action, 'submitted') => ['Diajukan', 'bg-sky-50 text-sky-700 border-sky-200'],
+                                        $log->action === 'created' => ['Dibuat', 'bg-[#F2ECE0] text-[#5F6368] border-[#DDD4C0]'],
                                         default => ['Komentar', 'bg-[#F2ECE0] text-[#0B2538] border-[#DDD4C0]'],
                                     };
                                 @endphp
@@ -673,29 +764,64 @@
             </div>
         </div>
 
-        <!-- Bottom Sheet / Modal: Ajukan ke BPH Umum (Ketua Pelaksana) -->
+        <!-- Bottom Sheet / Modal: Ajukan ke BPH (Ketua Pelaksana) -->
         <div x-show="submitBphModal !== null" x-cloak x-transition.opacity
             class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
             <div @click.away="submitBphModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
                 <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#8C2518]">Pengajuan Ketua Pelaksana ke BPH Umum</div>
+                        <div class="text-[10.5px] font-bold uppercase tracking-wider text-[#8C2518]">Pengajuan Ketua Pelaksana ke BPH</div>
                         <h3 class="font-display text-lg font-bold text-[#102332]" x-text="submitBphModal?.title"></h3>
                     </div>
                     <button type="button" @click="submitBphModal = null" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
                 </div>
                 <form :action="submitBphModal?.action" method="POST" class="space-y-3.5">
                     @csrf
-                    <p class="text-xs text-[#5F6368] leading-relaxed">Desain sudah lolos review Medfo. Ajukan ke BPH Umum untuk mendapatkan ACC final sebelum dipublikasikan.</p>
+                    <p class="text-xs text-[#5F6368] leading-relaxed">Desain sudah lolos review Medfo. Ajukan ke BPH agar BPH Umum dapat memberi feedback / react Aman dan BPH Inti memberikan ACC final sebelum dipublikasikan.</p>
                     <div>
-                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Catatan Pengajuan untuk BPH Umum (Opsional)</label>
-                        <textarea name="note" rows="2" placeholder="Mis. Mohon ACC final untuk tayang besok pukul 19.00 WIB"
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Catatan Pengajuan untuk BPH (Opsional)</label>
+                        <textarea name="note" rows="2" placeholder="Mis. Mohon review BPH Umum & ACC final BPH Inti untuk tayang besok pukul 19.00 WIB"
                             class="w-full rounded-xl border border-[#DDD4C0] px-3 py-2 text-sm"></textarea>
                     </div>
                     <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
                         <button type="button" @click="submitBphModal = null" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
-                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Ajukan ke BPH Umum &rarr;</button>
+                        <button type="submit" class="dash-btn-sm dash-btn-primary cursor-pointer">Ajukan ke BPH &rarr;</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Bottom Sheet / Modal: Rollback ACC Final (BPH Inti) -->
+        <div x-show="rollbackModal !== null" x-cloak x-transition.opacity
+            class="fixed inset-0 !m-0 z-50 flex items-end sm:items-center justify-center bg-[#0B2538]/65 backdrop-blur-[3px] p-0 sm:p-4">
+            <div @click.away="rollbackModal = null" class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0]/70 shadow-2xl max-w-lg w-full p-5 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-4">
+                <div class="flex justify-center sm:hidden -mt-1"><span class="w-11 h-1 rounded-full bg-[#DDD4C0]"></span></div>
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <div class="text-[10.5px] font-bold uppercase tracking-wider text-amber-700">Rollback ACC Final (BPH Inti)</div>
+                        <h3 class="font-display text-lg font-bold text-[#102332]" x-text="rollbackModal?.title"></h3>
+                    </div>
+                    <button type="button" @click="rollbackModal = null" class="w-8 h-8 rounded-full bg-[#F2ECE0] font-bold cursor-pointer">✕</button>
+                </div>
+                <form :action="rollbackModal?.action" method="POST" class="space-y-3.5">
+                    @csrf
+                    <p class="text-xs text-[#5F6368] leading-relaxed">Tarik kembali status Siap Tayang apabila ditemukan kejanggalan setelah konsultasi dengan BPH Umum atau BPH Inti. Tanda Aman sebelumnya akan direset.</p>
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Kembalikan ke Tahap *</label>
+                        <select name="target" required class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-sm">
+                            <option value="review_bph">Review BPH (Tahan sementara untuk diskusi ulang)</option>
+                            <option value="revision_design">Revisi Desain PDD (Minta PDD perbaiki konten)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-[#0B2538] mb-1">Alasan Rollback *</label>
+                        <textarea name="note" rows="3" required maxlength="1000" placeholder="Jelaskan bagian yang janggal atau perlu diperbaiki..."
+                            class="w-full rounded-xl border border-[#DDD4C0] px-3 py-2 text-sm"></textarea>
+                    </div>
+                    <div class="flex justify-end gap-2 pt-2 border-t border-[#F2ECE0]">
+                        <button type="button" @click="rollbackModal = null" class="dash-btn-sm dash-btn-secondary cursor-pointer">Batal</button>
+                        <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">Rollback ACC</button>
                     </div>
                 </form>
             </div>

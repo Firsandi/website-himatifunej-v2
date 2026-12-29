@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
+use App\Support\PrivateStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Facades\Storage;
 
 class CustomFormAnswer extends Model
 {
@@ -27,38 +27,19 @@ class CustomFormAnswer extends Model
 
     /**
      * Resolve which filesystem disk currently holds the uploaded answer file.
-     * Prefers private 'local' disk and falls back to legacy 'public' disk.
+     * Prefers configured private disk, falls back to 'local' and legacy 'public' disk.
      */
     public function resolveFileDisk(): ?string
     {
-        $path = trim((string) $this->file_path);
-        if ($path === '') {
-            return null;
-        }
-
-        if (Storage::disk('local')->exists($path)) {
-            return 'local';
-        }
-
-        if (Storage::disk('public')->exists($path)) {
-            return 'public';
-        }
-
-        return null;
+        return PrivateStorage::resolveDisk($this->file_path);
     }
 
     /**
-     * Delete the uploaded answer file from both private and legacy public disks.
+     * Delete the uploaded answer file from active private and fallback disks.
      */
     public function deleteStoredFile(): void
     {
-        $path = trim((string) $this->file_path);
-        if ($path === '') {
-            return;
-        }
-
-        Storage::disk('local')->delete($path);
-        Storage::disk('public')->delete($path);
+        PrivateStorage::delete($this->file_path);
     }
 
     public function downloadUrl(?int $formId = null): ?string

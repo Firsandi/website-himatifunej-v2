@@ -9,8 +9,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Proker;
 use App\Models\PublicationSchedule;
 use App\Models\PublicationTicket;
+use App\Models\PublicationTicketReaction;
 use App\Models\User;
 use App\Services\NotificationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,6 +45,7 @@ class PublicationTicketController extends Controller
                 'creator:id,name',
                 'logs.user:id,name',
                 'logs.parent.user:id,name',
+                'reactions.user:id,name',
             ])
             ->when(! $canSeeAll, fn ($q) => $q->whereIn('proker_id', $myProkerIds))
             ->when($search !== '', function ($q) use ($search): void {
@@ -362,12 +365,16 @@ class PublicationTicketController extends Controller
                     ? [PublicationTicketStatus::ReviewKetupel, 'approved_medfo', 'Desain di-ACC Medfo, siap diajukan Ketua Pelaksana ke BPH Umum.']
                     : [PublicationTicketStatus::RevisionDesign, 'revised_medfo', 'Medfo meminta revisi desain.'],
                 PublicationTicketStatus::ReviewBph => $decision === 'approve'
-                    ? [PublicationTicketStatus::ReadyToPublish, 'approved_bph', 'ACC final BPH Umum — Konten siap dipublikasikan!']
-                    : [PublicationTicketStatus::RevisionDesign, 'revised_bph', 'BPH Umum meminta revisi desain.'],
+                    ? [PublicationTicketStatus::ReadyToPublish, 'approved_bph', 'ACC final BPH Inti — Konten siap dipublikasikan!']
+                    : [PublicationTicketStatus::RevisionDesign, 'revised_bph', 'BPH Inti meminta revisi desain.'],
                 default => abort(422, 'Tiket tidak berada pada tahap review.'),
             };
 
             $locked->update(['status' => $nextStatus]);
+
+            if ($nextStatus === PublicationTicketStatus::RevisionDesign) {
+                $locked->reactions()->delete();
+            }
 
             $locked->logs()->create([
                 'user_id' => $user->id,
@@ -416,7 +423,7 @@ class PublicationTicketController extends Controller
                 'action' => 'submitted_to_bph',
                 'from_status' => $from,
                 'to_status' => PublicationTicketStatus::ReviewBph->value,
-                'note' => $note !== '' ? $note : 'Diajukan oleh Ketua Pelaksana ke BPH Umum untuk ACC final.',
+                'note' => $note !== '' ? $note : 'Diajukan oleh Ketua Pelaksana untuk dikonsulkan ke BPH Umum & ACC BPH Inti.',
             ]);
 
             return $locked;
@@ -428,7 +435,107 @@ class PublicationTicketController extends Controller
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => "Konten \"{$ticket->title}\" berhasil diajukan ke BPH Umum.",
+            'message' => "Konten \"{$ticket->title}\" berhasil diajukan ke BPH (Feedback BPH Umum & ACC BPH Inti).",
+        ]);
+    }
+
+    public function rollbackApproval(Request $request, PublicationTicket $ticket, NotificationService $notifications): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless($ticket->userCanRollbackApproval($user), 403, 'Hanya BPH Inti yang dapat menarik kembali (rollback) ACC final.');
+
+        $validated = $request->validate([
+            'target' => ['required', Rule::in([
+                PublicationTicketStatus::ReviewBph->value,
+                PublicationTicketStatus::RevisionDesign->value,
+            ])],
+            'note' => ['required', 'string', 'max:1000'],
+        ], [
+            'note.required' => 'Alasan rollback wajib diisi agar tim mengetahui bagian yang perlu dicek ulang.',
+        ]);
+
+        $targetStatus = PublicationTicketStatus::from($validated['target']);
+        $note = trim($validated['note']);
+
+        $locked = DB::transaction(function () use ($ticket, $user, $targetStatus, $note): PublicationTicket {
+            $locked = PublicationTicket::query()->lockForUpdate()->findOrFail($ticket->id);
+            abort_unless($locked->userCanRollbackApproval($user), 403, 'Hanya BPH Inti yang dapat menarik kembali (rollback) ACC final.');
+
+            $from = $locked->status->value;
+            $locked->update(['status' => $targetStatus]);
+            $locked->reactions()->delete();
+
+            $locked->logs()->create([
+                'user_id' => $user->id,
+                'action' => 'rollback_bph',
+                'from_status' => $from,
+                'to_status' => $targetStatus->value,
+                'note' => $note,
+            ]);
+
+            return $locked;
+        });
+
+        $notifications->notifyTicketStageChanged($locked->load('proker', 'creator'), $user, $note);
+
+        $targetMsg = $targetStatus === PublicationTicketStatus::RevisionDesign
+            ? "ACC \"{$ticket->title}\" di-rollback dan dikembalikan ke Revisi Desain PDD."
+            : "ACC \"{$ticket->title}\" di-rollback kembali ke tahap Review BPH.";
+
+        return redirect()->back()->with([
+            'type' => 'warning',
+            'message' => $targetMsg,
+        ]);
+    }
+
+    public function toggleReaction(Request $request, PublicationTicket $ticket): RedirectResponse|JsonResponse
+    {
+        $user = $request->user();
+        abort_unless(
+            $ticket->userCanReactAman($user),
+            403,
+            'Hanya BPH Umum atau BPH Inti yang dapat memberikan tanda Aman pada tahap Review BPH / Siap Tayang.'
+        );
+
+        $existing = PublicationTicketReaction::query()
+            ->where('publication_ticket_id', $ticket->id)
+            ->where('user_id', $user->id)
+            ->where('reaction', PublicationTicketReaction::REACTION_AMAN)
+            ->first();
+
+        if ($existing) {
+            $existing->delete();
+            $reacted = false;
+        } else {
+            PublicationTicketReaction::query()->create([
+                'publication_ticket_id' => $ticket->id,
+                'user_id' => $user->id,
+                'reaction' => PublicationTicketReaction::REACTION_AMAN,
+            ]);
+            $reacted = true;
+        }
+
+        if ($request->expectsJson()) {
+            $names = $ticket->reactions()
+                ->where('reaction', PublicationTicketReaction::REACTION_AMAN)
+                ->with('user:id,name')
+                ->get()
+                ->map(fn (PublicationTicketReaction $r): string => $r->user?->name ?? 'BPH')
+                ->values()
+                ->all();
+
+            return response()->json([
+                'reacted' => $reacted,
+                'count' => count($names),
+                'users' => $names,
+            ]);
+        }
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => $reacted
+                ? "Anda menandai \"{$ticket->title}\" sudah Aman."
+                : "Tanda Aman pada \"{$ticket->title}\" dibatalkan.",
         ]);
     }
 

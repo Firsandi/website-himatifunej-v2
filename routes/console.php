@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\IthingsOrderPruningService;
 use App\Services\NotificationService;
 use App\Services\WebPushService;
+use App\Support\PrivateStorage;
 use Database\Seeders\QaDummyAccountsSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -128,4 +129,9 @@ Schedule::command('ithings:prune-unpaid-orders')
 
 Schedule::command('periods:sync-current')
     ->daily()
+    ->withoutOverlapping();
+
+Schedule::command('backup:b2')
+    ->dailyAt('02:30')
+    ->when(fn (): bool => PrivateStorage::isB2Configured())
     ->withoutOverlapping();

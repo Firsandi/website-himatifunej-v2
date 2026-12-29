@@ -117,8 +117,11 @@
             if (Route::has('dashboard.admin.site-settings.index')) {
                 $sectionTabs[] = ['label' => 'Konten Website', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
             }
-        } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canAccessForms() || $user?->canManageFormsAndCertificates() || $user?->canManageCriticalSystem())) {
+        } elseif ($isLayanan && ($user?->canManageSystem() || $user?->canManageShortUrls() || $user?->canAccessForms() || $user?->canManageFormsAndCertificates() || $user?->canManageCriticalSystem())) {
             $sectionLabel = 'Layanan';
+            if ($user?->canManageSystem() && Route::has('dashboard.admin.nim-records.index')) {
+                $sectionTabs[] = ['label' => 'Data NIM', 'href' => route('dashboard.admin.nim-records.index'), 'active' => request()->routeIs('dashboard.admin.nim-records.*')];
+            }
             if ($user?->canManageShortUrls() && Route::has('dashboard.admin.short-urls.index')) {
                 $sectionTabs[] = ['label' => 'Short URL', 'href' => route('dashboard.admin.short-urls.index'), 'active' => request()->routeIs('dashboard.admin.short-urls.*')];
             }

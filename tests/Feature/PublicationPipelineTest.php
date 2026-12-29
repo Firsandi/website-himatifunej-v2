@@ -418,4 +418,103 @@ class PublicationPipelineTest extends TestCase
             ])
             ->assertForbidden();
     }
+
+    public function test_bph_inti_acc_and_rollback_while_bph_umum_gives_feedback_and_react_aman(): void
+    {
+        $divPsdm = Division::query()->where('slug', 'psdm')->firstOrFail();
+        $kadivBphUmum = $this->makePengurus($divPsdm, DivisionPosition::KepalaDivisi);
+
+        $ticket = PublicationTicket::query()->create([
+            'proker_id' => $this->proker->id,
+            'created_by' => $this->humasUser->id,
+            'title' => 'Pamflet Seminar Nasional',
+            'content_type' => 'Pamflet',
+            'status' => PublicationTicketStatus::ReviewBph,
+            'design_url' => 'https://www.canva.com/design/DAG999/view',
+        ]);
+
+        // 1. BPH Umum non-Inti (Kadiv) CANNOT give final ACC at ReviewBph (403)
+        $this->actingAs($kadivBphUmum)
+            ->post(route('dashboard.publications.review', $ticket), [
+                'decision' => 'approve',
+                'note' => 'Coba ACC sebagai Kadiv',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame(PublicationTicketStatus::ReviewBph, $ticket->fresh()->status);
+
+        // 2. BPH Umum non-Inti CAN react "Aman" (JSON toggle) and send feedback comment
+        $this->actingAs($kadivBphUmum)
+            ->postJson(route('dashboard.publications.react', $ticket))
+            ->assertOk()
+            ->assertJson([
+                'reacted' => true,
+                'count' => 1,
+                'users' => [$kadivBphUmum->name],
+            ]);
+
+        $this->actingAs($kadivBphUmum)
+            ->post(route('dashboard.publications.comment', $ticket), [
+                'note' => 'Secara konten aman, mohon cek ulang tanggal di pojok kanan bawah.',
+            ])
+            ->assertRedirect();
+
+        // Non-BPH (CO PDD) CANNOT react Aman (403)
+        $this->actingAs($this->pddUser)
+            ->postJson(route('dashboard.publications.react', $ticket))
+            ->assertForbidden();
+
+        // 3. BPH Inti (Ketua Umum) gives final ACC -> ReadyToPublish
+        $this->actingAs($this->bphUmumUser)
+            ->post(route('dashboard.publications.review', $ticket), [
+                'decision' => 'approve',
+                'note' => 'ACC Final BPH Inti.',
+            ])
+            ->assertRedirect();
+
+        $this->assertSame(PublicationTicketStatus::ReadyToPublish, $ticket->fresh()->status);
+
+        // 4. BPH Umum non-Inti CANNOT rollback ACC (403)
+        $this->actingAs($kadivBphUmum)
+            ->post(route('dashboard.publications.rollback', $ticket), [
+                'target' => PublicationTicketStatus::ReviewBph->value,
+                'note' => 'Coba rollback sebagai Kadiv',
+            ])
+            ->assertForbidden();
+
+        // 5. BPH Inti CAN rollback ACC -> back to RevisionDesign & resets stale Aman reactions
+        $this->actingAs($this->bphUmumUser)
+            ->post(route('dashboard.publications.rollback', $ticket), [
+                'target' => PublicationTicketStatus::RevisionDesign->value,
+                'note' => 'Ternyata ada typo tanggal setelah konsultasi BPH Umum.',
+            ])
+            ->assertRedirect();
+
+        $ticket->refresh();
+        $this->assertSame(PublicationTicketStatus::RevisionDesign, $ticket->status);
+        $this->assertDatabaseMissing('publication_ticket_reactions', [
+            'publication_ticket_id' => $ticket->id,
+        ]);
+        $this->assertDatabaseHas('publication_ticket_logs', [
+            'publication_ticket_id' => $ticket->id,
+            'action' => 'rollback_bph',
+            'from_status' => PublicationTicketStatus::ReadyToPublish->value,
+            'to_status' => PublicationTicketStatus::RevisionDesign->value,
+        ]);
+    }
+
+    public function test_pemtek_pengurus_sees_data_nim_tab_in_layanan_section_bar(): void
+    {
+        $divPemtek = Division::query()->firstOrCreate(
+            ['slug' => 'pengembangan-teknologi'],
+            ['name' => 'Pengembangan Teknologi']
+        );
+        $pemtek = $this->makePengurus($divPemtek, DivisionPosition::Anggota);
+
+        $this->actingAs($pemtek)
+            ->get(route('dashboard.admin.nim-records.index'))
+            ->assertOk()
+            ->assertSee('Short URL')
+            ->assertSee(route('dashboard.admin.nim-records.index'));
+    }
 }

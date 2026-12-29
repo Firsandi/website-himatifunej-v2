@@ -91,6 +91,9 @@ Di **cPanel → Cron Jobs**, pasang 1 jadwal **Once Per Minute (`* * * * *`)**:
 | `ea-php83 artisan elections:dispatch-online-tokens` | Kirim token email otomatis H-1 jam khusus pemilih Pemilu mode `Online`. |
 | `ea-php83 artisan webpush:vapid` | Generate pasangan VAPID keys opsional untuk Web Push PWA (tanpa isi `.env`, keys otomatis dibuat terenkripsi di DB). |
 | `ea-php83 artisan periods:sync-current` | Sinkronkan periode tahun berjalan & nonaktifkan pengurus >3 periode. |
+| `ea-php83 artisan backup:b2 --test` | Uji koneksi tulis/hapus ke Backblaze B2. |
+| `ea-php83 artisan backup:b2` | Backup DB (`.sql.gz`) + sync incremental `storage/app/public` & `storage/app/private` ke Backblaze B2 (otomatis jalan harian 02:30 jika `B2_*` terisi). |
+| `ea-php83 artisan backup:b2 --archive=<path> --delete-local` | Unggah file arsip `.tar.gz` cPanel ke `backups/archives/` di B2 via stream lalu hapus lokal setelah terverifikasi. |
 | `ea-php83 artisan db:seed --class=QaDummyAccountsSeeder --force` | Buat 2 akun dummy QA untuk pengujian fungsional. |
 | `ea-php83 artisan qa:cleanup-dummies` | Hapus bersih 2 akun dummy QA sebelum rilis publik. |
 

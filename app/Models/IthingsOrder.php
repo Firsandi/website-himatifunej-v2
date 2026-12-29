@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\IthingsOrderStatus;
 use App\Enums\IthingsPaymentStatus;
+use App\Support\PrivateStorage;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -165,6 +166,16 @@ class IthingsOrder extends Model
         }
 
         return 'https://maps.google.com/?q='.$this->shipping_lat.','.$this->shipping_lng;
+    }
+
+    public function resolvePaymentProofDisk(): ?string
+    {
+        return PrivateStorage::resolveDisk($this->payment_proof_path);
+    }
+
+    public function deletePaymentProof(): void
+    {
+        PrivateStorage::delete($this->payment_proof_path);
     }
 
     public static function generateUniqueCode(): string

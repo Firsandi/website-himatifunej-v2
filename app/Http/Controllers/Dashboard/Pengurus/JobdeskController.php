@@ -8,6 +8,7 @@ use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerJobdesk;
 use App\Services\NotificationService;
+use App\Support\PrivateStorage;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -435,9 +436,10 @@ class JobdeskController extends Controller
 
         $newStoredPath = null;
         $newStoredName = null;
+        $privateDisk = PrivateStorage::disk();
         if ($request->hasFile('submission_file')) {
             $file = $request->file('submission_file');
-            $newStoredPath = $file->store('jobdesks/submissions', 'local');
+            $newStoredPath = $file->store('jobdesks/submissions', $privateDisk);
             $newStoredName = $file->getClientOriginalName();
         }
 
@@ -484,8 +486,7 @@ class JobdeskController extends Controller
 
                 if ($shouldDeleteOld && $oldFilePath) {
                     DB::afterCommit(static function () use ($oldFilePath): void {
-                        Storage::disk('local')->delete($oldFilePath);
-                        Storage::disk('public')->delete($oldFilePath);
+                        PrivateStorage::delete($oldFilePath);
                     });
                 }
 
@@ -493,7 +494,7 @@ class JobdeskController extends Controller
             });
         } catch (Throwable $e) {
             if ($newStoredPath !== null) {
-                Storage::disk('local')->delete($newStoredPath);
+                Storage::disk($privateDisk)->delete($newStoredPath);
             }
 
             throw $e;

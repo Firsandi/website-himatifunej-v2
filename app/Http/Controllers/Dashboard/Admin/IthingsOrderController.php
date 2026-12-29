@@ -14,6 +14,7 @@ use App\Models\IthingsPromo;
 use App\Services\ActivityLogger;
 use App\Services\IthingsSettingsService;
 use App\Services\SimpleXlsxExportService;
+use App\Support\PrivateStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -388,13 +389,16 @@ class IthingsOrderController extends Controller
 
     public function paymentProof(IthingsOrder $ithingsOrder): StreamedResponse
     {
+        $disk = $ithingsOrder->resolvePaymentProofDisk();
         abort_unless(
-            filled($ithingsOrder->payment_proof_path) && Storage::disk('local')->exists($ithingsOrder->payment_proof_path),
+            $disk !== null && filled($ithingsOrder->payment_proof_path),
             404,
             'Bukti pembayaran tidak ditemukan.'
         );
 
-        return Storage::disk('local')->response($ithingsOrder->payment_proof_path);
+        return Storage::disk($disk)->response($ithingsOrder->payment_proof_path, null, [
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
     }
 
     public function exportCsv(Request $request, SimpleXlsxExportService $xlsx): StreamedResponse
@@ -659,7 +663,7 @@ class IthingsOrderController extends Controller
         ActivityLogger::record('ithings_order.delete', "Menghapus pesanan iThings {$code}.", $ithingsOrder);
 
         if (filled($proofPath)) {
-            Storage::disk('local')->delete($proofPath);
+            PrivateStorage::delete($proofPath);
         }
 
         return redirect()->route('dashboard.admin.ithings-orders.index')->with([

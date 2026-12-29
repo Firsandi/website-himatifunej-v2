@@ -25,7 +25,7 @@ enum PublicationTicketStatus: string
             self::ReviewMedfo => 'Review Medfo',
             self::RevisionDesign => 'Revisi Desain (PDD)',
             self::ReviewKetupel => 'Menunggu Pengajuan Ketupel',
-            self::ReviewBph => 'ACC BPH Umum',
+            self::ReviewBph => 'Review BPH & ACC Inti',
             self::ReadyToPublish => 'Siap Dipublikasikan',
             self::Published => 'Sudah Tayang',
         };
@@ -63,7 +63,7 @@ enum PublicationTicketStatus: string
             self::DesignPdd, self::RevisionDesign => 'CO PDD Proker',
             self::ReviewMedfo => 'Tim Medfo',
             self::ReviewKetupel => 'Ketua Pelaksana',
-            self::ReviewBph => 'BPH Umum',
+            self::ReviewBph => 'BPH Inti (Feedback BPH Umum)',
             self::ReadyToPublish => 'Siap Tayang',
             self::Published => 'Selesai',
         };
