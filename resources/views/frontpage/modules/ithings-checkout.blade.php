@@ -40,6 +40,8 @@
                 selectedVillage: @js(old('shipping_village', '')),
                 openRegionDropdown: null,
                 regionQuery: '',
+                manualRegionMode: false,
+                regionApiFailed: false,
                 loadingRegion: false,
                 postalCodes: [],
                 selectedPostalCode: @js(old('shipping_postal_code', '')),
@@ -150,8 +152,16 @@
                         const res = await fetch('{{ route('frontpage.ithings.regions.provinces') }}');
                         const data = await res.json();
                         this.provinces = Array.isArray(data) ? data : [];
+                        if (this.provinces.length === 0) {
+                            this.regionApiFailed = true;
+                            this.manualRegionMode = true;
+                        } else {
+                            this.regionApiFailed = false;
+                        }
                     } catch (e) {
                         this.provinces = [];
+                        this.regionApiFailed = true;
+                        this.manualRegionMode = true;
                     } finally {
                         this.loadingRegion = false;
                     }
@@ -496,12 +506,24 @@
                             </div>
 
                             <div x-show="deliveryMethod === 'shipping'" x-cloak class="space-y-3 mt-3" @click.outside="openRegionDropdown = null">
+                                <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#013049]/5 px-3 py-2 text-[11px] font-semibold text-[#013049]">
+                                    <span x-show="!regionApiFailed">Pilih wilayah dari daftar atau ketik manual jika nama daerah belum muncul.</span>
+                                    <span x-show="regionApiFailed" x-cloak class="text-[#910E19] font-bold">Daftar wilayah otomatis sedang tidak tersedia. Silakan ketik alamat wilayah secara manual di bawah ini.</span>
+                                    <button type="button"
+                                        @click="manualRegionMode = !manualRegionMode; openRegionDropdown = null; if (!manualRegionMode) loadProvinces();"
+                                        class="underline font-extrabold text-[#910E19] hover:text-[#740a13] cursor-pointer shrink-0"
+                                        x-text="manualRegionMode ? 'Gunakan Daftar Wilayah' : 'Ketik Wilayah Manual'"></button>
+                                </div>
+
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                                     <!-- Provinsi -->
                                     <div class="relative">
                                         <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Provinsi *</label>
                                         <input type="hidden" name="shipping_province" :value="selectedProvince" :required="deliveryMethod === 'shipping'">
-                                        <button type="button"
+                                        <input x-show="manualRegionMode" x-cloak type="text" x-model="selectedProvince"
+                                            placeholder="Contoh: Jawa Timur"
+                                            class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                        <button x-show="!manualRegionMode" type="button"
                                             @click="loadProvinces(); openRegionDropdown = (openRegionDropdown === 'province' ? null : 'province'); regionQuery = ''"
                                             class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer">
                                             <span class="truncate" :class="selectedProvince ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedProvince || 'Pilih Provinsi'"></span>
@@ -531,7 +553,10 @@
                                     <div class="relative">
                                         <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kabupaten / Kota *</label>
                                         <input type="hidden" name="shipping_city" :value="selectedRegency" :required="deliveryMethod === 'shipping'">
-                                        <button type="button" :disabled="!selectedProvince"
+                                        <input x-show="manualRegionMode" x-cloak type="text" x-model="selectedRegency"
+                                            placeholder="Contoh: Kabupaten Jember"
+                                            class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                        <button x-show="!manualRegionMode" type="button" :disabled="!selectedProvince"
                                             @click="openRegionDropdown = (openRegionDropdown === 'regency' ? null : 'regency'); regionQuery = ''"
                                             class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white disabled:bg-[#013049]/5 px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer disabled:cursor-not-allowed">
                                             <span class="truncate" :class="selectedRegency ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedRegency || (selectedProvince ? 'Pilih Kab / Kota' : 'Pilih provinsi dulu')"></span>
@@ -561,7 +586,10 @@
                                     <div class="relative">
                                         <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kecamatan *</label>
                                         <input type="hidden" name="shipping_district" :value="selectedDistrict" :required="deliveryMethod === 'shipping'">
-                                        <button type="button" :disabled="!selectedRegency"
+                                        <input x-show="manualRegionMode" x-cloak type="text" x-model="selectedDistrict"
+                                            placeholder="Contoh: Sumbersari"
+                                            class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                        <button x-show="!manualRegionMode" type="button" :disabled="!selectedRegency"
                                             @click="openRegionDropdown = (openRegionDropdown === 'district' ? null : 'district'); regionQuery = ''"
                                             class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white disabled:bg-[#013049]/5 px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer disabled:cursor-not-allowed">
                                             <span class="truncate" :class="selectedDistrict ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedDistrict || (selectedRegency ? 'Pilih Kecamatan' : 'Pilih kab/kota dulu')"></span>
@@ -591,7 +619,10 @@
                                     <div class="relative">
                                         <label class="block text-[11px] font-extrabold uppercase tracking-wide mb-1">Kelurahan / Desa *</label>
                                         <input type="hidden" name="shipping_village" :value="selectedVillage" :required="deliveryMethod === 'shipping'">
-                                        <button type="button" :disabled="!selectedDistrict"
+                                        <input x-show="manualRegionMode" x-cloak type="text" x-model="selectedVillage"
+                                            placeholder="Contoh: Tegalgede"
+                                            class="w-full rounded-xl border border-[#013049]/20 bg-white px-3 py-2 text-xs sm:text-sm font-semibold focus:border-[#910E19] focus:outline-none">
+                                        <button x-show="!manualRegionMode" type="button" :disabled="!selectedDistrict"
                                             @click="openRegionDropdown = (openRegionDropdown === 'village' ? null : 'village'); regionQuery = ''"
                                             class="w-full flex items-center justify-between rounded-xl border border-[#013049]/20 bg-white disabled:bg-[#013049]/5 px-3 py-2 text-xs sm:text-sm font-semibold text-left focus:border-[#910E19] focus:outline-none cursor-pointer disabled:cursor-not-allowed">
                                             <span class="truncate" :class="selectedVillage ? 'text-[#013049]' : 'text-[#013049]/45'" x-text="selectedVillage || (selectedDistrict ? 'Pilih Kelurahan / Desa' : 'Pilih kecamatan dulu')"></span>

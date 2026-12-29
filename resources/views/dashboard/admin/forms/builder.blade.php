@@ -386,6 +386,24 @@
                     </div>
                 </div>
 
+                <!-- Duplicate Submission Guard -->
+                <div class="rounded-xl border border-[#DDD4C0] bg-[#FAF5EB]/70 p-4 space-y-2">
+                    <label for="prevent_duplicate_by" class="block text-xs font-bold text-[#0B2538]">
+                        Batasi Duplikat Responden (Opsional)
+                    </label>
+                    <select id="prevent_duplicate_by" name="prevent_duplicate_by"
+                        class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3.5 py-2 text-sm text-[#102332]">
+                        @foreach (\App\Models\CustomForm::DUPLICATE_GUARD_OPTIONS as $guardValue => $guardLabel)
+                            <option value="{{ $guardValue }}" @selected(old('prevent_duplicate_by', (string) ($form->prevent_duplicate_by ?? '')) === $guardValue)>
+                                {{ $guardLabel }}
+                            </option>
+                        @endforeach
+                    </select>
+                    <p class="text-[11px] text-[#5F6368]">
+                        Sistem otomatis mencocokkan pertanyaan bertipe Email atau berlabel NIM/Email agar responden yang sama tidak dapat mengirim jawaban ganda.
+                    </p>
+                </div>
+
                 <!-- Google Sheets Webhook Sync -->
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
                     <label class="block text-xs font-bold text-emerald-900">

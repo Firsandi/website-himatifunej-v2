@@ -24,7 +24,7 @@
     $isPub = request()->routeIs('dashboard.admin.posts.*', 'dashboard.admin.categories.*', 'dashboard.admin.review-alumni.*', 'dashboard.admin.site-settings.*', 'dashboard.publications.*');
     $isPemilu = request()->routeIs('dashboard.admin.elections.*');
     $isIthings = request()->routeIs('dashboard.admin.ithings-orders.*', 'dashboard.admin.ithings-batches.*', 'dashboard.admin.ithings-products.*', 'dashboard.admin.ithings-categories.*', 'dashboard.admin.ithings-promos.*', 'dashboard.admin.ithings-settings.*');
-    $isLayanan = request()->routeIs('dashboard.admin.nim-records.*', 'dashboard.admin.short-urls.*', 'dashboard.admin.certificates.*', 'dashboard.admin.forms.*');
+    $isLayanan = request()->routeIs('dashboard.admin.nim-records.*', 'dashboard.admin.short-urls.*', 'dashboard.admin.certificates.*', 'dashboard.admin.forms.*', 'dashboard.admin.audit-logs.*');
 
     $sectionLabel = null;
     $sectionTabs = [];
@@ -71,6 +71,7 @@
                 ['label' => 'Short URL', 'href' => route('dashboard.admin.short-urls.index'), 'active' => request()->routeIs('dashboard.admin.short-urls.*')],
                 ['label' => 'Formulir', 'href' => route('dashboard.admin.forms.index'), 'active' => request()->routeIs('dashboard.admin.forms.*')],
                 ['label' => 'E-Sertifikat', 'href' => route('dashboard.admin.certificates.index'), 'active' => request()->routeIs('dashboard.admin.certificates.*')],
+                ['label' => 'Log Aktivitas', 'href' => route('dashboard.admin.audit-logs.index'), 'active' => request()->routeIs('dashboard.admin.audit-logs.*')],
             ];
         } else {
             $sectionLabel = 'Utama';
@@ -116,7 +117,7 @@
             if (Route::has('dashboard.admin.site-settings.index')) {
                 $sectionTabs[] = ['label' => 'Konten Website', 'href' => route('dashboard.admin.site-settings.index'), 'active' => request()->routeIs('dashboard.admin.site-settings.*')];
             }
-        } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canAccessForms() || $user?->canManageFormsAndCertificates())) {
+        } elseif ($isLayanan && ($user?->canManageShortUrls() || $user?->canAccessForms() || $user?->canManageFormsAndCertificates() || $user?->canManageCriticalSystem())) {
             $sectionLabel = 'Layanan';
             if ($user?->canManageShortUrls() && Route::has('dashboard.admin.short-urls.index')) {
                 $sectionTabs[] = ['label' => 'Short URL', 'href' => route('dashboard.admin.short-urls.index'), 'active' => request()->routeIs('dashboard.admin.short-urls.*')];
@@ -126,6 +127,9 @@
             }
             if ($user?->canManageFormsAndCertificates() && Route::has('dashboard.admin.certificates.index')) {
                 $sectionTabs[] = ['label' => 'E-Sertifikat', 'href' => route('dashboard.admin.certificates.index'), 'active' => request()->routeIs('dashboard.admin.certificates.*')];
+            }
+            if ($user?->canManageCriticalSystem() && Route::has('dashboard.admin.audit-logs.index')) {
+                $sectionTabs[] = ['label' => 'Log Aktivitas', 'href' => route('dashboard.admin.audit-logs.index'), 'active' => request()->routeIs('dashboard.admin.audit-logs.*')];
             }
         } else {
             $sectionLabel = 'Pengurus';
@@ -594,6 +598,90 @@
                 </div>
 
                 <div class="flex items-center gap-3 shrink-0">
+                    <!-- Quick Search Command Palette (Ctrl+K) -->
+                    <div x-data="{
+                        cmdOpen: false,
+                        query: '',
+                        selectedIndex: 0,
+                        items: [],
+                        collectLinks() {
+                            const seen = new Set();
+                            const links = [];
+                            document.querySelectorAll('nav.dash-sidebar-scroll a[href]').forEach((a) => {
+                                const href = a.getAttribute('href');
+                                const label = (a.innerText || '').replace(/\s+/g, ' ').trim();
+                                if (!href || href === '#' || !label || seen.has(href)) return;
+                                seen.add(href);
+                                links.push({ label, href });
+                            });
+                            this.items = links;
+                        },
+                        openPalette() {
+                            if (this.items.length === 0) this.collectLinks();
+                            this.query = '';
+                            this.selectedIndex = 0;
+                            this.cmdOpen = true;
+                            this.$nextTick(() => this.$refs.cmdInput?.focus());
+                        },
+                        get filtered() {
+                            const q = this.query.trim().toLowerCase();
+                            if (!q) return this.items.slice(0, 12);
+                            return this.items.filter((i) => i.label.toLowerCase().includes(q)).slice(0, 12);
+                        },
+                        go(idx) {
+                            const target = this.filtered[idx];
+                            if (target?.href) {
+                                this.cmdOpen = false;
+                                window.location.href = target.href;
+                            }
+                        }
+                    }"
+                        @keydown.window="if (($event.ctrlKey || $event.metaKey) && $event.key.toLowerCase() === 'k') { $event.preventDefault(); cmdOpen ? (cmdOpen = false) : openPalette(); }"
+                        @keydown.escape.window="cmdOpen = false">
+                        <button type="button" @click="openPalette()"
+                            class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full bg-white border border-[#DDD4C0]/80 hover:border-[#0B2538]/40 text-xs text-[#5F6368] shadow-[0_1px_2px_rgba(16,35,50,0.04)] transition cursor-pointer">
+                            <svg class="w-3.5 h-3.5 text-[#0B2538]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                            </svg>
+                            <span class="font-medium">Cari menu cepat...</span>
+                            <kbd class="px-1.5 py-0.5 rounded bg-[#FAF5EB] border border-[#DDD4C0] text-[10px] font-bold text-[#0B2538]">Ctrl+K</kbd>
+                        </button>
+
+                        <template x-teleport="body">
+                            <div x-show="cmdOpen" x-cloak class="fixed inset-0 z-[110] flex items-start justify-center pt-[12vh] px-4">
+                                <div @click="cmdOpen = false" class="fixed inset-0 bg-[#0B2538]/50 backdrop-blur-[2px]"></div>
+                                <div class="relative w-full max-w-lg rounded-2xl bg-white border border-[#DDD4C0] shadow-2xl overflow-hidden">
+                                    <div class="flex items-center gap-3 px-4 py-3 border-b border-[#F2ECE0]">
+                                        <svg class="w-4 h-4 text-[#5F6368] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+                                        </svg>
+                                        <input x-ref="cmdInput" x-model="query" type="text"
+                                            @input="selectedIndex = 0"
+                                            @keydown.arrow-down.prevent="selectedIndex = Math.min(filtered.length - 1, selectedIndex + 1)"
+                                            @keydown.arrow-up.prevent="selectedIndex = Math.max(0, selectedIndex - 1)"
+                                            @keydown.enter.prevent="go(selectedIndex)"
+                                            placeholder="Ketik nama menu (mis: Pemilu, iThings, Proker, Sertifikat, Rapat)..."
+                                            class="w-full text-sm text-[#102332] placeholder-[#5F6368]/70 focus:outline-none">
+                                        <button type="button" @click="cmdOpen = false" class="text-[11px] font-bold text-[#5F6368] hover:text-[#0B2538] px-2 py-1 rounded-lg bg-[#FAF5EB] cursor-pointer">ESC</button>
+                                    </div>
+                                    <div class="max-h-80 overflow-y-auto py-1.5">
+                                        <template x-if="filtered.length === 0">
+                                            <div class="px-4 py-8 text-center text-xs text-[#5F6368]">Menu tidak ditemukan.</div>
+                                        </template>
+                                        <template x-for="(item, idx) in filtered" :key="item.href">
+                                            <button type="button" @click="go(idx)" @mouseenter="selectedIndex = idx"
+                                                :class="idx === selectedIndex ? 'bg-[#FAF5EB] text-[#8C2518]' : 'text-[#102332]'"
+                                                class="w-full px-4 py-2.5 text-left text-sm font-semibold flex items-center justify-between transition cursor-pointer">
+                                                <span x-text="item.label"></span>
+                                                <span class="text-[11px] text-[#5F6368]">Buka &rarr;</span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
                     <button type="button" x-show="canInstallPwa" x-cloak @click="installPwa()"
                         class="px-3.5 py-1.5 rounded-full bg-[#8C2518] hover:bg-[#721D13] text-white text-xs font-bold transition cursor-pointer">
                         Install App

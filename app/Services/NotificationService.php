@@ -21,6 +21,7 @@ use App\Models\PublicationTicketLog;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -496,7 +497,8 @@ class NotificationService
                 : ($daysDiff <= 1 ? "Deadline Besok / Hari Ini: {$job->title}" : "Pengingat H-{$daysDiff}: {$job->title}");
 
             $body = "Proker {$job->proker->name} (".($job->prokerDivision?->shortName() ?? 'Panitia').") — tenggat {$job->deadline_at->format('d M Y')}.";
-            $url = route('dashboard.pengurus.prokers.edit', ['proker' => $job->proker_id, 'tab' => 'jobdesk']);
+            $pengurusUrl = route('dashboard.pengurus.prokers.edit', ['proker' => $job->proker_id, 'tab' => 'jobdesk']);
+            $externalUrl = route('dashboard.external.prokers.show', $job->proker_id);
 
             foreach ($recipients as $user) {
                 $this->notifyUser(
@@ -504,9 +506,105 @@ class NotificationService
                     type: $isOverdueEscalation ? 'jobdesk_overdue' : 'jobdesk_reminder',
                     title: $title,
                     body: $body,
-                    actionUrl: $url,
+                    actionUrl: $user->isExternal() ? $externalUrl : $pengurusUrl,
                     relatedType: 'proker_jobdesk',
                     relatedId: $job->id,
+                );
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
+
+    /**
+     * Send Hari-H reminders for approved Timeline Share schedules (Instagram & WhatsApp Story).
+     */
+    public function sendPublicationScheduleDayReminders(): int
+    {
+        $sent = 0;
+        $today = now()->startOfDay();
+
+        $schedules = PublicationSchedule::query()
+            ->with(['proker', 'creator', 'ticket:id,title'])
+            ->where('status', 'approved')
+            ->whereDate('publish_date', $today->toDateString())
+            ->get();
+
+        $activePeriod = Period::query()->where('is_active', true)->first();
+
+        foreach ($schedules as $schedule) {
+            $alreadyReminded = PortalNotification::query()
+                ->where('related_type', 'publication_schedule_day')
+                ->where('related_id', $schedule->id)
+                ->where('created_at', '>=', $today)
+                ->exists();
+
+            if ($alreadyReminded) {
+                continue;
+            }
+
+            $recipients = collect();
+
+            // 1. Tim Medsos
+            $medsosUsers = User::query()
+                ->where('is_active', true)
+                ->where('role', UserRole::Pengurus)
+                ->whereHas('periodAssignments', function ($query) use ($activePeriod): void {
+                    $query->when($activePeriod, fn ($q) => $q->where('period_id', $activePeriod->id))
+                        ->whereHas('division', function ($divQ): void {
+                            $divQ->whereRaw('LOWER(slug) LIKE ?', ['%medsos%'])
+                                ->orWhereRaw('LOWER(name) LIKE ?', ['%media sosial%']);
+                        });
+                })
+                ->get();
+            $recipients = $recipients->merge($medsosUsers);
+
+            // 2. Creator jadwal (CO Humas / BPH Proker)
+            if ($schedule->creator && $schedule->creator->is_active) {
+                $recipients->push($schedule->creator);
+            }
+
+            // 3. Jika kanal WhatsApp Story dengan target_divisions, ingatkan seluruh pengurus di divisi target
+            if ($schedule->channel === 'whatsapp' && is_array($schedule->target_divisions) && $schedule->target_divisions !== []) {
+                $targets = array_map(fn ($d): string => strtoupper(trim((string) $d)), $schedule->target_divisions);
+
+                $divisionUsers = User::query()
+                    ->where('is_active', true)
+                    ->where('role', UserRole::Pengurus)
+                    ->whereHas('periodAssignments', function ($query) use ($activePeriod, $targets): void {
+                        $query->when($activePeriod, fn ($q) => $q->where('period_id', $activePeriod->id))
+                            ->whereHas('division', function ($divQ) use ($targets): void {
+                                $divQ->whereIn(DB::raw('UPPER(COALESCE(short_name, ""))'), $targets)
+                                    ->orWhereHas('parent', fn ($pQ) => $pQ->whereIn(DB::raw('UPPER(COALESCE(short_name, ""))'), $targets));
+                            });
+                    })
+                    ->get();
+
+                $recipients = $recipients->merge($divisionUsers);
+            }
+
+            $uniqueRecipients = $recipients->unique('id');
+            if ($uniqueRecipients->isEmpty()) {
+                continue;
+            }
+
+            $prokerName = $schedule->proker?->name ?? 'Proker';
+            $timeText = filled($schedule->publish_time) ? " pukul {$schedule->publish_time} WIB" : ' hari ini';
+            $channelTitle = $schedule->channel === 'whatsapp' ? 'Share WA Story' : 'Upload Instagram';
+            $title = "Hari-H {$channelTitle}: {$prokerName}";
+            $body = "{$schedule->content_type}{$timeText} — {$schedule->notes}";
+            $url = route('dashboard.publications.timeline.index');
+
+            foreach ($uniqueRecipients as $user) {
+                $this->notifyUser(
+                    user: $user,
+                    type: 'publication_schedule_day',
+                    title: $title,
+                    body: $body,
+                    actionUrl: $url,
+                    relatedType: 'publication_schedule_day',
+                    relatedId: $schedule->id,
                 );
                 $sent++;
             }

@@ -17,6 +17,12 @@ class CustomForm extends Model
         '#B45309' => 'Amber',
     ];
 
+    public const DUPLICATE_GUARD_OPTIONS = [
+        '' => 'Tidak Dibatasi (Responden boleh isi lebih dari 1 kali)',
+        'nim' => 'Batasi 1 Respon per NIM',
+        'email' => 'Batasi 1 Respon per Email',
+    ];
+
     protected $fillable = [
         'proker_id',
         'proker_link_status',
@@ -35,6 +41,7 @@ class CustomForm extends Model
         'opens_at',
         'closes_at',
         'max_responses',
+        'prevent_duplicate_by',
         'google_sheet_webhook_url',
         'created_by',
     ];

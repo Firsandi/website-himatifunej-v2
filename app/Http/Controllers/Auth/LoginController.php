@@ -49,6 +49,8 @@ class LoginController extends Controller
                 ->first();
 
             if ($candidate && $candidate->isPengurus() && $candidate->campusEmail() !== null) {
+                RateLimiter::hit($throttleKey, 60);
+
                 return back()->withErrors([
                     'email' => 'Login pengurus hanya menggunakan NIM atau Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
                 ])->onlyInput('email');

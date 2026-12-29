@@ -30,6 +30,36 @@
         <!-- Program Kerja Section -->
         <section class="bg-[#02314A] px-3 py-10 md:px-6 md:py-16 rounded-t-[2.25rem] md:rounded-t-[4rem]">
             <div class="container mx-auto">
+                <!-- Quick Filter Pills -->
+                <div class="flex flex-wrap items-center justify-center gap-2.5 mb-7 md:mb-10">
+                    <a href="{{ route('frontpage.proker') }}"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold transition {{ ($filter ?? 'all') === 'all' ? 'bg-[#FEF9F1] text-[#013049] shadow-md' : 'bg-white/10 text-[#FEF9F1] hover:bg-white/20' }}">
+                        <span>Semua Proker</span>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] {{ ($filter ?? 'all') === 'all' ? 'bg-[#013049]/10 text-[#013049]' : 'bg-white/15 text-[#FEF9F1]' }}">
+                            {{ $totalCount ?? $prokers->total() }}
+                        </span>
+                    </a>
+                    <a href="{{ route('frontpage.proker', ['filter' => 'open']) }}"
+                        class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold transition {{ ($filter ?? 'all') === 'open' ? 'bg-[#910E19] text-[#FEF9F1] shadow-md' : 'bg-white/10 text-[#FEF9F1] hover:bg-white/20' }}">
+                        <span>Sedang Buka Pendaftaran</span>
+                        <span class="px-2 py-0.5 rounded-full text-[11px] {{ ($filter ?? 'all') === 'open' ? 'bg-white/20 text-[#FEF9F1]' : 'bg-emerald-300/25 text-emerald-200' }}">
+                            {{ $openCount ?? 0 }}
+                        </span>
+                    </a>
+                </div>
+
+                @if ($prokers->isEmpty())
+                    <div class="max-w-lg mx-auto rounded-3xl bg-white/10 border border-white/15 px-6 py-10 text-center text-[#FEF9F1]">
+                        <p class="text-base sm:text-lg font-extrabold">Belum ada proker yang sedang membuka pendaftaran.</p>
+                        <p class="text-xs sm:text-sm text-[#FEF9F1]/75 mt-2">Pantau terus halaman ini atau lihat seluruh program kerja aktif HIMATIF.</p>
+                        @if (($filter ?? 'all') === 'open')
+                            <a href="{{ route('frontpage.proker') }}"
+                                class="inline-block mt-5 px-5 py-2.5 rounded-full bg-[#FEF9F1] text-[#013049] text-xs sm:text-sm font-extrabold">
+                                Lihat Semua Proker
+                            </a>
+                        @endif
+                    </div>
+                @else
                 <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 md:gap-6">
                     @foreach ($prokers as $index => $proker)
                         @php
@@ -98,6 +128,7 @@
                         </a>
                     @endforeach
                 </div>
+                @endif
 
                 <!-- Pagination Section -->
                 @if ($prokers->lastPage() > 1)

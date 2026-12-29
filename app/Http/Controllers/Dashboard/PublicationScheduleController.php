@@ -90,6 +90,7 @@ class PublicationScheduleController extends Controller
             : $prokers->filter(fn (Proker $p): bool => $this->userCanSubmitScheduleForProker($user, $p))->values();
 
         $linkableTickets = PublicationTicket::query()
+            ->when(! $canReview, fn ($q) => $q->whereIn('proker_id', $creatableProkers->pluck('id')))
             ->orderByDesc('id')
             ->get(['id', 'proker_id', 'title', 'status']);
 

@@ -47,6 +47,7 @@ class IthingsOrder extends Model
         'payment_method',
         'payment_proof_path',
         'payment_proof_uploaded_at',
+        'payment_reminder_sent_at',
         'contacted_at',
         'picked_up_at',
     ];
@@ -61,6 +62,7 @@ class IthingsOrder extends Model
             'shipping_cost' => 'decimal:2',
             'total_amount' => 'decimal:2',
             'payment_proof_uploaded_at' => 'datetime',
+            'payment_reminder_sent_at' => 'datetime',
             'contacted_at' => 'datetime',
             'picked_up_at' => 'datetime',
         ];

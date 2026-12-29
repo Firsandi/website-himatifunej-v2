@@ -28,6 +28,7 @@ class IthingsSettingsService
             'store_notice' => 'Tersedia opsi Ambil Sendiri (COD / area kampus UNEJ) maupun kirim ekspedisi ke seluruh Indonesia.',
             'qris_image' => null,
             'payment_instruction' => 'Pindai atau unduh kode QRIS resmi iThings HIMATIF di samping, bayar sesuai nominal total pesanan, lalu unggah bukti transfer pada kolom di bawah ini sebelum menekan tombol Pesan agar pembayaran dapat segera kami verifikasi.',
+            'auto_cancel_unpaid_days' => 3,
             'wa_template_confirm' => "Halo {nama},\nTerima kasih sudah memesan di iThings HIMATIF.\n\nKode Pesanan: {kode}\nRincian:\n{rincian}\n\nSubtotal: {subtotal}\nOngkir: {ongkir}\nTotal: {total}\n\nMetode: {info_pengiriman}\n\nMohon konfirmasi pesanan di atas agar kami dapat mengirimkan detail pembayaran. Terima kasih!",
             'wa_template_ready' => "Halo {nama},\nUpdate pesanan iThings HIMATIF Anda:\n\nKode Pesanan: {kode}\n{info_ambil_atau_resi}\n\nRincian:\n{rincian}\n\nTerima kasih telah berbelanja di iThings HIMATIF!",
         ];
@@ -52,6 +53,7 @@ class IthingsSettingsService
         $data = is_array($setting->data) ? $setting->data : [];
         $merged = array_merge($defaults, $data);
         $merged['is_open'] = (bool) ($merged['is_open'] ?? true);
+        $merged['auto_cancel_unpaid_days'] = max(0, min(30, (int) ($merged['auto_cancel_unpaid_days'] ?? $defaults['auto_cancel_unpaid_days'])));
         $merged['whatsapp_number'] = $this->normalizeWhatsapp((string) ($merged['whatsapp_number'] ?? $defaults['whatsapp_number']));
 
         return $merged;
@@ -72,6 +74,7 @@ class IthingsSettingsService
             'store_notice' => trim((string) ($data['store_notice'] ?? $defaults['store_notice'])),
             'qris_image' => array_key_exists('qris_image', $data) ? $data['qris_image'] : ($this->get()['qris_image'] ?? null),
             'payment_instruction' => trim((string) ($data['payment_instruction'] ?? $defaults['payment_instruction'])) ?: $defaults['payment_instruction'],
+            'auto_cancel_unpaid_days' => max(0, min(30, (int) ($data['auto_cancel_unpaid_days'] ?? $defaults['auto_cancel_unpaid_days']))),
             'wa_template_confirm' => trim((string) ($data['wa_template_confirm'] ?? $defaults['wa_template_confirm'])) ?: $defaults['wa_template_confirm'],
             'wa_template_ready' => trim((string) ($data['wa_template_ready'] ?? $defaults['wa_template_ready'])) ?: $defaults['wa_template_ready'],
         ];
@@ -120,13 +123,18 @@ class IthingsSettingsService
         return $url;
     }
 
-    public function buildOrderFollowUpUrl(IthingsOrder $order, string $templateKey = 'confirm'): string
+    public function buildOrderFollowUpText(IthingsOrder $order, string $templateKey = 'confirm'): string
     {
         $settings = $this->get();
         $key = $templateKey === 'ready' ? 'wa_template_ready' : 'wa_template_confirm';
         $template = (string) ($settings[$key] ?? $this->defaults()[$key]);
 
-        $message = $this->interpolateOrderTemplate($template, $order);
+        return $this->interpolateOrderTemplate($template, $order);
+    }
+
+    public function buildOrderFollowUpUrl(IthingsOrder $order, string $templateKey = 'confirm'): string
+    {
+        $message = $this->buildOrderFollowUpText($order, $templateKey);
         $buyerNumber = $this->normalizeWhatsapp($order->buyer_whatsapp);
 
         return 'https://wa.me/'.$buyerNumber.'?text='.rawurlencode($message);

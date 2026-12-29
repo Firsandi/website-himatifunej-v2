@@ -10,6 +10,7 @@ use App\Mail\PemiluTokenMail;
 use App\Models\Election;
 use App\Models\ElectionVoter;
 use App\Models\NimRecord;
+use App\Services\ActivityLogger;
 use App\Services\ElectionService;
 use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
@@ -501,6 +502,13 @@ class ElectionVoterController extends Controller
         ]);
 
         $deletedCount = $election->voters()->delete();
+
+        ActivityLogger::record(
+            'election_voters.reset_all',
+            "Mereset seluruh DPT Pemilu {$election->year} ({$deletedCount} pemilih dihapus).",
+            $election,
+            ['deleted_count' => $deletedCount]
+        );
 
         return redirect()->route('dashboard.admin.elections.voters.index', $election)->with([
             'type' => 'success',

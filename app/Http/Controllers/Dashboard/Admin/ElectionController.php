@@ -6,6 +6,7 @@ use App\Enums\EmailStatus;
 use App\Enums\VotingMode;
 use App\Http\Controllers\Controller;
 use App\Models\Election;
+use App\Services\ActivityLogger;
 use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -205,6 +206,8 @@ class ElectionController extends Controller
             $election->update(['is_active' => true]);
         });
 
+        ActivityLogger::record('election.activate', "Mengaktifkan Pemilu tahun {$election->year}.", $election);
+
         return redirect()->route('dashboard.admin.elections.index')->with([
             'type' => 'success',
             'message' => "Pemilu {$election->year} diaktifkan.",
@@ -217,6 +220,13 @@ class ElectionController extends Controller
             'show_results_publicly' => ! $election->show_results_publicly,
         ]);
 
+        ActivityLogger::record(
+            'election.toggle_results',
+            ($election->show_results_publicly ? 'Menampilkan' : 'Menyembunyikan')." rincian suara publik Pemilu {$election->year}.",
+            $election,
+            ['show_results_publicly' => (bool) $election->show_results_publicly]
+        );
+
         return redirect()->back()->with([
             'type' => 'success',
             'message' => $election->show_results_publicly
@@ -227,7 +237,10 @@ class ElectionController extends Controller
 
     public function destroy(Election $election): RedirectResponse
     {
+        $year = $election->year;
         $election->delete();
+
+        ActivityLogger::record('election.delete', "Menghapus data Pemilu tahun {$year}.", $election);
 
         return redirect()->route('dashboard.admin.elections.index')->with([
             'type' => 'success',

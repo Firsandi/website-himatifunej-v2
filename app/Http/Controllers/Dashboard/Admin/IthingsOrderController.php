@@ -5,16 +5,20 @@ namespace App\Http\Controllers\Dashboard\Admin;
 use App\Enums\IthingsOrderStatus;
 use App\Enums\IthingsPaymentStatus;
 use App\Http\Controllers\Controller;
+use App\Mail\IthingsOrderStatusUpdatedMail;
 use App\Models\IthingsBatch;
 use App\Models\IthingsOrder;
 use App\Models\IthingsOrderItem;
 use App\Models\IthingsProduct;
 use App\Models\IthingsPromo;
+use App\Services\ActivityLogger;
 use App\Services\IthingsSettingsService;
 use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -167,6 +171,7 @@ class IthingsOrderController extends Controller
             'paymentStatuses' => IthingsPaymentStatus::cases(),
             'waConfirmUrl' => $settingsService->buildOrderFollowUpUrl($ithingsOrder, 'confirm'),
             'waReadyUrl' => $settingsService->buildOrderFollowUpUrl($ithingsOrder, 'ready'),
+            'waReadyText' => $settingsService->buildOrderFollowUpText($ithingsOrder, 'ready'),
         ]);
     }
 
@@ -182,10 +187,14 @@ class IthingsOrderController extends Controller
             'admin_notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        DB::transaction(function () use ($ithingsOrder, $validated): void {
-            $order = IthingsOrder::query()->with('items')->lockForUpdate()->findOrFail($ithingsOrder->id);
+        $emailNotice = DB::transaction(function () use ($ithingsOrder, $validated): ?array {
+            $order = IthingsOrder::query()->with(['items', 'batch'])->lockForUpdate()->findOrFail($ithingsOrder->id);
             $previousStatus = $order->status;
+            $previousPaymentStatus = $order->payment_status;
+            $previousTracking = trim((string) ($order->tracking_number ?? ''));
             $newStatus = IthingsOrderStatus::from($validated['status']);
+            $newPaymentStatus = IthingsPaymentStatus::from($validated['payment_status']);
+            $newTracking = filled($validated['tracking_number'] ?? null) ? trim((string) $validated['tracking_number']) : null;
 
             // Adjust ready-stock product quantities when transitioning to/from Cancelled
             if ($previousStatus !== IthingsOrderStatus::Cancelled && $newStatus === IthingsOrderStatus::Cancelled) {
@@ -245,17 +254,75 @@ class IthingsOrderController extends Controller
 
             $order->update([
                 'status' => $newStatus,
-                'payment_status' => IthingsPaymentStatus::from($validated['payment_status']),
+                'payment_status' => $newPaymentStatus,
                 'payment_method' => filled($validated['payment_method'] ?? null) ? trim((string) $validated['payment_method']) : null,
                 'shipping_cost' => $shippingCost,
                 'total_amount' => $totalAmount,
-                'tracking_number' => filled($validated['tracking_number'] ?? null) ? trim((string) $validated['tracking_number']) : null,
+                'tracking_number' => $newTracking,
                 'batch_id' => $validated['batch_id'] ?? null,
                 'admin_notes' => $validated['admin_notes'] ?? null,
                 'contacted_at' => $contactedAt,
                 'picked_up_at' => $pickedUpAt,
             ]);
+
+            if (! filled($order->buyer_email)) {
+                return null;
+            }
+
+            if ($newStatus !== $previousStatus && $newStatus === IthingsOrderStatus::Cancelled) {
+                return [
+                    'order' => $order->fresh(['items', 'batch']),
+                    'headline' => 'Pesanan Dibatalkan',
+                    'message' => 'Pesanan iThings kamu telah dibatalkan oleh admin. Jika ada pertanyaan, silakan hubungi narahubung iThings melalui WhatsApp.',
+                ];
+            }
+
+            if ($newTracking !== null && $newTracking !== $previousTracking) {
+                return [
+                    'order' => $order->fresh(['items', 'batch']),
+                    'headline' => 'Pesanan Dikirim',
+                    'message' => "Pesanan iThings kamu telah dikirim melalui ekspedisi dengan nomor resi {$newTracking}.",
+                ];
+            }
+
+            if ($newStatus !== $previousStatus && $newStatus === IthingsOrderStatus::ReadyPickup) {
+                return [
+                    'order' => $order->fresh(['items', 'batch']),
+                    'headline' => 'Siap Diambil',
+                    'message' => 'Pesanan iThings kamu sudah siap diambil! Cek jadwal dan lokasi pengambilan di bawah ini.',
+                ];
+            }
+
+            if ($newStatus !== $previousStatus && $newStatus === IthingsOrderStatus::Shipped) {
+                return [
+                    'order' => $order->fresh(['items', 'batch']),
+                    'headline' => 'Pesanan Dikirim',
+                    'message' => 'Pesanan iThings kamu sudah diserahkan ke pihak ekspedisi untuk pengiriman.',
+                ];
+            }
+
+            if ($newStatus !== $previousStatus && $newStatus === IthingsOrderStatus::Completed) {
+                return [
+                    'order' => $order->fresh(['items', 'batch']),
+                    'headline' => 'Pesanan Selesai',
+                    'message' => 'Pesanan iThings kamu telah ditandai selesai. Terima kasih telah mendukung HIMATIF UNEJ!',
+                ];
+            }
+
+            if ($newPaymentStatus !== $previousPaymentStatus && $newPaymentStatus === IthingsPaymentStatus::Paid) {
+                return [
+                    'order' => $order->fresh(['items', 'batch']),
+                    'headline' => 'Pembayaran Terverifikasi',
+                    'message' => 'Pembayaran untuk pesanan iThings kamu telah kami terima dan verifikasi. Pesanan kamu segera kami proses.',
+                ];
+            }
+
+            return null;
         });
+
+        if ($emailNotice !== null) {
+            $this->sendStatusUpdateMail($emailNotice['order'], $emailNotice['headline'], $emailNotice['message']);
+        }
 
         return back()->with([
             'type' => 'success',
@@ -282,7 +349,7 @@ class IthingsOrderController extends Controller
                 'picked_up_at' => now(),
             ]);
 
-            return ['ok' => true, 'code' => $order->order_code, 'already' => false];
+            return ['ok' => true, 'code' => $order->order_code, 'already' => false, 'order' => $order->fresh(['items', 'batch'])];
         });
 
         if (! $result['ok']) {
@@ -292,10 +359,31 @@ class IthingsOrderController extends Controller
             ]);
         }
 
+        if (! ($result['already'] ?? true) && isset($result['order']) && filled($result['order']->buyer_email)) {
+            $this->sendStatusUpdateMail(
+                $result['order'],
+                'Pesanan Selesai',
+                'Pesanan iThings kamu telah ditandai selesai / sudah diambil. Terima kasih telah berbelanja di iThings HIMATIF!'
+            );
+        }
+
         return back()->with([
             'type' => 'success',
             'message' => "Pesanan {$result['code']} ditandai selesai / sudah diambil.",
         ]);
+    }
+
+    private function sendStatusUpdateMail(IthingsOrder $order, string $headline, string $message): void
+    {
+        try {
+            Mail::to((string) $order->buyer_email)->send(new IthingsOrderStatusUpdatedMail($order, $headline, $message));
+        } catch (\Throwable $e) {
+            Log::warning('Failed to send iThings order status update email.', [
+                'order_code' => $order->order_code,
+                'email' => $order->buyer_email,
+                'error' => $e->getMessage(),
+            ]);
+        }
     }
 
     public function paymentProof(IthingsOrder $ithingsOrder): StreamedResponse
@@ -567,6 +655,8 @@ class IthingsOrderController extends Controller
 
             $order->delete();
         });
+
+        ActivityLogger::record('ithings_order.delete', "Menghapus pesanan iThings {$code}.", $ithingsOrder);
 
         if (filled($proofPath)) {
             Storage::disk('local')->delete($proofPath);

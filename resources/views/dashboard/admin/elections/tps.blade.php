@@ -14,11 +14,16 @@
             'name' => $k->name,
             'code' => $k->code,
             'pairing_pin' => $k->pairing_pin,
+            'standalone_url' => $k->standaloneUrl(),
             'is_online' => $k->isOnline(),
             'is_enabled' => (bool) $k->is_enabled,
             'has_active_session' => $k->hasActiveSession(),
             'active_nim' => $k->hasActiveSession() ? $k->activeVoter?->nim : null,
             'remaining_seconds' => ($k->hasActiveSession() && $k->expires_at) ? max(0, (int) now()->diffInSeconds($k->expires_at, false)) : 0,
+            'has_tamper_alert' => $k->hasActiveTamperAlert(),
+            'tamper_reason' => $k->tamper_reason,
+            'tamper_count' => (int) $k->tamper_count,
+            'tamper_alert_label' => $k->tamper_alert_at?->format('H:i:s'),
             'last_seen_label' => $k->last_seen_at?->diffForHumans() ?? 'Belum pernah terhubung',
             'last_voted_label' => $k->last_voted_at?->format('H:i:s') ?? '-',
         ])->values()) }}
@@ -119,6 +124,24 @@
                 </div>
             </div>
         </section>
+
+        <!-- Real-time Tamper Alert Banner -->
+        <div x-show="kiosks.some(k => k.has_tamper_alert)" x-cloak
+            class="rounded-2xl bg-[#8C2518] text-white px-5 py-4 shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
+                <span class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0 animate-pulse mt-0.5">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </span>
+                <div>
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-[#F9ECEA]">Peringatan Keamanan Bilik Suara</div>
+                    <div class="text-sm font-bold mt-0.5"
+                        x-text="kiosks.filter(k => k.has_tamper_alert).map(k => k.name + ': ' + (k.tamper_reason || 'Keluar layar penuh') + ' (' + (k.tamper_alert_label || '') + ')').join(' | ')"></div>
+                </div>
+            </div>
+            <span class="text-[11px] font-semibold text-[#F9ECEA] shrink-0">Segera cek bilik &amp; masukkan PIN panitia</span>
+        </div>
 
         <!-- Flash Notification -->
         <div x-show="actionAlert" x-cloak
@@ -314,7 +337,8 @@
 
                     <div class="space-y-3">
                         <template x-for="kiosk in kiosks" :key="'card-' + kiosk.id">
-                            <article class="flex flex-wrap gap-4 p-4 rounded-[24px] bg-[#F6F7F9] border border-[#E6E9EE]">
+                            <article class="flex flex-wrap gap-4 p-4 rounded-[24px] border transition"
+                                :class="kiosk.has_tamper_alert ? 'bg-[#F9ECEA] border-[#8C2518]' : 'bg-[#F6F7F9] border-[#E6E9EE]'">
                                 <div class="w-24 shrink-0 py-3 rounded-[16px] bg-white border-[1.5px] border-dashed border-[#DDD4C0] flex flex-col items-center justify-center gap-1">
                                     <span class="text-[10px] font-bold tracking-[0.14em] text-[#5F6368]">PIN PAIR</span>
                                     <span class="font-mono text-2xl font-bold tracking-wider text-[#0B2538]" x-text="kiosk.pairing_pin"></span>
@@ -324,15 +348,40 @@
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                         <h4 class="text-lg font-extrabold text-[#0B2538]" x-text="kiosk.name"></h4>
                                         <span class="inline-flex items-center gap-1.5 h-7 px-3 rounded-full text-xs font-bold"
-                                            :class="kiosk.has_active_session ? 'bg-amber-100 text-amber-800' : (kiosk.is_online ? 'bg-emerald-100 text-emerald-700' : 'bg-[#8C2518]/10 text-[#8C2518]')">
+                                            :class="kiosk.has_tamper_alert ? 'bg-[#8C2518] text-white animate-pulse' : (kiosk.has_active_session ? 'bg-amber-100 text-amber-800' : (kiosk.is_online ? 'bg-emerald-100 text-emerald-700' : 'bg-[#8C2518]/10 text-[#8C2518]'))">
                                             <span class="w-2 h-2 rounded-full"
-                                                :class="kiosk.has_active_session ? 'bg-amber-500 animate-pulse' : (kiosk.is_online ? 'bg-emerald-500' : 'bg-[#8C2518]')"></span>
-                                            <span x-text="kiosk.has_active_session ? 'Dipakai (' + kiosk.remaining_seconds + 'd)' : (kiosk.is_online ? 'Terhubung' : 'Terputus')"></span>
+                                                :class="kiosk.has_tamper_alert ? 'bg-white' : (kiosk.has_active_session ? 'bg-amber-500 animate-pulse' : (kiosk.is_online ? 'bg-emerald-500' : 'bg-[#8C2518]'))"></span>
+                                            <span x-text="kiosk.has_tamper_alert ? 'Peringatan!' : (kiosk.has_active_session ? 'Dipakai (' + kiosk.remaining_seconds + 'd)' : (kiosk.is_online ? 'Terhubung' : 'Terputus'))"></span>
                                         </span>
+                                    </div>
+
+                                    <div x-show="kiosk.has_tamper_alert" x-cloak
+                                        class="rounded-xl bg-white/90 border border-[#8C2518]/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                                        <span class="font-bold text-[#8C2518]" x-text="(kiosk.tamper_reason || 'Keluar layar') + ' (' + (kiosk.tamper_alert_label || '') + ')'"></span>
+                                        <button type="button" @click="clearTamper(kiosk)"
+                                            class="px-2.5 py-1 rounded-full bg-[#0B2538] text-white text-[11px] font-bold cursor-pointer">
+                                            Tandai Aman
+                                        </button>
                                     </div>
 
                                     <div class="text-xs text-[#5F6368]">
                                         <span x-text="kiosk.has_active_session ? ('Dipakai NIM ' + kiosk.active_nim) : kiosk.last_seen_label"></span>
+                                    </div>
+
+                                    <!-- Link Bilik Terisolasi (Tanpa Login Dashboard) -->
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <button type="button" @click="copyStandaloneUrl(kiosk)"
+                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white border border-[#DDD4C0] hover:border-[#0B2538] text-[11px] font-bold text-[#0B2538] cursor-pointer transition">
+                                            <span x-text="copiedKey === 'url-' + kiosk.id ? 'Link Tersalin ✓' : 'Salin Link Tanpa Login'"></span>
+                                        </button>
+                                        <button type="button" @click="copyKioskCommand(kiosk)"
+                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white border border-[#DDD4C0] hover:border-[#0B2538] text-[11px] font-bold text-[#0B2538] cursor-pointer transition">
+                                            <span x-text="copiedKey === 'cmd-' + kiosk.id ? 'Cmd Tersalin ✓' : 'Cmd Chrome --kiosk'"></span>
+                                        </button>
+                                        <button type="button" @click="rotateToken(kiosk)"
+                                            class="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-transparent hover:bg-[#DDD4C0]/40 text-[11px] font-semibold text-[#5F6368] hover:text-[#0B2538] cursor-pointer transition">
+                                            Ganti Link
+                                        </button>
                                     </div>
 
                                     <div class="h-px bg-[#E3E7ED]"></div>
@@ -446,10 +495,36 @@
                     qrModalOpen: false,
                     qrFallbackText: false,
                     copiedFastLane: false,
+                    copiedKey: null,
+                    lastTamperSignature: '',
                     pollTimer: null,
 
                     init() {
+                        this.lastTamperSignature = this.buildTamperSignature(this.kiosks);
                         this.pollTimer = setInterval(() => this.refreshStatus(), 2500);
+                    },
+
+                    buildTamperSignature(list) {
+                        return (list || [])
+                            .filter(k => k.has_tamper_alert)
+                            .map(k => k.id + ':' + (k.tamper_count || 0))
+                            .join('|');
+                    },
+
+                    playAlertChime() {
+                        try {
+                            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(780, ctx.currentTime);
+                            gain.gain.setValueAtTime(0.16, ctx.currentTime);
+                            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start();
+                            osc.stop(ctx.currentTime + 0.25);
+                        } catch (_) {}
                     },
 
                     async refreshStatus() {
@@ -459,10 +534,60 @@
                             });
                             if (!res.ok) return;
                             const data = await res.json();
+                            const nextSig = this.buildTamperSignature(data.kiosks);
+                            if (nextSig !== '' && nextSig !== this.lastTamperSignature) {
+                                this.playAlertChime();
+                            }
+                            this.lastTamperSignature = nextSig;
                             this.phase = data.phase;
                             this.stats = data.stats;
                             this.kiosks = data.kiosks;
                         } catch (_) {}
+                    },
+
+                    async clearTamper(kiosk) {
+                        try {
+                            const res = await fetch(config.lockBaseUrl + '/' + kiosk.id + '/clear-tamper', {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': config.csrfToken,
+                                },
+                            });
+                            const data = await res.json();
+                            this.actionAlert = { type: res.ok ? 'success' : 'error', message: data.message || '' };
+                            await this.refreshStatus();
+                        } catch (_) {}
+                    },
+
+                    async rotateToken(kiosk) {
+                        try {
+                            const res = await fetch(config.lockBaseUrl + '/' + kiosk.id + '/rotate-token', {
+                                method: 'POST',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': config.csrfToken,
+                                },
+                            });
+                            const data = await res.json();
+                            this.actionAlert = { type: res.ok ? 'success' : 'error', message: data.message || '' };
+                            await this.refreshStatus();
+                        } catch (_) {}
+                    },
+
+                    async copyStandaloneUrl(kiosk) {
+                        if (!kiosk.standalone_url) return;
+                        await navigator.clipboard.writeText(kiosk.standalone_url);
+                        this.copiedKey = 'url-' + kiosk.id;
+                        setTimeout(() => { if (this.copiedKey === 'url-' + kiosk.id) this.copiedKey = null; }, 2000);
+                    },
+
+                    async copyKioskCommand(kiosk) {
+                        if (!kiosk.standalone_url) return;
+                        const cmd = 'chrome --kiosk --incognito --disable-pinch --overscroll-history-navigation=0 "' + kiosk.standalone_url + '"';
+                        await navigator.clipboard.writeText(cmd);
+                        this.copiedKey = 'cmd-' + kiosk.id;
+                        setTimeout(() => { if (this.copiedKey === 'cmd-' + kiosk.id) this.copiedKey = null; }, 2000);
                     },
 
                     async lookupVoter() {

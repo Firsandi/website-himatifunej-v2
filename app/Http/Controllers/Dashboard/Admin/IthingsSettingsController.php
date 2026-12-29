@@ -27,6 +27,7 @@ class IthingsSettingsController extends Controller
             'cp_name' => ['required', 'string', 'max:100'],
             'store_notice' => ['nullable', 'string', 'max:1000'],
             'payment_instruction' => ['nullable', 'string', 'max:1000'],
+            'auto_cancel_unpaid_days' => ['nullable', 'integer', 'min:0', 'max:30'],
             'qris_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
             'remove_qris_image' => ['nullable', 'boolean'],
             'wa_template_confirm' => ['required', 'string', 'max:2000'],
@@ -62,6 +63,7 @@ class IthingsSettingsController extends Controller
             'store_notice' => $validated['store_notice'] ?? '',
             'qris_image' => $qrisPath,
             'payment_instruction' => $validated['payment_instruction'] ?? '',
+            'auto_cancel_unpaid_days' => isset($validated['auto_cancel_unpaid_days']) ? (int) $validated['auto_cancel_unpaid_days'] : 3,
             'wa_template_confirm' => $validated['wa_template_confirm'],
             'wa_template_ready' => $validated['wa_template_ready'],
         ]);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use App\Services\ActivityLogger;
 use App\Services\HtmlSanitizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -74,6 +75,8 @@ class SiteSettingController extends Controller
                 'label' => $validated['label'],
                 'data' => $sanitized,
             ]);
+
+            ActivityLogger::record('site_setting.update', "Memperbarui pengaturan situs \"{$siteSetting->label}\" ({$siteSetting->key}).", $siteSetting);
 
             return redirect()->route('dashboard.admin.site-settings.index')->with([
                 'type' => 'success',

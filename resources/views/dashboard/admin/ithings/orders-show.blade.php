@@ -12,6 +12,12 @@
                 class="dash-btn bg-[#0B2538] hover:bg-[#102332] text-white">
                 WA Siap Diambil / Resi
             </a>
+            <button type="button"
+                x-data="{ copied: false, msg: @js($waReadyText) }"
+                @click="navigator.clipboard?.writeText(msg); copied = true; setTimeout(() => copied = false, 2000)"
+                class="dash-btn dash-btn-outline">
+                <span x-text="copied ? 'Pesan WA Disalin' : 'Salin Pesan WA'"></span>
+            </button>
             <a href="{{ route('dashboard.admin.ithings-orders.index') }}" class="dash-btn dash-btn-outline">
                 Kembali
             </a>

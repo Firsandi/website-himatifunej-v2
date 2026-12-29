@@ -27,8 +27,11 @@
                 'name' => $k->name,
                 'code' => $k->code,
                 'pairing_pin' => $k->pairing_pin,
+                'standalone_url' => $k->standaloneUrl(),
             ])->values()) }},
             selectedKioskId: {{ $selectedKioskId ? $selectedKioskId : 'null' }},
+            standaloneMode: {{ ($standaloneMode ?? false) ? 'true' : 'false' }},
+            standaloneBaseUrl: {{ \Illuminate\Support\Js::from(! empty($standaloneToken) ? url('/pemilu/bilik/' . $standaloneToken) : null) }},
             baseKioskUrl: '{{ url('/dashboard/admin/elections-kiosk') }}',
             tpsUrl: '{{ $election ? route('dashboard.admin.elections.tps.index', $election) : route('dashboard.admin.elections.index') }}',
             csrfToken: '{{ csrf_token() }}',
@@ -133,7 +136,17 @@
                         </template>
                     </div>
 
-                    <div class="text-center pt-2">
+                    <div class="rounded-2xl bg-white border border-[#013049]/15 p-4 text-left space-y-2">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#910E19]">Tips Keamanan Maksimal Hari-H (Anti-ESC &amp; Anti-Pindah Tab)</div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                            Browser biasa masih mengizinkan tahan lama tombol <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border text-[11px] font-mono">ESC</kbd> atau <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border text-[11px] font-mono">Alt+Tab</kbd>. Untuk mengunci laptop bilik secara penuh tanpa sesi login panitia, buka <strong>Link Bilik Terisolasi</strong> dari Panel Operator TPS dengan Chrome Kiosk Mode:
+                        </p>
+                        <code class="block rounded-xl bg-[#013049] text-[#FEF9F1] px-3 py-2 text-[11px] font-mono overflow-x-auto whitespace-nowrap">
+                            chrome --kiosk --incognito --disable-pinch --overscroll-history-navigation=0 "&lt;LINK_BILIK_TERISOLASI&gt;"
+                        </code>
+                    </div>
+
+                    <div class="text-center pt-1">
                         <a href="{{ route('dashboard.admin.elections.tps.index', $election) }}"
                             class="text-xs font-bold text-slate-600 hover:text-[#013049] underline">
                             &larr; Kembali ke Halaman Operator TPS
@@ -400,8 +413,61 @@
             </div>
         </div>
 
-        <!-- Modal PIN Keluar Kiosk -->
-        <div x-show="pinModal" x-cloak x-transition.opacity
+        <!-- SCREEN 4: EXITED CLEANLY (Standalone Mode) -->
+        <div x-show="screen === 'exited'" x-cloak class="fixed inset-0 z-40 flex items-center justify-center bg-[#013049] p-6">
+            <div class="max-w-md w-full bg-[#FEF9F1] text-[#013049] rounded-3xl p-9 text-center shadow-2xl space-y-4">
+                <div class="w-16 h-16 mx-auto rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center text-2xl font-black">✓</div>
+                <h2 class="text-2xl font-black">Mode Bilik Ditutup Aman</h2>
+                <p class="text-sm text-slate-600 leading-relaxed">
+                    Bilik suara telah dinonaktifkan oleh panitia dengan PIN. Anda dapat menutup jendela browser ini atau klik tombol di bawah untuk mengaktifkan bilik kembali.
+                </p>
+                <button type="button" @click="resumeFromExited()"
+                    class="w-full py-3 rounded-full bg-[#013049] hover:bg-[#02314A] text-white text-sm font-extrabold cursor-pointer transition">
+                    Aktifkan Bilik Kembali (Layar Penuh)
+                </button>
+            </div>
+        </div>
+
+        <!-- OVERLAY: TAMPER LOCK SCREEN (Keluar Fullscreen / Pindah Tab Terdeteksi) -->
+        <div x-show="tamperLocked" x-cloak x-transition.opacity
+            class="fixed inset-0 z-[60] flex items-center justify-center bg-[#910E19]/95 backdrop-blur-sm p-4">
+            <div class="bg-[#FEF9F1] text-[#013049] rounded-3xl shadow-2xl max-w-md w-full p-7 sm:p-8 space-y-5 text-center border-4 border-white/80">
+                <div class="w-16 h-16 mx-auto rounded-full bg-[#910E19] text-white flex items-center justify-center animate-pulse shadow-lg">
+                    <svg class="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.4">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <div class="space-y-1.5">
+                    <span class="inline-block px-3.5 py-1 rounded-full bg-[#910E19] text-white text-[11px] font-extrabold uppercase tracking-wider">
+                        Peringatan Keamanan Bilik
+                    </span>
+                    <h3 class="text-2xl font-black text-[#013049]">Bilik Terkunci Otomatis</h3>
+                    <p class="text-xs font-bold text-[#910E19]" x-text="'Terdeteksi: ' + tamperReason"></p>
+                    <p class="text-xs text-slate-600 leading-relaxed">
+                        Notifikasi peringatan telah dikirim ke <strong>Meja Operator TPS</strong>. Hanya panitia dengan PIN keamanan yang dapat membuka kembali bilik ini.
+                    </p>
+                </div>
+                <form @submit.prevent="verifyExitPin('resume')" class="space-y-3 text-left">
+                    <input type="password" inputmode="numeric" x-model="pinInput" x-ref="tamperPinField" required
+                        placeholder="Masukkan PIN Panitia..."
+                        class="w-full rounded-xl border-2 border-[#013049]/25 bg-white px-4 py-3 text-center text-lg font-extrabold tracking-widest text-[#013049] focus:border-[#910E19] focus:outline-none">
+                    <p x-show="pinError" x-cloak class="text-xs font-bold text-[#910E19] text-center" x-text="pinError"></p>
+                    <div class="flex flex-col gap-2 pt-1">
+                        <button type="submit"
+                            class="w-full py-3 rounded-full bg-[#013049] hover:bg-[#02314A] text-white text-sm font-extrabold cursor-pointer transition">
+                            Verifikasi PIN &amp; Lanjutkan Layar Penuh
+                        </button>
+                        <button type="button" @click="verifyExitPin('exit')"
+                            class="w-full py-2.5 rounded-full border border-[#910E19]/30 bg-white hover:bg-[#910E19]/5 text-[#910E19] text-xs font-extrabold cursor-pointer transition">
+                            Verifikasi PIN &amp; Keluar Mode Bilik
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal PIN Keluar Kiosk (Manual oleh Panitia) -->
+        <div x-show="pinModal && !tamperLocked" x-cloak x-transition.opacity
             class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-[2px] p-4">
             <div class="bg-[#FEF9F1] text-[#013049] rounded-3xl shadow-2xl max-w-sm w-full p-7 space-y-5">
                 <div class="flex items-start justify-between gap-3">
@@ -415,7 +481,7 @@
                 <p class="text-xs text-slate-600 leading-relaxed">
                     Untuk keluar dari Mode Bilik Suara, masukkan PIN panitia. Atau klik tombol di bawah untuk kembali ke layar penuh.
                 </p>
-                <form @submit.prevent="verifyExitPin()" class="space-y-4">
+                <form @submit.prevent="verifyExitPin('exit')" class="space-y-4">
                     <input type="password" inputmode="numeric" x-model="pinInput" x-ref="pinField" required
                         placeholder="Masukkan PIN..."
                         class="w-full rounded-xl border-2 border-[#013049]/20 bg-white px-4 py-3 text-center text-lg font-extrabold tracking-widest text-[#013049] focus:border-[#910E19] focus:outline-none">
@@ -446,6 +512,10 @@
                 connected: true,
                 isFullscreen: false,
                 wasInFullscreen: false,
+                verifiedExit: false,
+                tamperLocked: false,
+                tamperReason: '',
+                lastTamperAt: 0,
                 voterNim: '',
                 studentName: '',
                 remainingSeconds: 0,
@@ -462,14 +532,72 @@
                 countdownTimer: null,
                 resetTimer: null,
 
+                endpoint(action) {
+                    if (config.standaloneMode && config.standaloneBaseUrl) {
+                        return config.standaloneBaseUrl + '/' + action;
+                    }
+                    return config.baseKioskUrl + '/' + this.activeKiosk.id + '/' + action;
+                },
+
+                isGuardActive() {
+                    return !this.verifiedExit
+                        && this.screen !== 'setup'
+                        && this.screen !== 'exited'
+                        && this.phase === 'voting';
+                },
+
                 init() {
                     document.addEventListener('fullscreenchange', () => {
                         const nowFs = Boolean(document.fullscreenElement);
                         this.isFullscreen = nowFs;
                         if (nowFs) {
                             this.wasInFullscreen = true;
-                        } else if (this.wasInFullscreen && this.screen !== 'setup' && !this.pinModal) {
-                            this.openPinModal();
+                            this.lockKeyboard();
+                        } else if (this.wasInFullscreen && this.isGuardActive() && !this.pinModal) {
+                            this.triggerTamper('Keluar dari layar penuh (ESC)');
+                        }
+                    });
+
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.hidden && this.isGuardActive()) {
+                            this.triggerTamper('Pindah tab atau minimize browser');
+                        }
+                    });
+
+                    window.addEventListener('blur', () => {
+                        if (this.isGuardActive() && !this.pinModal && !this.tamperLocked) {
+                            setTimeout(() => {
+                                if (!document.hasFocus() && this.isGuardActive() && !this.pinModal) {
+                                    this.triggerTamper('Pindah jendela aplikasi (Alt+Tab)');
+                                }
+                            }, 250);
+                        }
+                    });
+
+                    document.addEventListener('contextmenu', (e) => {
+                        if (this.screen !== 'setup' && this.screen !== 'exited') {
+                            e.preventDefault();
+                        }
+                    });
+
+                    document.addEventListener('keydown', (e) => {
+                        if (!this.isGuardActive()) return;
+                        const key = (e.key || '').toLowerCase();
+                        const ctrlOrMeta = e.ctrlKey || e.metaKey;
+                        const blockedSimple = ['f5', 'f11', 'f12'].includes(key);
+                        const blockedCtrl = ctrlOrMeta && ['r', 'l', 't', 'n', 'w', 'u', 's', 'p'].includes(key);
+                        const blockedDevtools = ctrlOrMeta && e.shiftKey && ['i', 'j', 'c'].includes(key);
+                        const blockedNav = e.altKey && (key === 'arrowleft' || key === 'arrowright');
+                        if (blockedSimple || blockedCtrl || blockedDevtools || blockedNav) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                        }
+                    }, true);
+
+                    window.addEventListener('beforeunload', (e) => {
+                        if (this.isGuardActive()) {
+                            e.preventDefault();
+                            e.returnValue = 'Bilik suara masih aktif.';
                         }
                     });
 
@@ -481,14 +609,88 @@
                     }
                 },
 
+                lockKeyboard() {
+                    try {
+                        if (navigator.keyboard && typeof navigator.keyboard.lock === 'function') {
+                            navigator.keyboard.lock(['Escape', 'F11']).catch(() => {});
+                        }
+                    } catch (_) {}
+                },
+
+                unlockKeyboard() {
+                    try {
+                        if (navigator.keyboard && typeof navigator.keyboard.unlock === 'function') {
+                            navigator.keyboard.unlock();
+                        }
+                    } catch (_) {}
+                },
+
                 enterFullscreen() {
                     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-                        document.documentElement.requestFullscreen().catch(() => {});
+                        document.documentElement.requestFullscreen()
+                            .then(() => this.lockKeyboard())
+                            .catch(() => {});
+                    } else if (document.fullscreenElement) {
+                        this.lockKeyboard();
                     }
+                },
+
+                triggerTamper(reason) {
+                    const now = Date.now();
+                    this.tamperReason = reason;
+                    this.tamperLocked = true;
+                    this.pinInput = '';
+                    this.pinError = '';
+                    this.confirmModal = false;
+                    this.visiMisiModal = null;
+
+                    if (now - this.lastTamperAt > 2000) {
+                        this.lastTamperAt = now;
+                        this.playTamperAlarm();
+                        this.reportTamperToServer(reason);
+                    }
+
+                    this.$nextTick(() => this.$refs.tamperPinField?.focus());
+                },
+
+                async reportTamperToServer(reason) {
+                    if (!this.activeKiosk) return;
+                    try {
+                        await fetch(this.endpoint('tamper'), {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': config.csrfToken,
+                            },
+                            body: JSON.stringify({ reason }),
+                            keepalive: true,
+                        });
+                    } catch (_) {}
+                },
+
+                playTamperAlarm() {
+                    try {
+                        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                        [0, 0.22].forEach((delay) => {
+                            const osc = ctx.createOscillator();
+                            const gain = ctx.createGain();
+                            osc.type = 'sawtooth';
+                            osc.frequency.setValueAtTime(640, ctx.currentTime + delay);
+                            gain.gain.setValueAtTime(0.18, ctx.currentTime + delay);
+                            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + 0.16);
+                            osc.connect(gain);
+                            gain.connect(ctx.destination);
+                            osc.start(ctx.currentTime + delay);
+                            osc.stop(ctx.currentTime + delay + 0.16);
+                        });
+                    } catch (_) {}
                 },
 
                 startKiosk(kiosk, requestFs) {
                     if (this.phase === 'ended') return;
+                    this.verifiedExit = false;
+                    this.tamperLocked = false;
                     this.activeKiosk = kiosk;
                     this.pairingPin = kiosk.pairing_pin;
                     this.screen = 'standby';
@@ -502,11 +704,16 @@
                     this.heartbeatTimer = setInterval(() => this.sendHeartbeat(), 2500);
                 },
 
+                resumeFromExited() {
+                    if (!this.activeKiosk) return;
+                    this.startKiosk(this.activeKiosk, true);
+                },
+
                 async sendHeartbeat() {
-                    if (!this.activeKiosk || this.screen === 'success') return;
+                    if (!this.activeKiosk || this.screen === 'success' || this.screen === 'exited') return;
 
                     try {
-                        const res = await fetch(config.baseKioskUrl + '/' + this.activeKiosk.id + '/heartbeat', {
+                        const res = await fetch(this.endpoint('heartbeat'), {
                             method: 'POST',
                             headers: {
                                 'Accept': 'application/json',
@@ -572,7 +779,7 @@
                     this.voteError = '';
 
                     try {
-                        const res = await fetch(config.baseKioskUrl + '/' + this.activeKiosk.id + '/vote', {
+                        const res = await fetch(this.endpoint('vote'), {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -661,11 +868,11 @@
                     this.enterFullscreen();
                 },
 
-                async verifyExitPin() {
+                async verifyExitPin(mode = 'exit') {
                     if (!this.activeKiosk) return;
                     this.pinError = '';
                     try {
-                        const res = await fetch(config.baseKioskUrl + '/' + this.activeKiosk.id + '/verify-pin', {
+                        const res = await fetch(this.endpoint('verify-pin'), {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -679,11 +886,28 @@
                             this.pinError = data.message || 'PIN salah.';
                             return;
                         }
+                        this.tamperLocked = false;
+                        this.tamperReason = '';
+                        this.pinModal = false;
+                        this.pinInput = '';
+
+                        if (mode === 'resume') {
+                            this.enterFullscreen();
+                            return;
+                        }
+
+                        this.verifiedExit = true;
                         this.wasInFullscreen = false;
+                        this.unlockKeyboard();
+                        clearInterval(this.heartbeatTimer);
                         if (document.fullscreenElement) {
                             await document.exitFullscreen?.().catch(() => {});
                         }
-                        window.location.href = config.tpsUrl;
+                        if (config.standaloneMode) {
+                            this.screen = 'exited';
+                        } else {
+                            window.location.href = config.tpsUrl;
+                        }
                     } catch (_) {
                         this.pinError = 'Gagal memeriksa PIN.';
                     }

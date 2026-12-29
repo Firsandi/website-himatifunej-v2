@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\GoogleAuthController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Dashboard\AccountController;
+use App\Http\Controllers\Dashboard\Admin\ActivityLogController as AdminActivityLogController;
 use App\Http\Controllers\Dashboard\Admin\AlumniReviewController as AdminAlumniReviewController;
 use App\Http\Controllers\Dashboard\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Dashboard\Admin\CertificateController as AdminCertificateController;
@@ -123,6 +124,8 @@ Route::middleware(['auth', 'can:manage-system'])
             Route::post('nim-records/import', [AdminNimRecordController::class, 'importCsv'])->name('nim-records.import');
             Route::delete('nim-records/bulk-destroy', [AdminNimRecordController::class, 'bulkDestroy'])->name('nim-records.bulk-destroy');
             Route::delete('nim-records/{nimRecord}', [AdminNimRecordController::class, 'destroy'])->name('nim-records.destroy');
+
+            Route::get('audit-logs', [AdminActivityLogController::class, 'index'])->name('audit-logs.index');
         });
     });
 
@@ -237,6 +240,8 @@ Route::middleware(['auth', 'can:manage-pemilu'])
         Route::post('elections/{election}/tps/unlock', [AdminTpsOperatorController::class, 'unlockKiosk'])->name('elections.tps.unlock');
         Route::post('elections/{election}/tps/kiosks', [AdminTpsOperatorController::class, 'storeKiosk'])->name('elections.tps.kiosks.store');
         Route::post('elections/{election}/tps/kiosks/{kiosk}/lock', [AdminTpsOperatorController::class, 'lockKiosk'])->name('elections.tps.kiosks.lock');
+        Route::post('elections/{election}/tps/kiosks/{kiosk}/clear-tamper', [AdminTpsOperatorController::class, 'clearTamper'])->name('elections.tps.kiosks.clear-tamper');
+        Route::post('elections/{election}/tps/kiosks/{kiosk}/rotate-token', [AdminTpsOperatorController::class, 'rotateToken'])->name('elections.tps.kiosks.rotate-token');
         Route::delete('elections/{election}/tps/kiosks/{kiosk}', [AdminTpsOperatorController::class, 'destroyKiosk'])->name('elections.tps.kiosks.destroy');
 
         Route::get('elections-kiosk', [AdminPemiluKioskController::class, 'index'])->name('elections.kiosk.index');
@@ -249,6 +254,9 @@ Route::middleware(['auth', 'can:manage-pemilu'])
         Route::post('elections-kiosk/{kiosk}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPin'])
             ->middleware('throttle:5,1,kiosk-verify-pin')
             ->name('elections.kiosk.verify-pin');
+        Route::post('elections-kiosk/{kiosk}/tamper', [AdminPemiluKioskController::class, 'reportTamper'])
+            ->middleware('throttle:30,1,kiosk-tamper')
+            ->name('elections.kiosk.tamper');
     });
 
 // iThings Management Routes (Admin, PEMTEK, BPH Umum + Official Committee of active iThings proker)
@@ -465,7 +473,9 @@ Route::name('frontpage.')->group(function (): void {
     Route::post('/ithings/pembayaran/batal', [IthingsController::class, 'cancelDraftOrder'])
         ->middleware('throttle:15,1')
         ->name('ithings.payment.cancel');
-    Route::get('/ithings/pesanan/{orderCode}', [IthingsController::class, 'orderSuccess'])->name('ithings.order.success');
+    Route::get('/ithings/pesanan/{orderCode}', [IthingsController::class, 'orderSuccess'])
+        ->middleware('throttle:15,1')
+        ->name('ithings.order.success');
     Route::post('/ithings/pesanan/{orderCode}/konfirmasi', [IthingsController::class, 'confirmOrder'])
         ->middleware('throttle:10,1')
         ->name('ithings.order.confirm');
@@ -505,6 +515,27 @@ Route::name('frontpage.')->group(function (): void {
         ->middleware(['auth', 'can:manage-pemilu'])
         ->name('pemilu.kiosk');
 
+    // Isolated Standalone Booth Routes (token-authenticated, zero dashboard session exposure)
+    Route::get('/pemilu/bilik/{token}', [AdminPemiluKioskController::class, 'showByToken'])
+        ->where('token', '[A-Za-z0-9]{24,64}')
+        ->name('pemilu.bilik.show');
+    Route::post('/pemilu/bilik/{token}/heartbeat', [AdminPemiluKioskController::class, 'heartbeatByToken'])
+        ->where('token', '[A-Za-z0-9]{24,64}')
+        ->middleware('throttle:60,1,kiosk-heartbeat')
+        ->name('pemilu.bilik.heartbeat');
+    Route::post('/pemilu/bilik/{token}/vote', [AdminPemiluKioskController::class, 'submitVoteByToken'])
+        ->where('token', '[A-Za-z0-9]{24,64}')
+        ->middleware('throttle:30,1,kiosk-vote')
+        ->name('pemilu.bilik.vote');
+    Route::post('/pemilu/bilik/{token}/verify-pin', [AdminPemiluKioskController::class, 'verifyExitPinByToken'])
+        ->where('token', '[A-Za-z0-9]{24,64}')
+        ->middleware('throttle:5,1,kiosk-verify-pin')
+        ->name('pemilu.bilik.verify-pin');
+    Route::post('/pemilu/bilik/{token}/tamper', [AdminPemiluKioskController::class, 'reportTamperByToken'])
+        ->where('token', '[A-Za-z0-9]{24,64}')
+        ->middleware('throttle:30,1,kiosk-tamper')
+        ->name('pemilu.bilik.tamper');
+
     Route::middleware('voting.period')->group(function (): void {
         Route::get('/pemilu', [PemiluController::class, 'index'])->name('pemilu');
         Route::get('/pemilu/vote', [PemiluController::class, 'voteForm'])->name('pemilu.vote');
@@ -527,12 +558,13 @@ Route::name('frontpage.')->group(function (): void {
         ->middleware('throttle:60,1')
         ->name('certificates.index');
     Route::get('/sertifikat/unduh/{token}', [FrontpageCertificateController::class, 'download'])->name('certificates.download');
-    Route::post('/sertifikat/{certificate}/send-email', [FrontpageCertificateController::class, 'sendEmail'])
+    Route::post('/sertifikat/{certificate:public_token}/send-email', [FrontpageCertificateController::class, 'sendEmail'])
         ->middleware('throttle:5,1')
         ->name('certificates.send-email');
 
     // Custom path shortlinks without /s/ prefix (e.g. /oprec/namalink)
     Route::get('/{code}', ShortUrlRedirectController::class)
         ->where('code', '[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*')
+        ->middleware('throttle:90,1')
         ->name('short-url.custom');
 });

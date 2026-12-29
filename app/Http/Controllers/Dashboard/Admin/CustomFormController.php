@@ -162,6 +162,7 @@ class CustomFormController extends Controller
                 'opens_at' => $validated['opens_at'] ?? null,
                 'closes_at' => $validated['closes_at'] ?? null,
                 'max_responses' => $validated['max_responses'] ?? null,
+                'prevent_duplicate_by' => filled($validated['prevent_duplicate_by'] ?? null) ? $validated['prevent_duplicate_by'] : null,
                 'google_sheet_webhook_url' => $validated['google_sheet_webhook_url'] ?? null,
                 'created_by' => $user?->id,
             ]);
@@ -308,6 +309,7 @@ class CustomFormController extends Controller
                 'opens_at' => $validated['opens_at'] ?? null,
                 'closes_at' => $validated['closes_at'] ?? null,
                 'max_responses' => $validated['max_responses'] ?? null,
+                'prevent_duplicate_by' => filled($validated['prevent_duplicate_by'] ?? null) ? $validated['prevent_duplicate_by'] : null,
                 'google_sheet_webhook_url' => $validated['google_sheet_webhook_url'] ?? null,
             ]);
 
@@ -785,6 +787,7 @@ class CustomFormController extends Controller
             'opens_at' => ['nullable', 'date'],
             'closes_at' => ['nullable', 'date', 'after_or_equal:opens_at'],
             'max_responses' => ['nullable', 'integer', 'min:1'],
+            'prevent_duplicate_by' => ['nullable', 'in:nim,email'],
             'google_sheet_webhook_url' => ['nullable', 'url', 'max:1000', 'regex:/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/i'],
             'fields_json' => ['required', 'string'],
         ], [

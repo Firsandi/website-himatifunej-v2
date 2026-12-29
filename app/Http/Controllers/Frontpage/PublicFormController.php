@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Frontpage;
 use App\Enums\VotingMode;
 use App\Http\Controllers\Controller;
 use App\Models\CustomForm;
+use App\Models\CustomFormAnswer;
+use App\Models\CustomFormField;
 use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -94,8 +96,9 @@ class PublicFormController extends Controller
 
         $webhookPayload = [];
         $syncError = null;
+        $duplicateGuardError = null;
         $isDuplicateSubmission = false;
-        $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, $idempotencyKey, &$webhookPayload, &$syncError, &$isDuplicateSubmission): bool {
+        $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, $idempotencyKey, &$webhookPayload, &$syncError, &$duplicateGuardError, &$isDuplicateSubmission): bool {
             $lockedForm = CustomForm::query()->where('id', $form->id)->lockForUpdate()->first();
             if ($idempotencyKey !== null && $lockedForm->submissions()->where('idempotency_key', $idempotencyKey)->exists()) {
                 $isDuplicateSubmission = true;
@@ -105,6 +108,13 @@ class PublicFormController extends Controller
 
             if ($lockedForm->max_responses !== null && $lockedForm->submissions()->count() >= $lockedForm->max_responses) {
                 return true;
+            }
+
+            if (in_array($lockedForm->prevent_duplicate_by, ['nim', 'email'], true)) {
+                $duplicateGuardError = $this->checkDuplicateResponder($form, $validated, (string) $lockedForm->prevent_duplicate_by);
+                if ($duplicateGuardError !== null) {
+                    return false;
+                }
             }
 
             if ($electionSync !== null && $form->election !== null) {
@@ -164,6 +174,12 @@ class PublicFormController extends Controller
                 ->with('error', 'Maaf, kuota responden untuk formulir ini sudah penuh.');
         }
 
+        if ($duplicateGuardError !== null) {
+            return redirect()->route('frontpage.forms.show', $form->slug)
+                ->withInput()
+                ->with('error', $duplicateGuardError);
+        }
+
         if ($syncError !== null) {
             return redirect()->route('frontpage.forms.show', $form->slug)
                 ->withInput()
@@ -171,11 +187,15 @@ class PublicFormController extends Controller
         }
 
         if (! $isDuplicateSubmission && $form->google_sheet_webhook_url) {
-            try {
-                Http::timeout(5)->post($form->google_sheet_webhook_url, $webhookPayload);
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            $webhookUrl = (string) $form->google_sheet_webhook_url;
+            $payloadToSend = $webhookPayload;
+            dispatch(static function () use ($webhookUrl, $payloadToSend): void {
+                try {
+                    Http::timeout(5)->post($webhookUrl, $payloadToSend);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            })->afterResponse();
         }
 
         return redirect()->route('frontpage.forms.show', $form->slug)->with([
@@ -220,5 +240,49 @@ class PublicFormController extends Controller
         }
 
         return ['nim' => $nim, 'mode' => $mode];
+    }
+
+    /**
+     * Check whether a responder with the same NIM or email already submitted this form.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    private function checkDuplicateResponder(CustomForm $form, array $validated, string $guardBy): ?string
+    {
+        $targetField = $form->fields->first(function (CustomFormField $field) use ($guardBy): bool {
+            $label = mb_strtolower(trim((string) $field->label));
+
+            if ($guardBy === 'email') {
+                return $field->type === 'email' || str_contains($label, 'email') || str_contains($label, 'e-mail');
+            }
+
+            return $field->election_role === 'nim' || preg_match('/\bnim\b/i', $label) === 1;
+        });
+
+        if (! $targetField) {
+            return null;
+        }
+
+        $key = 'field_'.$targetField->id;
+        $rawValue = trim((string) ($validated[$key] ?? ''));
+        if ($rawValue === '') {
+            return null;
+        }
+
+        $normalizedValue = mb_strtolower($rawValue);
+
+        $alreadySubmitted = CustomFormAnswer::query()
+            ->where('field_id', $targetField->id)
+            ->whereHas('submission', fn ($q) => $q->where('custom_form_id', $form->id))
+            ->whereRaw('LOWER(TRIM(value)) = ?', [$normalizedValue])
+            ->exists();
+
+        if (! $alreadySubmitted) {
+            return null;
+        }
+
+        $label = $guardBy === 'email' ? 'Email' : 'NIM';
+
+        return "{$label} \"{$rawValue}\" sudah pernah mengirim jawaban pada formulir ini (dibatasi 1 respon per {$label}).";
     }
 }

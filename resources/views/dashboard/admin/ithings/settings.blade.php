@@ -60,6 +60,21 @@
                     <label class="block text-xs font-bold text-[#102332] mb-1">Instruksi Pembayaran QRIS</label>
                     <textarea name="payment_instruction" rows="2" class="dash-input w-full text-xs">{{ old('payment_instruction', $settings['payment_instruction'] ?? '') }}</textarea>
                 </div>
+
+                <div class="pt-2 border-t border-[#DDD4C0]/70">
+                    <label for="auto_cancel_unpaid_days" class="block text-xs font-bold text-[#102332] mb-1">
+                        Batas Waktu Pembayaran QRIS Otomatis (Hari)
+                    </label>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <input id="auto_cancel_unpaid_days" type="number" name="auto_cancel_unpaid_days" min="0" max="30"
+                            value="{{ old('auto_cancel_unpaid_days', $settings['auto_cancel_unpaid_days'] ?? 3) }}"
+                            class="dash-input w-28 text-sm">
+                        <span class="text-xs text-[#5F6368]">hari (isi <strong>0</strong> untuk menonaktifkan pembatalan otomatis)</span>
+                    </div>
+                    <p class="text-[11px] text-[#5F6368] mt-1.5 leading-relaxed">
+                        Pesanan <strong>QRIS</strong> berstatus belum dibayar dan <strong>belum mengunggah bukti transfer</strong> akan menerima email pengingat sebelum tenggat, lalu otomatis dibatalkan dan dihapus dari sistem saat melewati batas hari ini (stok ready &amp; kuota promo otomatis dikembalikan). Pesanan <strong>Cash (COD)</strong> dikecualikan.
+                    </p>
+                </div>
             </div>
 
             <div x-data="{

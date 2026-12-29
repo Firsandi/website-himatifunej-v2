@@ -44,6 +44,15 @@
                 <div class="mt-4 sm:mt-5 rounded-xl sm:rounded-2xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-bold text-emerald-800">
                     Bukti pembayaran Anda sudah diterima pada {{ $order->payment_proof_uploaded_at?->setTimezone('Asia/Jakarta')->format('d M Y H:i') }} WIB.
                 </div>
+            @elseif (strtolower((string) $order->payment_method) === 'qris' && (int) ($storeSettings['auto_cancel_unpaid_days'] ?? 0) > 0)
+                @php
+                    $autoCancelDays = (int) ($storeSettings['auto_cancel_unpaid_days'] ?? 3);
+                    $paymentDeadline = $order->created_at?->copy()->addDays($autoCancelDays)->setTimezone('Asia/Jakarta')->format('d M Y, H:i');
+                @endphp
+                <div class="mt-4 sm:mt-5 rounded-xl sm:rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 sm:px-4 sm:py-3 text-xs sm:text-sm font-semibold text-amber-900">
+                    <strong>Batas Pembayaran QRIS ({{ $autoCancelDays }} Hari):</strong>
+                    Unggah bukti pembayaran sebelum <strong>{{ $paymentDeadline }} WIB</strong> melalui halaman Lacak Pesanan. Pesanan QRIS tanpa bukti bayar melewati tenggat akan otomatis dibatalkan dan dihapus.
+                </div>
             @endif
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 mt-4 sm:mt-6 text-xs sm:text-sm">

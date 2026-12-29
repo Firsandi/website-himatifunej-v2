@@ -148,6 +148,19 @@
                     </p>
                 @endif
 
+                @if (strtolower((string) $order->payment_method) === 'qris' && empty($order->payment_proof_path) && ($autoCancelDays ?? 0) > 0)
+                    <table width="100%" cellpadding="0" cellspacing="0" style="background-color:#FFFBEB; border:1px solid #FDE68A; border-radius:12px; margin-bottom:18px;">
+                        <tr>
+                            <td style="padding:12px 16px; font-size:12px; line-height:1.55; color:#78350F;">
+                                <strong>Batas Pembayaran QRIS ({{ $autoCancelDays }} Hari):</strong>
+                                Mohon selesaikan pembayaran dan unggah bukti transfer sebelum
+                                <strong>{{ $order->created_at?->copy()->addDays($autoCancelDays)->setTimezone('Asia/Jakarta')->format('d M Y, H:i') }} WIB</strong>.
+                                Pesanan QRIS tanpa bukti bayar setelah batas waktu tersebut akan dibatalkan dan dihapus otomatis.
+                            </td>
+                        </tr>
+                    </table>
+                @endif
+
                 <div style="text-align:center; margin:22px 0 6px 0;">
                     <a href="{{ route('frontpage.ithings.track', ['order_code' => $order->order_code]) }}"
                         style="display:inline-block; background-color:#910E19; color:#FEF9F1; text-decoration:none; font-size:13px; font-weight:800; padding:12px 26px; border-radius:999px;">

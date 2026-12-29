@@ -41,14 +41,62 @@ class PemiluKioskController extends Controller
 
         $candidates = $election?->candidates()->get() ?? collect();
         $phase = $election ? $this->electionService->getPhase($election) : 'notstarted';
+        $standaloneMode = false;
+        $standaloneToken = null;
 
         return view('dashboard.admin.elections.kiosk', compact(
             'election',
             'kiosks',
             'selectedKioskId',
             'candidates',
-            'phase'
+            'phase',
+            'standaloneMode',
+            'standaloneToken'
         ));
+    }
+
+    public function showByToken(string $token): View
+    {
+        $kiosk = $this->findKioskByToken($token);
+        abort_unless($kiosk->is_enabled, 403, 'Bilik suara sedang dinonaktifkan.');
+
+        $election = $kiosk->election;
+        $kiosks = collect([$kiosk]);
+        $selectedKioskId = $kiosk->id;
+        $candidates = $election?->candidates()->get() ?? collect();
+        $phase = $election ? $this->electionService->getPhase($election) : 'notstarted';
+        $standaloneMode = true;
+        $standaloneToken = $kiosk->access_token;
+
+        return view('dashboard.admin.elections.kiosk', compact(
+            'election',
+            'kiosks',
+            'selectedKioskId',
+            'candidates',
+            'phase',
+            'standaloneMode',
+            'standaloneToken'
+        ));
+    }
+
+    public function heartbeatByToken(string $token): JsonResponse
+    {
+        return $this->heartbeat($this->findKioskByToken($token));
+    }
+
+    public function submitVoteByToken(Request $request, string $token): JsonResponse
+    {
+        return $this->submitVote($request, $this->findKioskByToken($token));
+    }
+
+    public function verifyExitPinByToken(Request $request, string $token): JsonResponse
+    {
+        return $this->verifyExitPin($request, $this->findKioskByToken($token));
+    }
+
+    public function reportTamperByToken(Request $request, string $token): JsonResponse
+    {
+        return $this->reportTamper($request, $this->findKioskByToken($token));
     }
 
     public function heartbeat(ElectionKiosk $kiosk): JsonResponse
@@ -169,6 +217,46 @@ class PemiluKioskController extends Controller
             ], 422);
         }
 
+        if ($kiosk->tamper_alert_at !== null) {
+            $kiosk->update([
+                'tamper_alert_at' => null,
+                'tamper_reason' => null,
+            ]);
+        }
+
         return response()->json(['ok' => true]);
+    }
+
+    public function reportTamper(Request $request, ElectionKiosk $kiosk): JsonResponse
+    {
+        if (! $kiosk->is_enabled) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        $reason = trim((string) $request->input('reason', 'Keluar dari layar bilik suara'));
+        $reason = mb_substr($reason !== '' ? $reason : 'Keluar dari layar bilik suara', 0, 120);
+
+        $kiosk->forceFill([
+            'tamper_alert_at' => now(),
+            'tamper_reason' => $reason,
+            'tamper_count' => (int) $kiosk->tamper_count + 1,
+        ])->save();
+
+        return response()->json([
+            'ok' => true,
+            'tamper_count' => $kiosk->tamper_count,
+        ]);
+    }
+
+    private function findKioskByToken(string $token): ElectionKiosk
+    {
+        $kiosk = ElectionKiosk::query()
+            ->with('election')
+            ->where('access_token', $token)
+            ->first();
+
+        abort_if(! $kiosk || ! hash_equals((string) $kiosk->access_token, $token), 404);
+
+        return $kiosk;
     }
 }

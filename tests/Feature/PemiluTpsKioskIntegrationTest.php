@@ -332,4 +332,57 @@ class PemiluTpsKioskIntegrationTest extends TestCase
             ->assertOk()
             ->assertSee('Masa Pemungutan Suara Telah Berakhir');
     }
+
+    public function test_standalone_token_kiosk_works_without_dashboard_auth_and_reports_tamper_alerts(): void
+    {
+        $admin = $this->createAdmin();
+        $election = $this->createActiveElection(['kiosk_pin' => '654321']);
+        $kiosk = $election->kiosks()->create([
+            'name' => 'Bilik Isolasi',
+            'code' => 'BILIK-ISO',
+            'pairing_pin' => '7777',
+            'is_enabled' => true,
+        ]);
+
+        $token = $kiosk->access_token;
+        $this->assertNotEmpty($token);
+
+        // Guest (no login) can open isolated booth URL and send heartbeat, but cannot access dashboard
+        $this->get(route('frontpage.pemilu.bilik.show', ['token' => $token]))
+            ->assertOk()
+            ->assertSee('Bilik Isolasi');
+
+        $this->get(route('dashboard.admin.elections.tps.index', $election))->assertRedirect(route('login'));
+
+        $this->postJson(route('frontpage.pemilu.bilik.heartbeat', ['token' => $token]))
+            ->assertOk()
+            ->assertJsonPath('state', 'standby');
+
+        // Tamper report triggers alert visible in TPS Operator status
+        $this->postJson(route('frontpage.pemilu.bilik.tamper', ['token' => $token]), [
+            'reason' => 'Keluar dari layar penuh (ESC)',
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('tamper_count', 1);
+
+        $this->actingAs($admin)
+            ->getJson(route('dashboard.admin.elections.tps.status', $election))
+            ->assertOk()
+            ->assertJsonPath('kiosks.0.has_tamper_alert', true)
+            ->assertJsonPath('kiosks.0.tamper_reason', 'Keluar dari layar penuh (ESC)');
+
+        // Verifying PIN clears the tamper alert
+        $this->postJson(route('frontpage.pemilu.bilik.verify-pin', ['token' => $token]), ['pin' => '654321'])
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->assertNull($kiosk->fresh()->tamper_alert_at);
+
+        // Rotating token invalidates the old URL immediately
+        $this->actingAs($admin)
+            ->postJson(route('dashboard.admin.elections.tps.kiosks.rotate-token', [$election, $kiosk]))
+            ->assertOk()
+            ->assertJsonPath('ok', true);
+
+        $this->get(route('frontpage.pemilu.bilik.show', ['token' => $token]))
+            ->assertNotFound();
+    }
 }

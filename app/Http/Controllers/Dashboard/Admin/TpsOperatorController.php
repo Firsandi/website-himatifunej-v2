@@ -54,11 +54,16 @@ class TpsOperatorController extends Controller
                     'name' => $kiosk->name,
                     'code' => $kiosk->code,
                     'pairing_pin' => $kiosk->pairing_pin,
+                    'standalone_url' => $kiosk->standaloneUrl(),
                     'is_online' => $kiosk->isOnline(),
                     'is_enabled' => (bool) $kiosk->is_enabled,
                     'has_active_session' => $active,
                     'active_nim' => $active ? $kiosk->activeVoter?->nim : null,
                     'remaining_seconds' => $remaining,
+                    'has_tamper_alert' => $kiosk->hasActiveTamperAlert(),
+                    'tamper_reason' => $kiosk->tamper_reason,
+                    'tamper_count' => (int) $kiosk->tamper_count,
+                    'tamper_alert_label' => $kiosk->tamper_alert_at?->format('H:i:s'),
                     'last_seen_label' => $kiosk->last_seen_at?->diffForHumans() ?? 'Belum pernah terhubung',
                     'last_voted_label' => $kiosk->last_voted_at?->format('H:i:s') ?? '-',
                 ];
@@ -328,6 +333,38 @@ class TpsOperatorController extends Controller
         return redirect()->route('dashboard.admin.elections.tps.index', $election)->with([
             'type' => 'success',
             'message' => "Bilik {$kiosk->name} berhasil dihapus.",
+        ]);
+    }
+
+    public function clearTamper(Election $election, ElectionKiosk $kiosk): JsonResponse
+    {
+        abort_unless($kiosk->election_id === $election->id, 404);
+
+        $kiosk->update([
+            'tamper_alert_at' => null,
+            'tamper_reason' => null,
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'message' => "Peringatan keamanan {$kiosk->name} telah ditandai selesai.",
+        ]);
+    }
+
+    public function rotateToken(Election $election, ElectionKiosk $kiosk): JsonResponse
+    {
+        abort_unless($kiosk->election_id === $election->id, 404);
+
+        $kiosk->update([
+            'access_token' => Str::random(48),
+            'tamper_alert_at' => null,
+            'tamper_reason' => null,
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'standalone_url' => $kiosk->standaloneUrl(),
+            'message' => "Link terisolasi {$kiosk->name} berhasil diperbarui. Link lama otomatis tidak berlaku.",
         ]);
     }
 

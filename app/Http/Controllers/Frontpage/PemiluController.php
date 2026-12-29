@@ -7,6 +7,8 @@ use App\Http\Requests\Frontpage\SubmitVoteRequest;
 use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\View\View;
 
 class PemiluController extends Controller
@@ -26,7 +28,7 @@ class PemiluController extends Controller
         return view('frontpage.modules.pemilu-index', compact('election', 'candidates', 'tahun', 'tema', 'phase'));
     }
 
-    public function voteForm(Request $request): View
+    public function voteForm(Request $request): Response
     {
         $election = $this->electionService->getActiveElection();
         $candidates = $election?->candidates()->get() ?? collect();
@@ -34,13 +36,16 @@ class PemiluController extends Controller
         $prefillNim = trim((string) $request->query('nim', ''));
         $prefillToken = strtoupper(trim((string) $request->query('token', '')));
 
-        return view('frontpage.modules.pemilu-vote', compact(
-            'election',
-            'candidates',
-            'tahun',
-            'prefillNim',
-            'prefillToken'
-        ));
+        return response()
+            ->view('frontpage.modules.pemilu-vote', compact(
+                'election',
+                'candidates',
+                'tahun',
+                'prefillNim',
+                'prefillToken'
+            ))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
     public function info(): View
@@ -95,6 +100,16 @@ class PemiluController extends Controller
         }
 
         $validated = $request->validated();
+        $nimThrottleKey = 'pemilu-vote:'.$election->id.':'.trim((string) $validated['nim']);
+
+        if (RateLimiter::tooManyAttempts($nimThrottleKey, 5)) {
+            $seconds = RateLimiter::availableIn($nimThrottleKey);
+
+            return redirect()->back()->with([
+                'type' => 'error',
+                'message' => "Terlalu banyak percobaan token untuk NIM ini. Silakan coba lagi dalam {$seconds} detik.",
+            ])->withInput();
+        }
 
         $errorMessage = $this->electionService->submitVote(
             election: $election,
@@ -104,11 +119,15 @@ class PemiluController extends Controller
         );
 
         if ($errorMessage !== null) {
+            RateLimiter::hit($nimThrottleKey, 300);
+
             return redirect()->back()->with([
                 'type' => 'error',
                 'message' => $errorMessage,
             ])->withInput();
         }
+
+        RateLimiter::clear($nimThrottleKey);
 
         return redirect()->route('frontpage.pemilu.info', ['status' => 'success']);
     }

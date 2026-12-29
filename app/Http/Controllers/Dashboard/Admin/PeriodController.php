@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Period;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -105,6 +106,13 @@ class PeriodController extends Controller
             $deactivatedCount = User::deactivateExpiredPengurus($period);
         });
 
+        ActivityLogger::record(
+            'period.activate',
+            "Mengaktifkan periode {$period->name} ({$deactivatedCount} pengurus >3 periode dinonaktifkan).",
+            $period,
+            ['deactivated_count' => $deactivatedCount]
+        );
+
         $suffix = $deactivatedCount > 0
             ? " {$deactivatedCount} pengurus yang sudah melewati batas 3 periode otomatis dinonaktifkan."
             : '';
@@ -125,6 +133,7 @@ class PeriodController extends Controller
         }
 
         $wasActive = $period->is_active;
+        $periodName = $period->name;
 
         DB::transaction(function () use ($period, $wasActive): void {
             $period->delete();
@@ -136,6 +145,8 @@ class PeriodController extends Controller
                 }
             }
         });
+
+        ActivityLogger::record('period.delete', "Menghapus periode {$periodName}.", $period);
 
         return redirect()->route('dashboard.admin.periods.index')->with([
             'type' => 'success',

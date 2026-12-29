@@ -33,3 +33,5 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 .agents/skills
+.graphify_python
+graphify-out/

@@ -1,8 +1,33 @@
 <x-dashboard.layout title="Jadwal Upload (IG & WA)" header="Jadwal Upload">
     @php
         $currentUser = auth()->user();
+        $calendarEventsByDate = $schedules
+            ->groupBy(fn ($s) => $s->publish_date?->format('Y-m-d') ?? '')
+            ->filter(fn ($group, $dateKey) => $dateKey !== '')
+            ->map(function ($group) use ($conflictKeys) {
+                return $group->map(function ($s) use ($conflictKeys): array {
+                    $slotKey = $s->channel.'|'.$s->publish_date?->format('Y-m-d').'|'.trim((string) $s->publish_time);
+                    $isClash = $s->status !== 'revision' && filled($s->publish_time) && in_array($slotKey, $conflictKeys, true);
+
+                    return [
+                        'id' => $s->id,
+                        'proker' => $s->proker?->name ?? 'Proker',
+                        'channel' => $s->channel,
+                        'time' => trim((string) ($s->publish_time ?? '')),
+                        'content_type' => $s->content_type,
+                        'status' => $s->status,
+                        'status_label' => $s->statusLabel(),
+                        'notes' => $s->notes,
+                        'is_clash' => $isClash,
+                    ];
+                })->values()->all();
+            })
+            ->all();
     @endphp
     <div class="space-y-6" x-data="{
+        viewMode: 'list',
+        calendarEvents: @js($calendarEventsByDate),
+        selectedDayIso: null,
         createOpen: {{ $errors->any() && old('notes') && ! old('_method') ? 'true' : 'false' }},
         channelInput: '{{ old('channel', 'instagram') }}',
         createProkerId: '{{ old('proker_id', $creatableProkers->first()?->id ?? '') }}',
@@ -101,16 +126,31 @@
             </x-slot:actions>
         </x-dashboard.page-header>
 
-        <!-- Sub-navigation Switcher -->
-        <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
-            <a href="{{ route('dashboard.publications.index') }}"
-                class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
-                Pengajuan Konten
-            </a>
-            <a href="{{ route('dashboard.publications.timeline.index') }}"
-                class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
-                Jadwal Upload (IG &amp; WA)
-            </a>
+        <!-- Sub-navigation & View Mode Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
+                <a href="{{ route('dashboard.publications.index') }}"
+                    class="px-4 py-1.5 rounded-full text-xs font-bold text-[#5F6368] hover:text-[#102332] transition">
+                    Pengajuan Konten
+                </a>
+                <a href="{{ route('dashboard.publications.timeline.index') }}"
+                    class="px-4 py-1.5 rounded-full text-xs font-bold bg-white text-[#0B2538] shadow-xs transition">
+                    Jadwal Upload (IG &amp; WA)
+                </a>
+            </div>
+
+            <div class="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFE8DA] border border-[#DDD4C0]/70">
+                <button type="button" @click="viewMode = 'list'"
+                    :class="viewMode === 'list' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer">
+                    Tampilan Daftar
+                </button>
+                <button type="button" @click="viewMode = 'calendar'"
+                    :class="viewMode === 'calendar' ? 'bg-white text-[#0B2538] shadow-xs' : 'text-[#5F6368] hover:text-[#102332]'"
+                    class="px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer">
+                    Kalender Bulanan
+                </button>
+            </div>
         </div>
 
         @if ($errors->any())
@@ -198,8 +238,88 @@
             </div>
         </x-dashboard.filter-bar>
 
+        <!-- Monthly Calendar View -->
+        <div x-show="viewMode === 'calendar'" x-cloak class="dash-card p-4 sm:p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h2 class="font-display text-lg font-extrabold text-[#0B2538]" x-text="monthNames[calMonth] + ' ' + calYear"></h2>
+                    <p class="text-xs text-[#5F6368]">Klik tanggal untuk melihat detail jadwal upload pada hari tersebut.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" @click="prevMonth()" class="dash-btn dash-btn-outline text-xs py-1.5 px-3 cursor-pointer">&larr; Bulan Lalu</button>
+                    <button type="button" @click="calYear = (new Date()).getFullYear(); calMonth = (new Date()).getMonth();" class="dash-btn dash-btn-outline text-xs py-1.5 px-3 cursor-pointer">Hari Ini</button>
+                    <button type="button" @click="nextMonth()" class="dash-btn dash-btn-outline text-xs py-1.5 px-3 cursor-pointer">Bulan Depan &rarr;</button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-extrabold uppercase tracking-wider text-[#5F6368]">
+                <div>Sen</div><div>Sel</div><div>Rab</div><div>Kam</div><div>Jum</div><div>Sab</div><div>Min</div>
+            </div>
+
+            <div class="grid grid-cols-7 gap-1.5">
+                <template x-for="(cell, idx) in calendarCells()" :key="idx">
+                    <div class="min-h-[82px] sm:min-h-[104px]">
+                        <template x-if="cell === null">
+                            <div class="h-full rounded-xl bg-[#FAF8F4]/50"></div>
+                        </template>
+                        <template x-if="cell !== null">
+                            <button type="button" @click="selectedDayIso = (selectedDayIso === cell.iso ? null : cell.iso)"
+                                :class="[
+                                    selectedDayIso === cell.iso ? 'ring-2 ring-[#8C2518] border-[#8C2518]' : 'border-[#DDD4C0]/80 hover:border-[#0B2538]/40',
+                                    cell.isToday ? 'bg-[#FFFDF6]' : 'bg-white'
+                                ]"
+                                class="w-full h-full rounded-xl border p-1.5 sm:p-2 text-left flex flex-col gap-1 transition cursor-pointer">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-extrabold"
+                                        :class="cell.isToday ? 'text-[#8C2518]' : 'text-[#0B2538]'"
+                                        x-text="cell.day"></span>
+                                    <span x-show="(calendarEvents[cell.iso] || []).length > 0"
+                                        class="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#FAF5EB] text-[#0B2538]"
+                                        x-text="(calendarEvents[cell.iso] || []).length"></span>
+                                </div>
+                                <div class="space-y-1 overflow-hidden">
+                                    <template x-for="ev in (calendarEvents[cell.iso] || []).slice(0, 2)" :key="ev.id">
+                                        <div class="truncate rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                                            :class="ev.is_clash ? 'bg-red-100 text-red-800' : (ev.channel === 'instagram' ? 'bg-[#8C2518]/10 text-[#8C2518]' : 'bg-emerald-100 text-emerald-800')"
+                                            x-text="(ev.channel === 'instagram' ? 'IG ' : 'WA ') + (ev.time ? ev.time + ' ' : '') + ev.proker"></div>
+                                    </template>
+                                    <div x-show="(calendarEvents[cell.iso] || []).length > 2"
+                                        class="text-[10px] font-bold text-[#5F6368] px-1"
+                                        x-text="'+' + ((calendarEvents[cell.iso] || []).length - 2) + ' lainnya'"></div>
+                                </div>
+                            </button>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <div x-show="selectedDayIso" x-cloak class="pt-4 border-t border-[#F2ECE0] space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-[#0B2538]" x-text="'Detail Jadwal Tanggal ' + formatDateChip(selectedDayIso)"></h3>
+                    <button type="button" @click="selectedDayIso = null" class="text-xs font-bold text-[#5F6368] hover:text-[#0B2538] cursor-pointer">Tutup</button>
+                </div>
+                <template x-if="(calendarEvents[selectedDayIso] || []).length === 0">
+                    <p class="text-xs text-[#5F6368]">Belum ada jadwal upload pada tanggal ini (slot kosong).</p>
+                </template>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <template x-for="ev in (calendarEvents[selectedDayIso] || [])" :key="ev.id">
+                        <div class="rounded-xl border border-[#DDD4C0] bg-[#FAF8F4] p-3 space-y-1">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold text-[#0B2538]" x-text="ev.proker"></span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                                    :class="ev.channel === 'instagram' ? 'bg-[#8C2518]/10 text-[#8C2518]' : 'bg-emerald-100 text-emerald-800'"
+                                    x-text="(ev.channel === 'instagram' ? 'Instagram' : 'WhatsApp') + ' - ' + ev.content_type"></span>
+                            </div>
+                            <div class="text-xs text-[#5F6368]" x-text="(ev.time ? 'Jam ' + ev.time + ' WIB | ' : '') + ev.status_label + (ev.is_clash ? ' | Bentrok Jam' : '')"></div>
+                            <div class="text-xs text-[#102332]" x-text="ev.notes"></div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+
         <!-- Mobile Stacked Cards (< md) -->
-        <div class="md:hidden space-y-3">
+        <div x-show="viewMode === 'list'" class="md:hidden space-y-3">
             @forelse ($schedules as $schedule)
                 @php
                     $slotKey = $schedule->channel.'|'.$schedule->publish_date?->format('Y-m-d').'|'.trim((string) $schedule->publish_time);
@@ -363,7 +483,7 @@
         </div>
 
         <!-- Tabel Jadwal (Desktop >= md) -->
-        <div class="hidden md:block dash-table-wrap">
+        <div x-show="viewMode === 'list'" class="hidden md:block dash-table-wrap">
             <div class="overflow-x-auto">
                 <table class="dash-table">
                     <thead class="dash-thead">

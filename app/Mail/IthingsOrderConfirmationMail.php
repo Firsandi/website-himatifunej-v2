@@ -4,6 +4,7 @@ namespace App\Mail;
 
 use App\Models\IthingsOrder;
 use App\Models\Proker;
+use App\Services\IthingsSettingsService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Address;
@@ -45,11 +46,14 @@ class IthingsOrderConfirmationMail extends Mailable
             ? Storage::disk('public')->path($ithingsLogoRel)
             : null;
 
+        $autoCancelDays = (int) (app(IthingsSettingsService::class)->get()['auto_cancel_unpaid_days'] ?? 3);
+
         return new Content(
             view: 'emails.ithings-order-confirmation',
             with: [
                 'himatifLogoPath' => is_file($himatifLogoPath) ? $himatifLogoPath : null,
                 'ithingsLogoPath' => ($ithingsLogoPath && is_file($ithingsLogoPath)) ? $ithingsLogoPath : null,
+                'autoCancelDays' => $autoCancelDays,
             ],
         );
     }

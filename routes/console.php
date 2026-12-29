@@ -4,6 +4,7 @@ use App\Enums\PublicationTicketStatus;
 use App\Models\Period;
 use App\Models\PublicationTicket;
 use App\Models\User;
+use App\Services\IthingsOrderPruningService;
 use App\Services\NotificationService;
 use App\Services\WebPushService;
 use Database\Seeders\QaDummyAccountsSeeder;
@@ -93,9 +94,10 @@ Artisan::command('notifications:send-reminders {--force : Abaikan jam tenang 22.
     $meetingCount = $notifications->sendMeetingReminders();
     $jobdeskCount = $notifications->sendJobdeskDeadlineReminders();
     $plottingCount = $notifications->sendPlottingClosingReminders();
+    $scheduleDayCount = $notifications->sendPublicationScheduleDayReminders();
 
-    $total = $remindedCount + $meetingCount + $jobdeskCount + $plottingCount;
-    $this->info("Reminder terpadu selesai: {$total} notifikasi terkirim (Publikasi: {$remindedCount}, Rapat: {$meetingCount}, Jobdesk: {$jobdeskCount}, Plotting: {$plottingCount}).");
+    $total = $remindedCount + $meetingCount + $jobdeskCount + $plottingCount + $scheduleDayCount;
+    $this->info("Reminder terpadu selesai: {$total} notifikasi terkirim (Publikasi: {$remindedCount}, Hari-H Upload: {$scheduleDayCount}, Rapat: {$meetingCount}, Jobdesk: {$jobdeskCount}, Plotting: {$plottingCount}).");
 })->purpose('Kirim semua reminder otomatis (Publikasi 6/24/48 jam, Rapat H-1 & 1 jam, Deadline Jobdesk, Penutupan Plotting)');
 
 Artisan::command('webpush:vapid', function (WebPushService $webPush) {
@@ -107,12 +109,21 @@ Artisan::command('webpush:vapid', function (WebPushService $webPush) {
     $this->info('Catatan: Tanpa mengisi .env, sistem tetap otomatis membuat & menyimpan VAPID keys terenkripsi di database.');
 })->purpose('Generate pasangan VAPID keys untuk Web Push PWA');
 
+Artisan::command('ithings:prune-unpaid-orders', function (IthingsOrderPruningService $pruningService) {
+    $result = $pruningService->pruneAndRemind();
+    $this->info("iThings unpaid pruning selesai: {$result['cancelled']} pesanan dibatalkan & dihapus otomatis, {$result['reminded']} email pengingat dikirim.");
+})->purpose('Kirim pengingat & batalkan/hapus otomatis pesanan QRIS iThings yang melewati batas waktu pembayaran');
+
 Schedule::command('elections:dispatch-online-tokens')
     ->everyMinute()
     ->withoutOverlapping();
 
 Schedule::command('notifications:send-reminders')
     ->everyFifteenMinutes()
+    ->withoutOverlapping();
+
+Schedule::command('ithings:prune-unpaid-orders')
+    ->hourly()
     ->withoutOverlapping();
 
 Schedule::command('periods:sync-current')
