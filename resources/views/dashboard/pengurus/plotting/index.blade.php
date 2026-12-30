@@ -85,11 +85,11 @@
                                 </span>
                                 @if ($window->isCurrentlyOpen() && $item->status === \App\Enums\ProkerAssignmentStatus::Diajukan)
                                     <form action="{{ route('dashboard.pengurus.plotting.cancel', $item) }}" method="POST"
-                                        data-confirm="Batalkan pengajuan Anda pada {{ $item->proker?->name }}?"
+                                        data-confirm="Anda yakin ingin membatalkan pengajuan pada {{ $item->proker?->name }} ({{ $item->prokerDivision?->name }})?"
                                         data-confirm-title="Batalkan Pengajuan"
                                         data-confirm-ok="Ya, Batalkan">
                                         @csrf @method('DELETE')
-                                        <button type="submit" class="text-red-600 font-bold hover:underline cursor-pointer">Batal</button>
+                                        <button type="submit" class="px-2 py-0.5 rounded-md bg-[#F9ECEA] hover:bg-[#8C2518] text-[#8C2518] hover:text-white text-[11px] font-bold transition cursor-pointer">Batalkan</button>
                                     </form>
                                 @endif
                             </div>
@@ -98,6 +98,11 @@
                         <p class="text-[#5F6368] italic">Belum ada pilihan proker.</p>
                     @endforelse
                 </div>
+                @if ($window->isCurrentlyOpen())
+                    <p class="text-[11px] text-[#5F6368] mt-3 pt-2.5 border-t border-[#F2ECE0]">
+                        Pengajuan berstatus <strong>Menunggu ACC</strong> masih dapat dibatalkan sebelum jadwal pemilihan berakhir.
+                    </p>
+                @endif
             </div>
         </div>
 
@@ -107,6 +112,7 @@
                 @php
                     $bphList = $proker->prokerUsers->where('level', \App\Enums\ProkerMemberLevel::BphProker);
                     $coList = $proker->prokerUsers->where('level', \App\Enums\ProkerMemberLevel::Co);
+                    $myProkerAssignment = $myAssignments->firstWhere('proker_id', $proker->id);
                     $alreadyJoined = in_array($proker->id, $myProkerIds, true);
                     $isMyBphProker = in_array($proker->id, $myBphProkerIds ?? [], true);
                     $openQuotas = $proker->quotas->where('quota', '>', 0);
@@ -161,8 +167,21 @@
                                 <a href="{{ route('dashboard.pengurus.prokers.edit', $proker) }}" class="dash-btn-sm dash-btn-primary">
                                     Kelola Proker &rarr;
                                 </a>
+                            @elseif ($myProkerAssignment && $myProkerAssignment->status === \App\Enums\ProkerAssignmentStatus::Diajukan)
+                                <span class="dash-badge dash-badge-warning">Menunggu ACC ({{ $myProkerAssignment->prokerDivision?->name }})</span>
+                                @if ($window->isCurrentlyOpen())
+                                    <form action="{{ route('dashboard.pengurus.plotting.cancel', $myProkerAssignment) }}" method="POST"
+                                        data-confirm="Anda yakin ingin membatalkan pengajuan pada {{ $proker->name }} ({{ $myProkerAssignment->prokerDivision?->name }})?"
+                                        data-confirm-title="Batalkan Pengajuan"
+                                        data-confirm-ok="Ya, Batalkan">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="dash-btn-sm dash-btn-danger cursor-pointer">
+                                            Batalkan Pengajuan
+                                        </button>
+                                    </form>
+                                @endif
                             @elseif ($alreadyJoined)
-                                <span class="dash-badge dash-badge-success">Sudah Terdaftar</span>
+                                <span class="dash-badge dash-badge-success">Sudah Ditetapkan</span>
                             @endif
                             <button type="button" @click="expanded = !expanded"
                                 class="dash-btn-sm dash-btn-secondary cursor-pointer inline-flex items-center gap-1.5">
@@ -282,7 +301,12 @@
                                             @endif
                                         </div>
 
-                                        <form action="{{ route('dashboard.pengurus.plotting.apply', $proker) }}" method="POST">
+                                        <form action="{{ route('dashboard.pengurus.plotting.apply', $proker) }}" method="POST"
+                                            @if (! $disabled)
+                                                data-confirm="Anda yakin ingin mengajukan diri ke {{ $div->name }} pada proker {{ $proker->name }}? Pengajuan masih dapat dibatalkan sebelum jadwal pemilihan berakhir."
+                                                data-confirm-title="Konfirmasi Pengajuan Proker"
+                                                data-confirm-ok="Ya, Ajukan Sekarang"
+                                            @endif>
                                             @csrf
                                             <input type="hidden" name="proker_division_id" value="{{ $div->id }}">
                                             <button type="submit" @disabled($disabled)

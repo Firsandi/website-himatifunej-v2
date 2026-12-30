@@ -267,6 +267,8 @@ class PlottingController extends Controller
             ]);
         }
 
+        $this->normalizeQuotaInputs($request);
+
         $validated = $request->validate([
             'quotas' => ['required', 'array'],
             'quotas.*' => ['nullable', 'integer', 'min:0', 'max:200'],
@@ -316,6 +318,8 @@ class PlottingController extends Controller
             return $this->plottingErrorResponse($request, "Proker {$proker->name} sedang tidak aktif sehingga tidak dapat diatur di plotting.");
         }
 
+        $this->normalizeQuotaInputs($request);
+
         $validated = $request->validate([
             'is_self_plotting_open' => ['nullable', 'boolean'],
             'second_year_only' => ['nullable', 'boolean'],
@@ -328,6 +332,9 @@ class PlottingController extends Controller
             'quotas.*' => ['nullable', 'integer', 'min:0', 'max:200'],
             'external_quotas' => ['nullable', 'array'],
             'external_quotas.*' => ['nullable', 'integer', 'min:0', 'max:200'],
+        ], [
+            'quotas.*.integer' => 'Kuota internal SIE harus berupa angka bulat (0–200).',
+            'external_quotas.*.integer' => 'Kuota eksternal SIE harus berupa angka bulat (0–200).',
         ]);
 
         $countsTowardLimit = $request->has('counts_toward_plotting_limit')
@@ -761,6 +768,30 @@ class PlottingController extends Controller
             'by_division' => collect($divisionDemand)->sortByDesc('internal')->values(),
             'by_proker' => collect($prokerDemand)->sortByDesc('sie_internal')->values(),
         ];
+    }
+
+    private function normalizeQuotaInputs(Request $request): void
+    {
+        foreach (['quotas', 'external_quotas'] as $field) {
+            $raw = $request->input($field);
+            if (! is_array($raw)) {
+                continue;
+            }
+
+            $normalized = [];
+            foreach ($raw as $key => $val) {
+                if (is_string($val)) {
+                    $trimmed = trim($val);
+                    $normalized[$key] = $trimmed === ''
+                        ? 0
+                        : (ctype_digit($trimmed) ? (int) $trimmed : $trimmed);
+                } else {
+                    $normalized[$key] = $val;
+                }
+            }
+
+            $request->merge([$field => $normalized]);
+        }
     }
 
     private function plottingErrorResponse(Request $request, string $message): RedirectResponse|JsonResponse

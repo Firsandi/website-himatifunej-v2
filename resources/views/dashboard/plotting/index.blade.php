@@ -703,13 +703,17 @@
                                                             x-text="allowsExternal ? 'Internal' : 'Kuota Internal'"></span>
                                                         <input type="number" name="quotas[{{ $div->id }}]" min="0" max="200"
                                                             data-sie-internal="1"
+                                                            @focus="$el.select()"
                                                             @input="recalcSieTotal()"
+                                                            @blur="if ($el.value !== '') { $el.value = String(Math.max(0, parseInt($el.value, 10) || 0)); recalcSieTotal(); }"
                                                             value="{{ $quotaRow?->quota ?? 0 }}"
                                                             class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-sm">
                                                     </div>
                                                     <div x-show="allowsExternal" x-cloak>
                                                         <span class="block text-[10px] font-bold uppercase text-[#8C2518] mb-0.5">Eksternal</span>
                                                         <input type="number" name="external_quotas[{{ $div->id }}]" min="0" max="200"
+                                                            @focus="$el.select()"
+                                                            @blur="if ($el.value !== '') { $el.value = String(Math.max(0, parseInt($el.value, 10) || 0)); }"
                                                             value="{{ $quotaRow?->external_quota ?? 0 }}"
                                                             :disabled="!allowsExternal"
                                                             class="w-full rounded-lg border border-[#DDD4C0] bg-white px-2.5 py-1.5 text-sm">
