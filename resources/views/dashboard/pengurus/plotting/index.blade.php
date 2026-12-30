@@ -222,12 +222,12 @@
                                     @php
                                         $div = $quota->prokerDivision;
                                         $taken = $proker->prokerUsers->where('proker_division_id', $div->id)->filter(fn ($pu) => $pu->assigned_by !== 'external')->count();
-                                        $full = $taken >= $quota->quota;
+                                        $overQuota = $taken >= $quota->quota;
                                         $percent = $quota->quota > 0 ? min(100, (int) round(($taken / $quota->quota) * 100)) : 0;
                                         $sameDivCount = (int) ($myDivisionCounts->get($div->id) ?? 0);
                                         $overSameDiv = $sameDivCount >= $window->max_same_division;
-                                        $overTotal = $myTotalCount >= $window->max_prokers;
-                                        $disabled = ! $window->isCurrentlyOpen() || $alreadyJoined || $full || $overSameDiv || $overTotal;
+                                        $overTotal = ($proker->counts_toward_plotting_limit ?? true) && $myTotalCount >= $window->max_prokers;
+                                        $disabled = ! $window->isCurrentlyOpen() || $alreadyJoined || $overSameDiv || $overTotal;
                                         $rawJobdesk = trim((string) ($quota->custom_jobdesk ?: $div->default_jobdesk));
                                         $jobdeskLines = $rawJobdesk !== ''
                                             ? array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $rawJobdesk) ?: [])))
@@ -240,20 +240,20 @@
                                                 <div>
                                                     <h4 class="font-bold text-sm text-[#0B2538]">{{ $div->name }}</h4>
                                                     <p class="text-[11px] text-[#5F6368] mt-0.5">
-                                                        Kuota Internal: <strong class="text-[#102332]">{{ $taken }} / {{ $quota->quota }}</strong>
+                                                        Peminat: <strong class="text-[#102332]">{{ $taken }}</strong> / Target Kuota: <strong class="text-[#102332]">{{ $quota->quota }}</strong>
                                                         @if ($proker->allows_external_committee && $quota->external_quota > 0)
                                                             <span class="ml-1.5 px-1.5 py-0.5 rounded bg-[#0B2538]/10 text-[#0B2538] font-semibold text-[10px]">+{{ $quota->external_quota }} eksternal</span>
                                                         @endif
                                                     </p>
                                                 </div>
-                                                <span class="dash-badge {{ $full ? 'dash-badge-danger' : 'dash-badge-success' }}">
-                                                    {{ $full ? 'Penuh' : ($quota->quota - $taken) . ' Tersisa' }}
+                                                <span class="dash-badge {{ $overQuota ? 'dash-badge-warning' : 'dash-badge-success' }}">
+                                                    {{ $overQuota ? 'Peminat Ramai' : ($quota->quota - $taken) . ' Tersedia' }}
                                                 </span>
                                             </div>
 
                                             <!-- Quota Progress Bar -->
                                             <div class="w-full h-1.5 rounded-full bg-[#E6DEC8] overflow-hidden">
-                                                <div class="h-full rounded-full {{ $full ? 'bg-[#8C2518]' : 'bg-[#0B2538]' }}"
+                                                <div class="h-full rounded-full {{ $overQuota ? 'bg-amber-500' : 'bg-[#0B2538]' }}"
                                                     style="width: {{ $percent }}%"></div>
                                             </div>
 
@@ -277,8 +277,8 @@
 
                                             @if ($overSameDiv && ! $alreadyJoined)
                                                 <p class="text-[11px] text-[#8C2518] font-semibold">Batas maks {{ $window->max_same_division }}x divisi ini tercapai</p>
-                                            @elseif ($full && ! $alreadyJoined)
-                                                <p class="text-[11px] text-[#8C2518] font-semibold">Kuota internal divisi ini sudah penuh</p>
+                                            @elseif ($overQuota && ! $alreadyJoined)
+                                                <p class="text-[11px] text-amber-800 font-semibold">Peminat sudah melebihi target kuota; penempatan akhir ditetapkan BPH Inti.</p>
                                             @endif
                                         </div>
 
@@ -287,7 +287,7 @@
                                             <input type="hidden" name="proker_division_id" value="{{ $div->id }}">
                                             <button type="submit" @disabled($disabled)
                                                 class="w-full px-3.5 py-2 rounded-xl text-xs font-bold transition {{ $disabled ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-[#0B2538] hover:bg-[#8C2518] text-white cursor-pointer' }}">
-                                                {{ $alreadyJoined ? 'Sudah Terdaftar di Proker Ini' : ($full ? 'Kuota Penuh' : 'Pilih ' . $div->name) }}
+                                                {{ $alreadyJoined ? 'Sudah Mengajukan di Proker Ini' : 'Ajukan ' . $div->name }}
                                             </button>
                                         </form>
                                     </div>

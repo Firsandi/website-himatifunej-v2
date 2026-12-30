@@ -287,6 +287,10 @@ class User extends Authenticatable
             return false;
         }
 
+        if ($this->isLateEntrySecondPeriod($period)) {
+            return false;
+        }
+
         return $this->tenureInPeriod($period) <= 2;
     }
 
@@ -454,9 +458,14 @@ class User extends Authenticatable
             ->exists();
     }
 
-    public function canManageShortUrls(): bool
+    public function canManageAllShortUrls(): bool
     {
         return $this->isAdmin() || $this->isBphUmum() || $this->isPemtek() || $this->isMedfo() || $this->isMedsos();
+    }
+
+    public function canManageShortUrls(): bool
+    {
+        return $this->isAdmin() || ($this->isPengurus() && $this->is_active);
     }
 
     public function canManageAllFormsAndCertificates(): bool
@@ -532,6 +541,29 @@ class User extends Authenticatable
         }
 
         return 1;
+    }
+
+    /**
+     * Detect pengurus who joined HIMATIF in their 2nd year of university (late-entry cohort)
+     * and are now in their 2nd period of kepengurusan (e.g. angkatan 2023 on period 2025/2026
+     * with tenure = 2, or angkatan 2025 on period 2027/2028 with tenure = 2).
+     * By HIMATIF policy, they are exempt from regular plotting and only appointed as Ketupel on 1 proker.
+     */
+    public function isLateEntrySecondPeriod(?Period $period = null): bool
+    {
+        $period ??= Period::query()->where('is_active', true)->first();
+        if (! $period || ! $this->isPengurus() || ! $this->is_active || $this->isBphUmum($period)) {
+            return false;
+        }
+
+        if ($this->tenureInPeriod($period) !== 2) {
+            return false;
+        }
+
+        $activeYear = $period->startYear();
+        $yearEntry = $this->resolvedYearEntry();
+
+        return $activeYear !== null && $yearEntry !== null && ($activeYear - $yearEntry) >= 2;
     }
 
     /**

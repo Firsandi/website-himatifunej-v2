@@ -386,7 +386,8 @@ class Tahap0And1PlottingTest extends TestCase
             'proker_division_id' => $acaraDiv->id,
         ])->assertSessionHasErrors('plotting');
 
-        // 3. Penunjukan BPH Proker menolak BPH Umum, angkatan 2024, angkatan 2026 (bukan tahun ke-2), dan rangkap jabatan
+        // 3. Penunjukan BPH Proker pada proker reguler menolak BPH Umum, angkatan 2024 (periode ke-3), dan rangkap jabatan;
+        //    tetapi mengizinkan kombinasi periode ke-2 (ketupel25) + periode ke-1 (maba26) untuk Sekre/Bendahara.
         $this->actingAs($bphUmum)->post(route('dashboard.plotting.bph.assign', $activeProker), [
             'ketua_pelaksana_id' => $bphUmum->id,
         ])->assertSessionHasErrors('plotting');
@@ -396,15 +397,30 @@ class Tahap0And1PlottingTest extends TestCase
         ])->assertSessionHasErrors('plotting');
 
         $this->actingAs($bphUmum)->post(route('dashboard.plotting.bph.assign', $activeProker), [
-            'ketua_pelaksana_id' => $maba26->id,
-        ])->assertSessionHasErrors('plotting');
-
-        $this->actingAs($bphUmum)->post(route('dashboard.plotting.bph.assign', $activeProker), [
             'ketua_pelaksana_id' => $ketupel25->id,
             'sekretaris_id' => $ketupel25->id,
         ])->assertSessionHasErrors('plotting');
 
-        // 4. Penunjukan Ketupel dari angkatan tahun ke-2 (2025) berhasil
+        // 4. Penunjukan BPH Proker pada proker reguler: Ketupel periode ke-2 (2025) + Sekretaris periode ke-1 (2026) berhasil,
+        //    sementara saat proker ditandai khusus periode ke-2 (COD), periode ke-1 tetap ditolak.
+        $regularProker = Proker::query()->create([
+            'period_id' => $period->id,
+            'name' => 'Proker Reguler 2026',
+            'slug' => 'proker-reguler-2026',
+            'status' => true,
+            'is_self_plotting_open' => true,
+            'allowed_year_entry' => null,
+        ]);
+
+        $this->actingAs($bphUmum)->post(route('dashboard.plotting.bph.assign', $regularProker), [
+            'ketua_pelaksana_id' => $ketupel25->id,
+            'sekretaris_id' => $maba26->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($bphUmum)->post(route('dashboard.plotting.bph.assign', $activeProker), [
+            'ketua_pelaksana_id' => $maba26->id,
+        ])->assertSessionHasErrors('plotting');
+
         $this->actingAs($bphUmum)->post(route('dashboard.plotting.bph.assign', $activeProker), [
             'ketua_pelaksana_id' => $ketupel25->id,
         ])->assertSessionHasNoErrors();
@@ -630,5 +646,323 @@ class Tahap0And1PlottingTest extends TestCase
         $this->actingAs($otherPengurus)->get(route('dashboard.admin.elections.index'))->assertOk()->assertSee(route('dashboard.admin.elections.index'));
         $this->actingAs($coPemilu)->get(route('dashboard.admin.elections.index'))->assertOk();
         $this->actingAs($anggotaPemilu)->get(route('dashboard.admin.elections.index'))->assertForbidden();
+    }
+
+    public function test_unified_save_proker_plotting_updates_mode_bph_and_quotas_with_live_balance(): void
+    {
+        $period = Period::query()->create([
+            'name' => 'HIMATIF PERIODE 2026 / 2027',
+            'slug' => '2026-2027',
+            'is_active' => true,
+        ]);
+
+        $bphDiv = Division::query()->create(['name' => 'BPH', 'slug' => 'badan-pengurus-harian']);
+        $psdmDiv = Division::query()->create(['name' => 'PSDM', 'slug' => 'psdm']);
+
+        $bphInti = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '242410102001']);
+        $ketupel = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '252410102010']);
+        $sekre = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '262410102011']);
+
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $bphInti->id, 'division_id' => $bphDiv->id, 'position' => DivisionPosition::KetuaUmum]);
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $ketupel->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $sekre->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+
+        $proker = Proker::query()->create([
+            'period_id' => $period->id,
+            'name' => 'HIMATIF FEST 2026',
+            'slug' => 'himatif-fest-2026',
+            'status' => true,
+            'is_self_plotting_open' => true,
+            'allows_external_committee' => false,
+        ]);
+
+        $acaraDiv = ProkerDivision::query()->where('slug', 'sie-acara')->firstOrFail();
+
+        // Simpan Mode + BPH Proker + Kuota SIE sekaligus lewat 1 request JSON
+        $this->actingAs($bphInti)
+            ->putJson(route('dashboard.plotting.prokers.save-all', $proker), [
+                'is_self_plotting_open' => 1,
+                'second_year_only' => 0,
+                'allows_external_committee' => 1,
+                'ketua_pelaksana_id' => $ketupel->id,
+                'sekretaris_id' => $sekre->id,
+                'bendahara_id' => null,
+                'quotas' => [$acaraDiv->id => 6],
+                'external_quotas' => [$acaraDiv->id => 2],
+            ])
+            ->assertOk()
+            ->assertJsonPath('proker.allows_external_committee', true)
+            ->assertJsonPath('proker.total_internal_quota', 6)
+            ->assertJsonPath('proker.total_external_quota', 2)
+            ->assertJsonPath('quota_balance.total_internal_slots', 6)
+            ->assertJsonPath('quota_balance.total_external_slots', 2)
+            ->assertJsonPath('quota_balance.eligible_count', 2)
+            ->assertJsonPath('quota_balance.recommended_min', 3)
+            ->assertJsonPath('quota_balance.recommended_max', 3);
+
+        // Rangkap jabatan BPH Proker ditolak dengan 422 JSON
+        $this->actingAs($bphInti)
+            ->putJson(route('dashboard.plotting.prokers.save-all', $proker), [
+                'is_self_plotting_open' => 1,
+                'second_year_only' => 0,
+                'allows_external_committee' => 1,
+                'ketua_pelaksana_id' => $ketupel->id,
+                'sekretaris_id' => $ketupel->id,
+            ])
+            ->assertUnprocessable();
+
+        // Standarisasi Maks Internal / Proker = 14 (3 BPH + 11 SIE)
+        $pddDiv = ProkerDivision::query()->where('slug', 'sie-pdd')->firstOrFail();
+        $humasDiv = ProkerDivision::query()->where('slug', 'sie-humas')->firstOrFail();
+        $perlengkapanDiv = ProkerDivision::query()->where('slug', 'sie-perlengkapan')->firstOrFail();
+
+        $this->actingAs($bphInti)
+            ->put(route('dashboard.plotting.window.update'), [
+                'period_id' => $period->id,
+                'max_same_division' => 2,
+                'min_prokers' => 2,
+                'max_prokers' => 3,
+                'max_internal_per_proker' => 14,
+            ])
+            ->assertRedirect();
+
+        // 3 BPH + (3 Acara + 4 PDD + 2 Perlengkapan + 2 Humas) = 14 -> LOLOS
+        $this->actingAs($bphInti)
+            ->putJson(route('dashboard.plotting.prokers.save-all', $proker), [
+                'is_self_plotting_open' => 1,
+                'second_year_only' => 0,
+                'allows_external_committee' => 1,
+                'ketua_pelaksana_id' => $ketupel->id,
+                'sekretaris_id' => $sekre->id,
+                'quotas' => [
+                    $acaraDiv->id => 3,
+                    $pddDiv->id => 4,
+                    $perlengkapanDiv->id => 2,
+                    $humasDiv->id => 2,
+                ],
+                'external_quotas' => [$acaraDiv->id => 5],
+            ])
+            ->assertOk()
+            ->assertJsonPath('proker.total_internal_quota', 11);
+
+        // Tambah 1 lagi jadi 3 BPH + 12 SIE = 15 > 14 -> DITOLAK (422)
+        $this->actingAs($bphInti)
+            ->putJson(route('dashboard.plotting.prokers.save-all', $proker), [
+                'is_self_plotting_open' => 1,
+                'second_year_only' => 0,
+                'allows_external_committee' => 1,
+                'ketua_pelaksana_id' => $ketupel->id,
+                'sekretaris_id' => $sekre->id,
+                'quotas' => [
+                    $acaraDiv->id => 4,
+                    $pddDiv->id => 4,
+                    $perlengkapanDiv->id => 2,
+                    $humasDiv->id => 2,
+                ],
+            ])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Total panitia internal HIMATIF FEST 2026 (15 orang: 3 BPH + 12 SIE) melebihi standar maksimal 14 orang per proker.');
+
+        // Proker seperti Medtra / Makrab (counts_toward_plotting_limit = false) tidak dihitung ke batas & tidak masuk quota balance
+        $medtra = Proker::query()->create([
+            'period_id' => $period->id,
+            'name' => 'Pelatihan Mediatek (Medtra)',
+            'slug' => 'medtra-2026',
+            'status' => true,
+            'is_self_plotting_open' => false,
+            'counts_toward_plotting_limit' => false,
+        ]);
+
+        $this->actingAs($bphInti)
+            ->putJson(route('dashboard.plotting.prokers.save-all', $medtra), [
+                'is_self_plotting_open' => 0,
+                'second_year_only' => 0,
+                'allows_external_committee' => 0,
+                'counts_toward_plotting_limit' => 0,
+                'quotas' => [$acaraDiv->id => 20],
+            ])
+            ->assertOk()
+            ->assertJsonPath('proker.counts_toward_plotting_limit', false)
+            ->assertJsonPath('quota_balance.active_prokers_count', 1)
+            ->assertJsonPath('quota_balance.excluded_prokers_count', 1)
+            ->assertJsonPath('quota_balance.total_internal_slots', 11);
+
+        // Simpan catatan Delegasi pengurus (mis. PKKMB, PPMB) via AJAX tanpa refresh
+        $this->actingAs($bphInti)
+            ->patchJson(route('dashboard.plotting.delegations.update', $ketupel), [
+                'period_id' => $period->id,
+                'delegation' => 'PKKMB, CP Maba',
+            ])
+            ->assertOk()
+            ->assertJsonPath('delegation', 'PKKMB, CP Maba');
+
+        $this->assertDatabaseHas('period_user', [
+            'period_id' => $period->id,
+            'user_id' => $ketupel->id,
+            'delegation' => 'PKKMB, CP Maba',
+        ]);
+
+        // Pendaftaran minat tidak diblokir kuota penuh, lalu BPH Inti dapat memindahkan pendaftar ke proker lain
+        $prokerB = Proker::query()->create([
+            'period_id' => $period->id,
+            'name' => 'SARASEHAN 2026',
+            'slug' => 'sarasehan-2026',
+            'status' => true,
+            'is_self_plotting_open' => true,
+        ]);
+
+        $pengurusA = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '262410102020']);
+        $pengurusB = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '262410102021']);
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $pengurusA->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $period->id, 'user_id' => $pengurusB->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+
+        $this->actingAs($bphInti)->put(route('dashboard.plotting.window.update'), [
+            'period_id' => $period->id,
+            'is_open' => '1',
+            'max_same_division' => 2,
+            'min_prokers' => 1,
+            'max_prokers' => 3,
+        ])->assertRedirect();
+
+        $proker->quotas()->updateOrCreate(['proker_division_id' => $acaraDiv->id], ['quota' => 1]);
+
+        // Keduanya bisa mendaftar minat walau kuota target = 1
+        $this->actingAs($pengurusA)->post(route('dashboard.pengurus.plotting.apply', $proker), [
+            'proker_division_id' => $acaraDiv->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->actingAs($pengurusB)->post(route('dashboard.pengurus.plotting.apply', $proker), [
+            'proker_division_id' => $acaraDiv->id,
+        ])->assertSessionHasNoErrors();
+
+        $assignmentB = ProkerUser::query()
+            ->where('proker_id', $proker->id)
+            ->where('user_id', $pengurusB->id)
+            ->firstOrFail();
+
+        // BPH Inti memindahkan pengurusB dari HIMATIF FEST -> SARASEHAN (SIE Humas)
+        $this->actingAs($bphInti)
+            ->patchJson(route('dashboard.plotting.assignments.update', $assignmentB), [
+                'proker_id' => $prokerB->id,
+                'proker_division_id' => $humasDiv->id,
+                'level' => ProkerMemberLevel::Anggota->value,
+                'status' => ProkerAssignmentStatus::Ditetapkan->value,
+            ])
+            ->assertOk()
+            ->assertJsonPath('moved', true);
+
+        $this->assertDatabaseHas('proker_users', [
+            'id' => $assignmentB->id,
+            'proker_id' => $prokerB->id,
+            'proker_division_id' => $humasDiv->id,
+            'status' => ProkerAssignmentStatus::Ditetapkan->value,
+            'assigned_by' => 'bph',
+        ]);
+
+        // Notifikasi lonceng terkirim saat dialihkan maupun saat ditolak
+        $this->assertDatabaseHas('portal_notifications', [
+            'user_id' => $pengurusB->id,
+            'type' => 'plotting_status',
+            'title' => 'Penempatan Plotting Dialihkan',
+        ]);
+
+        $assignmentA = ProkerUser::query()
+            ->where('proker_id', $proker->id)
+            ->where('user_id', $pengurusA->id)
+            ->firstOrFail();
+
+        $this->actingAs($bphInti)
+            ->patchJson(route('dashboard.plotting.assignments.update', $assignmentA), [
+                'proker_id' => $proker->id,
+                'proker_division_id' => $acaraDiv->id,
+                'level' => ProkerMemberLevel::Anggota->value,
+                'status' => ProkerAssignmentStatus::Ditolak->value,
+            ])
+            ->assertOk();
+
+        $this->assertDatabaseHas('portal_notifications', [
+            'user_id' => $pengurusA->id,
+            'type' => 'plotting_status',
+            'title' => 'Pengajuan Plotting Ditolak',
+        ]);
+
+        // Daftar ulang di proker yang sama setelah ditolak harus memperbarui baris lama (tidak membuat baris ganda)
+        $this->actingAs($pengurusA)->post(route('dashboard.pengurus.plotting.apply', $proker), [
+            'proker_division_id' => $acaraDiv->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(
+            1,
+            ProkerUser::query()->where('proker_id', $proker->id)->where('user_id', $pengurusA->id)->count()
+        );
+    }
+
+    public function test_late_entry_second_period_pengurus_is_auto_exempt_from_regular_plotting_and_limited_to_one_ketupel(): void
+    {
+        $period2024 = Period::query()->create([
+            'name' => 'HIMATIF PERIODE 2024 / 2025',
+            'slug' => '2024',
+            'is_active' => false,
+        ]);
+        $period2025 = Period::query()->create([
+            'name' => 'HIMATIF PERIODE 2025 / 2026',
+            'slug' => '2025',
+            'is_active' => true,
+        ]);
+
+        $bphDiv = Division::query()->create(['name' => 'BPH', 'slug' => 'badan-pengurus-harian']);
+        $psdmDiv = Division::query()->create(['name' => 'PSDM', 'slug' => 'psdm']);
+
+        $bphInti = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '232410102001']);
+        // Angkatan 2023 baru masuk di periode 2024/2025 -> pada 2025/2026 tenure=2, usia angkatan=2 (seperti Taqiyyudin)
+        $lateSenior = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '232410102050', 'name' => 'Taqiyyudin Test']);
+        // Angkatan 2024 masuk normal di 2024/2025 -> pada 2025/2026 tenure=2, usia angkatan=1 (plotting reguler)
+        $normalSecond = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true, 'nim' => '242410102051', 'name' => 'Normal 2024']);
+
+        PeriodUser::query()->create(['period_id' => $period2024->id, 'user_id' => $lateSenior->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $period2024->id, 'user_id' => $normalSecond->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+
+        PeriodUser::query()->create(['period_id' => $period2025->id, 'user_id' => $bphInti->id, 'division_id' => $bphDiv->id, 'position' => DivisionPosition::KetuaUmum]);
+        PeriodUser::query()->create(['period_id' => $period2025->id, 'user_id' => $lateSenior->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+        PeriodUser::query()->create(['period_id' => $period2025->id, 'user_id' => $normalSecond->id, 'division_id' => $psdmDiv->id, 'position' => DivisionPosition::Anggota]);
+
+        $this->assertTrue($lateSenior->isLateEntrySecondPeriod($period2025));
+        $this->assertFalse($lateSenior->canParticipateInPlotting($period2025));
+        $this->assertFalse($normalSecond->isLateEntrySecondPeriod($period2025));
+        $this->assertTrue($normalSecond->canParticipateInPlotting($period2025));
+
+        $makrab = Proker::query()->create(['period_id' => $period2025->id, 'name' => 'Makrab 2025', 'slug' => 'makrab-2025', 'status' => true, 'is_self_plotting_open' => true]);
+        $diesgreet = Proker::query()->create(['period_id' => $period2025->id, 'name' => 'Diesgreet 2025', 'slug' => 'diesgreet-2025', 'status' => true, 'is_self_plotting_open' => true]);
+        $acaraDiv = ProkerDivision::query()->where('slug', 'sie-acara')->firstOrFail();
+
+        $this->actingAs($bphInti)->put(route('dashboard.plotting.window.update'), [
+            'period_id' => $period2025->id,
+            'is_open' => '1',
+            'max_same_division' => 2,
+            'min_prokers' => 1,
+            'max_prokers' => 4,
+        ])->assertRedirect();
+
+        $makrab->quotas()->updateOrCreate(['proker_division_id' => $acaraDiv->id], ['quota' => 5]);
+
+        // 1. Otomatis ditolak ikut plotting reguler mandiri
+        $this->actingAs($lateSenior)->post(route('dashboard.pengurus.plotting.apply', $makrab), [
+            'proker_division_id' => $acaraDiv->id,
+        ])->assertSessionHasErrors('plotting');
+
+        // 2. Ditolak jika ditunjuk jadi Sekretaris/Bendahara (hanya khusus Ketupel)
+        $this->actingAs($bphInti)->post(route('dashboard.plotting.bph.assign', $makrab), [
+            'sekretaris_id' => $lateSenior->id,
+        ])->assertSessionHasErrors('plotting');
+
+        // 3. Boleh ditunjuk jadi Ketua Pelaksana di 1 proker (Makrab)
+        $this->actingAs($bphInti)->post(route('dashboard.plotting.bph.assign', $makrab), [
+            'ketua_pelaksana_id' => $lateSenior->id,
+        ])->assertSessionHasNoErrors();
+
+        // 4. Ditolak jika dicoba ditunjuk jadi Ketua Pelaksana proker kedua (Diesgreet)
+        $this->actingAs($bphInti)->post(route('dashboard.plotting.bph.assign', $diesgreet), [
+            'ketua_pelaksana_id' => $lateSenior->id,
+        ])->assertSessionHasErrors('plotting');
     }
 }

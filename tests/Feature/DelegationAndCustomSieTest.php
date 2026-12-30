@@ -15,6 +15,7 @@ use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
+use App\Models\ShortUrl;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -108,7 +109,23 @@ class DelegationAndCustomSieTest extends TestCase
         $this->actingAs($medfoUser)->get(route('dashboard.admin.certificates.index'))->assertForbidden();
 
         $this->actingAs($regularUser)->get(route('dashboard.admin.posts.index'))->assertForbidden();
-        $this->actingAs($regularUser)->get(route('dashboard.admin.short-urls.index'))->assertForbidden();
+        $this->actingAs($regularUser)->get(route('dashboard.admin.short-urls.index'))->assertOk();
+
+        // Pengurus biasa bisa buat & kelola Short URL sendiri, tapi 403 untuk milik orang lain
+        $this->actingAs($regularUser)->post(route('dashboard.admin.short-urls.store'), [
+            'code' => 'link-pengurus',
+            'original_url' => 'https://himatif.unej.ac.id/info',
+        ])->assertRedirect(route('dashboard.admin.short-urls.index'));
+
+        $medfoLink = ShortUrl::query()->create([
+            'code' => 'link-medfo',
+            'original_url' => 'https://himatif.unej.ac.id/medfo',
+            'is_active' => true,
+            'created_by' => $medfoUser->id,
+        ]);
+
+        $this->actingAs($regularUser)->delete(route('dashboard.admin.short-urls.destroy', $medfoLink))->assertForbidden();
+        $this->actingAs($medfoUser)->delete(route('dashboard.admin.short-urls.destroy', $medfoLink))->assertRedirect();
     }
 
     public function test_bph_proker_can_manage_forms_only_for_their_own_proker_and_sees_upgraded_dashboard(): void

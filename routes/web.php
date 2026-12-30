@@ -305,10 +305,12 @@ Route::middleware(['auth', 'can:manage-plotting'])
 
         Route::middleware('can:manage-plotting-actions')->group(function (): void {
             Route::put('window', [BphPlottingController::class, 'updateWindow'])->name('window.update');
+            Route::put('prokers/{proker}/save-all', [BphPlottingController::class, 'saveProkerPlotting'])->name('prokers.save-all');
             Route::patch('prokers/{proker}/settings', [BphPlottingController::class, 'updateProkerSettings'])->name('prokers.settings');
             Route::put('prokers/{proker}/quotas', [BphPlottingController::class, 'updateQuotas'])->name('quotas.update');
             Route::post('prokers/{proker}/bph', [BphPlottingController::class, 'assignBphProker'])->name('bph.assign');
             Route::patch('assignments/{prokerUser}', [BphPlottingController::class, 'updateAssignment'])->name('assignments.update');
+            Route::patch('delegations/{user}', [BphPlottingController::class, 'updateDelegation'])->name('delegations.update');
             Route::post('finalize', [BphPlottingController::class, 'finalize'])->name('finalize');
             Route::post('reopen', [BphPlottingController::class, 'reopen'])->name('reopen');
             Route::post('reset', [BphPlottingController::class, 'reset'])->name('reset');

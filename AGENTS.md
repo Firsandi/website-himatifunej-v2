@@ -121,6 +121,11 @@ Dokumen ini dimuat otomatis di setiap percakapan baru pada repository ini. Ikuti
 
 ## 7. Verifikasi & Testing
 
+- **PERINGATAN KRITIS DATABASE LOKAL**: **DILARANG KERAS** menjalankan PHPUnit terhadap database MySQL lokal/Docker! Container `himatif-v2-app` memiliki env OS `DB_CONNECTION=mysql` dari `docker-compose.yml`. Saat menjalankan test lewat Docker, **WAJIB** paksa SQLite in-memory:
+  ```bash
+  docker exec -e APP_ENV=testing -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: himatif-v2-app php artisan test --compact
+  ```
+  (`tests/TestCase.php` juga sudah diberi guard keras yang langsung menghentikan test jika koneksi bukan `sqlite :memory:`.)
 - Jalankan test suite setelah perubahan kode:
   ```bash
   php artisan test --compact

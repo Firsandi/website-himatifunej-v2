@@ -650,7 +650,7 @@ class NotificationService
 
             $taken = $user->prokerAssignments()
                 ->whereIn('status', [ProkerAssignmentStatus::Diajukan->value, ProkerAssignmentStatus::Ditetapkan->value])
-                ->whereHas('proker', fn ($q) => $q->where('period_id', $activePeriod->id))
+                ->whereHas('proker', fn ($q) => $q->where('period_id', $activePeriod->id)->where('counts_toward_plotting_limit', true))
                 ->count();
 
             if ($taken >= $window->min_prokers) {

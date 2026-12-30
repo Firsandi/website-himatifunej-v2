@@ -67,9 +67,12 @@ class PlottingController extends Controller
             ->pluck('proker_id')
             ->all();
 
-        $countedAssignments = $window && ! $window->count_bph_proker_toward_limit
-            ? $myAssignments->reject(fn (ProkerUser $pu) => $pu->level === ProkerMemberLevel::BphProker)
-            : $myAssignments;
+        $countedAssignments = $myAssignments
+            ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+            ->when(
+                $window && ! $window->count_bph_proker_toward_limit,
+                fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+            );
 
         $myTotalCount = $countedAssignments->count();
         $myDivisionCounts = $countedAssignments->groupBy('proker_division_id')->map->count();
@@ -156,21 +159,8 @@ class PlottingController extends Controller
                 return "Anda sudah terdaftar atau mengajukan diri pada proker {$proker->name}.";
             }
 
-            $takenSlots = ProkerUser::query()
-                ->where('proker_id', $proker->id)
-                ->where('proker_division_id', $division->id)
-                ->where(function ($query): void {
-                    $query->whereNull('assigned_by')
-                        ->orWhere('assigned_by', '!=', 'external');
-                })
-                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
-                ->count();
-
-            if ($takenSlots >= $quota->quota) {
-                return "Kuota divisi {$division->name} pada proker {$proker->name} sudah penuh.";
-            }
-
             $periodAssignments = ProkerUser::query()
+                ->with('proker:id,counts_toward_plotting_limit')
                 ->where('user_id', $user->id)
                 ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($periodId): void {
                     $sub->where('period_id', $periodId)->orWhereNull('period_id');
@@ -178,31 +168,57 @@ class PlottingController extends Controller
                 ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
                 ->get();
 
-            $counted = ! $window->count_bph_proker_toward_limit
-                ? $periodAssignments->reject(fn (ProkerUser $pu) => $pu->level === ProkerMemberLevel::BphProker)
-                : $periodAssignments;
+            if ($proker->counts_toward_plotting_limit ?? true) {
+                $counted = $periodAssignments
+                    ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+                    ->when(
+                        ! $window->count_bph_proker_toward_limit,
+                        fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+                    );
 
-            if ($counted->count() >= $window->max_prokers) {
-                return "Anda sudah mencapai batas maksimal {$window->max_prokers} proker pada periode ini.";
+                if ($counted->count() >= $window->max_prokers) {
+                    return "Anda sudah mencapai batas maksimal {$window->max_prokers} proker pada periode ini.";
+                }
+
+                $sameDivisionCount = $counted->where('proker_division_id', $division->id)->count();
+
+                if ($sameDivisionCount >= $window->max_same_division) {
+                    return "Anda sudah memilih divisi {$division->name} sebanyak {$sameDivisionCount} kali (maksimal {$window->max_same_division} kali). Silakan pilih divisi lain.";
+                }
             }
 
-            $sameDivisionCount = $counted->where('proker_division_id', $division->id)->count();
+            // Jika sebelumnya pernah ditolak di proker yang sama, perbarui baris lama agar tidak terjadi duplikat
+            $existingRejected = ProkerUser::query()
+                ->where('proker_id', $proker->id)
+                ->where('user_id', $user->id)
+                ->where('status', ProkerAssignmentStatus::Ditolak)
+                ->first();
 
-            if ($sameDivisionCount >= $window->max_same_division) {
-                return "Anda sudah memilih divisi {$division->name} sebanyak {$sameDivisionCount} kali (maksimal {$window->max_same_division} kali). Silakan pilih divisi lain.";
+            if ($existingRejected) {
+                $existingRejected->update([
+                    'proker_division_id' => $division->id,
+                    'level' => ProkerMemberLevel::Anggota,
+                    'status' => ProkerAssignmentStatus::Diajukan,
+                    'assigned_by' => 'self',
+                    'approved_by' => null,
+                    'approved_at' => null,
+                    'name' => $user->name,
+                    'nim' => $user->nim ?: '-',
+                    'phone' => $user->phone,
+                ]);
+            } else {
+                ProkerUser::query()->create([
+                    'proker_id' => $proker->id,
+                    'proker_division_id' => $division->id,
+                    'user_id' => $user->id,
+                    'level' => ProkerMemberLevel::Anggota,
+                    'status' => ProkerAssignmentStatus::Diajukan,
+                    'assigned_by' => 'self',
+                    'name' => $user->name,
+                    'nim' => $user->nim ?: '-',
+                    'phone' => $user->phone,
+                ]);
             }
-
-            ProkerUser::query()->create([
-                'proker_id' => $proker->id,
-                'proker_division_id' => $division->id,
-                'user_id' => $user->id,
-                'level' => ProkerMemberLevel::Anggota,
-                'status' => ProkerAssignmentStatus::Diajukan,
-                'assigned_by' => 'self',
-                'name' => $user->name,
-                'nim' => $user->nim ?: '-',
-                'phone' => $user->phone,
-            ]);
 
             return null;
         });

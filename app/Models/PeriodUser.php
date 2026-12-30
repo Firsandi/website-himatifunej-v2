@@ -15,6 +15,7 @@ class PeriodUser extends Model
         'user_id',
         'division_id',
         'position',
+        'delegation',
         'sort_order',
         'photo',
         'profile_video',

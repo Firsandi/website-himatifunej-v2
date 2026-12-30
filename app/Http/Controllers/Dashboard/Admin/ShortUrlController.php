@@ -15,9 +15,14 @@ class ShortUrlController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+        $canManageAll = $user?->canManageAllShortUrls() ?? false;
         $search = trim((string) $request->query('q', ''));
 
-        $shortUrls = ShortUrl::query()
+        $baseQuery = ShortUrl::query()
+            ->when(! $canManageAll, fn ($q) => $q->where('created_by', $user?->id));
+
+        $shortUrls = (clone $baseQuery)
             ->with(['creator', 'proker.period'])
             ->when($search !== '', function ($q) use ($search): void {
                 $q->where(function ($sub) use ($search): void {
@@ -40,9 +45,9 @@ class ShortUrlController extends Controller
             ->get();
 
         $stats = [
-            'total' => ShortUrl::query()->count(),
-            'active' => ShortUrl::query()->where('is_active', true)->count(),
-            'clicks' => (int) ShortUrl::query()->sum('clicks'),
+            'total' => (clone $baseQuery)->count(),
+            'active' => (clone $baseQuery)->where('is_active', true)->count(),
+            'clicks' => (int) (clone $baseQuery)->sum('clicks'),
         ];
 
         return view('dashboard.admin.short-urls.index', compact('shortUrls', 'prokers', 'search', 'stats'));
@@ -105,6 +110,8 @@ class ShortUrlController extends Controller
 
     public function update(Request $request, ShortUrl $shortUrl): RedirectResponse
     {
+        $this->authorizeManage($request, $shortUrl);
+
         $rawCode = trim((string) $request->input('code', ''), "/ \t\n\r\0\x0B");
         if ($rawCode !== (string) $request->input('code', '')) {
             $request->merge(['code' => $rawCode]);
@@ -150,8 +157,10 @@ class ShortUrlController extends Controller
         ]);
     }
 
-    public function toggleStatus(ShortUrl $shortUrl): RedirectResponse
+    public function toggleStatus(Request $request, ShortUrl $shortUrl): RedirectResponse
     {
+        $this->authorizeManage($request, $shortUrl);
+
         $shortUrl->update(['is_active' => ! $shortUrl->is_active]);
 
         return redirect()->route('dashboard.admin.short-urls.index')->with([
@@ -160,14 +169,32 @@ class ShortUrlController extends Controller
         ]);
     }
 
-    public function destroy(ShortUrl $shortUrl): RedirectResponse
+    public function destroy(Request $request, ShortUrl $shortUrl): RedirectResponse
     {
+        $this->authorizeManage($request, $shortUrl);
+
         $shortUrl->delete();
 
         return redirect()->route('dashboard.admin.short-urls.index')->with([
             'type' => 'success',
             'message' => 'Short URL berhasil dihapus.',
         ]);
+    }
+
+    private function authorizeManage(Request $request, ShortUrl $shortUrl): void
+    {
+        $user = $request->user();
+        if (! $user) {
+            abort(403);
+        }
+
+        if ($user->canManageAllShortUrls()) {
+            return;
+        }
+
+        if ((int) $shortUrl->created_by !== (int) $user->id) {
+            abort(403, 'Anda hanya dapat mengelola Short URL yang Anda buat sendiri.');
+        }
     }
 
     private function isReservedAlias(string $code): bool

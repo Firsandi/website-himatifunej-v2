@@ -18,6 +18,7 @@ class PlottingWindow extends Model
         'max_same_division',
         'min_prokers',
         'max_prokers',
+        'max_internal_per_proker',
         'count_bph_proker_toward_limit',
         'notes',
     ];
@@ -33,6 +34,7 @@ class PlottingWindow extends Model
             'max_same_division' => 'integer',
             'min_prokers' => 'integer',
             'max_prokers' => 'integer',
+            'max_internal_per_proker' => 'integer',
             'count_bph_proker_toward_limit' => 'boolean',
         ];
     }
