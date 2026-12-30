@@ -15,7 +15,26 @@
         :search-value="$search"
         search-placeholder="Cari nama proker..."
         :reset-url="route('dashboard.admin.prokers.index')"
-        :has-filters="false" />
+        :has-filters="true"
+        :active-count="$periodFilter !== 'active' ? 1 : 0">
+        <div>
+            <label for="period-filter" class="block text-[11px] font-bold uppercase tracking-wider text-[#5F6368] mb-1">
+                Periode Kepengurusan
+            </label>
+            <select id="period-filter" name="period"
+                class="w-full rounded-xl border border-[#DDD4C0] bg-white px-3 py-2 text-xs sm:text-sm font-medium text-[#102332] focus:border-[#0B2538] outline-none">
+                <option value="active" @selected($periodFilter === 'active')>
+                    Periode Aktif{{ $activePeriod ? ' (' . $activePeriod->name . ')' : '' }}
+                </option>
+                @foreach ($periods as $period)
+                    <option value="{{ $period->id }}" @selected($periodFilter === (string) $period->id)>
+                        {{ $period->name }}{{ $period->is_active ? ' (Aktif)' : '' }}
+                    </option>
+                @endforeach
+                <option value="all" @selected($periodFilter === 'all')>Semua Periode (Termasuk Arsip)</option>
+            </select>
+        </div>
+    </x-dashboard.filter-bar>
 
     <!-- Mobile Stacked Cards (< md) -->
     <div class="md:hidden space-y-3 mb-4">

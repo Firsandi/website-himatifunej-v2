@@ -33,6 +33,12 @@ class ProkerController extends Controller
     {
         $user = $request->user();
         $divisionIds = $user->periodAssignments()->pluck('division_id')->filter()->unique();
+        $periods = Period::query()
+            ->orderByDesc('is_active')
+            ->orderByDesc('slug')
+            ->get(['id', 'name', 'slug', 'is_active']);
+        $activePeriod = $periods->firstWhere('is_active', true) ?? $periods->first();
+        $periodFilter = (string) $request->query('period', 'active');
 
         $prokers = Proker::query()
             ->with([
@@ -51,10 +57,19 @@ class ProkerController extends Controller
                     ->where('status', ProkerAssignmentStatus::Ditetapkan))
                     ->when($divisionIds->isNotEmpty(), fn ($q) => $q->orWhereIn('division_id', $divisionIds));
             })
-            ->latest('id')
-            ->paginate(12);
+            ->when($periodFilter === 'active' && $activePeriod, function ($q) use ($activePeriod): void {
+                $q->where(function ($sub) use ($activePeriod): void {
+                    $sub->where('period_id', $activePeriod->id)
+                        ->orWhereNull('period_id');
+                });
+            })
+            ->when(ctype_digit($periodFilter), fn ($q) => $q->where('period_id', (int) $periodFilter))
+            ->orderByDesc('status')
+            ->orderBy('name')
+            ->paginate(12)
+            ->withQueryString();
 
-        return view('dashboard.pengurus.prokers.index', compact('prokers'));
+        return view('dashboard.pengurus.prokers.index', compact('prokers', 'periods', 'activePeriod', 'periodFilter'));
     }
 
     public function edit(Request $request, Proker $proker): View

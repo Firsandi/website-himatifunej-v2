@@ -61,8 +61,15 @@ class CertificateController extends Controller
             ->latest('id')
             ->get();
 
+        $activePeriodId = Period::query()->where('is_active', true)->value('id');
         $prokers = Proker::query()
             ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->when($activePeriodId !== null, function ($q) use ($activePeriodId): void {
+                $q->where(function ($sub) use ($activePeriodId): void {
+                    $sub->where('period_id', $activePeriodId)
+                        ->orWhereNull('period_id');
+                });
+            })
             ->orderBy('name')
             ->get(['id', 'name']);
 

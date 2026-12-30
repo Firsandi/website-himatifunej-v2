@@ -27,6 +27,12 @@ class DashboardController extends Controller
         $divisionIds = $user->periodAssignments()->pluck('division_id')->filter()->unique();
 
         $myProkerCount = Proker::query()
+            ->when($activePeriod, function ($q) use ($activePeriod): void {
+                $q->where(function ($sub) use ($activePeriod): void {
+                    $sub->where('period_id', $activePeriod->id)
+                        ->orWhereNull('period_id');
+                });
+            })
             ->where(function ($query) use ($user, $divisionIds): void {
                 $query->whereHas('prokerUsers', fn ($q) => $q->where('user_id', $user->id))
                     ->when($divisionIds->isNotEmpty(), fn ($q) => $q->orWhereIn('division_id', $divisionIds));

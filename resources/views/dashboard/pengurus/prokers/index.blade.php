@@ -2,7 +2,25 @@
     <x-dashboard.page-header
         eyebrow="Pengurus"
         title="Program Kerja Saya"
-        description="Daftar program kerja di divisi Anda atau yang mencantumkan Anda sebagai BPH Proker / panitia." />
+        description="Daftar program kerja di divisi Anda atau yang mencantumkan Anda sebagai BPH Proker / panitia.">
+        <x-slot:actions>
+            <form method="GET" action="{{ route('dashboard.pengurus.prokers.index') }}" class="flex items-center gap-2">
+                <select name="period" onchange="this.form.submit()"
+                    aria-label="Filter Periode"
+                    class="h-10 rounded-full border border-[#DDD4C0] bg-white px-3.5 text-xs font-bold text-[#0B2538] focus:border-[#0B2538] outline-none cursor-pointer">
+                    <option value="active" @selected($periodFilter === 'active')>
+                        Periode Aktif{{ $activePeriod ? ' (' . $activePeriod->slug . ')' : '' }}
+                    </option>
+                    @foreach ($periods as $period)
+                        <option value="{{ $period->id }}" @selected($periodFilter === (string) $period->id)>
+                            {{ $period->name }}
+                        </option>
+                    @endforeach
+                    <option value="all" @selected($periodFilter === 'all')>Semua Periode</option>
+                </select>
+            </form>
+        </x-slot:actions>
+    </x-dashboard.page-header>
 
     <!-- Mobile Card View (Native App Style) -->
     <div class="space-y-3 md:hidden" x-data="{ roleFilter: 'all' }">
@@ -47,9 +65,12 @@
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
                         <h3 class="font-display text-base font-bold text-[#0B2538] leading-snug">{{ $proker->name }}</h3>
-                        @if ($proker->division?->name)
-                            <p class="text-xs text-[#5F6368] mt-0.5">{{ $proker->division->name }}</p>
-                        @endif
+                        <p class="text-xs text-[#5F6368] mt-0.5">
+                            {{ $proker->division?->name ?? 'Umum' }}
+                            @if ($proker->period?->name)
+                                | {{ $proker->period->name }}
+                            @endif
+                        </p>
                     </div>
                     <span class="dash-badge whitespace-nowrap shrink-0 {{ $isRegOpen ? 'dash-badge-success' : 'dash-badge-neutral' }}">
                         {{ $activeForm ? 'Dibuka (Form)' : ($isRegOpen ? 'Dibuka' : 'Tutup') }}
@@ -119,7 +140,12 @@
                             $isRegOpen = $proker->isEffectivelyRegistrationOpen();
                         @endphp
                         <tr class="dash-tr">
-                            <td class="dash-td font-bold text-[#0B2538]">{{ $proker->name }}</td>
+                            <td class="dash-td">
+                                <div class="font-bold text-[#0B2538]">{{ $proker->name }}</div>
+                                @if ($proker->period?->name)
+                                    <div class="text-[11px] text-[#5F6368]">{{ $proker->period->name }}</div>
+                                @endif
+                            </td>
                             <td class="dash-td text-[#5F6368]">{{ $proker->division?->name ?? '-' }}</td>
                             <td class="dash-td">
                                 @if ($isBphProker)

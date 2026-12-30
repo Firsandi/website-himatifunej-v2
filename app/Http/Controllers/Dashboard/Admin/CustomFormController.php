@@ -9,6 +9,7 @@ use App\Models\CustomFormAnswer;
 use App\Models\CustomFormField;
 use App\Models\CustomFormSubmission;
 use App\Models\Election;
+use App\Models\Period;
 use App\Models\Proker;
 use App\Models\User;
 use App\Services\NotificationService;
@@ -58,8 +59,16 @@ class CustomFormController extends Controller
             ->paginate(12)
             ->withQueryString();
 
+        $activePeriodId = Period::query()->where('is_active', true)->value('id');
         $prokers = Proker::query()
             ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->when($activePeriodId !== null, function ($q) use ($activePeriodId, $prokerId): void {
+                $q->where(function ($sub) use ($activePeriodId, $prokerId): void {
+                    $sub->where('period_id', $activePeriodId)
+                        ->orWhereNull('period_id')
+                        ->when($prokerId, fn ($inner) => $inner->orWhere('id', (int) $prokerId));
+                });
+            })
             ->orderBy('name')
             ->get(['id', 'name']);
 
@@ -80,8 +89,16 @@ class CustomFormController extends Controller
             : ($scopedProkerIds !== null && count($scopedProkerIds) === 1 ? $scopedProkerIds[0] : null);
 
         $canManagePemilu = (bool) $request->user()?->canManagePemilu();
+        $activePeriodId = Period::query()->where('is_active', true)->value('id');
         $prokers = Proker::query()
             ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->when($activePeriodId !== null, function ($q) use ($activePeriodId, $defaultProkerId): void {
+                $q->where(function ($sub) use ($activePeriodId, $defaultProkerId): void {
+                    $sub->where('period_id', $activePeriodId)
+                        ->orWhereNull('period_id')
+                        ->when($defaultProkerId, fn ($inner) => $inner->orWhere('id', $defaultProkerId));
+                });
+            })
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'timeline', 'is_timeline_open']);
 
@@ -206,8 +223,16 @@ class CustomFormController extends Controller
         ])->values()->all();
 
         $canManagePemilu = (bool) $request->user()?->canManagePemilu();
+        $activePeriodId = Period::query()->where('is_active', true)->value('id');
         $prokers = Proker::query()
             ->when($scopedProkerIds !== null, fn ($q) => $q->whereIn('id', $scopedProkerIds))
+            ->when($activePeriodId !== null, function ($q) use ($activePeriodId, $customForm): void {
+                $q->where(function ($sub) use ($activePeriodId, $customForm): void {
+                    $sub->where('period_id', $activePeriodId)
+                        ->orWhereNull('period_id')
+                        ->when($customForm->proker_id, fn ($inner) => $inner->orWhere('id', $customForm->proker_id));
+                });
+            })
             ->orderBy('name')
             ->get(['id', 'name', 'slug', 'timeline', 'is_timeline_open']);
         $defaultElectionId = $canManagePemilu

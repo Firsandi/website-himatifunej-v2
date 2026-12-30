@@ -22,21 +22,21 @@ class Import2024Cohort24HistorySeeder extends Seeder
      * @var array<string, array{name: string, slug: string, counts_toward_limit: bool, allows_external: bool}>
      */
     private const array PROKERS = [
-        'ithings' => ['name' => 'iThings!', 'slug' => 'ithings-2024', 'counts_toward_limit' => true, 'allows_external' => false],
-        'sarasehan' => ['name' => 'Sarasehan', 'slug' => 'sarasehan-2024', 'counts_toward_limit' => true, 'allows_external' => false],
+        'ithings' => ['name' => 'IThings', 'slug' => 'ithings-2024', 'counts_toward_limit' => true, 'allows_external' => false],
+        'sarasehan' => ['name' => 'SARASEHAN', 'slug' => 'sarasehan-2024', 'counts_toward_limit' => true, 'allows_external' => false],
         'itdev' => ['name' => 'ITDEV', 'slug' => 'itdev-2024', 'counts_toward_limit' => true, 'allows_external' => true],
         'kompak' => ['name' => 'KOMPAK', 'slug' => 'kompak-2024', 'counts_toward_limit' => true, 'allows_external' => false],
         'skripsitalk' => ['name' => 'SkripsITalk', 'slug' => 'skripsitalk-2024', 'counts_toward_limit' => true, 'allows_external' => false],
         'tic' => ['name' => 'TIC', 'slug' => 'tic-2024', 'counts_toward_limit' => true, 'allows_external' => true],
-        'tit' => ['name' => 'Talk in Tech', 'slug' => 'talk-in-tech-2024', 'counts_toward_limit' => true, 'allows_external' => true],
-        'diesgreet' => ['name' => 'DiesGreet', 'slug' => 'diesgreet-2024', 'counts_toward_limit' => true, 'allows_external' => true],
+        'tit' => ['name' => 'Talk in Tech (TIT)', 'slug' => 'talk-in-tech-2024', 'counts_toward_limit' => true, 'allows_external' => true],
+        'diesgreet' => ['name' => 'DIESGREET', 'slug' => 'diesgreet-2024', 'counts_toward_limit' => true, 'allows_external' => true],
         'soerabaja' => ['name' => 'Pelatihan Soerabaja', 'slug' => 'pelatihan-soerabaja-2024', 'counts_toward_limit' => true, 'allows_external' => false],
         'itec' => ['name' => 'ITEC', 'slug' => 'itec-2024', 'counts_toward_limit' => true, 'allows_external' => true],
         'welses' => ['name' => 'Welses', 'slug' => 'welses-2024', 'counts_toward_limit' => true, 'allows_external' => false],
-        'makrab' => ['name' => 'Makrab', 'slug' => 'makrab-2024', 'counts_toward_limit' => false, 'allows_external' => false],
-        'pemilu' => ['name' => 'Pemilu', 'slug' => 'pemilu-2024', 'counts_toward_limit' => true, 'allows_external' => false],
-        'mubes' => ['name' => 'Mubes', 'slug' => 'mubes-2024', 'counts_toward_limit' => true, 'allows_external' => false],
-        'oprec' => ['name' => 'Oprec', 'slug' => 'oprec-2024', 'counts_toward_limit' => true, 'allows_external' => false],
+        'makrab' => ['name' => 'MAKRAB', 'slug' => 'makrab-2024', 'counts_toward_limit' => false, 'allows_external' => false],
+        'pemilu' => ['name' => 'PEMILU', 'slug' => 'pemilu-2024', 'counts_toward_limit' => true, 'allows_external' => false],
+        'mubes' => ['name' => 'MUBES TI', 'slug' => 'mubes-2024', 'counts_toward_limit' => true, 'allows_external' => false],
+        'oprec' => ['name' => 'OPREC', 'slug' => 'oprec-2024', 'counts_toward_limit' => true, 'allows_external' => false],
         'cod' => ['name' => 'COD', 'slug' => 'cod-2024', 'counts_toward_limit' => true, 'allows_external' => false],
     ];
 
@@ -109,13 +109,25 @@ class Import2024Cohort24HistorySeeder extends Seeder
         $perkapDiv = $presetDivisions->get('sie-perlengkapan')
             ?? ProkerDivision::query()->create(['name' => 'SIE. Perlengkapan', 'slug' => 'sie-perlengkapan', 'is_bph_proker' => false, 'is_active' => true, 'sort_order' => 7]);
 
+        $masterProkers = Proker::query()
+            ->where(function ($q) use ($period): void {
+                $q->whereNull('period_id')->orWhere('period_id', '!=', $period->id);
+            })
+            ->whereNotNull('logo')
+            ->get(['name', 'logo', 'division_id'])
+            ->keyBy(fn (Proker $p): string => $this->normalizeName($p->name));
+
         $prokerModels = [];
         foreach (self::PROKERS as $key => $meta) {
+            $master = $masterProkers->get($this->normalizeName($meta['name']));
+
             $prokerModels[$key] = Proker::query()->updateOrCreate(
                 ['slug' => $meta['slug']],
                 [
                     'period_id' => $period->id,
+                    'division_id' => $master?->division_id,
                     'name' => $meta['name'],
+                    'logo' => $master?->logo,
                     'description' => "Arsip riwayat kepanitiaan {$meta['name']} pada periode {$period->name}.",
                     'status' => false,
                     'is_self_plotting_open' => false,

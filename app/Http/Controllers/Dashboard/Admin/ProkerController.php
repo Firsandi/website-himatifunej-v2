@@ -24,6 +24,12 @@ class ProkerController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('q', ''));
+        $periods = Period::query()
+            ->orderByDesc('is_active')
+            ->orderByDesc('slug')
+            ->get(['id', 'name', 'slug', 'is_active']);
+        $activePeriod = $periods->firstWhere('is_active', true) ?? $periods->first();
+        $periodFilter = (string) $request->query('period', 'active');
 
         $prokers = Proker::query()
             ->with([
@@ -31,12 +37,20 @@ class ProkerController extends Controller
                 'period',
                 'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
             ])
+            ->when($periodFilter === 'active' && $activePeriod, function ($q) use ($activePeriod): void {
+                $q->where(function ($sub) use ($activePeriod): void {
+                    $sub->where('period_id', $activePeriod->id)
+                        ->orWhereNull('period_id');
+                });
+            })
+            ->when(ctype_digit($periodFilter), fn ($q) => $q->where('period_id', (int) $periodFilter))
             ->when($search !== '', fn ($q) => $q->where('name', 'like', "%{$search}%"))
-            ->latest('id')
+            ->orderByDesc('status')
+            ->orderBy('name')
             ->paginate(12)
             ->withQueryString();
 
-        return view('dashboard.admin.prokers.index', compact('prokers', 'search'));
+        return view('dashboard.admin.prokers.index', compact('prokers', 'search', 'periods', 'activePeriod', 'periodFilter'));
     }
 
     public function create(): View

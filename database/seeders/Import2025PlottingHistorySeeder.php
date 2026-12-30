@@ -22,20 +22,20 @@ class Import2025PlottingHistorySeeder extends Seeder
      * @var array<string, array{name: string, slug: string, counts_toward_limit: bool, allows_external: bool}>
      */
     private const array PROKERS = [
-        'medtra' => ['name' => 'Pelatihan Mediatek', 'slug' => 'pelatihan-mediatek-2025', 'counts_toward_limit' => false, 'allows_external' => false],
-        'ithings' => ['name' => 'iThings!', 'slug' => 'ithings-2025', 'counts_toward_limit' => true, 'allows_external' => false],
+        'medtra' => ['name' => 'MEDTRA', 'slug' => 'pelatihan-mediatek-2025', 'counts_toward_limit' => false, 'allows_external' => false],
+        'ithings' => ['name' => 'IThings', 'slug' => 'ithings-2025', 'counts_toward_limit' => true, 'allows_external' => false],
         'itdev' => ['name' => 'ITDEV', 'slug' => 'itdev-2025', 'counts_toward_limit' => true, 'allows_external' => true],
         'kompak' => ['name' => 'KOMPAK', 'slug' => 'kompak-2025', 'counts_toward_limit' => true, 'allows_external' => false],
         'skripsitalk' => ['name' => 'SkripsITalk', 'slug' => 'skripsitalk-2025', 'counts_toward_limit' => true, 'allows_external' => false],
         'tic' => ['name' => 'TIC', 'slug' => 'tic-2025', 'counts_toward_limit' => true, 'allows_external' => true],
-        'tit' => ['name' => 'Talk in Tech', 'slug' => 'talk-in-tech-2025', 'counts_toward_limit' => true, 'allows_external' => true],
-        'sarasehan' => ['name' => 'Sarasehan (Offline)', 'slug' => 'sarasehan-offline-2025', 'counts_toward_limit' => true, 'allows_external' => false],
-        'diesgreet' => ['name' => 'DiesGreet', 'slug' => 'diesgreet-2025', 'counts_toward_limit' => true, 'allows_external' => true],
+        'tit' => ['name' => 'Talk in Tech (TIT)', 'slug' => 'talk-in-tech-2025', 'counts_toward_limit' => true, 'allows_external' => true],
+        'sarasehan' => ['name' => 'SARASEHAN', 'slug' => 'sarasehan-offline-2025', 'counts_toward_limit' => true, 'allows_external' => false],
+        'diesgreet' => ['name' => 'DIESGREET', 'slug' => 'diesgreet-2025', 'counts_toward_limit' => true, 'allows_external' => true],
         'itec' => ['name' => 'ITEC', 'slug' => 'itec-2025', 'counts_toward_limit' => true, 'allows_external' => true],
-        'oprec' => ['name' => 'Oprec', 'slug' => 'oprec-2025', 'counts_toward_limit' => true, 'allows_external' => false],
-        'mubes' => ['name' => 'Mubes', 'slug' => 'mubes-2025', 'counts_toward_limit' => true, 'allows_external' => false],
-        'pemilu' => ['name' => 'Pemilu', 'slug' => 'pemilu-2025', 'counts_toward_limit' => true, 'allows_external' => false],
-        'makrab' => ['name' => 'Makrab', 'slug' => 'makrab-2025', 'counts_toward_limit' => false, 'allows_external' => false],
+        'oprec' => ['name' => 'OPREC', 'slug' => 'oprec-2025', 'counts_toward_limit' => true, 'allows_external' => false],
+        'mubes' => ['name' => 'MUBES TI', 'slug' => 'mubes-2025', 'counts_toward_limit' => true, 'allows_external' => false],
+        'pemilu' => ['name' => 'PEMILU', 'slug' => 'pemilu-2025', 'counts_toward_limit' => true, 'allows_external' => false],
+        'makrab' => ['name' => 'MAKRAB', 'slug' => 'makrab-2025', 'counts_toward_limit' => false, 'allows_external' => false],
     ];
 
     /**
@@ -127,14 +127,27 @@ class Import2025PlottingHistorySeeder extends Seeder
         $perkapDiv = $presetDivisions->get('sie-perlengkapan')
             ?? ProkerDivision::query()->create(['name' => 'SIE. Perlengkapan', 'slug' => 'sie-perlengkapan', 'is_bph_proker' => false, 'is_active' => true, 'sort_order' => 7]);
 
+        // Warisi logo & division_id dari proker master/aktif yang bernama sama agar konsisten
+        $masterProkers = Proker::query()
+            ->where(function ($q) use ($period): void {
+                $q->whereNull('period_id')->orWhere('period_id', '!=', $period->id);
+            })
+            ->whereNotNull('logo')
+            ->get(['name', 'logo', 'division_id'])
+            ->keyBy(fn (Proker $p): string => $this->normalizeName($p->name));
+
         // Buat / perbarui 14 proker arsip 2025/2026 (status = false agar tidak tercampur proker aktif 2026/2027)
         $prokerModels = [];
         foreach (self::PROKERS as $key => $meta) {
+            $master = $masterProkers->get($this->normalizeName($meta['name']));
+
             $prokerModels[$key] = Proker::query()->updateOrCreate(
                 ['slug' => $meta['slug']],
                 [
                     'period_id' => $period->id,
+                    'division_id' => $master?->division_id,
                     'name' => $meta['name'],
+                    'logo' => $master?->logo,
                     'description' => "Arsip riwayat kepanitiaan {$meta['name']} pada periode {$period->name}.",
                     'status' => false,
                     'is_self_plotting_open' => false,
