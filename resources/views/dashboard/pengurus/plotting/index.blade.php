@@ -39,6 +39,8 @@
             Jadwal plotting proker belum dibuka oleh BPH Umum.
         </div>
     @else
+        @include('dashboard.pengurus.plotting._gacha-reveal')
+
         <!-- Status & Aturan -->
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
             <div class="dash-card rounded-3xl p-5">
