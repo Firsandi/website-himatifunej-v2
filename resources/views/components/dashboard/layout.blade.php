@@ -90,7 +90,9 @@
             if ($user?->canManageIthingsPromos() && Route::has('dashboard.admin.ithings-promos.index')) {
                 $sectionTabs[] = ['label' => 'Kode Promo', 'href' => route('dashboard.admin.ithings-promos.index'), 'active' => request()->routeIs('dashboard.admin.ithings-promos.*')];
             }
-            $sectionTabs[] = ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')];
+            if ($user?->canManageIthingsSettings() && Route::has('dashboard.admin.ithings-settings.edit')) {
+                $sectionTabs[] = ['label' => 'Pengaturan Toko', 'href' => route('dashboard.admin.ithings-settings.edit'), 'active' => request()->routeIs('dashboard.admin.ithings-settings.*')];
+            }
         } elseif ($isOrg && $user?->canManageSystem()) {
             $sectionLabel = 'Organisasi';
             $sectionTabs = [

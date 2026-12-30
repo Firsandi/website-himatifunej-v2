@@ -17,6 +17,7 @@ use App\Models\CustomForm;
 use App\Models\Division;
 use App\Models\Election;
 use App\Models\ElectionKiosk;
+use App\Models\IthingsOrder;
 use App\Models\NimRecord;
 use App\Models\Period;
 use App\Models\PeriodUser;
@@ -1359,5 +1360,99 @@ class SecurityHardeningTest extends TestCase
                 'nim' => '252410102099',
             ])
             ->assertSessionHasErrors('proker_division_id');
+    }
+
+    public function test_ithings_settings_blocked_for_regular_committee_member_and_allowed_for_bph_proker(): void
+    {
+        $ithingsProker = Proker::query()->create([
+            'name' => 'iThings Store',
+            'slug' => 'ithings-store',
+            'period_id' => $this->activePeriod->id,
+            'division_id' => $this->divPemtek->id,
+            'status' => true,
+        ]);
+
+        $ketuaDiv = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'ketua-panitia'],
+            ['name' => 'Ketua Panitia', 'is_bph_proker' => true, 'is_active' => true]
+        );
+        $marketingDiv = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'sie-marketing-test'],
+            ['name' => 'SIE. Marketing', 'is_bph_proker' => false, 'is_active' => true]
+        );
+
+        $regularCommittee = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true]);
+        $bphIthings = User::factory()->create(['role' => UserRole::Pengurus, 'is_active' => true]);
+
+        ProkerUser::query()->create([
+            'proker_id' => $ithingsProker->id,
+            'proker_division_id' => $marketingDiv->id,
+            'user_id' => $regularCommittee->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'name' => $regularCommittee->name,
+            'nim' => $regularCommittee->nim ?: '252410102088',
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $ithingsProker->id,
+            'proker_division_id' => $ketuaDiv->id,
+            'user_id' => $bphIthings->id,
+            'level' => ProkerMemberLevel::BphProker,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'name' => $bphIthings->name,
+            'nim' => $bphIthings->nim ?: '252410102089',
+        ]);
+
+        // Anggota panitia biasa bisa akses produk/pesanan iThings, tapi dilarang 403 ubah pengaturan toko & QRIS
+        $this->actingAs($regularCommittee)
+            ->get(route('dashboard.admin.ithings-products.index'))
+            ->assertOk();
+        $this->actingAs($regularCommittee)
+            ->get(route('dashboard.admin.ithings-settings.edit'))
+            ->assertForbidden();
+        $this->actingAs($regularCommittee)
+            ->put(route('dashboard.admin.ithings-settings.update'), [
+                'whatsapp_number' => '081234567890',
+                'cp_name' => 'Palsu',
+                'wa_template_confirm' => 'Halo',
+                'wa_template_ready' => 'Siap',
+            ])
+            ->assertForbidden();
+
+        // BPH Proker iThings diperbolehkan mengakses pengaturan toko
+        $this->actingAs($bphIthings)
+            ->get(route('dashboard.admin.ithings-settings.edit'))
+            ->assertOk();
+    }
+
+    public function test_ithings_order_track_lookup_enforces_per_order_rate_limit(): void
+    {
+        $order = IthingsOrder::query()->create([
+            'order_code' => 'ITH-LIMIT-001',
+            'buyer_type' => 'ti',
+            'buyer_name' => 'Pembeli Uji',
+            'buyer_whatsapp' => '6281234567890',
+            'buyer_email' => 'pembeli@mail.unej.ac.id',
+            'delivery_method' => 'pickup',
+            'payment_method' => 'qris',
+            'subtotal' => 50000,
+            'discount_amount' => 0,
+            'total_amount' => 50000,
+            'status' => 'pending',
+            'payment_status' => 'unpaid',
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post(route('frontpage.ithings.track.lookup'), [
+                'order_code' => $order->order_code,
+                'wa_last4' => '0000',
+            ])->assertSessionHasErrors('order_code');
+        }
+
+        // Percobaan ke-6 diblokir oleh per-order RateLimiter walau wa_last4 benar
+        $this->post(route('frontpage.ithings.track.lookup'), [
+            'order_code' => $order->order_code,
+            'wa_last4' => '7890',
+        ])->assertSessionHasErrors('order_code');
     }
 }

@@ -12,8 +12,14 @@ use Illuminate\View\View;
 
 class IthingsSettingsController extends Controller
 {
-    public function edit(IthingsSettingsService $settingsService): View
+    public function edit(Request $request, IthingsSettingsService $settingsService): View
     {
+        abort_unless(
+            $request->user()?->canManageIthingsSettings(),
+            403,
+            'Hanya Admin, PEMTEK, BPH Umum, atau BPH Proker iThings yang dapat mengubah pengaturan toko & QRIS.'
+        );
+
         return view('dashboard.admin.ithings.settings', [
             'settings' => $settingsService->get(),
         ]);
@@ -21,6 +27,11 @@ class IthingsSettingsController extends Controller
 
     public function update(Request $request, IthingsSettingsService $settingsService): RedirectResponse
     {
+        abort_unless(
+            $request->user()?->canManageIthingsSettings(),
+            403,
+            'Hanya Admin, PEMTEK, BPH Umum, atau BPH Proker iThings yang dapat mengubah pengaturan toko & QRIS.'
+        );
         $validated = $request->validate([
             'is_open' => ['nullable', 'boolean'],
             'whatsapp_number' => ['required', 'string', 'max:30'],

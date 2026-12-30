@@ -40,7 +40,7 @@ class AlumniReviewController extends Controller
             'experience' => ['required', 'string'],
             'motivation' => ['nullable', 'string'],
             'instagram' => ['nullable', 'string', 'max:255'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
@@ -85,7 +85,7 @@ class AlumniReviewController extends Controller
             'experience' => ['required', 'string'],
             'motivation' => ['nullable', 'string'],
             'instagram' => ['nullable', 'string', 'max:255'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 

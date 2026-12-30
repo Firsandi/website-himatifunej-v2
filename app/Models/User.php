@@ -335,6 +335,29 @@ class User extends Authenticatable
     }
 
     /**
+     * Only Admin, PEMTEK, BPH Umum, or official BPH Proker of an active iThings proker
+     * can modify store settings (QRIS payment image, WhatsApp admin number, open/close toggle).
+     */
+    public function canManageIthingsSettings(): bool
+    {
+        if ($this->canManageIthingsPromos()) {
+            return true;
+        }
+
+        return $this->prokerAssignments()
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->where('level', ProkerMemberLevel::BphProker)
+            ->whereHas('proker', function ($query): void {
+                $query->where('status', true)
+                    ->where(function ($q): void {
+                        $q->whereRaw('LOWER(slug) LIKE ?', ['%ithings%'])
+                            ->orWhereRaw('LOWER(name) LIKE ?', ['%ithings%']);
+                    });
+            })
+            ->exists();
+    }
+
+    /**
      * Admin, PEMTEK (superadmin), BPH Umum, or any official (Ditetapkan) committee member
      * on an active iThings proker automatically unlocks the iThings management module.
      */

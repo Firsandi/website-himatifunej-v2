@@ -24,6 +24,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -664,11 +665,23 @@ class IthingsController extends Controller
             ->firstOrFail();
 
         $recent = session()->get('ithings_recent_orders', []);
+        $sessionAuthorized = is_array($recent) && in_array($order->order_code, $recent, true);
         $waQuery = preg_replace('/\D+/', '', (string) $request->query('wa', '')) ?? '';
-        $authorized = (is_array($recent) && in_array($order->order_code, $recent, true))
-            || (strlen($waQuery) === 4 && hash_equals($order->whatsappLast4(), $waQuery));
+        $waAuthorized = false;
 
-        if (! $authorized) {
+        if (! $sessionAuthorized && strlen($waQuery) === 4) {
+            $throttleKey = 'ithings-order-verify:'.$order->order_code;
+            if (! RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                if (hash_equals($order->whatsappLast4(), $waQuery)) {
+                    RateLimiter::clear($throttleKey);
+                    $waAuthorized = true;
+                } else {
+                    RateLimiter::hit($throttleKey, 300);
+                }
+            }
+        }
+
+        if (! $sessionAuthorized && ! $waAuthorized) {
             return redirect()
                 ->route('frontpage.ithings.track', ['order_code' => $order->order_code])
                 ->with('info', 'Masukkan 4 digit terakhir nomor WhatsApp untuk melihat detail pesanan Anda.');
@@ -713,18 +726,34 @@ class IthingsController extends Controller
         ]);
 
         $orderCode = Str::upper(trim($validated['order_code']));
+        $throttleKey = 'ithings-order-verify:'.$orderCode;
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+
+            return back()
+                ->withInput($request->only('order_code', 'wa_last4'))
+                ->withErrors([
+                    'order_code' => "Terlalu banyak percobaan verifikasi untuk kode pesanan ini. Coba lagi dalam {$seconds} detik.",
+                ]);
+        }
+
         $order = IthingsOrder::query()
             ->with(['items', 'batch'])
             ->where('order_code', $orderCode)
             ->first();
 
         if (! $order || ! hash_equals($order->whatsappLast4(), $validated['wa_last4'])) {
+            RateLimiter::hit($throttleKey, 300);
+
             return back()
                 ->withInput($request->only('order_code', 'wa_last4'))
                 ->withErrors([
                     'order_code' => 'Kode pesanan atau 4 digit terakhir nomor WhatsApp tidak cocok.',
                 ]);
         }
+
+        RateLimiter::clear($throttleKey);
 
         $tracked = session()->get('ithings_tracked_orders', []);
         if (! is_array($tracked)) {
@@ -759,8 +788,23 @@ class IthingsController extends Controller
 
         $recent = session()->get('ithings_recent_orders', []);
         $sessionAuthorized = is_array($recent) && in_array($order->order_code, $recent, true);
-        $waAuthorized = filled($validated['wa_last4'] ?? null)
-            && hash_equals($order->whatsappLast4(), (string) $validated['wa_last4']);
+        $waAuthorized = false;
+
+        if (! $sessionAuthorized) {
+            $throttleKey = 'ithings-order-verify:'.$order->order_code;
+            if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+                abort(429, 'Terlalu banyak percobaan verifikasi untuk pesanan ini. Coba lagi beberapa menit lagi.');
+            }
+
+            $waAuthorized = filled($validated['wa_last4'] ?? null)
+                && hash_equals($order->whatsappLast4(), (string) $validated['wa_last4']);
+
+            if ($waAuthorized) {
+                RateLimiter::clear($throttleKey);
+            } else {
+                RateLimiter::hit($throttleKey, 300);
+            }
+        }
 
         if (! $sessionAuthorized && ! $waAuthorized) {
             abort(403, 'Verifikasi nomor WhatsApp tidak sesuai.');
