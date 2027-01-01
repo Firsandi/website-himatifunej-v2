@@ -252,7 +252,7 @@ class ProkerController extends Controller
 
         if ($proker->is_self_plotting_open) {
             return redirect()->back()->withErrors([
-                'committee' => "Proker {$proker->name} menggunakan mode Plotting Terbuka. Pengurus mendaftar melalui menu Plotting Proker, sedangkan BPH Proker cukup meng-ACC atau mengatur jabatan pendaftar (atau gunakan mode Panitia Eksternal untuk non-pengurus).",
+                'committee' => "Proker {$proker->name} mengikuti alur Plotting. Penambahan dan penetapan panitia internal wajib dilakukan melalui Panel Plotting (atau gunakan mode Panitia Eksternal untuk non-pengurus).",
             ]);
         }
 

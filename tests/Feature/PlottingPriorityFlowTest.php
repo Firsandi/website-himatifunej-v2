@@ -1102,6 +1102,21 @@ class PlottingPriorityFlowTest extends TestCase
             $this->assertDatabaseHas('proker_users', ['id' => $pendingRow->id]);
         }
 
+        // storeCommittee() also blocks adding internal member on self-plotting proker
+        $this->actingAs($this->bphInti)
+            ->post(route('dashboard.pengurus.prokers.committee.store', $this->prokerA), [
+                'user_id' => $this->unfilledVoter->id,
+                'proker_division_id' => $this->siePdd->id,
+                'level' => ProkerMemberLevel::Anggota->value,
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('committee');
+
+        $this->assertDatabaseMissing('proker_users', [
+            'proker_id' => $this->prokerA->id,
+            'user_id' => $this->unfilledVoter->id,
+        ]);
+
         // Modal "Umumkan hasil" summary includes pending_submitted_count warning during Stage 2
         $this->window->update(['is_open' => true, 'ends_at' => now()->subMinute(), 'is_finalized' => false]);
         $panelRes = $this->actingAs($this->bphInti)
