@@ -1,0 +1,136 @@
+/* HIMATIF Guide System — Driver.js Custom PDH Theme */
+
+.driver-popover.himatif-driver-popover {
+    background-color: #FFFFFF;
+    color: #102332;
+    border: 1px solid #DDD4C0;
+    border-radius: 22px;
+    padding: 20px;
+    box-shadow: 0 20px 44px -16px rgba(11, 37, 56, 0.35);
+    font-family: var(--font-sans, "Instrument Sans", sans-serif);
+    max-width: min(340px, calc(100vw - 24px));
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-title {
+    font-family: var(--font-display, "Bricolage Grotesque", sans-serif);
+    font-size: 16px;
+    font-weight: 800;
+    color: #0B2538;
+    line-height: 1.3;
+    padding-right: 24px;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-description {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #5F6368;
+    margin-top: 8px;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-progress-text {
+    font-size: 11px;
+    font-weight: 700;
+    color: #8C2518;
+    background-color: #F9ECEA;
+    padding: 3px 10px;
+    border-radius: 9999px;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-close-btn {
+    top: 14px;
+    right: 14px;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    background-color: #F2ECE0;
+    color: #0B2538;
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 150ms ease;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-close-btn:hover {
+    background-color: #E6DEC8;
+    color: #0B2538;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-footer {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #F2ECE0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-navigation-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.driver-popover.himatif-driver-popover button.driver-popover-prev-btn,
+.driver-popover.himatif-driver-popover button.driver-popover-next-btn {
+    font-family: var(--font-sans, "Instrument Sans", sans-serif);
+    font-size: 12px;
+    font-weight: 700;
+    border-radius: 9999px;
+    padding: 6px 14px;
+    text-shadow: none;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.driver-popover.himatif-driver-popover button.driver-popover-prev-btn {
+    background-color: #F2ECE0;
+    color: #102332;
+    border: 1px solid #DDD4C0;
+}
+
+.driver-popover.himatif-driver-popover button.driver-popover-prev-btn:hover {
+    background-color: #E6DEC8;
+}
+
+.driver-popover.himatif-driver-popover button.driver-popover-next-btn {
+    background-color: #8C2518;
+    color: #FFFFFF;
+    border: 1px solid #8C2518;
+}
+
+.driver-popover.himatif-driver-popover button.driver-popover-next-btn:hover {
+    background-color: #721D13;
+    border-color: #721D13;
+}
+
+.driver-popover.himatif-driver-popover .himatif-driver-skip {
+    background: transparent;
+    border: none;
+    color: #5F6368;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 6px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color 150ms ease, background-color 150ms ease;
+}
+
+.driver-popover.himatif-driver-popover .himatif-driver-skip:hover {
+    color: #0B2538;
+    background-color: #FAF5EB;
+}
+
+.driver-popover.himatif-driver-popover .driver-popover-arrow-side-left.driver-popover-arrow {
+    border-left-color: #FFFFFF;
+}
+.driver-popover.himatif-driver-popover .driver-popover-arrow-side-right.driver-popover-arrow {
+    border-right-color: #FFFFFF;
+}
+.driver-popover.himatif-driver-popover .driver-popover-arrow-side-top.driver-popover-arrow {
+    border-top-color: #FFFFFF;
+}
+.driver-popover.himatif-driver-popover .driver-popover-arrow-side-bottom.driver-popover-arrow {
+    border-bottom-color: #FFFFFF;
+}

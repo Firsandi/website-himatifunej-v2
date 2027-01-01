@@ -25,27 +25,10 @@
         <x-dashboard.page-header
             eyebrow="Alur 7 Tahap"
             title="Approval Publikasi"
+            help="publications"
             description="Pantau antrean skrip Humas, review Medsos, desain PDD, review Medfo, pengajuan Ketupel, feedback BPH Umum, hingga ACC final BPH Inti.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-dashboard.help-button
-                        eyebrow="SOP Approval Publikasi"
-                        title="Alur 7 Tahap Publikasi"
-                        summary="Ringkasan urutan review konten proker dari skrip hingga tayang."
-                        guide-tab="publikasi"
-                        :steps="[
-                            ['icon' => 'doc', 'role' => 'CO Humas', 'title' => 'Buat Tiket & Setor Skrip', 'detail' => 'BPH Proker atau CO Humas membuat tiket dan menyetor draft skrip/caption.'],
-                            ['icon' => 'eye', 'role' => 'Medsos', 'title' => 'Review Skrip', 'detail' => 'Tim Medsos mengecek bahasa & CTA lalu klik ACC atau kirim revisi.'],
-                            ['icon' => 'spark', 'role' => 'CO PDD', 'title' => 'Setor Link Desain', 'detail' => 'CO PDD menyetor link Canva, Figma, atau Drive sesuai skrip ACC.'],
-                            ['icon' => 'eye', 'role' => 'Medfo', 'title' => 'Review Visual', 'detail' => 'Tim Medfo mengecek kualitas visual dan standar brand HIMATIF.'],
-                            ['icon' => 'send', 'role' => 'Ketupel', 'title' => 'Ajukan ke BPH', 'detail' => 'Ketupel atau BPH Proker mengajukan konten lolos Medfo untuk konsultasi BPH Umum & ACC BPH Inti.'],
-                            ['icon' => 'lock', 'tone' => 'maroon', 'role' => 'BPH Inti', 'title' => 'ACC Final BPH Inti', 'detail' => 'BPH Umum memberi feedback atau react Aman; ACC final diberikan BPH Inti dan dapat di-rollback bila ada kejanggalan sebelum tayang.'],
-                            ['icon' => 'check', 'tone' => 'emerald', 'role' => 'CO / Medsos', 'title' => 'Tandai Sudah Tayang', 'detail' => 'Tandai tiket Sudah Tayang dan sertakan tautan unggahan setelah dipublikasikan.'],
-                        ]"
-                        :tips="[
-                            'Pengingat otomatis aktif di 6, 24, dan 48 jam (menghormati jam tenang 22.00-07.00 WIB).',
-                            'Selaraskan tanggal unggah di tab Jadwal Upload (IG & WA) agar tidak bentrok.',
-                        ]" />
                     @if ($creatableProkers->isNotEmpty())
                         <button type="button" @click="createModalOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
                             + Buat Tiket Publikasi

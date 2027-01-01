@@ -310,6 +310,7 @@ class User extends Authenticatable
             ->with('prokerDivision')
             ->where('user_id', $this->id)
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($this)
             ->first();
     }
 
@@ -369,6 +370,7 @@ class User extends Authenticatable
 
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($this)
             ->whereHas('proker', function ($query): void {
                 $query->where('status', true)
                     ->where(function ($q): void {
@@ -391,6 +393,7 @@ class User extends Authenticatable
 
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($this)
             ->where('level', ProkerMemberLevel::Co)
             ->whereHas('proker', function ($query): void {
                 $query->where('status', true)
@@ -468,6 +471,7 @@ class User extends Authenticatable
 
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($this)
             ->where('level', ProkerMemberLevel::Co)
             ->whereHas('proker', fn ($query) => $query->where('status', true))
             ->whereHas('prokerDivision', function ($query): void {

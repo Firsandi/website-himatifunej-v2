@@ -7,6 +7,7 @@
         <x-dashboard.page-header
             eyebrow="Kesiapan Periode {{ $activePeriod?->name ?? 'Aktif' }}"
             title="Status Akun Pengurus"
+            help="adoption"
             description="Pantau pengurus aktif yang sudah login, menyelesaikan aktivasi password NIM, dan melengkapi profil kontak internal.">
             @if (auth()->user()?->canManageSystem())
                 <x-slot:actions>

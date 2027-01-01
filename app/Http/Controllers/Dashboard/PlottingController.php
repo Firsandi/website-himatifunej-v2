@@ -15,6 +15,7 @@ use App\Models\ProkerDivisionQuota;
 use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\NotificationService;
 use App\Services\PlottingEligibilityService;
 use Illuminate\Http\JsonResponse;
@@ -114,33 +115,32 @@ class PlottingController extends Controller
         $pendingCount = $prokers->sum(fn (Proker $p) => $p->prokerUsers->where('status', ProkerAssignmentStatus::Diajukan)->count());
         $officialCount = $prokers->sum(fn (Proker $p) => $p->prokerUsers->where('status', ProkerAssignmentStatus::Ditetapkan)->count());
 
-        // Rekap keaktifan & pemerataan pengurus aktif periode ini (hanya menghitung proker yang counts_toward_plotting_limit = true)
-        $allAssignmentsByUser = $prokers
-            ->filter(fn (Proker $p): bool => (bool) ($p->counts_toward_plotting_limit ?? true))
-            ->flatMap(fn (Proker $p) => $p->prokerUsers->map(fn (ProkerUser $pu) => [
-                'user_id' => $pu->user_id,
-                'proker_id' => $p->id,
-                'proker_name' => $p->name,
-                'division_name' => $pu->prokerDivision?->name,
-                'level' => $pu->level,
-                'status' => $pu->status,
-                'counts_toward_limit' => true,
-            ]))
-            ->filter(fn (array $row): bool => $row['user_id'] !== null && in_array($row['status'], [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan], true))
+        // Rekap keaktifan & pemerataan pengurus aktif periode ini (sinkron 100% dengan pengaturan window & batas proker)
+        $countBphInLimit = (bool) ($window?->count_bph_proker_toward_limit ?? true);
+        $rawActiveRows = $prokers
+            ->flatMap(fn (Proker $p) => $p->prokerUsers->map(function (ProkerUser $pu) use ($p, $countBphInLimit): array {
+                $prokerCounts = (bool) ($p->counts_toward_plotting_limit ?? true);
+                $isBph = $pu->level === ProkerMemberLevel::BphProker;
+                $counted = $prokerCounts && ($countBphInLimit || ! $isBph);
+
+                return [
+                    'user_id' => $pu->user_id,
+                    'proker_id' => $p->id,
+                    'proker_name' => $p->name,
+                    'division_name' => $pu->prokerDivision?->name,
+                    'level' => $pu->level,
+                    'status' => $pu->status,
+                    'counts_toward_limit' => $counted,
+                ];
+            }))
+            ->filter(fn (array $row): bool => $row['user_id'] !== null && in_array($row['status'], [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan], true));
+
+        $allAssignmentsByUser = $rawActiveRows
+            ->filter(fn (array $row): bool => $row['counts_toward_limit'])
             ->groupBy('user_id');
 
-        $excludedAssignmentsByUser = $prokers
-            ->filter(fn (Proker $p): bool => ! (bool) ($p->counts_toward_plotting_limit ?? true))
-            ->flatMap(fn (Proker $p) => $p->prokerUsers->map(fn (ProkerUser $pu) => [
-                'user_id' => $pu->user_id,
-                'proker_id' => $p->id,
-                'proker_name' => $p->name,
-                'division_name' => $pu->prokerDivision?->name,
-                'level' => $pu->level,
-                'status' => $pu->status,
-                'counts_toward_limit' => false,
-            ]))
-            ->filter(fn (array $row): bool => $row['user_id'] !== null && in_array($row['status'], [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan], true))
+        $excludedAssignmentsByUser = $rawActiveRows
+            ->filter(fn (array $row): bool => ! $row['counts_toward_limit'])
             ->groupBy('user_id');
 
         $recapUsers = $eligibleUsers;
@@ -165,10 +165,11 @@ class PlottingController extends Controller
             ->pluck('delegation', 'user_id');
 
         $activityRecap = $recapUsers->map(function (User $u) use ($allAssignmentsByUser, $excludedAssignmentsByUser, $delegationsByUser, $window): array {
-            $items = $allAssignmentsByUser->get($u->id, collect());
-            $excludedItems = $excludedAssignmentsByUser->get($u->id, collect());
+            $items = $allAssignmentsByUser->get($u->id, collect())->values();
+            $excludedItems = $excludedAssignmentsByUser->get($u->id, collect())->values();
             $official = $items->where('status', ProkerAssignmentStatus::Ditetapkan)->values();
             $totalCount = $items->count();
+            $allOfficialCount = $items->merge($excludedItems)->where('status', ProkerAssignmentStatus::Ditetapkan)->count();
             $byProker = $items->merge($excludedItems)->keyBy('proker_id');
 
             return [
@@ -176,6 +177,8 @@ class PlottingController extends Controller
                 'delegation' => (string) ($delegationsByUser->get($u->id) ?? ''),
                 'total_count' => $totalCount,
                 'official_count' => $official->count(),
+                'fulfilled_count' => $allOfficialCount,
+                'non_limit_count' => $excludedItems->count(),
                 'items' => $items,
                 'excluded_items' => $excludedItems,
                 'by_proker' => $byProker,
@@ -183,6 +186,202 @@ class PlottingController extends Controller
                 'at_max' => $window ? $totalCount >= $window->max_prokers : false,
             ];
         })->sortBy('total_count')->values();
+
+        // Ringkasan jumlah data yang akan terhapus jika Reset Plotting dijalankan
+        $allPeriodProkerUsers = $prokers->flatMap(fn (Proker $p) => $p->prokerUsers);
+        $resetSummary = [
+            'total' => $allPeriodProkerUsers->count(),
+            'bph' => $allPeriodProkerUsers->where('level', ProkerMemberLevel::BphProker)->count(),
+            'sie_official' => $allPeriodProkerUsers
+                ->where('level', '!=', ProkerMemberLevel::BphProker)
+                ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                ->count(),
+            'pending' => $allPeriodProkerUsers->where('status', ProkerAssignmentStatus::Diajukan)->count(),
+        ];
+
+        // Struktur Penetapan per proker & per divisi (diurutkan dari prioritas, lalu paling sedikit terpenuhi)
+        $fulfilledByUserId = $activityRecap->mapWithKeys(fn (array $row): array => [$row['user']->id => (int) $row['fulfilled_count']])->all();
+        $tenureByUserId = $recapUsers->mapWithKeys(fn (User $u): array => [$u->id => $u->tenureInPeriod($activePeriod)])->all();
+        $pendingChoicesByUserId = $prokers
+            ->flatMap(fn (Proker $p) => $p->prokerUsers
+                ->where('level', '!=', ProkerMemberLevel::BphProker)
+                ->where('status', ProkerAssignmentStatus::Diajukan)
+                ->map(fn (ProkerUser $pu): array => [
+                    'proker_user_id' => $pu->id,
+                    'user_id' => $pu->user_id,
+                    'proker_id' => $p->id,
+                    'proker_name' => $p->name,
+                    'proker_division_id' => $pu->proker_division_id,
+                    'division_name' => $pu->prokerDivision?->name ?? 'SIE',
+                    'priority' => $pu->priority,
+                ])
+            )
+            ->filter(fn (array $c): bool => $c['user_id'] !== null)
+            ->groupBy('user_id');
+
+        $openDivisionOptions = [];
+        $assignmentGroups = $prokers->map(function (Proker $p) use ($fulfilledByUserId, $tenureByUserId, $pendingChoicesByUserId, $activePeriod, &$openDivisionOptions): array {
+            $sieUsers = $p->prokerUsers->where('level', '!=', ProkerMemberLevel::BphProker);
+            $quotaMap = $p->quotas->keyBy('proker_division_id');
+
+            $divisionIds = $p->quotas
+                ->filter(fn ($q): bool => $q->quota > 0 && $q->prokerDivision && ! $q->prokerDivision->is_bph_proker)
+                ->pluck('proker_division_id')
+                ->merge($sieUsers->pluck('proker_division_id'))
+                ->filter()
+                ->unique()
+                ->values();
+
+            $divisions = $divisionIds->map(function ($divId) use ($p, $sieUsers, $quotaMap, $fulfilledByUserId, $tenureByUserId, $pendingChoicesByUserId, $activePeriod, &$openDivisionOptions): ?array {
+                $quotaRow = $quotaMap->get($divId);
+                $division = $quotaRow?->prokerDivision ?? $sieUsers->firstWhere('proker_division_id', $divId)?->prokerDivision;
+                if (! $division || $division->is_bph_proker) {
+                    return null;
+                }
+
+                $quota = (int) ($quotaRow?->quota ?? 0);
+                $candidatesRaw = $sieUsers->where('proker_division_id', $divId)->values();
+                $filledCount = $candidatesRaw->where('status', ProkerAssignmentStatus::Ditetapkan)->count();
+
+                if ($quota > 0 && $filledCount < $quota) {
+                    $openDivisionOptions[] = [
+                        'proker_id' => $p->id,
+                        'proker_name' => $p->name,
+                        'proker_division_id' => $division->id,
+                        'division_name' => $division->name,
+                        'remaining' => $quota - $filledCount,
+                        'quota' => $quota,
+                    ];
+                }
+
+                $pendingMinPriority = $candidatesRaw
+                    ->filter(fn (ProkerUser $pu): bool => $pu->status === ProkerAssignmentStatus::Diajukan && ! $pu->isDraft() && $pu->priority !== null)
+                    ->min('priority');
+
+                $candidates = $candidatesRaw
+                    ->sortBy(function (ProkerUser $pu) use ($fulfilledByUserId): array {
+                        $fulfilled = $pu->user_id ? ($fulfilledByUserId[$pu->user_id] ?? 0) : 99;
+
+                        return [
+                            $pu->priority ?? 99,
+                            $fulfilled,
+                            $pu->isDraft() ? 1 : 0,
+                            mb_strtolower((string) $pu->name),
+                        ];
+                    })
+                    ->values()
+                    ->map(function (ProkerUser $pu) use ($p, $fulfilledByUserId, $tenureByUserId, $pendingChoicesByUserId, $pendingMinPriority, $activePeriod): array {
+                        $uid = $pu->user_id;
+                        $tenure = $uid
+                            ? ($tenureByUserId[$uid] ?? ($pu->user ? $pu->user->tenureInPeriod($activePeriod) : 2))
+                            : 2;
+                        $fulfilled = $uid ? ($fulfilledByUserId[$uid] ?? 0) : 0;
+                        $canBeCo = $tenure !== 1
+                            || (bool) ($p->allow_first_period_co ?? false)
+                            || $pu->level === ProkerMemberLevel::Co;
+                        $hasHigherPriorityWaiting = $pu->status === ProkerAssignmentStatus::Diajukan
+                            && $pendingMinPriority !== null
+                            && ($pu->priority === null || $pu->priority > $pendingMinPriority);
+
+                        $otherChoices = $uid
+                            ? collect($pendingChoicesByUserId->get($uid, []))
+                                ->reject(fn (array $c): bool => $c['proker_user_id'] === $pu->id)
+                                ->sortBy(fn (array $c): int => $c['priority'] ?? 99)
+                                ->values()
+                                ->all()
+                            : [];
+
+                        return [
+                            'member' => $pu,
+                            'tenure' => $tenure,
+                            'fulfilled_count' => $fulfilled,
+                            'can_be_co' => $canBeCo,
+                            'has_higher_priority_waiting' => $hasHigherPriorityWaiting,
+                            'is_draft_originated' => $pu->isDraftOriginatedOfficial(),
+                            'other_choices' => $otherChoices,
+                        ];
+                    });
+
+                return [
+                    'division' => $division,
+                    'quota' => $quota,
+                    'filled_count' => $filledCount,
+                    'is_over_quota' => $quota > 0 && $filledCount > $quota,
+                    'candidates' => $candidates,
+                ];
+            })->filter()->sortBy(fn (array $d) => $d['division']->sort_order ?? 999)->values();
+
+            return [
+                'proker' => $p,
+                'divisions' => $divisions,
+                'pending_count' => $sieUsers->where('status', ProkerAssignmentStatus::Diajukan)->count(),
+                'official_count' => $sieUsers->where('status', ProkerAssignmentStatus::Ditetapkan)->count(),
+            ];
+        })->filter(fn (array $g): bool => $g['divisions']->contains(fn (array $d): bool => $d['candidates']->isNotEmpty()))->values();
+
+        // Daftar pengurus eligible yang belum mengisi sama sekali & yang masih berstatus Draft (belum dikirim)
+        $allActiveUserIds = $prokers
+            ->flatMap(fn (Proker $p) => $p->prokerUsers
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                ->pluck('user_id')
+            )
+            ->filter()
+            ->unique()
+            ->all();
+
+        $draftUserIds = $prokers
+            ->flatMap(fn (Proker $p) => $p->prokerUsers
+                ->filter(fn (ProkerUser $pu): bool => $pu->isDraft())
+                ->pluck('user_id')
+            )
+            ->filter()
+            ->unique()
+            ->all();
+
+        $notYetFilledUsers = $eligibleUsers
+            ->reject(fn (User $u): bool => in_array($u->id, $allActiveUserIds, true))
+            ->values();
+
+        $draftOnlyUsers = $eligibleUsers
+            ->filter(fn (User $u): bool => in_array($u->id, $draftUserIds, true))
+            ->values();
+
+        $stage = $window ? $window->stage() : PlottingWindow::STAGE_NOT_STARTED;
+        $stageLabel = $window ? $window->stageLabel() : 'Belum Dibuka';
+
+        $unfilledForManualAssign = $notYetFilledUsers
+            ->merge($draftOnlyUsers)
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
+
+        $emptySeatRows = collect($openDivisionOptions)->values();
+        $minProkersReq = (int) ($window?->min_prokers ?? 0);
+        $underMinUsers = $activityRecap
+            ->filter(fn (array $row): bool => (int) $row['official_count'] < $minProkersReq)
+            ->map(fn (array $row): array => [
+                'name' => $row['user']->name,
+                'official_count' => (int) $row['official_count'],
+                'min_prokers' => $minProkersReq,
+            ])
+            ->values();
+
+        $draftOriginatedCount = $allPeriodProkerUsers
+            ->filter(fn (ProkerUser $pu): bool => $pu->isDraftOriginatedOfficial())
+            ->count();
+
+        $pendingSubmittedCount = $allPeriodProkerUsers
+            ->filter(fn (ProkerUser $pu): bool => $pu->status === ProkerAssignmentStatus::Diajukan && $pu->submitted_at !== null)
+            ->count();
+
+        $announcementSummary = [
+            'empty_seats' => $emptySeatRows,
+            'empty_seats_total' => (int) $emptySeatRows->sum('remaining'),
+            'under_min_users' => $underMinUsers,
+            'under_min_count' => $underMinUsers->count(),
+            'pending_submitted_count' => $pendingSubmittedCount,
+            'draft_originated_count' => $draftOriginatedCount,
+        ];
 
         // Keseimbangan Kuota & Panduan Pembagian SDM Ideal
         $quotaBalance = $this->buildQuotaBalance(
@@ -196,6 +395,8 @@ class PlottingController extends Controller
             'periods',
             'activePeriod',
             'window',
+            'stage',
+            'stageLabel',
             'prokers',
             'prokerDivisions',
             'bphDivisions',
@@ -211,6 +412,13 @@ class PlottingController extends Controller
             'officialCount',
             'activityRecap',
             'quotaBalance',
+            'notYetFilledUsers',
+            'draftOnlyUsers',
+            'unfilledForManualAssign',
+            'announcementSummary',
+            'resetSummary',
+            'assignmentGroups',
+            'openDivisionOptions',
         ));
     }
 
@@ -220,6 +428,7 @@ class PlottingController extends Controller
             'period_id' => ['required', 'exists:periods,id'],
             'starts_at' => ['nullable', 'date'],
             'ends_at' => ['nullable', 'date', 'after_or_equal:starts_at'],
+            'announcement_target_at' => ['nullable', 'date'],
             'max_same_division' => ['required', 'integer', 'min:1', 'max:20'],
             'min_prokers' => ['required', 'integer', 'min:0', 'max:20'],
             'max_prokers' => ['required', 'integer', 'min:1', 'max:20', 'gte:min_prokers'],
@@ -227,12 +436,24 @@ class PlottingController extends Controller
             'notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
+        $existingWindow = PlottingWindow::query()->where('period_id', $validated['period_id'])->first();
+        if ($existingWindow && $existingWindow->is_finalized) {
+            return $this->plottingErrorResponse(
+                $request,
+                'Hasil plotting sudah diumumkan dan bersifat final. Pengaturan jadwal tidak dapat diubah lagi.'
+            );
+        }
+
+        $isOpen = $request->boolean('is_open');
+
         $window = PlottingWindow::query()->updateOrCreate(
             ['period_id' => $validated['period_id']],
             [
                 'starts_at' => $validated['starts_at'] ?? null,
                 'ends_at' => $validated['ends_at'] ?? null,
-                'is_open' => $request->boolean('is_open'),
+                'announcement_target_at' => $validated['announcement_target_at'] ?? null,
+                'is_open' => $isOpen,
+                'opened_at' => $existingWindow?->opened_at ?? ($isOpen ? now() : null),
                 'max_same_division' => $validated['max_same_division'],
                 'min_prokers' => $validated['min_prokers'],
                 'max_prokers' => $validated['max_prokers'],
@@ -247,6 +468,8 @@ class PlottingController extends Controller
         if ($request->expectsJson()) {
             return response()->json([
                 'message' => $message,
+                'stage' => $window->stage(),
+                'stage_label' => $window->stageLabel(),
                 'is_finalized' => (bool) $window->is_finalized,
                 'is_currently_open' => $window->isCurrentlyOpen(),
                 'max_internal_per_proker' => $window->max_internal_per_proker,
@@ -325,6 +548,7 @@ class PlottingController extends Controller
             'second_year_only' => ['nullable', 'boolean'],
             'allows_external_committee' => ['nullable', 'boolean'],
             'counts_toward_plotting_limit' => ['nullable', 'boolean'],
+            'allow_first_period_co' => ['nullable', 'boolean'],
             'ketua_pelaksana_id' => ['nullable', 'exists:users,id'],
             'sekretaris_id' => ['nullable', 'exists:users,id'],
             'bendahara_id' => ['nullable', 'exists:users,id'],
@@ -412,12 +636,16 @@ class PlottingController extends Controller
 
         DB::transaction(function () use ($request, $proker, $validated, $allowsExternal, $secondYearOnly, $secondYearCohort, $countsTowardLimit, $slotMap, $divisionsBySlug, $usersById): void {
             // 1. Update mode proker
-            $proker->update([
+            $prokerUpdate = [
                 'is_self_plotting_open' => $request->boolean('is_self_plotting_open'),
                 'allowed_year_entry' => $secondYearOnly ? $secondYearCohort : null,
                 'allows_external_committee' => $allowsExternal,
                 'counts_toward_plotting_limit' => $countsTowardLimit,
-            ]);
+            ];
+            if ($request->has('allow_first_period_co')) {
+                $prokerUpdate['allow_first_period_co'] = $request->boolean('allow_first_period_co');
+            }
+            $proker->update($prokerUpdate);
 
             if (! $allowsExternal) {
                 $proker->quotas()->update(['external_quota' => 0]);
@@ -868,6 +1096,10 @@ class PlottingController extends Controller
             $updates['counts_toward_plotting_limit'] = $request->boolean('counts_toward_plotting_limit');
         }
 
+        if ($request->has('allow_first_period_co')) {
+            $updates['allow_first_period_co'] = $request->boolean('allow_first_period_co');
+        }
+
         if ($request->has('allows_external_committee')) {
             $allowsExternal = $request->boolean('allows_external_committee');
 
@@ -1012,41 +1244,34 @@ class PlottingController extends Controller
             'proker_division_id' => ['required', 'exists:proker_divisions,id'],
             'level' => ['required', Rule::enum(ProkerMemberLevel::class)],
             'status' => ['required', Rule::enum(ProkerAssignmentStatus::class)],
+            'priority_override_reason' => ['nullable', 'string', 'max:255'],
+            'correction_reason' => ['nullable', 'string', 'max:255'],
+            'is_transfer' => ['nullable', 'boolean'],
+            'confirm_draft' => ['nullable', 'boolean'],
         ]);
 
         $oldStatus = $prokerUser->status;
+        $oldProkerName = $prokerUser->proker?->name ?? 'Program Kerja';
+        $oldDivisionName = $prokerUser->prokerDivision?->name ?? 'SIE';
+        $oldLevelLabel = $prokerUser->level?->label() ?? 'Anggota';
+
         $targetProkerId = isset($validated['proker_id']) ? (int) $validated['proker_id'] : (int) $prokerUser->proker_id;
         $moved = $targetProkerId !== (int) $prokerUser->proker_id;
-        $targetProker = null;
+        $divisionChanged = (int) $validated['proker_division_id'] !== (int) $prokerUser->proker_division_id;
+        $isTransfer = $moved || $divisionChanged || $request->boolean('is_transfer');
 
-        if ($moved) {
-            $targetProker = Proker::query()->findOrFail($targetProkerId);
-            if (! $targetProker->status) {
-                return $this->plottingErrorResponse($request, "Proker tujuan {$targetProker->name} sedang tidak aktif.");
-            }
+        $targetProker = $moved
+            ? Proker::query()->findOrFail($targetProkerId)
+            : $prokerUser->proker;
 
-            if ($prokerUser->user_id) {
-                $alreadyExists = ProkerUser::query()
-                    ->where('proker_id', $targetProker->id)
-                    ->where('user_id', $prokerUser->user_id)
-                    ->where('id', '!=', $prokerUser->id)
-                    ->exists();
-
-                if ($alreadyExists) {
-                    return $this->plottingErrorResponse($request, "{$prokerUser->name} sudah terdaftar pada proker {$targetProker->name}.");
-                }
-
-                $targetUser = User::query()->find($prokerUser->user_id);
-                if ($targetUser) {
-                    $period = $targetProker->period ?? Period::query()->where('is_active', true)->first();
-                    $eligibility = $this->eligibilityService->checkProkerEligibility($targetUser, $targetProker, $period);
-                    if (! $eligibility['eligible']) {
-                        return $this->plottingErrorResponse($request, (string) $eligibility['reason']);
-                    }
-                }
-            }
+        if (! $targetProker || ! $targetProker->status) {
+            return $this->plottingErrorResponse($request, 'Proker tujuan sedang tidak aktif.');
         }
 
+        $period = $targetProker->period ?? Period::query()->where('is_active', true)->first();
+        $window = $period ? PlottingWindow::query()->where('period_id', $period->id)->first() : null;
+        $stage = $window ? $window->stage() : PlottingWindow::STAGE_NOT_STARTED;
+        $targetUser = $prokerUser->user_id ? User::query()->find($prokerUser->user_id) : null;
         $division = ProkerDivision::query()->findOrFail($validated['proker_division_id']);
         $newStatus = ProkerAssignmentStatus::from($validated['status']);
         $level = $division->is_bph_proker
@@ -1054,6 +1279,219 @@ class PlottingController extends Controller
             : (ProkerMemberLevel::from($validated['level']) === ProkerMemberLevel::BphProker
                 ? ProkerMemberLevel::Anggota
                 : ProkerMemberLevel::from($validated['level']));
+
+        $isBphOrDirect = $division->is_bph_proker || ! $targetProker->is_self_plotting_open;
+
+        // Tahap Belum Dibuka & Tahap 1 (Pemilihan): BPH hanya memantau proker plotting mandiri; BPH Proker & penunjukan langsung tetap boleh diatur
+        if (in_array($stage, [PlottingWindow::STAGE_NOT_STARTED, PlottingWindow::STAGE_PEMILIHAN], true) && ! $isBphOrDirect) {
+            return $this->plottingErrorResponse(
+                $request,
+                "Pada {$window?->stageLabel()}, BPH hanya melihat pilihan peserta untuk proker plotting mandiri. Penetapan SIE dimulai otomatis pada Tahap 2 (Penetapan)."
+            );
+        }
+
+        // Tahap 3 (Pengumuman): koreksi hanya oleh BPH Inti/Admin (sudah dijaga middleware) dan WAJIB menyertakan alasan koreksi
+        $correctionReason = trim((string) ($validated['correction_reason'] ?? ''));
+        if ($stage === PlottingWindow::STAGE_PENGUMUMAN && mb_strlen($correctionReason) < 3) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Hasil plotting sudah diumumkan. Masukkan alasan koreksi (minimal 3 karakter) untuk mengubah penetapan.',
+                    'requires_correction_reason' => true,
+                ], 422);
+            }
+
+            return redirect()->back()->withErrors([
+                'plotting' => 'Hasil plotting sudah diumumkan. Masukkan alasan koreksi (minimal 3 karakter) untuk mengubah penetapan.',
+            ]);
+        }
+
+        // Pada Tahap 2 (Penetapan), pilihan berstatus Draft dianggap belum mengisi dan tidak boleh langsung ditetapkan sebagai pilihan peserta
+        if (
+            $stage === PlottingWindow::STAGE_PENETAPAN
+            && ! $isBphOrDirect
+            && $prokerUser->isDraft()
+            && $newStatus === ProkerAssignmentStatus::Ditetapkan
+            && ! $isTransfer
+        ) {
+            return $this->plottingErrorResponse(
+                $request,
+                'Pilihan ini masih berstatus Draft (belum dikirim peserta) dan dianggap belum mengisi. Gunakan fitur Tempatkan Manual untuk menempatkan peserta ini.'
+            );
+        }
+
+        // Validasi CO periode ke-1 per proker (hanya saat mempromosikan/menetapkan CO baru, tidak merusak CO periode 1 existing)
+        $isPromotingToCo = $level === ProkerMemberLevel::Co
+            && ($prokerUser->level !== ProkerMemberLevel::Co || $moved);
+        if ($isPromotingToCo && $targetUser && $targetUser->tenureInPeriod($period) === 1 && ! ($targetProker->allow_first_period_co ?? false)) {
+            return $this->plottingErrorResponse(
+                $request,
+                "Proker {$targetProker->name} belum mengizinkan CO untuk pengurus periode ke-1. Aktifkan opsi Izinkan CO periode 1 pada pengaturan proker terlebih dahulu."
+            );
+        }
+
+        $divisionLabel = $this->formatDivisionLabel($division->name);
+        $activeCountWarning = null;
+
+        // Batas maksimal Ditetapkan wajib ditolak (422) pada Tetapkan maupun Alihkan
+        if ($newStatus === ProkerAssignmentStatus::Ditetapkan && $targetUser && $window && ($targetProker->counts_toward_plotting_limit ?? true) && $period) {
+            $otherOfficial = ProkerUser::query()
+                ->with('proker:id,counts_toward_plotting_limit')
+                ->where('user_id', $targetUser->id)
+                ->where('id', '!=', $prokerUser->id)
+                ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($period): void {
+                    $sub->where('period_id', $period->id)->orWhereNull('period_id');
+                }))
+                ->get()
+                ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+                ->when(
+                    ! $window->count_bph_proker_toward_limit,
+                    fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+                );
+
+            if (($otherOfficial->count() + 1) > $window->max_prokers) {
+                return $this->plottingErrorResponse(
+                    $request,
+                    "{$prokerUser->name} akan melebihi batas maksimal {$window->max_prokers} proker yang ditetapkan."
+                );
+            }
+
+            $sameDivOfficialCount = $otherOfficial->where('proker_division_id', $division->id)->count();
+            if (($sameDivOfficialCount + 1) > $window->max_same_division) {
+                return $this->plottingErrorResponse(
+                    $request,
+                    "{$prokerUser->name} akan melebihi batas maksimal {$window->max_same_division} {$divisionLabel}."
+                );
+            }
+        }
+
+        // Validasi server untuk Alihkan (proker tidak ganda, kelayakan, maks. SIE sama, dan kuota tujuan)
+        if ($isTransfer && $newStatus !== ProkerAssignmentStatus::Ditolak) {
+            if ($targetUser) {
+                $alreadyInTargetProker = ProkerUser::query()
+                    ->where('proker_id', $targetProker->id)
+                    ->where('user_id', $targetUser->id)
+                    ->where('id', '!=', $prokerUser->id)
+                    ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                    ->exists();
+
+                if ($alreadyInTargetProker) {
+                    return $this->plottingErrorResponse($request, "{$prokerUser->name} sudah terdaftar pada proker {$targetProker->name}.");
+                }
+
+                if ($moved) {
+                    $eligibility = $this->eligibilityService->checkProkerEligibility($targetUser, $targetProker, $period);
+                    if (! $eligibility['eligible']) {
+                        return $this->plottingErrorResponse($request, (string) $eligibility['reason']);
+                    }
+                }
+
+                if ($window && ($targetProker->counts_toward_plotting_limit ?? true) && $period) {
+                    $otherActive = ProkerUser::query()
+                        ->with('proker:id,counts_toward_plotting_limit')
+                        ->where('user_id', $targetUser->id)
+                        ->where('id', '!=', $prokerUser->id)
+                        ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                        ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($period): void {
+                            $sub->where('period_id', $period->id)->orWhereNull('period_id');
+                        }))
+                        ->get()
+                        ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+                        ->when(
+                            ! $window->count_bph_proker_toward_limit,
+                            fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+                        );
+
+                    if (($otherActive->count() + 1) > $window->max_prokers) {
+                        $activeCountWarning = "Catatan: {$prokerUser->name} memiliki ".($otherActive->count() + 1)." baris aktif (termasuk yang masih Diajukan). Pastikan jumlah Ditetapkan tidak melebihi {$window->max_prokers}.";
+                    }
+
+                    $sameDivCount = $otherActive->where('proker_division_id', $division->id)->count();
+                    if (($sameDivCount + 1) > $window->max_same_division) {
+                        return $this->plottingErrorResponse(
+                            $request,
+                            "Pengalihan ditolak: {$prokerUser->name} akan melebihi batas maksimal {$window->max_same_division} {$divisionLabel}."
+                        );
+                    }
+                }
+            }
+
+            if (! $division->is_bph_proker) {
+                $targetQuota = $targetProker->quotas()
+                    ->where('proker_division_id', $division->id)
+                    ->first();
+
+                if (! $targetQuota || $targetQuota->quota <= 0) {
+                    return $this->plottingErrorResponse(
+                        $request,
+                        "{$divisionLabel} tidak memiliki kuota dibuka pada {$targetProker->name}."
+                    );
+                }
+
+                $filledInTarget = ProkerUser::query()
+                    ->where('proker_id', $targetProker->id)
+                    ->where('proker_division_id', $division->id)
+                    ->where('id', '!=', $prokerUser->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->count();
+
+                if ($filledInTarget >= $targetQuota->quota) {
+                    return $this->plottingErrorResponse(
+                        $request,
+                        "Kuota {$divisionLabel} pada {$targetProker->name} sudah penuh ({$filledInTarget}/{$targetQuota->quota})."
+                    );
+                }
+            }
+        }
+
+        // Konfirmasi wajib saat menetapkan pilihan berstatus Draft ketika jadwal masih dibuka
+        if (
+            $newStatus === ProkerAssignmentStatus::Ditetapkan
+            && $prokerUser->isDraft()
+            && $window?->isCurrentlyOpen()
+            && ! $request->boolean('confirm_draft')
+        ) {
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Pilihan ini masih berstatus Draft dan jadwal masih dibuka. Konfirmasi terlebih dahulu sebelum menetapkan.',
+                    'requires_draft_confirm' => true,
+                ], 422);
+            }
+
+            return redirect()->back()->withErrors([
+                'plotting' => 'Pilihan ini masih berstatus Draft dan jadwal masih dibuka. Konfirmasi terlebih dahulu sebelum menetapkan.',
+            ]);
+        }
+
+        // Cek peringatan prioritas rendah mendahului prioritas lebih tinggi yang belum ditetapkan
+        $overrideReason = trim((string) ($validated['priority_override_reason'] ?? '')) ?: null;
+        if (! $isTransfer && $newStatus === ProkerAssignmentStatus::Ditetapkan && $oldStatus !== ProkerAssignmentStatus::Ditetapkan) {
+            $higherPriorityWaiting = ProkerUser::query()
+                ->where('proker_id', $targetProker->id)
+                ->where('proker_division_id', $division->id)
+                ->where('id', '!=', $prokerUser->id)
+                ->where('status', ProkerAssignmentStatus::Diajukan)
+                ->whereNotNull('submitted_at')
+                ->whereNotNull('priority')
+                ->when(
+                    $prokerUser->priority !== null,
+                    fn ($q) => $q->where('priority', '<', $prokerUser->priority)
+                )
+                ->exists();
+
+            if ($higherPriorityWaiting && $overrideReason === null) {
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'message' => 'Ada kandidat berprioritas lebih tinggi yang belum ditetapkan. Masukkan alasan singkat terlebih dahulu.',
+                        'requires_override_reason' => true,
+                    ], 422);
+                }
+
+                return redirect()->back()->withErrors([
+                    'plotting' => 'Ada kandidat berprioritas lebih tinggi yang belum ditetapkan. Masukkan alasan singkat terlebih dahulu.',
+                ]);
+            }
+        }
 
         $updateData = [
             'proker_id' => $targetProkerId,
@@ -1064,41 +1502,61 @@ class PlottingController extends Controller
             'approved_at' => now(),
         ];
 
-        if ($moved) {
+        if ($overrideReason !== null) {
+            $updateData['priority_override_reason'] = $overrideReason;
+        }
+
+        if ($moved || $divisionChanged) {
             $updateData['assigned_by'] = 'bph';
         }
 
         $prokerUser->update($updateData);
 
         $recipient = $prokerUser->user_id ? User::query()->find($prokerUser->user_id) : null;
-        if ($recipient && ($moved || $newStatus !== $oldStatus)) {
-            $prokerName = ($targetProker ?? $prokerUser->proker)?->name ?? 'Program Kerja';
+        $prokerName = ($targetProker ?? $prokerUser->proker)?->name ?? 'Program Kerja';
 
-            if ($newStatus === ProkerAssignmentStatus::Ditolak) {
+        if ($stage === PlottingWindow::STAGE_PENGUMUMAN) {
+            ActivityLogger::record(
+                action: 'plotting.post_announcement_correction',
+                summary: "Koreksi plotting pasca pengumuman untuk {$prokerUser->name}: {$prokerName} ({$division->name}, {$level->label()}, {$newStatus->label()})",
+                subject: $prokerUser,
+                properties: [
+                    'proker_user_id' => $prokerUser->id,
+                    'user_id' => $prokerUser->user_id,
+                    'before' => [
+                        'proker' => $oldProkerName,
+                        'division' => $oldDivisionName,
+                        'level' => $oldLevelLabel,
+                        'status' => $oldStatus?->value,
+                    ],
+                    'after' => [
+                        'proker' => $prokerName,
+                        'division' => $division->name,
+                        'level' => $level->label(),
+                        'status' => $newStatus->value,
+                    ],
+                    'reason' => $correctionReason,
+                ],
+                actor: $request->user(),
+            );
+
+            if ($recipient) {
                 $notifications->notifyUser(
                     user: $recipient,
-                    type: 'plotting_status',
-                    title: 'Pengajuan Plotting Ditolak',
-                    body: "Pengajuan Anda pada {$prokerName} ({$division->name}) belum dapat disetujui. Silakan ajukan pilihan proker atau divisi lain.",
+                    type: 'plotting_correction',
+                    title: 'Koreksi Penetapan Plotting',
+                    body: "BPH Inti melakukan koreksi penugasan Anda pada {$prokerName} ({$division->name}, {$level->label()} - {$newStatus->label()}). Alasan: {$correctionReason}",
                     actionUrl: route('dashboard.pengurus.plotting.index'),
                     relatedType: 'proker_user',
                     relatedId: $prokerUser->id,
                 );
-            } elseif ($moved) {
+            }
+        } elseif ($isBphOrDirect && $recipient && ($moved || $newStatus !== $oldStatus)) {
+            if ($newStatus === ProkerAssignmentStatus::Ditetapkan) {
                 $notifications->notifyUser(
                     user: $recipient,
                     type: 'plotting_status',
-                    title: 'Penempatan Plotting Dialihkan',
-                    body: "BPH Inti mengalihkan kepanitiaan Anda ke {$prokerName} ({$division->name}) dengan status {$newStatus->label()}.",
-                    actionUrl: route('dashboard.pengurus.plotting.index'),
-                    relatedType: 'proker_user',
-                    relatedId: $prokerUser->id,
-                );
-            } elseif ($newStatus === ProkerAssignmentStatus::Ditetapkan) {
-                $notifications->notifyUser(
-                    user: $recipient,
-                    type: 'plotting_status',
-                    title: 'Plotting Proker Ditetapkan',
+                    title: 'Penugasan Proker Ditetapkan',
                     body: "Anda ditetapkan pada {$prokerName} ({$division->name}).",
                     actionUrl: route('dashboard.pengurus.plotting.index'),
                     relatedType: 'proker_user',
@@ -1106,6 +1564,7 @@ class PlottingController extends Controller
                 );
             }
         }
+        // Catatan: pada Tahap 2 (Penetapan) untuk proker plotting mandiri, notifikasi ditahan sampai BPH menekan "Umumkan hasil".
 
         $message = $moved
             ? "{$prokerUser->name} berhasil dipindahkan ke proker tujuan."
@@ -1115,31 +1574,264 @@ class PlottingController extends Controller
             return response()->json([
                 'moved' => $moved,
                 'message' => $message,
+                'warning' => $activeCountWarning,
             ]);
         }
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => $message,
+            'message' => $activeCountWarning ? "{$message} {$activeCountWarning}" : $message,
         ]);
     }
 
-    public function finalize(Request $request): RedirectResponse
+    public function manualAssign(Request $request, NotificationService $notifications): RedirectResponse|JsonResponse
+    {
+        $validated = $request->validate([
+            'user_id' => ['required', 'exists:users,id'],
+            'proker_id' => ['required', 'exists:prokers,id'],
+            'proker_division_id' => ['required', 'exists:proker_divisions,id'],
+            'level' => ['nullable', Rule::in([ProkerMemberLevel::Anggota->value, ProkerMemberLevel::Co->value])],
+            'correction_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $targetUser = User::query()->findOrFail((int) $validated['user_id']);
+        $targetProker = Proker::query()->findOrFail((int) $validated['proker_id']);
+        $division = ProkerDivision::query()->findOrFail((int) $validated['proker_division_id']);
+
+        if (! $targetProker->status) {
+            return $this->plottingErrorResponse($request, 'Proker tujuan sedang tidak aktif.');
+        }
+
+        if ($division->is_bph_proker) {
+            return $this->plottingErrorResponse($request, 'Gunakan panel BPH Proker untuk menetapkan Ketua Pelaksana, Sekretaris, atau Bendahara.');
+        }
+
+        $period = $targetProker->period ?? Period::query()->where('is_active', true)->first();
+        $window = $period ? PlottingWindow::query()->where('period_id', $period->id)->first() : null;
+        $stage = $window ? $window->stage() : PlottingWindow::STAGE_NOT_STARTED;
+
+        if (in_array($stage, [PlottingWindow::STAGE_NOT_STARTED, PlottingWindow::STAGE_PEMILIHAN], true) && $targetProker->is_self_plotting_open) {
+            return $this->plottingErrorResponse(
+                $request,
+                "Penempatan manual untuk proker plotting mandiri hanya dapat dilakukan mulai Tahap 2 (Penetapan). Tahap saat ini: {$window?->stageLabel()}."
+            );
+        }
+
+        $correctionReason = trim((string) ($validated['correction_reason'] ?? ''));
+        if ($stage === PlottingWindow::STAGE_PENGUMUMAN && mb_strlen($correctionReason) < 3) {
+            return $this->plottingErrorResponse(
+                $request,
+                'Hasil plotting sudah diumumkan. Masukkan alasan koreksi (minimal 3 karakter) untuk menempatkan peserta secara manual.'
+            );
+        }
+
+        $level = isset($validated['level'])
+            ? ProkerMemberLevel::from($validated['level'])
+            : ProkerMemberLevel::Anggota;
+
+        if ($level === ProkerMemberLevel::Co && $targetUser->tenureInPeriod($period) === 1 && ! ($targetProker->allow_first_period_co ?? false)) {
+            return $this->plottingErrorResponse(
+                $request,
+                "Proker {$targetProker->name} belum mengizinkan CO untuk pengurus periode ke-1."
+            );
+        }
+
+        $eligibility = $this->eligibilityService->checkProkerEligibility($targetUser, $targetProker, $period);
+        if (! $eligibility['eligible']) {
+            return $this->plottingErrorResponse($request, (string) $eligibility['reason']);
+        }
+
+        $existingInProker = ProkerUser::query()
+            ->where('proker_id', $targetProker->id)
+            ->where('user_id', $targetUser->id)
+            ->first();
+
+        if ($existingInProker && $existingInProker->status === ProkerAssignmentStatus::Ditetapkan) {
+            return $this->plottingErrorResponse($request, "{$targetUser->name} sudah ditetapkan pada proker {$targetProker->name}.");
+        }
+
+        $divisionLabel = $this->formatDivisionLabel($division->name);
+        $activeCountWarning = null;
+
+        if ($window && ($targetProker->counts_toward_plotting_limit ?? true) && $period) {
+            $otherOfficial = ProkerUser::query()
+                ->with('proker:id,counts_toward_plotting_limit')
+                ->where('user_id', $targetUser->id)
+                ->when($existingInProker, fn ($q) => $q->where('id', '!=', $existingInProker->id))
+                ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($period): void {
+                    $sub->where('period_id', $period->id)->orWhereNull('period_id');
+                }))
+                ->get()
+                ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+                ->when(
+                    ! $window->count_bph_proker_toward_limit,
+                    fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+                );
+
+            if (($otherOfficial->count() + 1) > $window->max_prokers) {
+                return $this->plottingErrorResponse(
+                    $request,
+                    "{$targetUser->name} akan melebihi batas maksimal {$window->max_prokers} proker yang ditetapkan."
+                );
+            }
+
+            $sameDivCount = $otherOfficial->where('proker_division_id', $division->id)->count();
+            if (($sameDivCount + 1) > $window->max_same_division) {
+                return $this->plottingErrorResponse(
+                    $request,
+                    "{$targetUser->name} akan melebihi batas maksimal {$window->max_same_division} {$divisionLabel}."
+                );
+            }
+
+            $activeTotal = ProkerUser::query()
+                ->with('proker:id,counts_toward_plotting_limit')
+                ->where('user_id', $targetUser->id)
+                ->when($existingInProker, fn ($q) => $q->where('id', '!=', $existingInProker->id))
+                ->whereIn('status', [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan])
+                ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($period): void {
+                    $sub->where('period_id', $period->id)->orWhereNull('period_id');
+                }))
+                ->get()
+                ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+                ->when(
+                    ! $window->count_bph_proker_toward_limit,
+                    fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+                )
+                ->count();
+
+            if (($activeTotal + 1) > $window->max_prokers) {
+                $activeCountWarning = "Catatan: {$targetUser->name} memiliki ".($activeTotal + 1)." baris aktif (sebagian masih Diajukan). Pastikan jumlah Ditetapkan tidak melebihi {$window->max_prokers}.";
+            }
+        }
+
+        $targetQuota = $targetProker->quotas()
+            ->where('proker_division_id', $division->id)
+            ->first();
+
+        if (! $targetQuota || $targetQuota->quota <= 0) {
+            return $this->plottingErrorResponse(
+                $request,
+                "{$divisionLabel} tidak memiliki kuota dibuka pada {$targetProker->name}."
+            );
+        }
+
+        $filledInTarget = ProkerUser::query()
+            ->where('proker_id', $targetProker->id)
+            ->where('proker_division_id', $division->id)
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->count();
+
+        if ($filledInTarget >= $targetQuota->quota) {
+            return $this->plottingErrorResponse(
+                $request,
+                "Kuota {$divisionLabel} pada {$targetProker->name} sudah penuh ({$filledInTarget}/{$targetQuota->quota})."
+            );
+        }
+
+        $prokerUser = ProkerUser::query()->updateOrCreate(
+            [
+                'proker_id' => $targetProker->id,
+                'user_id' => $targetUser->id,
+            ],
+            [
+                'proker_division_id' => $division->id,
+                'level' => $level,
+                'status' => ProkerAssignmentStatus::Ditetapkan,
+                'assigned_by' => 'bph',
+                'approved_by' => $request->user()->id,
+                'approved_at' => now(),
+                'name' => $targetUser->name,
+                'nim' => $targetUser->nim ?: '-',
+                'phone' => $targetUser->phone,
+            ]
+        );
+
+        if ($stage === PlottingWindow::STAGE_PENGUMUMAN) {
+            ActivityLogger::record(
+                action: 'plotting.post_announcement_correction',
+                summary: "Penempatan manual pasca pengumuman untuk {$targetUser->name}: {$targetProker->name} ({$division->name}, {$level->label()})",
+                subject: $prokerUser,
+                properties: [
+                    'proker_user_id' => $prokerUser->id,
+                    'user_id' => $targetUser->id,
+                    'proker' => $targetProker->name,
+                    'division' => $division->name,
+                    'level' => $level->label(),
+                    'reason' => $correctionReason,
+                ],
+                actor: $request->user(),
+            );
+
+            $notifications->notifyUser(
+                user: $targetUser,
+                type: 'plotting_correction',
+                title: 'Koreksi Penetapan Plotting',
+                body: "BPH Inti menempatkan Anda pada {$targetProker->name} ({$division->name}, {$level->label()}). Alasan: {$correctionReason}",
+                actionUrl: route('dashboard.pengurus.plotting.index'),
+                relatedType: 'proker_user',
+                relatedId: $prokerUser->id,
+            );
+        }
+
+        $message = "{$targetUser->name} berhasil ditempatkan pada {$targetProker->name} ({$division->name}).";
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'message' => $message,
+                'warning' => $activeCountWarning,
+            ]);
+        }
+
+        return redirect()->back()->with([
+            'type' => 'success',
+            'message' => $activeCountWarning ? "{$message} {$activeCountWarning}" : $message,
+        ]);
+    }
+
+    private function formatDivisionLabel(string $name): string
+    {
+        return preg_match('/^SIE\.?\s+/i', $name) === 1 ? $name : "SIE {$name}";
+    }
+
+    public function finalize(Request $request, NotificationService $notifications): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'period_id' => ['required', 'exists:periods,id'],
         ]);
 
         $window = PlottingWindow::query()->firstOrCreate(['period_id' => $validated['period_id']]);
+        $stage = $window->stage();
 
-        DB::transaction(function () use ($validated, $request, $window): void {
+        if ($stage !== PlottingWindow::STAGE_PENETAPAN) {
+            $message = match ($stage) {
+                PlottingWindow::STAGE_NOT_STARTED => 'Hasil plotting belum dapat diumumkan karena jadwal belum dibuka. Pengumuman hanya dapat dilakukan pada Tahap 2: Penetapan.',
+                PlottingWindow::STAGE_PEMILIHAN => 'Hasil plotting belum dapat diumumkan selama Tahap 1: Pemilihan masih berlangsung. Tunggu sampai masuk Tahap 2: Penetapan.',
+                PlottingWindow::STAGE_PENGUMUMAN => 'Hasil plotting sudah diumumkan dan bersifat final.',
+                default => 'Pengumuman hasil hanya dapat dilakukan pada Tahap 2: Penetapan.',
+            };
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            abort(422, $message);
+        }
+
+        $usersToNotify = collect();
+        $assignmentCountByUser = [];
+
+        DB::transaction(function () use ($validated, $request, $window, &$usersToNotify, &$assignmentCountByUser): void {
             $lockedWindow = PlottingWindow::query()->whereKey($window->id)->lockForUpdate()->firstOrFail();
+            $shouldSendAnnouncementNotifications = $lockedWindow->announced_notified_at === null;
 
             $lockedWindow->update([
                 'is_open' => false,
+                'opened_at' => $lockedWindow->opened_at ?? now(),
                 'is_finalized' => true,
-                'finalized_at' => now(),
+                'finalized_at' => $lockedWindow->finalized_at ?? now(),
                 'finalized_by' => $request->user()->id,
+                'announced_notified_at' => $lockedWindow->announced_notified_at ?? now(),
             ]);
 
             // Generate jobdesk template bawaan untuk tiap divisi yang memiliki panitia resmi pada proker aktif
@@ -1149,15 +1841,19 @@ class PlottingController extends Controller
                     $query->where('period_id', $validated['period_id'])
                         ->orWhereNull('period_id');
                 })
-                ->with(['quotas', 'prokerUsers' => fn ($q) => $q->where('status', ProkerAssignmentStatus::Ditetapkan)->with('prokerDivision')])
+                ->with(['quotas', 'prokerUsers' => fn ($q) => $q->whereIn('status', [
+                    ProkerAssignmentStatus::Ditetapkan,
+                    ProkerAssignmentStatus::Diajukan,
+                ])->with(['prokerDivision', 'user'])])
                 ->get();
 
             foreach ($prokers as $proker) {
+                $officialMembers = $proker->prokerUsers->where('status', ProkerAssignmentStatus::Ditetapkan);
                 $quotasByDiv = $proker->quotas->keyBy('proker_division_id');
-                $divisionIds = $proker->prokerUsers->pluck('proker_division_id')->unique();
+                $divisionIds = $officialMembers->pluck('proker_division_id')->unique();
 
                 foreach ($divisionIds as $divisionId) {
-                    $division = $proker->prokerUsers->firstWhere('proker_division_id', $divisionId)?->prokerDivision;
+                    $division = $officialMembers->firstWhere('proker_division_id', $divisionId)?->prokerDivision;
                     $rawTemplate = $quotasByDiv->get($divisionId)?->custom_jobdesk ?: $division?->default_jobdesk;
 
                     if (! $rawTemplate) {
@@ -1182,37 +1878,106 @@ class PlottingController extends Controller
                     }
                 }
             }
+
+            if ($shouldSendAnnouncementNotifications) {
+                $allRows = $prokers->flatMap(fn (Proker $p) => $p->prokerUsers)
+                    ->filter(fn (ProkerUser $pu): bool => $pu->user_id !== null && $pu->user?->is_active);
+
+                $officialRows = $allRows->where('status', ProkerAssignmentStatus::Ditetapkan);
+                $submittedRows = $allRows->filter(
+                    fn (ProkerUser $pu): bool => $pu->status === ProkerAssignmentStatus::Diajukan && $pu->submitted_at !== null
+                );
+
+                $assignmentCountByUser = $officialRows->groupBy('user_id')->map->count()->all();
+                $usersToNotify = $officialRows->merge($submittedRows)
+                    ->pluck('user')
+                    ->filter()
+                    ->unique('id')
+                    ->values();
+            }
         });
+
+        foreach ($usersToNotify as $recipient) {
+            $count = (int) ($assignmentCountByUser[$recipient->id] ?? 0);
+            $body = $count > 0
+                ? "Hasil plotting periode ini telah diumumkan. Anda ditugaskan pada {$count} program kerja. Buka halaman Plotting Proker untuk melihat rincian penugasan Anda."
+                : 'Hasil plotting periode ini telah diumumkan. Anda belum mendapatkan penempatan proker pada hasil pengumuman ini. Buka halaman Plotting Proker untuk melihat status pilihan Anda.';
+
+            $notifications->notifyUser(
+                user: $recipient,
+                type: 'plotting_announced',
+                title: 'Hasil Plotting Proker Resmi Diumumkan',
+                body: $body,
+                actionUrl: route('dashboard.pengurus.plotting.index'),
+                relatedType: 'plotting_window',
+                relatedId: $window->id,
+            );
+        }
+
+        ActivityLogger::record(
+            action: 'plotting.announced',
+            summary: "Hasil plotting periode #{$validated['period_id']} resmi diumumkan ({$usersToNotify->count()} penerima notifikasi).",
+            subject: $window,
+            properties: [
+                'period_id' => (int) $validated['period_id'],
+                'notified_users_count' => $usersToNotify->count(),
+            ],
+            actor: $request->user(),
+        );
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => 'Plotting periode berhasil difinalisasi dan jobdesk template otomatis dibuat untuk seluruh panitia resmi.',
+            'message' => 'Hasil plotting resmi diumumkan! Notifikasi telah dikirim kepada panitia dan jobdesk template otomatis dibuat.',
         ]);
     }
 
-    public function reopen(Request $request): RedirectResponse
+    public function reopen(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'period_id' => ['required', 'exists:periods,id'],
         ]);
 
         $window = PlottingWindow::query()->firstOrCreate(['period_id' => $validated['period_id']]);
+
+        if ($window->is_finalized) {
+            $message = 'Hasil plotting sudah diumumkan dan bersifat final sehingga tidak dapat dibuka kembali. Gunakan koreksi pasca pengumuman jika diperlukan.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            abort(422, $message);
+        }
+
         $window->update([
-            'is_finalized' => false,
             'is_open' => true,
+            'opened_at' => $window->opened_at ?? now(),
         ]);
 
         return redirect()->back()->with([
             'type' => 'success',
-            'message' => 'Plotting dibuka kembali (Override BPH Umum).',
+            'message' => 'Tahap pemilihan dibuka kembali. Penetapan yang sudah ada tetap aman dan tidak dapat ditimpa peserta.',
         ]);
     }
 
-    public function reset(Request $request): RedirectResponse
+    public function reset(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'period_id' => ['required', 'exists:periods,id'],
+            'confirm_text' => ['required', 'string', 'in:RESET'],
+        ], [
+            'confirm_text.required' => 'Ketik RESET untuk mengonfirmasi penghapusan seluruh data plotting.',
+            'confirm_text.in' => 'Konfirmasi tidak sesuai. Ketik tepat RESET (huruf kapital).',
         ]);
+
+        $existingWindow = PlottingWindow::query()->where('period_id', $validated['period_id'])->first();
+        if ($existingWindow && $existingWindow->is_finalized) {
+            $message = 'Hasil plotting sudah diumumkan dan bersifat final sehingga data plotting tidak dapat direset.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            abort(422, $message);
+        }
 
         $deletedCount = 0;
 
@@ -1232,9 +1997,12 @@ class PlottingController extends Controller
             PlottingWindow::query()
                 ->where('period_id', $validated['period_id'])
                 ->update([
+                    'is_open' => false,
+                    'opened_at' => null,
                     'is_finalized' => false,
                     'finalized_at' => null,
                     'finalized_by' => null,
+                    'announced_notified_at' => null,
                 ]);
         });
 

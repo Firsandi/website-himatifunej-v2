@@ -663,6 +663,7 @@ class CustomFormController extends Controller
         $bphProkerIds = $user->managedBphProkerIds();
         $memberProkerIds = $user->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($user)
             ->whereHas('proker', fn ($q) => $q->where('status', true))
             ->pluck('proker_id')
             ->map(fn ($id): int => (int) $id)

@@ -166,21 +166,7 @@
             </nav>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <x-dashboard.help-button
-                    eyebrow="Panduan Kelola Proker"
-                    title="Empat Tab Ruang Kerja Proker"
-                    summary="Operasional proker terpusat dalam 4 tab sesuai peran kepanitiaan."
-                    guide-tab="proker"
-                    :steps="[
-                        ['icon' => 'doc', 'role' => 'BPH Proker', 'title' => 'Info & Pendaftaran', 'detail' => 'Atur deskripsi, Instagram, dan CP. Tautan HIMATIF Forms aktif otomatis tersinkron ke /proker.'],
-                        ['icon' => 'users', 'role' => 'BPH Proker', 'title' => 'Kepanitiaan', 'detail' => 'Kelola anggota SIE resmi serta impor massal Panitia Eksternal bila toggle aktif.'],
-                        ['icon' => 'upload', 'tone' => 'maroon', 'role' => 'Anggota & CO', 'title' => 'Jobdesk', 'detail' => 'Setor link atau unggah file privat. CO Divisi bisa langsung klik ACC Selesai atau Minta Revisi.'],
-                        ['icon' => 'folder', 'tone' => 'emerald', 'role' => 'BPH & CO', 'title' => 'Arsip & Dokumen', 'detail' => 'Lengkapi 6 slot arsip inti (Proposal, RAB, LPJ, Notulensi, Dokumentasi, Sertifikat) sebagai referensi.'],
-                    ]"
-                    :tips="[
-                        'Lampiran jobdesk disimpan privat dan hanya bisa dibuka panitia berwenang.',
-                        'Pakai tombol Referensi Periode Lalu atau Salin Jobdesk agar tidak mulai dari nol.',
-                    ]" />
+                <x-dashboard.help-button feature="proker-workspace" />
                 <a href="{{ route('dashboard.archives.bank.index', ['q' => trim((string) preg_replace('/\s*20\d{2}.*$/', '', $proker->name))]) }}"
                     class="dash-btn-sm dash-btn-soft">
                     Referensi Periode Lalu &rarr;

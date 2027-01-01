@@ -119,24 +119,10 @@
         <x-dashboard.page-header
             eyebrow="Layanan Internal"
             title="E-Sertifikat Dinamis"
+            help="certificates"
             description="Unggah 1 template kosong per kegiatan, atur posisi teks dengan live preview, lalu terbitkan sertifikat massal atau tarik 1 klik dari panitia proker maupun pengurus periode.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-dashboard.help-button
-                        eyebrow="Panduan E-Sertifikat"
-                        title="Penerbitan E-Sertifikat Dinamis"
-                        summary="Render PNG & PDF dilakukan langsung di browser penerima (0 beban server)."
-                        guide-tab="layanan"
-                        guide-section="sertifikat"
-                        :steps="[
-                            ['icon' => 'upload', 'role' => 'PDD / BPH', 'title' => 'Unggah Template & Atur Posisi Teks', 'detail' => 'Gunakan gambar kosong 2000 x 1414 px (maks 8 MB), lalu klik canvas editor untuk mengatur posisi Nama, Peran, dan Nomor.'],
-                            ['icon' => 'award', 'tone' => 'maroon', 'role' => 'BPH / PEMTEK', 'title' => 'Terbitkan Sertifikat', 'detail' => 'Pilih 1-Klik Tarik Panitia Proker, Tarik Pengurus Periode, Impor Massal CSV, atau Tambah Satuan.'],
-                            ['icon' => 'link', 'tone' => 'emerald', 'role' => 'Penerima', 'title' => 'Bagikan Link /sertifikat', 'detail' => 'Salin link atau arahkan peserta ke portal /sertifikat untuk unduh PNG/PDF atau kirim ke email terdaftar.'],
-                        ]"
-                        :tips="[
-                            'Email penerima disamarkan (masked) di halaman publik demi privasi.',
-                            'Unduhan publik memakai token unik (public_token), bukan ID numerik.',
-                        ]" />
                     <a href="{{ route('frontpage.certificates.index') }}" target="_blank" rel="noopener noreferrer"
                         class="dash-btn dash-btn-outline dash-btn-sm">
                         Buka Portal Publik (/sertifikat) &nearr;

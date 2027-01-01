@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Layanan Mahasiswa"
         title="Data NIM"
+        help="nim-records"
         description="Database validasi NIM mahasiswa Teknologi Informasi untuk verifikasi kepesertaan dan pemilu." />
 
     @php

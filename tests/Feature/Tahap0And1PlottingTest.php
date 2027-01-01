@@ -9,8 +9,10 @@ use App\Enums\UserRole;
 use App\Models\Division;
 use App\Models\Period;
 use App\Models\PeriodUser;
+use App\Models\PlottingWindow;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
+use App\Models\ProkerDivisionQuota;
 use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
 use App\Models\User;
@@ -200,13 +202,7 @@ class Tahap0And1PlottingTest extends TestCase
             'status' => ProkerAssignmentStatus::Ditetapkan->value,
         ])->assertForbidden();
 
-        // BPH Umum menetapkan pengurus sebagai CO Perlengkapan di Proker 1
-        $this->actingAs($bphUmum)->patch(route('dashboard.plotting.assignments.update', $pengurusAssignment), [
-            'proker_division_id' => $logistikDiv->id,
-            'level' => ProkerMemberLevel::Co->value,
-            'status' => ProkerAssignmentStatus::Ditetapkan->value,
-        ])->assertRedirect()->assertSessionHasNoErrors();
-
+        // Peserta lain juga mendaftar selama Tahap 1 (Pemilihan) sebelum masuk Tahap 2 (Penetapan)
         $this->actingAs($anggotaBiasa)->post(route('dashboard.pengurus.plotting.apply', $proker1), [
             'proker_division_id' => $acaraDiv->id,
         ])->assertSessionHasNoErrors();
@@ -216,11 +212,29 @@ class Tahap0And1PlottingTest extends TestCase
             ->where('user_id', $anggotaBiasa->id)
             ->firstOrFail();
 
+        // Tutup pemilihan -> otomatis masuk Tahap 2 (Penetapan) agar BPH Umum dapat menetapkan SIE
+        PlottingWindow::query()->where('period_id', $period->id)->update([
+            'ends_at' => now()->subMinute(),
+        ]);
+
+        // BPH Umum menetapkan pengurus sebagai CO Perlengkapan di Proker 1
+        $proker1->update(['allow_first_period_co' => true]);
+        $this->actingAs($bphUmum)->patch(route('dashboard.plotting.assignments.update', $pengurusAssignment), [
+            'proker_division_id' => $logistikDiv->id,
+            'level' => ProkerMemberLevel::Co->value,
+            'status' => ProkerAssignmentStatus::Ditetapkan->value,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
         $this->actingAs($bphUmum)->patch(route('dashboard.plotting.assignments.update', $anggotaAssignment), [
             'proker_division_id' => $acaraDiv->id,
             'level' => ProkerMemberLevel::Anggota->value,
             'status' => ProkerAssignmentStatus::Ditetapkan->value,
         ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // 5. Finalisasi plotting (Tahap 3: Pengumuman) -> otomatis generate jobdesk template
+        $this->actingAs($bphUmum)->post(route('dashboard.plotting.finalize'), [
+            'period_id' => $period->id,
+        ])->assertRedirect();
 
         // CO & Anggota biasa tidak punya akses mengatur kepanitiaan
         $this->actingAs($pengurus)->post(route('dashboard.pengurus.prokers.committee.store', $proker1), [
@@ -228,11 +242,6 @@ class Tahap0And1PlottingTest extends TestCase
             'proker_division_id' => $logistikDiv->id,
             'level' => ProkerMemberLevel::Anggota->value,
         ])->assertForbidden();
-
-        // 5. Finalisasi plotting -> otomatis generate jobdesk template
-        $this->actingAs($bphUmum)->post(route('dashboard.plotting.finalize'), [
-            'period_id' => $period->id,
-        ])->assertRedirect();
 
         $this->assertDatabaseHas('proker_jobdesks', [
             'proker_id' => $proker1->id,
@@ -480,6 +489,7 @@ class Tahap0And1PlottingTest extends TestCase
         // 6. Reset Plotting menghapus seluruh pengajuan/penetapan pada proker aktif periode ini
         $this->actingAs($bphUmum)->post(route('dashboard.plotting.reset'), [
             'period_id' => $period->id,
+            'confirm_text' => 'RESET',
         ])->assertRedirect()->assertSessionHasNoErrors();
 
         $this->assertSame(0, ProkerUser::query()->where('proker_id', $activeProker->id)->count());
@@ -840,7 +850,16 @@ class Tahap0And1PlottingTest extends TestCase
             ->where('user_id', $pengurusB->id)
             ->firstOrFail();
 
+        // Masuk Tahap 2 (Penetapan) sebelum BPH Inti mengalihkan/menolak
+        PlottingWindow::query()->where('period_id', $period->id)->update([
+            'ends_at' => now()->subMinute(),
+        ]);
+
         // BPH Inti memindahkan pengurusB dari HIMATIF FEST -> SARASEHAN (SIE Humas)
+        ProkerDivisionQuota::query()->updateOrCreate(
+            ['proker_id' => $prokerB->id, 'proker_division_id' => $humasDiv->id],
+            ['quota' => 3]
+        );
         $this->actingAs($bphInti)
             ->patchJson(route('dashboard.plotting.assignments.update', $assignmentB), [
                 'proker_id' => $prokerB->id,
@@ -859,11 +878,10 @@ class Tahap0And1PlottingTest extends TestCase
             'assigned_by' => 'bph',
         ]);
 
-        // Notifikasi lonceng terkirim saat dialihkan maupun saat ditolak
-        $this->assertDatabaseHas('portal_notifications', [
+        // Notifikasi ditahan selama Tahap 2 (Penetapan) sampai BPH menekan "Umumkan hasil"
+        $this->assertDatabaseMissing('portal_notifications', [
             'user_id' => $pengurusB->id,
             'type' => 'plotting_status',
-            'title' => 'Penempatan Plotting Dialihkan',
         ]);
 
         $assignmentA = ProkerUser::query()
@@ -880,13 +898,12 @@ class Tahap0And1PlottingTest extends TestCase
             ])
             ->assertOk();
 
-        $this->assertDatabaseHas('portal_notifications', [
-            'user_id' => $pengurusA->id,
-            'type' => 'plotting_status',
-            'title' => 'Pengajuan Plotting Ditolak',
+        // Perpanjang deadline sebelum pengumuman agar pengurusA bisa daftar ulang di proker yang sama (memperbarui baris lama, bukan baris ganda)
+        PlottingWindow::query()->where('period_id', $period->id)->update([
+            'is_open' => true,
+            'ends_at' => now()->addDay(),
         ]);
 
-        // Daftar ulang di proker yang sama setelah ditolak harus memperbarui baris lama (tidak membuat baris ganda)
         $this->actingAs($pengurusA)->post(route('dashboard.pengurus.plotting.apply', $proker), [
             'proker_division_id' => $acaraDiv->id,
         ])->assertSessionHasNoErrors();

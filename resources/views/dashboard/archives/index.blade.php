@@ -3,6 +3,7 @@
         <x-dashboard.page-header
             eyebrow="Arsip Lintas Periode"
             title="Arsip Proker"
+            help="archives"
             description="Jelajahi arsip Proposal, RAB, LPJ, Notulensi, Skrip, Susunan Panitia, dan Jobdesk dari periode sebelumnya sebagai referensi kerja." />
 
         <!-- Filter Periode & Pencarian -->

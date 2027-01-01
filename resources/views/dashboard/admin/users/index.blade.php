@@ -3,6 +3,7 @@
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Keanggotaan"
+        help="users"
         description="Kelola data pengurus, peran akun, penempatan divisi per periode, dan ekspor daftar anggota.">
         <x-slot:actions>
             @php

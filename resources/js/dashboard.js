@@ -5,6 +5,7 @@ import { initCustomSelects } from './custom-select';
 import { initCustomDatePickers } from './custom-datepicker';
 import { initHimatifSplashScreen } from './splash-assembly';
 import { initSubmitGuard } from './submit-guard';
+import { initWalkthrough } from './walkthrough';
 
 window.Alpine = Alpine;
 window.QRCode = QRCode;
@@ -98,6 +99,7 @@ const bootCustomControls = () => {
     initResponsiveDashTables();
     initSubmitGuard();
     initDashboardSkeletonLoader();
+    initWalkthrough();
 };
 
 if (document.readyState === 'loading') {

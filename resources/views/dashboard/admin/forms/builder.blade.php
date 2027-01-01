@@ -242,7 +242,7 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Custom Link Slug</label>
+                        <label class="block text-xs font-bold text-[#102332] mb-1.5">Alamat Tautan Formulir</label>
                         <div class="flex rounded-xl border border-slate-300 overflow-hidden bg-white">
                             <span class="px-3 py-2.5 bg-slate-100 text-[#5F6368] text-xs font-mono flex items-center border-r border-slate-300 shrink-0">
                                 {{ rtrim(url('/f'), '/') }}/
@@ -251,6 +251,7 @@
                                 placeholder="otomatis-dari-judul"
                                 class="w-full px-3 py-2.5 text-sm font-mono focus:outline-none">
                         </div>
+                        <p class="text-[11px] text-[#5F6368] mt-1">Kosongkan agar dibuat otomatis dari judul. Gunakan huruf kecil, angka, dan tanda hubung.</p>
                         @error('slug') <p class="text-xs text-red-600 mt-1">{{ $message }}</p> @enderror
                     </div>
                 </div>
@@ -300,6 +301,7 @@
                             value="{{ old('max_responses', $form->max_responses) }}"
                             placeholder="Kosong = tanpa batas"
                             class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <p class="text-[11px] text-[#5F6368] mt-1">Formulir otomatis tertutup setelah jumlah pendaftar mencapai batas ini.</p>
                     </div>
                 </div>
 
@@ -404,17 +406,17 @@
                     </p>
                 </div>
 
-                <!-- Google Sheets Webhook Sync -->
+                <!-- Google Sheets Auto-Sync -->
                 <div class="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-2">
                     <label class="block text-xs font-bold text-emerald-900">
-                        Integrasi Google Sheets Auto-Sync (Webhook Apps Script - Opsional)
+                        Integrasi Google Sheets Otomatis (Opsional)
                     </label>
                     <input type="url" name="google_sheet_webhook_url"
                         value="{{ old('google_sheet_webhook_url', $form->google_sheet_webhook_url) }}"
                         placeholder="https://script.google.com/macros/s/.../exec"
                         class="w-full rounded-xl border border-emerald-300 bg-white px-3.5 py-2 text-sm font-mono">
                     <p class="text-[11px] text-emerald-800">
-                        Jika diisi, setiap jawaban responden otomatis dikirim (POST JSON) ke Google Sheets Anda secara real-time.
+                        Tempel tautan Web App Google Apps Script jika ingin setiap jawaban baru masuk otomatis ke spreadsheet Anda.
                     </p>
                 </div>
 

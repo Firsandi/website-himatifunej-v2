@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Sistem & Keamanan"
         title="Log Aktivitas Kritis"
+        help="audit-logs"
         description="Jejak audit read-only untuk aksi sensitif sistem (periode, pemilu, status akun, penghapusan pesanan, dan pengaturan situs)." />
 
     <x-dashboard.filter-bar

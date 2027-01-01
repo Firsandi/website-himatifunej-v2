@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Program Kerja"
+        help="admin-prokers"
         description="Kelola agenda kerja tiap divisi, jadwal pelaksanaan, link pendaftaran, dan susunan kepanitiaan.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.prokers.create') }}" class="dash-btn dash-btn-primary">

@@ -10,7 +10,11 @@
             this.selectedIds = checked ? ids : [];
         }
     }" class="space-y-5">
-        <x-dashboard.election-tabs :election="$election" active="voters" />
+        <x-dashboard.election-tabs :election="$election" active="voters">
+            <x-slot:actions>
+                <x-dashboard.help-button feature="election-voters" />
+            </x-slot:actions>
+        </x-dashboard.election-tabs>
 
         <!-- Ringkasan Statistik (4 Kartu Ringkas) -->
         <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">

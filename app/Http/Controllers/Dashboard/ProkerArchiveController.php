@@ -200,7 +200,8 @@ class ProkerArchiveController extends Controller
         $myProkers = Proker::query()
             ->whereHas('prokerUsers', function ($q) use ($user): void {
                 $q->where('user_id', $user->id)
-                    ->where('status', ProkerAssignmentStatus::Ditetapkan);
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant($user);
             })
             ->get(['id', 'name']);
 

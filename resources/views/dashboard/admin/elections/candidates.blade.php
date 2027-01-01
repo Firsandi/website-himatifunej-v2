@@ -2,6 +2,7 @@
     <div x-data="{ addModalOpen: {{ $errors->any() ? 'true' : 'false' }}, editCandidate: null }" class="space-y-7">
         <x-dashboard.election-tabs :election="$election" active="candidates">
             <x-slot:actions>
+                <x-dashboard.help-button feature="election-candidates" />
                 <button type="button" @click="addModalOpen = true"
                     class="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-[#8C2518] hover:bg-[#821528] text-white text-xs font-bold transition cursor-pointer">
                     + Tambah Kandidat

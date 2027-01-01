@@ -46,8 +46,21 @@ class PublicationTimelineTest extends TestCase
         $this->actingAs($user)
             ->get(route('dashboard.guide.index'))
             ->assertOk()
-            ->assertSee('1. Skrip (CO Humas Proker)')
-            ->assertSee('3. Desain (CO PDD Proker)')
+            ->assertSee('SOP Timeline Share')
+            ->assertDontSee('Kadiv Humas')
+            ->assertDontSee('Kadiv PDD');
+
+        $this->actingAs($user)
+            ->get(route('dashboard.guide.show', 'sop-publikasi-7-tahap'))
+            ->assertOk()
+            ->assertSee('CO Humas / BPH Proker')
+            ->assertSee('CO PDD Proker')
+            ->assertDontSee('Kadiv Humas')
+            ->assertDontSee('Kadiv PDD');
+
+        $this->actingAs($user)
+            ->get(route('dashboard.guide.show', 'timeline-share-ig-wa'))
+            ->assertOk()
             ->assertSee('SOP Timeline Share')
             ->assertDontSee('Kadiv Humas')
             ->assertDontSee('Kadiv PDD');

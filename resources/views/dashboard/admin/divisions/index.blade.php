@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Divisi"
+        help="divisions"
         description="Daftar divisi dan badan pengurus harian. Urutan tampil pada halaman publik mengikuti nilai Sort Order.">
         <x-slot:actions>
             @if (auth()->user()?->canManageCriticalSystem())

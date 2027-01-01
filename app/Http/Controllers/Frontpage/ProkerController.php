@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Frontpage;
 
+use App\Enums\ProkerAssignmentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Proker;
 use App\Models\SiteSetting;
@@ -21,7 +22,10 @@ class ProkerController extends Controller
         $allActiveProkers = Proker::query()
             ->with([
                 'division',
-                'prokerUsers.prokerDivision',
+                'prokerUsers' => fn ($q) => $q
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant(null)
+                    ->with('prokerDivision'),
                 'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
             ])
             ->active()
@@ -57,7 +61,10 @@ class ProkerController extends Controller
         $proker = Proker::query()
             ->with([
                 'division',
-                'prokerUsers.prokerDivision',
+                'prokerUsers' => fn ($q) => $q
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant(null)
+                    ->with('prokerDivision'),
                 'forms' => fn ($q) => $q->withCount('submissions')->latest('id'),
             ])
             ->when(

@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Layanan & Merchandise"
         title="Katalog iThings"
+        help="ithings-products"
         description="Kelola produk merchandise resmi HIMATIF, harga, stok, dan kategori iThings.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.ithings-products.create') }}" class="dash-btn dash-btn-primary">

@@ -170,7 +170,7 @@ class ExternalCommitteeTest extends TestCase
         $this->actingAs($bphUmum)
             ->get(route('dashboard.plotting.index'))
             ->assertOk()
-            ->assertSee('Khusus Internal')
+            ->assertSee('Kuota per proker')
             ->assertSee('Buka Panitia Eksternal');
 
         // Saving quotas while disabled forces external_quota = 0

@@ -204,6 +204,7 @@ class AccountController extends Controller
         $prokerAssignments = $profileUser->prokerAssignments()
             ->with(['proker.period', 'prokerDivision'])
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($viewer)
             ->latest('id')
             ->get();
 

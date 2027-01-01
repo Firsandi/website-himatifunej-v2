@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Review Alumni"
+        help="review-alumni"
         description="Kelola testimoni dan kesan pesan alumni Teknologi Informasi Universitas Jember yang tampil di halaman Beranda.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.review-alumni.create') }}" class="dash-btn dash-btn-primary">

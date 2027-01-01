@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Layanan Internal"
         title="Short URL"
+        help="short-urls"
         description="Buat tautan pendek resmi HIMATIF dan pantau statistik jumlah klik secara real-time." />
 
     <div x-data="shortUrlManager()" @keydown.escape.window="editing = null; closeQr()">
@@ -175,7 +176,7 @@
                     </div>
                 </div>
             @empty
-                <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada Short URL.</div>
+                <div class="dash-card p-8 text-center text-xs text-[#5F6368]">Belum ada Short URL. Tempel URL tujuan di atas untuk membuat yang pertama.</div>
             @endforelse
         </div>
 
@@ -299,7 +300,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="px-6 py-8 text-center text-[#5F6368]">Belum ada Short URL.</td>
+                                <td colspan="5" class="px-6 py-8 text-center text-[#5F6368]">Belum ada Short URL. Tempel URL tujuan di atas untuk membuat yang pertama.</td>
                             </tr>
                         @endforelse
                     </tbody>

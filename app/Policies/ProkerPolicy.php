@@ -24,6 +24,7 @@ class ProkerPolicy
         if ($proker->prokerUsers()
             ->where('user_id', $user->id)
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($user)
             ->exists()) {
             return true;
         }

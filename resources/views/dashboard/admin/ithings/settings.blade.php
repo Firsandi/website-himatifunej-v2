@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Marketplace & Merchandise"
         title="Pengaturan Toko iThings"
+        help="ithings-settings"
         description="Atur status buka/tutup pemesanan, nomor WhatsApp narahubung, pengumuman toko, dan template pesan follow-up." />
 
     <div class="max-w-3xl dash-card p-6">

@@ -30,6 +30,7 @@
     })" x-init="init()" class="space-y-7">
         <x-dashboard.election-tabs :election="$election" active="tps">
             <x-slot:actions>
+                <x-dashboard.help-button feature="election-tps" />
                 <span class="inline-flex items-center gap-2 h-10 px-4 rounded-full text-xs font-semibold"
                     :class="phase === 'voting' ? 'bg-emerald-50 text-emerald-700' : (phase === 'ended' ? 'bg-red-50 text-red-700' : 'bg-[#FFF1CC] text-[#6B4200]')">
                     <span class="w-2 h-2 rounded-full" :class="phase === 'voting' ? 'bg-emerald-500' : (phase === 'ended' ? 'bg-red-500' : 'bg-[#D99100]')"></span>

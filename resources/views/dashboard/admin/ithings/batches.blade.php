@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Marketplace & Merchandise"
         title="Batch PO iThings"
+        help="ithings-batches"
         description="Atur kloter Pre-Order dan jadwal pengambilan serentak di Sekretariat HIMATIF agar informasi pembeli selalu jelas." />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">

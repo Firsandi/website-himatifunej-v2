@@ -97,24 +97,10 @@
         <x-dashboard.page-header
             eyebrow="Publikasi Proker"
             title="Jadwal Upload (IG & WA)"
+            help="publications-timeline"
             description="Pengajuan jadwal upload Instagram & WhatsApp Story oleh CO Humas Proker, direview Tim Medsos, dan terhubung langsung ke pengajuan konten.">
             <x-slot:actions>
                 <div class="flex flex-wrap items-center gap-2">
-                    <x-dashboard.help-button
-                        eyebrow="SOP Timeline Share"
-                        title="Aturan Jadwal Upload IG & WA"
-                        summary="Semua jadwal upload wajib diajukan dan di-ACC Medsos agar tidak bentrok."
-                        guide-tab="publikasi"
-                        :steps="[
-                            ['icon' => 'calendar', 'role' => 'CO Humas', 'title' => 'Ajukan Jadwal Maks. H-5', 'detail' => 'Pilih proker, tanggal, kanal (IG atau WA Story per divisi), lalu tautkan ke Tiket 7 Tahap bila ada.'],
-                            ['icon' => 'eye', 'role' => 'Medsos', 'title' => 'Review Slot oleh Tim Medsos', 'detail' => 'Tim Medsos mengecek slot tanggal dan memberi ACC atau Revisi. BPH Umum memantau read-only.'],
-                            ['icon' => 'send', 'role' => 'CO Humas', 'title' => 'Konsultasi & Reminder Hari-H', 'detail' => 'Jam konsultasi 07.00-21.00 WIB. Pada hari-H, CO Humas mengingatkan Medsos sesuai jadwal ACC.'],
-                            ['icon' => 'link', 'tone' => 'emerald', 'role' => 'Sinkron', 'title' => 'Terhubung ke Tiket 7 Tahap', 'detail' => 'Caption dan desain final yang sudah ACC dapat langsung dilihat dan disalin dari jadwal ini.'],
-                        ]"
-                        :tips="[
-                            'Pembagian WA Story mengikuti divisi: BPH, LITBANG, PSDM, HUMAS, dan MEDIATEK.',
-                            'Hindari pesan slot mendadak lewat chat pribadi tanpa mengajukan di Timeline Share.',
-                        ]" />
                     @if ($creatableProkers->isNotEmpty())
                         <button type="button" @click="createOpen = true" class="dash-btn dash-btn-primary cursor-pointer">
                             + Ajukan Jadwal Upload

@@ -660,6 +660,7 @@ class PublicationTicketController extends Controller
     {
         return $user->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($user)
             ->where(function ($query): void {
                 $query->where('level', ProkerMemberLevel::BphProker)
                     ->orWhere(function ($coQuery): void {

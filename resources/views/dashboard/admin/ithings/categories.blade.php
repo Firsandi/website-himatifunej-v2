@@ -1,4 +1,10 @@
 <x-dashboard.layout title="Kategori iThings" header="Kategori Produk iThings">
+    <x-dashboard.page-header
+        eyebrow="Marketplace & Merchandise"
+        title="Kategori iThings"
+        help="ithings-categories"
+        description="Kelola kategori produk merchandise agar pembeli mudah menyaring katalog iThings." />
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="dash-card p-6 h-fit">
             <h2 class="text-base font-extrabold text-[#0B2538] mb-4">Tambah Kategori</h2>

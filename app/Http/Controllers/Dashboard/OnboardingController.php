@@ -164,6 +164,7 @@ class OnboardingController extends Controller
 
         $activeCommittees = $user->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($user)
             ->whereHas('proker', fn ($q) => $q->where('status', true))
             ->with(['proker:id,name', 'prokerDivision:id,name,slug'])
             ->get();

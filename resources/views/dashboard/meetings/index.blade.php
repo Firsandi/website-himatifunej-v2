@@ -8,6 +8,7 @@
         <x-dashboard.page-header
             eyebrow="Agenda & Reminder Otomatis"
             title="Jadwal Rapat"
+            help="meetings"
             description="Agenda rapat organisasi, divisi, dan kepanitiaan. Peserta otomatis mendapat notifikasi instan + pengingat H-1 dan 1 jam sebelum rapat.">
             @if ($canCreateAnyMeeting)
                 <x-slot:actions>

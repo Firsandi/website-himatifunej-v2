@@ -99,6 +99,7 @@ class Meeting extends Model
                 && $user->prokerAssignments()
                     ->where('proker_id', $this->proker_id)
                     ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant($user)
                     ->exists(),
             default => false,
         };
@@ -158,7 +159,8 @@ class Meeting extends Model
                     ->where('is_active', true)
                     ->whereHas('prokerAssignments', function ($query): void {
                         $query->where('proker_id', $this->proker_id)
-                            ->where('status', ProkerAssignmentStatus::Ditetapkan);
+                            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                            ->visibleToParticipant(null);
                     })
                     ->get()
                 : collect(),

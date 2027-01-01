@@ -361,12 +361,14 @@ class UxAndOperationsImprovementsTest extends TestCase
             'external_quota' => 3,
         ]);
 
-        $this->actingAs($env['bphUmum'])
+        $response = $this->actingAs($env['bphUmum'])
             ->get(route('dashboard.plotting.index'))
             ->assertOk()
-            ->assertSee('Keseimbangan Kuota (Supply vs Demand)')
-            ->assertSee('Total Slot Internal Dibuka')
-            ->assertSee('Total Slot Panitia Eksternal');
+            ->assertSee('Kuota per proker');
+
+        $quotaBalance = $response->viewData('quotaBalance');
+        $this->assertSame(2, $quotaBalance['total_internal_slots']);
+        $this->assertSame(3, $quotaBalance['total_external_slots']);
     }
 
     public function test_form_builder_syncs_full_proker_timeline_when_enabled_and_preserves_when_disabled(): void

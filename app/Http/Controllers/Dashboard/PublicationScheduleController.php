@@ -329,6 +329,7 @@ class PublicationScheduleController extends Controller
         return $user->prokerAssignments()
             ->where('proker_id', $proker->id)
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($user)
             ->where('level', ProkerMemberLevel::Co)
             ->whereHas('prokerDivision', function ($divQuery): void {
                 $divQuery->where(function ($sub): void {

@@ -49,12 +49,14 @@ class ProkerController extends Controller
                 'prokerUsers' => fn ($q) => $q
                     ->where('user_id', $user->id)
                     ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant($user)
                     ->with('prokerDivision'),
             ])
             ->where(function ($query) use ($user, $divisionIds): void {
                 $query->whereHas('prokerUsers', fn ($q) => $q
                     ->where('user_id', $user->id)
-                    ->where('status', ProkerAssignmentStatus::Ditetapkan))
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant($user))
                     ->when($divisionIds->isNotEmpty(), fn ($q) => $q->orWhereIn('division_id', $divisionIds));
             })
             ->when($periodFilter === 'active' && $activePeriod, function ($q) use ($activePeriod): void {
@@ -91,6 +93,7 @@ class ProkerController extends Controller
                     ]),
                     fn ($query) => $query->where('status', ProkerAssignmentStatus::Ditetapkan)
                 )
+                ->visibleToParticipant($user)
                 ->with('prokerDivision')
                 ->orderBy('status')
                 ->orderBy('level'),
@@ -341,6 +344,12 @@ class ProkerController extends Controller
             ]);
         }
 
+        if ($proker->is_self_plotting_open && $prokerUser->assigned_by !== 'external') {
+            return redirect()->back()->withErrors([
+                'committee' => "Proker {$proker->name} mengikuti alur Plotting. Perubahan panitia internal wajib dilakukan melalui Panel Plotting agar aturan tahap, kuota, batas proker, dan log koreksi tetap terjaga.",
+            ]);
+        }
+
         $validated = $request->validate([
             'proker_division_id' => ['required', $this->activeDivisionForProkerRule($proker)],
             'level' => ['required', Rule::enum(ProkerMemberLevel::class)],
@@ -390,6 +399,12 @@ class ProkerController extends Controller
         if ($prokerUser->level === ProkerMemberLevel::BphProker) {
             return redirect()->back()->withErrors([
                 'committee' => 'Jabatan BPH Proker hanya dapat diubah atau dihapus oleh BPH Umum melalui Panel Plotting.',
+            ]);
+        }
+
+        if ($proker->is_self_plotting_open && $prokerUser->assigned_by !== 'external') {
+            return redirect()->back()->withErrors([
+                'committee' => "Proker {$proker->name} mengikuti alur Plotting. Penghapusan panitia internal hanya dapat dilakukan melalui Panel Plotting.",
             ]);
         }
 

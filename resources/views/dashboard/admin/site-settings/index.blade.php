@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Berita & Web"
         title="Konten Website"
+        help="site-settings"
         description="Ubah judul, deskripsi, dan informasi yang tampil di halaman depan website HIMATIF dengan mudah tanpa perlu mengedit kode." />
 
     <div class="space-y-5">

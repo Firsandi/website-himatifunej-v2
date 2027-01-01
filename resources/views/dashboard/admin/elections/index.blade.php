@@ -6,6 +6,7 @@
     <x-dashboard.page-header
         eyebrow="Demokrasi"
         title="Pemilu"
+        help="elections"
         description="Kelola jadwal kampanye, voting, pengumuman pemenang, kandidat, dan DPT/token mahasiswa TI Aktif.">
         @if ($canManageFull)
             <x-slot:actions>

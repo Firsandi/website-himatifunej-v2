@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Marketplace & Merchandise"
         title="Pesanan iThings"
+        help="ithings-orders"
         description="Kelola pesanan masuk, konfirmasi via WhatsApp, checklist pengambilan serentak, dan rekap produksi vendor.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.ithings-orders.export', request()->query()) }}" class="dash-btn dash-btn-secondary">

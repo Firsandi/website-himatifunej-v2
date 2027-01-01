@@ -219,7 +219,7 @@ class AccountAndOnboardingTest extends TestCase
         $this->actingAs($anggota)
             ->get(route('dashboard.guide.index'))
             ->assertOk()
-            ->assertSee('Buku Saku Pengurus HIMATIF');
+            ->assertSee('Panduan');
 
         $this->actingAs($anggota)
             ->postJson(route('dashboard.onboarding.tour-complete'))
@@ -370,32 +370,30 @@ class AccountAndOnboardingTest extends TestCase
         PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $bph->id, 'division_id' => $this->divBph->id, 'position' => DivisionPosition::KetuaUmum]);
         PeriodUser::query()->create(['period_id' => $this->period->id, 'user_id' => $pemtek->id, 'division_id' => $this->divPemtek->id, 'position' => DivisionPosition::Anggota]);
 
-        // Regular anggota sees Mulai dari Tugas Anda but NOT Sistem & PEMTEK tab
+        // Regular anggota sees Untuk peran Anda but NOT Sistem & PEMTEK group
         $this->actingAs($anggota)
             ->get(route('dashboard.guide.index'))
             ->assertOk()
-            ->assertSee('Buku Saku Pengurus HIMATIF')
-            ->assertSee('Mulai dari Tugas Anda')
+            ->assertSee('Untuk peran Anda')
             ->assertSee('Anggota - PSDM')
-            ->assertDontSee('6. Sistem &amp; PEMTEK', false);
+            ->assertDontSee('Sistem &amp; PEMTEK', false);
 
         // Deep-link tabs & sections return 200 OK
         $this->actingAs($medsos)
             ->get(route('dashboard.guide.index', ['tab' => 'publikasi']))
             ->assertOk()
-            ->assertSee('Review Skrip &amp; Timeline Share', false)
-            ->assertSee('Salin Ringkasan SOP ke WA');
+            ->assertSee('Review Skrip &amp; Timeline Share', false);
 
         $this->actingAs($pemtek)
             ->get(route('dashboard.guide.index', ['tab' => 'layanan', 'section' => 'sertifikat']))
             ->assertOk()
-            ->assertSee('6. Sistem &amp; PEMTEK', false)
-            ->assertSee('E-Sertifikat Dinamis (HTML5 Canvas)');
+            ->assertSee('Sistem &amp; PEMTEK', false)
+            ->assertSee('e-sertifikat-dinamis');
 
         $this->actingAs($bph)
             ->get(route('dashboard.guide.index', ['tab' => 'sistem']))
             ->assertOk()
-            ->assertSee('6. Sistem &amp; PEMTEK', false)
+            ->assertSee('Sistem &amp; PEMTEK', false)
             ->assertSee('Panel Plotting &amp; ACC Final', false);
     }
 

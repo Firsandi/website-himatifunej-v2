@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Organisasi"
         title="Periode"
+        help="periods"
         description="Periode kepengurusan dibuat otomatis mengikuti tahun kalender ({{ $currentYear }} / {{ $currentYear + 1 }}). Admin cukup mengatur nama kabinet dan menetapkan periode aktif saat kabinet resmi dilantik.">
         <x-slot:actions>
             @if (auth()->user()?->canManageCriticalSystem())

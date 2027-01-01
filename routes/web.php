@@ -32,6 +32,7 @@ use App\Http\Controllers\Dashboard\Admin\UserController as AdminUserController;
 use App\Http\Controllers\Dashboard\AdoptionMonitorController;
 use App\Http\Controllers\Dashboard\External\DashboardController as ExternalDashboardController;
 use App\Http\Controllers\Dashboard\External\ProkerController as ExternalProkerController;
+use App\Http\Controllers\Dashboard\GuideController;
 use App\Http\Controllers\Dashboard\MeetingController;
 use App\Http\Controllers\Dashboard\NotificationController;
 use App\Http\Controllers\Dashboard\OnboardingController;
@@ -309,6 +310,7 @@ Route::middleware(['auth', 'can:manage-plotting'])
             Route::patch('prokers/{proker}/settings', [BphPlottingController::class, 'updateProkerSettings'])->name('prokers.settings');
             Route::put('prokers/{proker}/quotas', [BphPlottingController::class, 'updateQuotas'])->name('quotas.update');
             Route::post('prokers/{proker}/bph', [BphPlottingController::class, 'assignBphProker'])->name('bph.assign');
+            Route::post('manual-assign', [BphPlottingController::class, 'manualAssign'])->name('manual-assign');
             Route::patch('assignments/{prokerUser}', [BphPlottingController::class, 'updateAssignment'])->name('assignments.update');
             Route::patch('delegations/{user}', [BphPlottingController::class, 'updateDelegation'])->name('delegations.update');
             Route::post('finalize', [BphPlottingController::class, 'finalize'])->name('finalize');
@@ -368,7 +370,8 @@ Route::middleware(['auth'])
         Route::post('onboarding', [OnboardingController::class, 'complete'])->middleware('role:pengurus')->name('onboarding.complete');
         Route::post('onboarding/tour-complete', [OnboardingController::class, 'completeTour'])->name('onboarding.tour-complete');
 
-        Route::get('panduan', [OnboardingController::class, 'guide'])->middleware('role:admin,pengurus')->name('guide.index');
+        Route::get('panduan', [GuideController::class, 'index'])->middleware('role:admin,pengurus')->name('guide.index');
+        Route::get('panduan/{slug}', [GuideController::class, 'show'])->middleware('role:admin,pengurus')->name('guide.show');
         Route::get('adopsi', [AdoptionMonitorController::class, 'index'])->middleware('role:admin,pengurus')->name('adoption.index');
 
         Route::get('notifikasi', [NotificationController::class, 'index'])->name('notifications.index');
@@ -402,6 +405,12 @@ Route::middleware(['auth', 'role:pengurus'])
     ->group(function (): void {
         Route::get('/', [PengurusDashboardController::class, 'index'])->name('index');
         Route::get('plotting', [PengurusPlottingController::class, 'index'])->name('plotting.index');
+        Route::post('plotting/draft', [PengurusPlottingController::class, 'saveDraft'])
+            ->middleware('throttle:30,1')
+            ->name('plotting.draft');
+        Route::post('plotting/submit', [PengurusPlottingController::class, 'submit'])
+            ->middleware('throttle:20,1')
+            ->name('plotting.submit');
         Route::post('plotting/{proker}/apply', [PengurusPlottingController::class, 'apply'])
             ->middleware('throttle:15,1')
             ->name('plotting.apply');

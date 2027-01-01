@@ -452,7 +452,7 @@ class DimasAuditBugFixesTest extends TestCase
             ->get(route('dashboard.plotting.index'))
             ->assertOk()
             ->assertDontSee('Mode Pantau')
-            ->assertSee('Finalisasi Plotting');
+            ->assertSee('Umumkan hasil');
 
         $this->actingAs($ketum)
             ->put(route('dashboard.plotting.window.update'), [

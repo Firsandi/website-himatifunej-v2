@@ -34,7 +34,10 @@ class DashboardController extends Controller
                 });
             })
             ->where(function ($query) use ($user, $divisionIds): void {
-                $query->whereHas('prokerUsers', fn ($q) => $q->where('user_id', $user->id))
+                $query->whereHas('prokerUsers', fn ($q) => $q
+                    ->where('user_id', $user->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->visibleToParticipant($user))
                     ->when($divisionIds->isNotEmpty(), fn ($q) => $q->orWhereIn('division_id', $divisionIds));
             })
             ->count();
@@ -52,10 +55,16 @@ class DashboardController extends Controller
             })
             ->get();
 
-        $plottingTakenCount = $myAssignments->count();
+        // Collect jobdesks relevant to the user's official proker memberships (respecting pre-announcement lock)
+        $officialAssignments = $myAssignments
+            ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->filter(fn (ProkerUser $pu): bool => $pu->isVisibleToParticipant($user))
+            ->values();
 
-        // Collect jobdesks relevant to the user's official proker memberships
-        $officialAssignments = $myAssignments->where('status', ProkerAssignmentStatus::Ditetapkan);
+        // Setelah pengumuman, baris "diajukan" (Tidak terpilih) tidak boleh lagi ikut dihitung pada plottingTakenCount
+        $plottingTakenCount = $window?->isAnnounced()
+            ? $officialAssignments->count()
+            : $myAssignments->count();
         $bphProkerIds = $officialAssignments
             ->where('level', ProkerMemberLevel::BphProker)
             ->pluck('proker_id')

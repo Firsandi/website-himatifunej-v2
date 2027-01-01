@@ -375,6 +375,7 @@ class CertificateController extends Controller
             ->with(['user:id,name,nim,email', 'prokerDivision:id,name,is_bph_proker'])
             ->where('proker_id', $proker->id)
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
+            ->visibleToParticipant($user)
             ->orderBy('level')
             ->orderBy('name')
             ->get();

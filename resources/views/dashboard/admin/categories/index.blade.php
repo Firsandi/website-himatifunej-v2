@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Publikasi"
         title="Kategori Berita"
+        help="categories"
         description="Kelola taksonomi kategori artikel untuk memudahkan pembaca di halaman blog HIMATIF." />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

@@ -76,21 +76,7 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5 shrink-0 self-start lg:self-center">
-                <x-dashboard.help-button
-                    eyebrow="Panduan Panitia Eksternal"
-                    title="Cara Menggunakan Portal Panitia"
-                    summary="Portal khusus tugas dan rapat proker aktif yang Anda ikuti."
-                    label="Cara Pakai Portal"
-                    variant="dark"
-                    :steps="[
-                        ['icon' => 'doc', 'role' => 'Panitia', 'title' => 'Cek Jobdesk Divisi Anda', 'detail' => 'Buka Proker Saya atau klik Lihat Jobdesk Saya untuk memantau tugas dan deadline.'],
-                        ['icon' => 'upload', 'tone' => 'maroon', 'role' => 'Panitia', 'title' => 'Kumpulkan Link atau File Tugas', 'detail' => 'Klik Kumpulkan, tempel link Docs/Drive/Canva atau unggah file lampiran privat.'],
-                        ['icon' => 'award', 'tone' => 'emerald', 'role' => 'CO / Panitia', 'title' => 'Pantau Revisi & Unduh E-Sertifikat', 'detail' => 'Perbaiki tugas berlabel Perlu Revisi CO lalu kumpulkan ulang. Unduh E-Sertifikat (PNG/PDF) di beranda setelah terbit.'],
-                    ]"
-                    :tips="[
-                        'Lampiran tugas bersifat privat dan hanya bisa dibuka panitia berwenang di divisi Anda.',
-                        'Akses portal otomatis berakhir saat seluruh proker yang Anda ikuti selesai.',
-                    ]" />
+                <x-dashboard.help-button feature="external-portal" label="Cara Pakai Portal" variant="dark" />
                 @if ($firstAssignment)
                     <a href="{{ $assignments->count() === 1 ? route('dashboard.external.prokers.show', $firstAssignment->proker_id) : route('dashboard.external.prokers.index') }}"
                         class="dash-btn dash-btn-primary">

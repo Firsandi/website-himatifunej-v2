@@ -2,25 +2,8 @@
     <x-dashboard.page-header
         eyebrow="Layanan Internal"
         title="Formulir"
-        description="Buat formulir pendaftaran kegiatan, kuesioner, dan pantau responden langsung dari dashboard.">
-        <x-slot:actions>
-            <x-dashboard.help-button
-                eyebrow="Panduan HIMATIF Forms"
-                title="Membuat & Menautkan Formulir"
-                summary="Formulir aktif yang ditautkan ke proker otomatis tersinkron ke halaman /proker."
-                guide-tab="layanan"
-                guide-section="forms"
-                :steps="[
-                    ['icon' => 'doc', 'role' => 'Semua Pengurus', 'title' => 'Buat dari Template atau Kosong', 'detail' => 'Pakai template Event/Oprek/Survei untuk form mandiri tanpa ACC, lalu bagikan link /f/{slug}.'],
-                    ['icon' => 'link', 'tone' => 'maroon', 'role' => 'Pengurus & PEMTEK', 'title' => 'Tautkan ke Proker (ACC PEMTEK)', 'detail' => 'Penautan ke Program Kerja agar tayang di /proker masuk antrean ACC Kasubdiv PEMTEK / Kadiv MEDIATEK.'],
-                    ['icon' => 'check', 'tone' => 'emerald', 'role' => 'Pembuat Form', 'title' => 'Pantau Respon & Ekspor Data', 'detail' => 'Cek grafik ringkasan, unduh lampiran privat responden, ekspor CSV/Excel/JSON, atau sambungkan Google Sheets.'],
-                ]"
-                :tips="[
-                    'Lampiran responden tersimpan privat dan hanya bisa dibuka pengelola formulir.',
-                    'Penautan DPT Pemilu (election_id) khusus panitia berizin kelola Pemilu.',
-                ]" />
-        </x-slot:actions>
-    </x-dashboard.page-header>
+        help="forms"
+        description="Buat formulir pendaftaran kegiatan, kuesioner, dan pantau responden langsung dari dashboard." />
 
     @php
         $canApproveProkerLink = (bool) auth()->user()?->canManageCriticalSystem();
@@ -200,7 +183,7 @@
                 </div>
             @empty
                 <div class="dash-card p-6 text-center text-sm text-[#5F6368]">
-                    Belum ada formulir. Pilih salah satu template di atas untuk memulai.
+                    Belum ada formulir. Pilih Form Kosong atau salah satu template di atas untuk membuat formulir pertama Anda.
                 </div>
             @endforelse
         </div>
@@ -318,7 +301,7 @@
                         @empty
                             <tr>
                                 <td colspan="5" class="px-6 py-10 text-center text-[#5F6368]">
-                                    Belum ada formulir. Pilih salah satu template di atas untuk memulai.
+                                    Belum ada formulir. Pilih Form Kosong atau salah satu template di atas untuk membuat formulir pertama Anda.
                                 </td>
                             </tr>
                         @endforelse

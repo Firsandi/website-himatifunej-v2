@@ -139,6 +139,7 @@
         <x-dashboard.page-header
             eyebrow="Pengingat & Giliran Aksi"
             title="Notifikasi"
+            help="notifications"
             description="Pengingat pesanan iThings, bukti bayar, ACC publikasi, revisi, dan deadline jobdesk langsung ke dashboard dan perangkat Anda.">
             <x-slot:actions>
                 @if ($unreadCount > 0)

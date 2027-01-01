@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Khusus Admin, PEMTEK, & BPH Umum"
         title="Kode Promo iThings"
+        help="ithings-promos"
         description="Kelola voucher potongan harga dengan batas kuota, batas per pembeli, pembatasan khusus TI UNEJ, dan masa berlaku ketat." />
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">

@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Berita & Web"
         title="Berita"
+        help="posts"
         description="Tulis artikel, press release kegiatan, serta kelola publikasi berita HIMATIF.">
         <x-slot:actions>
             <a href="{{ route('dashboard.admin.posts.create') }}" class="dash-btn dash-btn-primary">

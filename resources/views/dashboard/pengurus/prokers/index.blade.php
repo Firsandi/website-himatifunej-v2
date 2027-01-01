@@ -2,6 +2,7 @@
     <x-dashboard.page-header
         eyebrow="Pengurus"
         title="Program Kerja Saya"
+        help="prokers-list"
         description="Daftar program kerja di divisi Anda atau yang mencantumkan Anda sebagai BPH Proker / panitia.">
         <x-slot:actions>
             <form method="GET" action="{{ route('dashboard.pengurus.prokers.index') }}" class="flex items-center gap-2">
