@@ -161,21 +161,27 @@ class FixedPeriodManagementTest extends TestCase
         $this->assertFalse($current->canBeDeleted($regularPengurus));
         $this->assertFalse($oldUsed->canBeDeleted($regularPengurus));
 
-        // Super Admin / PEMTEK can delete any period (including manual 2026-2027 and active period)
-        $this->assertTrue($current->canBeDeleted($admin));
-        $this->assertTrue($oldUsed->canBeDeleted($admin));
+        // Even Super Admin / PEMTEK cannot delete active/current/populated periods (prevents cascade wipe)
+        $this->assertFalse($current->canBeDeleted($admin));
+        $this->assertFalse($oldUsed->canBeDeleted($admin));
+        $this->assertTrue($manualDuplicate->canBeDeleted($admin));
 
         $this->actingAs($admin)
             ->delete(route('dashboard.admin.periods.destroy', $manualDuplicate))
             ->assertRedirect(route('dashboard.admin.periods.index'));
         $this->assertDatabaseMissing('periods', ['id' => $manualDuplicate->id]);
 
-        // Deleting active period automatically promotes latest remaining period as active
+        // Deleting active or populated period is rejected and data remains intact
         $this->actingAs($admin)
             ->delete(route('dashboard.admin.periods.destroy', $current))
             ->assertRedirect(route('dashboard.admin.periods.index'));
-        $this->assertDatabaseMissing('periods', ['id' => $current->id]);
-        $this->assertTrue($oldUsed->fresh()->is_active);
+        $this->assertDatabaseHas('periods', ['id' => $current->id, 'is_active' => true]);
+
+        $this->actingAs($admin)
+            ->delete(route('dashboard.admin.periods.destroy', $oldUsed))
+            ->assertRedirect(route('dashboard.admin.periods.index'));
+        $this->assertDatabaseHas('periods', ['id' => $oldUsed->id]);
+        $this->assertDatabaseHas('period_user', ['period_id' => $oldUsed->id, 'user_id' => $regularPengurus->id]);
 
         Carbon::setTestNow();
     }

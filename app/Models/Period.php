@@ -105,10 +105,6 @@ class Period extends Model
 
     public function canBeDeleted(?User $actor = null): bool
     {
-        if ($actor?->canManageCriticalSystem()) {
-            return true;
-        }
-
         if ($this->is_active || $this->isCurrentYear()) {
             return false;
         }

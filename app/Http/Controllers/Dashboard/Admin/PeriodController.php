@@ -128,7 +128,7 @@ class PeriodController extends Controller
         if (! $period->canBeDeleted($request->user())) {
             return redirect()->route('dashboard.admin.periods.index')->with([
                 'type' => 'error',
-                'message' => 'Hanya Super Admin / PEMTEK yang dapat menghapus periode aktif, periode tahun berjalan, atau periode yang sudah memiliki data.',
+                'message' => 'Periode aktif, periode tahun berjalan, atau periode yang sudah memiliki data tidak dapat dihapus.',
             ]);
         }
 
