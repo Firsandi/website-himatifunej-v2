@@ -189,7 +189,7 @@ class ProkerArchiveController extends Controller
 
     private function canBrowseAllArchives(User $user): bool
     {
-        return $user->isAdmin() || $user->isBphUmum() || $user->isPemtek();
+        return $user->isAdmin() || $user->isBphUmum();
     }
 
     /**
@@ -238,7 +238,6 @@ class ProkerArchiveController extends Controller
     {
         return $user->isAdmin()
             || $user->isBphUmum()
-            || $user->isPemtek()
             || $user->isBphProker($proker);
     }
 

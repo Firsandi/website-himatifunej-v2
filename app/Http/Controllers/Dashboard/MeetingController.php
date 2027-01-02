@@ -33,7 +33,7 @@ class MeetingController extends Controller
             ->filter(fn (Meeting $m): bool => $m->isVisibleTo($user))
             ->values();
 
-        $canCreateOrgMeeting = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek();
+        $canCreateOrgMeeting = $user->isAdmin() || $user->isBphUmum();
         $myBphProkerIds = $user->managedBphProkerIds();
         $canCreateAnyMeeting = $canCreateOrgMeeting || $myBphProkerIds !== [];
 
@@ -57,7 +57,7 @@ class MeetingController extends Controller
     public function store(Request $request, NotificationService $notifications): RedirectResponse
     {
         $user = $request->user();
-        $canCreateOrg = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek();
+        $canCreateOrg = $user->isAdmin() || $user->isBphUmum();
         $myBphProkerIds = $user->managedBphProkerIds();
 
         $allowedScopes = $canCreateOrg

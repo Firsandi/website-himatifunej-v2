@@ -111,7 +111,7 @@ class ProkerController extends Controller
         $myMembership = $user->officialProkerMembership($proker);
         $canEditProker = Gate::allows('update', $proker);
         $canEditTimeline = Gate::allows('updateTimeline', $proker);
-        $canManageAllJobdesks = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isBphProker($proker);
+        $canManageAllJobdesks = $user->isAdmin() || $user->isBphUmum() || $user->isBphProker($proker);
         $canManageCoreArchives = $canManageAllJobdesks;
         $canManageAnyArchive = $canManageCoreArchives || $user->isCoInProker($proker);
 

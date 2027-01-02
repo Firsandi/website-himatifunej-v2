@@ -85,7 +85,7 @@ class Meeting extends Model
 
     public function isVisibleTo(User $user): bool
     {
-        if ($user->isAdmin() || $user->isBphUmum() || $user->isPemtek()) {
+        if ($user->isAdmin() || $user->isBphUmum()) {
             return true;
         }
 
@@ -107,7 +107,7 @@ class Meeting extends Model
 
     public function canBeManagedBy(User $user): bool
     {
-        if ($user->isAdmin() || $user->isBphUmum() || $user->isPemtek()) {
+        if ($user->isAdmin() || $user->isBphUmum()) {
             return true;
         }
 

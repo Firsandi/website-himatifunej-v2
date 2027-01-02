@@ -680,9 +680,9 @@ class JobdeskController extends Controller
     {
         $user = $request->user();
         abort_unless(
-            $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isBphProker($proker),
+            $user->isAdmin() || $user->isBphUmum() || $user->isBphProker($proker),
             403,
-            'Hanya BPH Proker, BPH Umum, PEMTEK, atau Admin yang dapat menyalin jobdesk dari periode lalu.'
+            'Hanya BPH Proker, BPH Umum, atau Admin yang dapat menyalin jobdesk dari periode lalu.'
         );
 
         $validated = $request->validate([

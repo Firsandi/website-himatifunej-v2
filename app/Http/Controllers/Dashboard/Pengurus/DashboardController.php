@@ -140,7 +140,7 @@ class DashboardController extends Controller
         $pendingPubCount = $allActionTickets->count();
         $pendingPubTickets = $allActionTickets->take(4);
 
-        $isSupervisor = $user->isBphUmum($activePeriod) || $user->isPemtek($activePeriod);
+        $isSupervisor = $user->isBphUmum($activePeriod);
         $myOfficialProkerIds = $officialAssignments->pluck('proker_id')->unique()->values();
 
         $ongoingProkers = Proker::query()
