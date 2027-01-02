@@ -148,7 +148,7 @@ class UserController extends Controller
             abort(403, 'Akun Admin darurat tidak dapat dibuat melalui antarmuka web.');
         }
 
-        $inputNim = trim((string) $request->input('nim', ''));
+        $inputNim = User::normalizeValidNim($request->input('nim')) ?? '';
         $inputEmail = mb_strtolower(trim((string) $request->input('email', '')));
         $externalCandidate = null;
 
@@ -240,7 +240,7 @@ class UserController extends Controller
             } else {
                 $user = User::query()->create([
                     'name' => $validated['name'],
-                    'nim' => $validated['nim'] ?: null,
+                    'nim' => User::normalizeValidNim($validated['nim'] ?? null),
                     'email' => $validated['email'],
                     'password' => Hash::make($validated['password']),
                     'role' => UserRole::Pengurus,
@@ -404,7 +404,7 @@ class UserController extends Controller
 
         $data = [
             'name' => $validated['name'],
-            'nim' => $validated['nim'] ?: null,
+            'nim' => User::normalizeValidNim($validated['nim'] ?? null),
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
             'instagram' => $validated['instagram'] ?? null,
@@ -936,9 +936,10 @@ class UserController extends Controller
                     continue;
                 }
 
+                $validNim = User::normalizeValidNim($nim) ?? '';
                 $user = User::query()
                     ->whereRaw('LOWER(email) = ?', [$email])
-                    ->when($nim !== '', fn ($q) => $q->orWhere('nim', $nim))
+                    ->when($validNim !== '', fn ($q) => $q->orWhere('nim', $validNim))
                     ->first();
 
                 if ($user) {
@@ -952,7 +953,7 @@ class UserController extends Controller
                         $conversionUpdates = [
                             'role' => UserRole::Pengurus,
                             'name' => $name,
-                            'nim' => $nim !== '' ? $nim : $user->nim,
+                            'nim' => $validNim !== '' ? $validNim : $user->nim,
                             'is_active' => true,
                             'must_change_password' => true,
                             'onboarded_at' => null,
@@ -967,7 +968,7 @@ class UserController extends Controller
                     } else {
                         $user->update([
                             'name' => $name,
-                            'nim' => $nim !== '' ? $nim : $user->nim,
+                            'nim' => $validNim !== '' ? $validNim : $user->nim,
                             'is_active' => true,
                         ]);
                         $updated++;
@@ -977,7 +978,7 @@ class UserController extends Controller
                     $user = User::query()->create([
                         'role' => UserRole::Pengurus,
                         'name' => $name,
-                        'nim' => $nim !== '' ? $nim : null,
+                        'nim' => $validNim !== '' ? $validNim : null,
                         'email' => $email,
                         'password' => Hash::make($initialPassword),
                         'is_active' => true,

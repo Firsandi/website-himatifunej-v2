@@ -6,13 +6,16 @@ use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
+use App\Models\Certificate;
 use App\Models\Division;
 use App\Models\Period;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
+use App\Services\ExternalCommitteeAccountService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
@@ -318,5 +321,97 @@ class AuditM1SecurityRegressionTest extends TestCase
         $this->assertSame(UserRole::External, $extStray->fresh()->role);
         $this->assertDatabaseMissing('period_user', ['period_id' => $nextPeriod->id, 'user_id' => $extStray->id]);
         $this->assertDatabaseHas('period_user', ['period_id' => $nextPeriod->id, 'user_id' => $pengurus->id]);
+    }
+
+    public function test_m1_03_placeholder_nims_never_merge_accounts_or_leak_certificates(): void
+    {
+        $env = $this->baseEnv();
+        $prokerA = Proker::query()->create([
+            'period_id' => $env['period']->id, 'name' => 'Proker A', 'slug' => 'proker-a',
+            'status' => true, 'allows_external_committee' => true,
+        ]);
+        $prokerB = Proker::query()->create([
+            'period_id' => $env['period']->id, 'name' => 'Proker B', 'slug' => 'proker-b',
+            'status' => true, 'allows_external_committee' => true,
+        ]);
+        $admin = $this->makeUser('990100000030', UserRole::Admin, ['nim' => null, 'email' => 'admin.m103@audit.test']);
+        $svc = app(ExternalCommitteeAccountService::class);
+
+        $r1 = $svc->provisionForProker($prokerA, $env['siePdd'], [
+            'name' => 'Tamu Satu', 'nim' => '-', 'email' => 'tamu1@audit.test',
+        ], $admin);
+        $r2 = $svc->provisionForProker($prokerB, $env['siePdd'], [
+            'name' => 'Tamu Dua', 'nim' => '0', 'email' => 'tamu2@audit.test',
+        ], $admin);
+        $r3 = $svc->provisionForProker($prokerB, $env['siePdd'], [
+            'name' => 'Tamu Tiga', 'nim' => '-', 'email' => 'tamu3@audit.test',
+        ], $admin);
+
+        // Semuanya harus menjadi akun terpisah dengan users.nim = null
+        $this->assertNotSame($r1['user']->id, $r2['user']->id);
+        $this->assertNotSame($r1['user']->id, $r3['user']->id);
+        $this->assertNull($r1['user']->fresh()->nim);
+        $this->assertNull($r2['user']->fresh()->nim);
+        $this->assertNull($r3['user']->fresh()->nim);
+
+        // Sertifikat lama dengan nim='-' atau '0' tidak boleh bocor ke akun eksternal ber-nim='-'
+        $legacyExt = $this->makeUser('990100000031', UserRole::External, ['nim' => '-', 'email' => 'legacy.ext@audit.test']);
+        $prokerA->prokerUsers()->create([
+            'proker_division_id' => $env['siePdd']->id,
+            'user_id' => $legacyExt->id,
+            'name' => $legacyExt->name,
+            'nim' => '-',
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+        ]);
+        Certificate::query()->create([
+            'title' => 'Sertifikat Asing Strip',
+            'category' => 'Peserta',
+            'recipient_name' => 'Peserta Asing',
+            'nim' => '-',
+            'recipient_email' => 'asing@audit.test',
+        ]);
+        Certificate::query()->create([
+            'title' => 'Sertifikat Sah Milik Legacy',
+            'category' => 'Kepanitiaan',
+            'recipient_name' => 'Pemilik Sah',
+            'nim' => null,
+            'recipient_email' => 'legacy.ext@audit.test',
+        ]);
+
+        $this->actingAs($legacyExt)
+            ->get(route('dashboard.external.index'))
+            ->assertOk()
+            ->assertDontSee('Sertifikat Asing Strip')
+            ->assertSee('Sertifikat Sah Milik Legacy');
+
+        // Login & reset password via placeholder NIM tidak boleh mencocokkan akun lama ber-nim='-'
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->post('/login', ['email' => '-', 'password' => 'Password123'])->assertSessionHasErrors('email');
+        $this->post('/forgot-password', ['identifier' => '-'])->assertSessionHasErrors('identifier');
+
+        // Pembuatan sertifikat menyimpan nim=null jika input placeholder '-' atau '0'
+        $this->flushSession();
+        $this->actingAs($admin)->post(route('dashboard.admin.certificates.store'), [
+            'title' => 'Sertifikat Uji Placeholder',
+            'category' => 'Peserta',
+            'recipient_name' => 'Peserta Tanpa NIM',
+            'nim' => '0',
+            'file' => UploadedFile::fake()->create('cert.pdf', 10, 'application/pdf'),
+        ])->assertRedirect();
+        $this->assertDatabaseHas('certificates', [
+            'title' => 'Sertifikat Uji Placeholder',
+            'nim' => null,
+        ]);
+
+        // Helper tetap menerima NIM valid numerik maupun alfanumerik
+        $this->assertSame('242410102055', User::normalizeValidNim('242410102055'));
+        $this->assertSame('G6401201001', User::normalizeValidNim(' G6401 201001 '));
+        $this->assertNull(User::normalizeValidNim('-'));
+        $this->assertNull(User::normalizeValidNim('0'));
+        $this->assertNull(User::normalizeValidNim('000000000000'));
+        $this->assertNull(User::normalizeValidNim('n/a'));
     }
 }

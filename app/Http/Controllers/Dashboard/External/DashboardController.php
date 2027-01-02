@@ -9,6 +9,7 @@ use App\Models\Certificate;
 use App\Models\Meeting;
 use App\Models\ProkerJobdesk;
 use App\Models\ProkerUser;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -87,8 +88,9 @@ class DashboardController extends Controller
             ->with(['proker:id,name', 'template'])
             ->where(function ($q) use ($user): void {
                 $hasCondition = false;
-                if (filled($user->nim)) {
-                    $q->where('nim', trim((string) $user->nim));
+                $validNim = User::normalizeValidNim($user->nim);
+                if ($validNim !== null) {
+                    $q->where('nim', $validNim);
                     $hasCondition = true;
                 }
                 if (filled($user->email)) {

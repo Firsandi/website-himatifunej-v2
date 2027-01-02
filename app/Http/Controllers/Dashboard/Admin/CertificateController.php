@@ -263,7 +263,7 @@ class CertificateController extends Controller
             ? $request->file('file')->store('certificates', 'public')
             : null;
         $nimValue = isset($validated['nim']) ? trim($validated['nim']) : null;
-        $normalizedNim = $nimValue !== '' ? $nimValue : null;
+        $normalizedNim = User::normalizeValidNim($nimValue);
         $cleanTitle = trim($validated['title']);
         $cleanRecipient = trim($validated['recipient_name']);
 
@@ -336,7 +336,7 @@ class CertificateController extends Controller
         $certificate->update([
             'recipient_name' => trim($validated['recipient_name']),
             'recipient_role' => trim((string) ($validated['recipient_role'] ?? '')) ?: null,
-            'nim' => trim((string) ($validated['nim'] ?? '')) ?: null,
+            'nim' => User::normalizeValidNim($validated['nim'] ?? null),
             'institution' => trim((string) ($validated['institution'] ?? '')) ?: null,
             'certificate_number' => trim((string) ($validated['certificate_number'] ?? '')) ?: null,
         ]);
@@ -406,10 +406,7 @@ class CertificateController extends Controller
 
                 foreach ($members as $member) {
                     $name = trim((string) ($member->user?->name ?: $member->name));
-                    $nim = trim((string) ($member->user?->nim ?: $member->nim));
-                    if ($nim === '-') {
-                        $nim = '';
-                    }
+                    $nim = User::normalizeValidNim($member->user?->nim ?: $member->nim) ?? '';
                     $dedupeKey = mb_strtolower($name).'|'.$nim;
                     if ($name === '' || $existingKeys->has($dedupeKey)) {
                         $skipped++;
@@ -529,10 +526,7 @@ class CertificateController extends Controller
 
                 foreach ($assignments as $assignment) {
                     $name = trim((string) ($assignment->user?->name ?? ''));
-                    $nim = trim((string) ($assignment->user?->nim ?? ''));
-                    if ($nim === '-') {
-                        $nim = '';
-                    }
+                    $nim = User::normalizeValidNim($assignment->user?->nim ?? '') ?? '';
 
                     $dedupeKey = mb_strtolower($name).'|'.$nim;
                     if ($name === '' || $existingKeys->has($dedupeKey)) {
@@ -663,7 +657,7 @@ class CertificateController extends Controller
                         continue;
                     }
 
-                    $nim = ($cols[1] ?? '') !== '' ? $cols[1] : null;
+                    $nim = User::normalizeValidNim($cols[1] ?? null);
                     $dedupeKey = mb_strtolower($name).'|'.trim((string) ($nim ?? ''));
                     if ($existingKeys->has($dedupeKey)) {
                         $skipped++;

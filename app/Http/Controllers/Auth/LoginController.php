@@ -42,6 +42,18 @@ class LoginController extends Controller
         $loginField = str_contains($identifier, '@') ? 'email' : 'nim';
         $loginValue = $loginField === 'email' ? Str::lower($identifier) : $identifier;
 
+        if ($loginField === 'nim') {
+            $validNim = User::normalizeValidNim($loginValue);
+            if ($validNim === null) {
+                RateLimiter::hit($throttleKey, 60);
+
+                return back()->withErrors([
+                    'email' => 'Email / NIM atau password salah, atau akun tidak aktif.',
+                ])->onlyInput('email');
+            }
+            $loginValue = $validNim;
+        }
+
         // Jika pengurus memasukkan email pribadi (bukan @mail.unej.ac.id), tolak dan arahkan pakai NIM / email kampus
         if ($loginField === 'email' && ! str_ends_with($loginValue, '@mail.unej.ac.id')) {
             $candidate = User::query()

@@ -25,14 +25,14 @@ class ExternalCommitteeAccountService
     public function provisionForProker(Proker $proker, ProkerDivision $division, array $data, User $actor): array
     {
         $name = trim($data['name']);
-        $nim = preg_replace('/\s+/', '', trim($data['nim'])) ?? '';
+        $nim = User::normalizeValidNim($data['nim'] ?? null);
         $phone = trim((string) ($data['phone'] ?? '')) ?: null;
         $note = trim((string) ($data['note'] ?? '')) ?: null;
         $inputEmail = strtolower(trim((string) ($data['email'] ?? '')));
 
         if ($inputEmail !== '') {
             $email = $inputEmail;
-        } elseif ($nim !== '' && ctype_digit($nim)) {
+        } elseif ($nim !== null && ctype_digit($nim)) {
             $email = strtolower($nim).'@mail.unej.ac.id';
         } else {
             throw ValidationException::withMessages([
@@ -44,7 +44,7 @@ class ExternalCommitteeAccountService
             $existingUser = User::query()
                 ->where(function ($query) use ($nim, $email): void {
                     $query->whereRaw('LOWER(email) = ?', [$email]);
-                    if ($nim !== '') {
+                    if ($nim !== null) {
                         $query->orWhere('nim', $nim);
                     }
                 })
@@ -87,7 +87,7 @@ class ExternalCommitteeAccountService
                 $user = User::query()->create([
                     'role' => UserRole::External,
                     'name' => $name,
-                    'nim' => $nim !== '' ? $nim : null,
+                    'nim' => $nim,
                     'email' => $email,
                     'password' => $plainPassword,
                     'phone' => $phone,
@@ -102,7 +102,7 @@ class ExternalCommitteeAccountService
                 'proker_division_id' => $division->id,
                 'user_id' => $user->id,
                 'name' => $name,
-                'nim' => $nim !== '' ? $nim : '-',
+                'nim' => $nim ?? '-',
                 'phone' => $phone,
                 'note' => $note,
                 'level' => ProkerMemberLevel::Anggota,

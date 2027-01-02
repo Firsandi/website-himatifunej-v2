@@ -21,6 +21,23 @@ class User extends Authenticatable
     public const int MAX_ACTIVE_PERIODS = 3;
 
     /**
+     * Normalize a NIM string and return null for blank or placeholder values ("-", "0", "n/a", etc.).
+     */
+    public static function normalizeValidNim(?string $nim): ?string
+    {
+        $normalized = preg_replace('/\s+/', '', trim((string) $nim)) ?? '';
+        if ($normalized === '') {
+            return null;
+        }
+
+        if (! preg_match('/^(?=.*\d)(?!0+$)[A-Za-z0-9]{6,20}$/', $normalized)) {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    /**
      * In-memory per-request cache of resolved PeriodUser assignments keyed by period_id.
      *
      * @var array<int, PeriodUser>

@@ -45,7 +45,12 @@ class PasswordResetController extends Controller
                         $query->orWhere('nim', $nimFromEmail);
                     }
                 } else {
-                    $query->where('nim', $identifier);
+                    $validNim = User::normalizeValidNim($identifier);
+                    if ($validNim === null) {
+                        $query->whereRaw('1 = 0');
+                    } else {
+                        $query->where('nim', $validNim);
+                    }
                 }
             })
             ->first();
