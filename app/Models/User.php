@@ -341,6 +341,10 @@ class User extends Authenticatable
      */
     public function canManageIthingsSettings(): bool
     {
+        if ($this->isExternal()) {
+            return false;
+        }
+
         if ($this->canManageIthingsPromos()) {
             return true;
         }
@@ -364,6 +368,10 @@ class User extends Authenticatable
      */
     public function canManageIthings(): bool
     {
+        if ($this->isExternal()) {
+            return false;
+        }
+
         if ($this->canManageSystem() || $this->isBphUmum()) {
             return true;
         }
@@ -387,6 +395,10 @@ class User extends Authenticatable
      */
     public function canManagePemilu(): bool
     {
+        if ($this->isExternal()) {
+            return false;
+        }
+
         if ($this->canManagePemiluFull()) {
             return true;
         }
@@ -412,6 +424,10 @@ class User extends Authenticatable
      */
     public function canManagePemiluFull(): bool
     {
+        if ($this->isExternal()) {
+            return false;
+        }
+
         if ($this->isAdmin() || $this->isBphUmum()) {
             return true;
         }
@@ -439,6 +455,10 @@ class User extends Authenticatable
      */
     public function managedBphProkerIds(): array
     {
+        if ($this->isExternal()) {
+            return [];
+        }
+
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->where('level', ProkerMemberLevel::BphProker)
