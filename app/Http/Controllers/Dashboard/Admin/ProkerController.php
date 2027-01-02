@@ -162,7 +162,7 @@ class ProkerController extends Controller
             'timeline_titles' => ['nullable', 'array'],
             'timeline_starts' => ['nullable', 'array'],
             'timeline_ends' => ['nullable', 'array'],
-            'dokumentasi_files' => ['nullable', 'array'],
+            'dokumentasi_files' => ['nullable', 'array', 'max:10'],
             'dokumentasi_files.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_dokumentasi' => ['nullable', 'array'],
         ]);
@@ -319,6 +319,18 @@ class ProkerController extends Controller
             ->get()
             ->each
             ->deleteSubmissionFile();
+
+        if ($proker->logo) {
+            Storage::disk('public')->delete($proker->logo);
+        }
+
+        if (is_array($proker->dokumentasi)) {
+            foreach ($proker->dokumentasi as $path) {
+                if (filled($path)) {
+                    Storage::disk('public')->delete($path);
+                }
+            }
+        }
 
         $proker->delete();
 
