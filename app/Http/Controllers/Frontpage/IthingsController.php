@@ -524,6 +524,19 @@ class IthingsController extends Controller
                     }
                 }
 
+                $activeUnpaidCount = IthingsOrder::query()
+                    ->where('buyer_whatsapp', $normalizedWa)
+                    ->where('status', IthingsOrderStatus::Pending->value)
+                    ->where('payment_status', IthingsPaymentStatus::Unpaid->value)
+                    ->lockForUpdate()
+                    ->count();
+
+                if ($activeUnpaidCount >= 3) {
+                    throw ValidationException::withMessages([
+                        'buyer_whatsapp' => 'Anda sudah memiliki 3 pesanan aktif yang belum dibayar. Selesaikan atau batalkan pesanan sebelumnya terlebih dahulu.',
+                    ]);
+                }
+
                 $subtotal = 0.0;
                 $preparedItems = [];
 
