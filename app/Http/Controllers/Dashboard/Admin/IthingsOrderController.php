@@ -396,9 +396,17 @@ class IthingsOrderController extends Controller
             'Bukti pembayaran tidak ditemukan.'
         );
 
-        return Storage::disk($disk)->response($ithingsOrder->payment_proof_path, null, [
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+        $filename = basename((string) $ithingsOrder->payment_proof_path);
+        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $headers = ['X-Content-Type-Options' => 'nosniff'];
+
+        if (in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $headers['Content-Security-Policy'] = "default-src 'none'; sandbox";
+
+            return Storage::disk($disk)->response($ithingsOrder->payment_proof_path, $filename, $headers);
+        }
+
+        return Storage::disk($disk)->download($ithingsOrder->payment_proof_path, $filename, $headers);
     }
 
     public function exportCsv(Request $request, SimpleXlsxExportService $xlsx): StreamedResponse
