@@ -130,7 +130,7 @@
                 <div class="flex flex-col items-center gap-8 sm:gap-12 lg:gap-16 xl:flex-row">
                     <div class="flex justify-center pb-0 mb-0 transition-all duration-1000 ease-out translate-y-8 opacity-0 lg:w-1/3"
                         data-animate-scroll>
-                        <div class="flex items-center justify-center w-48 h-48 text-gray-600 md:w-full md:h-full rounded-xl">
+                        <div class="flex items-end justify-center w-full max-w-xs text-gray-600 sm:max-w-sm lg:max-w-full rounded-xl">
                             <img loading="lazy" decoding="async" src="{{ $homeBphPhotos['hero']['url'] ?? asset('img/hanif.png') }}" alt="{{ $homeBphPhotos['hero']['alt'] ?? 'Foto BPH HIMATIF' }}" class="person-image">
                         </div>
                     </div>
@@ -288,23 +288,20 @@
     @push('styles')
         <style>
             .person-image {
-                width: 100%;
-                height: 100%;
-                object-position: center top;
-                object-fit: cover;
-                transform: scale(2.5) translateY(-15px);
-            }
-
-            @media (min-width: 640px) {
-                .person-image { transform: scale(1); }
+                width: auto;
+                max-width: 100%;
+                height: auto;
+                max-height: 300px;
+                object-position: center bottom;
+                object-fit: contain;
             }
 
             @media (min-width: 768px) {
-                .person-image { transform: scale(1) translateY(40px); }
+                .person-image { max-height: 400px; }
             }
 
             @media (min-width: 1024px) {
-                .person-image { transform: scale(1.4) translateY(-107px); }
+                .person-image { max-height: 480px; }
             }
         </style>
     @endpush

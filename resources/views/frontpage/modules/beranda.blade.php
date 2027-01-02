@@ -505,10 +505,22 @@
                 text-align: center;
             }
 
+            .person-wrapper {
+                width: 100%;
+                display: flex;
+                justify-content: center;
+                align-items: flex-end;
+            }
+
             .person-image {
-                width: 1000px;
+                width: auto;
+                max-width: 100%;
+                height: auto;
+                max-height: 520px;
+                object-fit: contain;
+                object-position: bottom center;
                 border-radius: 12px;
-                margin-top: -70px;
+                margin-top: -20px;
                 mask: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0.7) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
                 -webkit-mask: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0.7) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
             }
@@ -549,21 +561,28 @@
             }
 
             .visi-misi-section .photo img {
-                width: 520px;
+                width: auto;
+                max-width: 420px;
+                height: auto;
+                max-height: 480px;
+                object-fit: contain;
                 border-radius: 12px;
-                transform: translateX(30px);
-                margin-left: 100px;
-                margin-top: -190px;
+                transform: translateX(0);
+                margin-left: 0;
+                margin-top: -60px;
                 mask: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0.7) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
                 -webkit-mask: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 50%, rgba(0, 0, 0, 0.7) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
             }
 
             .adinadunadan-image {
-                width: 550px !important;
-                max-width: none !important;
+                width: auto !important;
+                max-width: 100% !important;
+                height: auto !important;
+                max-height: 480px !important;
+                object-fit: contain !important;
                 border-radius: 12px 12px 0 0 !important;
-                margin-left: -100px !important;
-                margin-bottom: -150px !important;
+                margin-left: 0 !important;
+                margin-bottom: -40px !important;
                 mask: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 40%, rgba(0, 0, 0, 0.6) 65%, rgba(0, 0, 0, 0.3) 80%, rgba(0, 0, 0, 0.1) 90%, rgba(0, 0, 0, 0) 100%) !important;
                 -webkit-mask: linear-gradient(to bottom, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 40%, rgba(0, 0, 0, 0.6) 65%, rgba(0, 0, 0, 0.3) 80%, rgba(0, 0, 0, 0.1) 90%, rgba(0, 0, 0, 0) 100%) !important;
             }
@@ -915,7 +934,7 @@
             @media(max-width:1200px) {
                 .hero-container { padding: 0 40px; }
                 .hero-title { font-size: 2.8rem; }
-                .person-image { width: 700px; }
+                .person-image { max-height: 440px; }
                 .visi-misi-section .content { grid-template-columns: 1fr 1fr; text-align: center; }
             }
 
@@ -949,7 +968,7 @@
                 .right-content { width: 100%; display: flex; justify-content: center; align-items: center; margin: 0 auto 20px auto; }
                 .person-wrapper { width: 100%; display: flex; justify-content: center; align-items: center; }
                 .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); line-height: 1.25; margin: 0 auto 16px auto; }
-                .person-image { width: min(100%, 280px); margin: 0 auto; display: block; }
+                .person-image { width: auto; max-width: 100%; max-height: 340px; margin: 0 auto; display: block; }
                 .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 10px 24px; }
                 .description-text p { font-size: var(--fp-m-body, 0.875rem); line-height: 1.65; }
 
@@ -971,14 +990,14 @@
                 .apa-kami-lakukan .grid { grid-template-columns: 1fr; }
                 .apa-kami-lakukan .max-w-7xl { flex-direction: column !important; }
                 .apa-kami-lakukan .w-full { text-align: center !important; }
-                .adinadunadan-image { width: min(100%, 260px) !important; margin: 0 auto 24px auto !important; transform: none !important; position: relative !important; display: block !important; }
+                .adinadunadan-image { width: auto !important; max-width: 100% !important; max-height: 300px !important; margin: 0 auto 24px auto !important; transform: none !important; position: relative !important; display: block !important; }
 
                 .visi-misi-section { padding: 36px 16px; }
                 .visi-misi-section .content { gap: 14px !important; }
                 .visi-misi-section .box { padding: 14px 16px; font-size: var(--fp-m-body, 0.875rem); line-height: 1.6; }
                 .visi-misi-section .box h3 { font-size: var(--fp-m-card-title, 0.9375rem); }
                 .visi-misi-section .photo { margin-bottom: 12px !important; }
-                .visi-misi-section .photo img { width: min(100%, 250px); margin: 0 auto; transform: none; }
+                .visi-misi-section .photo img { width: auto; max-width: 100%; max-height: 300px; margin: 0 auto; transform: none; }
 
                 .divisi-section { padding: 36px 16px; }
                 .divisi-section .divisi-list { grid-template-columns: 1fr; gap: 18px; }
@@ -1020,7 +1039,7 @@
             @media(max-width:576px) {
                 .hero-container { padding: 0 16px; }
                 .hero-title { font-size: var(--fp-m-hero-title, 1.5rem); }
-                .person-image { width: min(100%, 250px); margin: 0 auto; }
+                .person-image { width: auto; max-width: 100%; max-height: 300px; margin: 0 auto; }
                 .badge-text { font-size: var(--fp-m-pill-title, 1.125rem); padding: 9px 22px; }
                 .description-text p { font-size: var(--fp-m-body, 0.875rem); }
                 .divisi-section .divisi-list { grid-template-columns: 1fr; }
