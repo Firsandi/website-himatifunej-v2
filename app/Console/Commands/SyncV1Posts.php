@@ -20,6 +20,7 @@ class SyncV1Posts extends Command
 {
     protected $signature = 'himatif:sync-v1-posts
         {--source=himatif1_himatifunej : Nama database MySQL sumber HIMATIF V1}
+        {--v1-path= : Path folder Laravel V1 untuk membaca kredensial DB langsung dari .env V1}
         {--connection= : Nama koneksi database Laravel yang sudah terdaftar (opsional)}
         {--dry-run : Tampilkan daftar berita baru tanpa mengubah database V2}
         {--update-existing : Ikut perbarui berita yang sudah ada di V2 jika updated_at V1 lebih baru}';
@@ -29,15 +30,18 @@ class SyncV1Posts extends Command
     public function handle(): int
     {
         $sourceDb = trim((string) $this->option('source'));
+        $v1Path = trim((string) $this->option('v1-path'));
         $customConnection = trim((string) $this->option('connection'));
         $dryRun = (bool) $this->option('dry-run');
         $updateExisting = (bool) $this->option('update-existing');
 
         try {
-            $src = $this->resolveSourceConnection($sourceDb, $customConnection);
+            $src = $this->resolveSourceConnection($sourceDb, $v1Path, $customConnection);
             $src->getPdo();
         } catch (Throwable $e) {
-            $label = $customConnection !== '' ? "koneksi '{$customConnection}'" : "database '{$sourceDb}'";
+            $label = $customConnection !== ''
+                ? "koneksi '{$customConnection}'"
+                : ($v1Path !== '' ? "V1 path '{$v1Path}'" : "database '{$sourceDb}'");
             $this->error("Gagal terhubung ke sumber V1 ({$label}): ".$e->getMessage());
 
             return self::FAILURE;
@@ -47,7 +51,9 @@ class SyncV1Posts extends Command
             $this->warn('[DRY-RUN] Mode simulasi aktif — tidak ada data yang ditulis ke database V2.');
         }
 
-        $sourceLabel = $customConnection !== '' ? $customConnection : $sourceDb;
+        $sourceLabel = $customConnection !== ''
+            ? $customConnection
+            : ($v1Path !== '' ? ($src->getDatabaseName() ?: $v1Path) : $sourceDb);
         $this->info("Memeriksa delta kategori & berita dari '{$sourceLabel}'...");
 
         $categoryMap = $this->syncCategories($src, $dryRun);
@@ -73,26 +79,85 @@ class SyncV1Posts extends Command
                 $this->line('  ... dan '.(count($stats['missing_photos']) - 15).' file lainnya.');
             }
             $this->line('Salin file gambar yang kurang dari V1 tanpa menimpa file V2 dengan:');
-            $this->line('  cp -rn /home/himatif1/repositories/website-himatif-fasilkom/storage/app/public/. /home/himatif1/repositories/website-himatifunej-v2/storage/app/public/');
+            $this->line('  cp -rn /home/himatif1/public_html/storage/. /home/himatif1/repositories/website-himatifunej-v2/storage/app/public/');
         }
 
         return self::SUCCESS;
     }
 
-    private function resolveSourceConnection(string $sourceDb, string $customConnection): ConnectionInterface
+    private function resolveSourceConnection(string $sourceDb, string $v1Path, string $customConnection): ConnectionInterface
     {
         if ($customConnection !== '') {
             return DB::connection($customConnection);
         }
 
         $baseConfig = Config::get('database.connections.mysql');
-        Config::set('database.connections.v1_posts_source', array_merge($baseConfig, [
+        $overrides = [
             'database' => $sourceDb,
-        ]));
+        ];
+
+        if ($v1Path !== '') {
+            $envPath = rtrim($v1Path, '/').'/.env';
+            if (! is_file($envPath) || ! is_readable($envPath)) {
+                throw new \RuntimeException("File .env V1 tidak ditemukan atau tidak dapat dibaca: {$envPath}");
+            }
+
+            $v1Env = $this->parseEnvFile($envPath);
+            if (! empty($v1Env['DB_HOST'])) {
+                $overrides['host'] = $v1Env['DB_HOST'];
+            }
+            if (! empty($v1Env['DB_PORT'])) {
+                $overrides['port'] = $v1Env['DB_PORT'];
+            }
+            if (! empty($v1Env['DB_DATABASE'])) {
+                $overrides['database'] = $v1Env['DB_DATABASE'];
+            }
+            if (array_key_exists('DB_USERNAME', $v1Env)) {
+                $overrides['username'] = $v1Env['DB_USERNAME'];
+            }
+            if (array_key_exists('DB_PASSWORD', $v1Env)) {
+                $overrides['password'] = $v1Env['DB_PASSWORD'];
+            }
+        }
+
+        Config::set('database.connections.v1_posts_source', array_merge($baseConfig, $overrides));
 
         DB::purge('v1_posts_source');
 
         return DB::connection('v1_posts_source');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseEnvFile(string $envPath): array
+    {
+        $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false) {
+            return [];
+        }
+
+        $values = [];
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#') || ! str_contains($trimmed, '=')) {
+                continue;
+            }
+
+            [$key, $rawValue] = explode('=', $trimmed, 2);
+            $key = trim($key);
+            $value = trim($rawValue);
+
+            if ((str_starts_with($value, '"') && str_ends_with($value, '"'))
+                || (str_starts_with($value, "'") && str_ends_with($value, "'"))
+            ) {
+                $value = substr($value, 1, -1);
+            }
+
+            $values[$key] = $value;
+        }
+
+        return $values;
     }
 
     /**
