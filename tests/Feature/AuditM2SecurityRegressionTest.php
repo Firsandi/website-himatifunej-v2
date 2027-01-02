@@ -459,9 +459,15 @@ class AuditM2SecurityRegressionTest extends TestCase
             ->get(route('dashboard.archives.bank.show', $this->prokerPastActive))
             ->assertOk();
 
-        // M2-11 (sesuai kontrak Fase5DashboardTest & ProkerTimelineTest): anggota aktif divisi pemilik tetap boleh update, non-owner/Demisioner ditolak
+        // M2-11: anggota biasa divisi pemilik (non-BPH) hanya boleh view, ditolak update info & timeline
         $this->assertTrue(Gate::forUser($activeOwner)->allows('view', $this->prokerRegular));
-        $this->assertTrue(Gate::forUser($activeOwner)->allows('update', $this->prokerRegular));
+        $this->assertFalse(Gate::forUser($activeOwner)->allows('update', $this->prokerRegular));
+        $this->assertFalse(Gate::forUser($activeOwner)->allows('updateTimeline', $this->prokerRegular));
+        $this->asActor($activeOwner)
+            ->put(route('dashboard.pengurus.prokers.update', $this->prokerRegular), [
+                'description' => 'Diubah anggota biasa',
+            ])
+            ->assertForbidden();
         $this->assertFalse(Gate::forUser($demisioner)->allows('update', $this->prokerRegular));
         $this->assertFalse(Gate::forUser($pastOwner)->allows('update', $this->prokerRegular));
 

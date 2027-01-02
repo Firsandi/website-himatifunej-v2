@@ -287,9 +287,9 @@ class Fase5DashboardTest extends TestCase
             'description' => 'Updated by PSDM',
             'is_registration_open' => 1,
             'link_registration' => 'https://himatif.test/lkmm',
-        ])->assertRedirect();
+        ])->assertForbidden();
 
-        $this->assertSame('Updated by PSDM', $prokerAllowed->fresh()->description);
+        $this->assertSame('Initial desc', $prokerAllowed->fresh()->description);
 
         $this->get(route('dashboard.pengurus.prokers.edit', $prokerForbidden))->assertForbidden();
         $this->put(route('dashboard.pengurus.prokers.update', $prokerForbidden), [

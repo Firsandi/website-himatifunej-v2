@@ -204,14 +204,14 @@ class ProkerTimelineTest extends TestCase
             'timeline_ends' => ['2027-03-05'],
         ];
 
-        // BPH Proker, Owner division, BPH Umum: boleh keduanya
-        foreach (['bphProker', 'ownerMember', 'bphUmum'] as $key) {
+        // BPH Proker dan BPH Umum: boleh keduanya
+        foreach (['bphProker', 'bphUmum'] as $key) {
             $this->as($env[$key])->put(route('dashboard.pengurus.prokers.timeline.update', $proker), $timelinePayload)->assertRedirect();
             $this->as($env[$key])->put(route('dashboard.pengurus.prokers.update', $proker), ['description' => "OK {$key}"])->assertRedirect();
         }
 
-        // Anggota biasa, CO proker lain, dan External: DITOLAK 403 di keduanya
-        foreach (['regularMember', 'coOtherProker', 'external'] as $key) {
+        // Anggota biasa divisi pemilik (non-BPH), anggota biasa, CO proker lain, dan External: DITOLAK 403 di keduanya
+        foreach (['ownerMember', 'regularMember', 'coOtherProker', 'external'] as $key) {
             $this->as($env[$key])->put(route('dashboard.pengurus.prokers.timeline.update', $proker), $timelinePayload)->assertForbidden();
             $this->as($env[$key])->put(route('dashboard.pengurus.prokers.update', $proker), ['description' => 'Ditolak'])->assertForbidden();
         }
