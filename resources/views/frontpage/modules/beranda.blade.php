@@ -44,7 +44,7 @@
 
             <div class="right-content opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-300" data-animate>
                 <div class="person-wrapper">
-                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/hanif.png') }}" alt="HIMATIF Member" class="person-image">
+                    <img loading="lazy" decoding="async" src="{{ $homeBphPhotos['hero']['url'] ?? asset('img/bagian/hanif.png') }}" alt="{{ $homeBphPhotos['hero']['alt'] ?? 'Foto BPH HIMATIF' }}" class="person-image">
                 </div>
             </div>
         </div>
@@ -112,7 +112,7 @@
 
             <div class="flex justify-center md:justify-start mb-10 md:mb-0 relative opacity-0 translate-y-8 transition-all duration-1000 ease-out order-1 md:order-1"
                 data-animate>
-                <img loading="lazy" decoding="async" src="{{ asset('img/bagian/karin.png') }}" alt="HIMATIF Member"
+                <img loading="lazy" decoding="async" src="{{ $homeBphPhotos['activities']['url'] ?? asset('img/bagian/karin.png') }}" alt="{{ $homeBphPhotos['activities']['alt'] ?? 'Foto BPH HIMATIF' }}"
                     class="adinadunadan-image z-10 relative" />
             </div>
         </div>
@@ -165,7 +165,7 @@
                     </ol>
                 </div>
                 <div class="photo opacity-0 translate-y-8 transition-all duration-1000 ease-out delay-600" data-animate>
-                    <img loading="lazy" decoding="async" src="{{ asset('img/bagian/arifa.png') }}" alt="Foto Pengurus HIMATIF" />
+                    <img loading="lazy" decoding="async" src="{{ $homeBphPhotos['vision_mission']['url'] ?? asset('img/bagian/arifa.png') }}" alt="{{ $homeBphPhotos['vision_mission']['alt'] ?? 'Foto Pengurus HIMATIF' }}" />
                 </div>
             </div>
         </div>

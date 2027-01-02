@@ -4,7 +4,7 @@
     "name": "submit-guard"
   },
   "resources/css/app.css": {
-    "file": "assets/app-B5U9f9YT.css",
+    "file": "assets/app-2VkGK_gm.css",
     "name": "app",
     "names": [
       "app.css"
@@ -13,7 +13,7 @@
     "isEntry": true
   },
   "resources/css/dashboard.css": {
-    "file": "assets/dashboard-8PhJBEO7.css",
+    "file": "assets/dashboard-BwgYFG2i.css",
     "name": "dashboard",
     "names": [
       "dashboard.css"
@@ -22,7 +22,7 @@
     "isEntry": true
   },
   "resources/css/frontpage.css": {
-    "file": "assets/frontpage-DwNs8C3G.css",
+    "file": "assets/frontpage-CKX85xgW.css",
     "name": "frontpage",
     "names": [
       "frontpage.css"

@@ -146,6 +146,7 @@ Route::middleware(['auth', 'can:manage-publication'])
             ->parameters(['review-alumni' => 'reviewAlumni']);
 
         Route::get('site-settings', [AdminSiteSettingController::class, 'index'])->name('site-settings.index');
+        Route::post('site-settings/home-bph-photos', [AdminSiteSettingController::class, 'updateHomeBphPhotos'])->name('site-settings.home-bph-photos');
         Route::put('site-settings/{siteSetting}', [AdminSiteSettingController::class, 'update'])->name('site-settings.update');
     });
 

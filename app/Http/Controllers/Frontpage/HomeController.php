@@ -21,7 +21,9 @@ class HomeController extends Controller
             ->orderBy('sort_order')
             ->get();
 
-        return view('frontpage.modules.beranda', compact('prokers', 'reviews', 'divisions'));
+        $homeBphPhotos = SiteSetting::homeBphPhotos();
+
+        return view('frontpage.modules.beranda', compact('prokers', 'reviews', 'divisions', 'homeBphPhotos'));
     }
 
     public function about(): View

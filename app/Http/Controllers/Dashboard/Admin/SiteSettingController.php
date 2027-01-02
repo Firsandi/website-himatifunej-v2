@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
 use App\Services\ActivityLogger;
 use App\Services\HtmlSanitizer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class SiteSettingController extends Controller
@@ -26,14 +28,89 @@ class SiteSettingController extends Controller
 
     public function index(): View
     {
+        SiteSetting::ensureHomeBphPhotosSetting();
+        $homeBphPhotos = SiteSetting::homeBphPhotos();
+
         $settings = SiteSetting::query()
             ->whereNotIn('group', self::RESTRICTED_GROUPS)
-            ->whereNotIn('key', self::RESTRICTED_KEYS)
+            ->whereNotIn('key', array_merge(self::RESTRICTED_KEYS, [SiteSetting::HOME_BPH_PHOTOS_KEY]))
             ->orderBy('group')
             ->orderBy('key')
             ->get();
 
-        return view('dashboard.admin.site-settings.index', compact('settings'));
+        return view('dashboard.admin.site-settings.index', compact('settings', 'homeBphPhotos'));
+    }
+
+    public function updateHomeBphPhotos(Request $request): RedirectResponse|JsonResponse
+    {
+        $rules = [];
+        foreach (array_keys(SiteSetting::HOME_BPH_SLOTS) as $slot) {
+            $rules["{$slot}_photo"] = ['nullable', 'image', 'mimes:png,webp,jpg,jpeg', 'max:5120'];
+            $rules["{$slot}_alt"] = ['nullable', 'string', 'max:160'];
+            $rules["reset_{$slot}"] = ['nullable', 'boolean'];
+        }
+
+        $validated = $request->validate($rules);
+
+        $setting = SiteSetting::ensureHomeBphPhotosSetting();
+        $data = is_array($setting->data) ? $setting->data : [];
+
+        foreach (SiteSetting::HOME_BPH_SLOTS as $slot => $meta) {
+            $current = is_array($data[$slot] ?? null) ? $data[$slot] : [];
+            $oldPath = is_string($current['path'] ?? null) && trim($current['path']) !== ''
+                ? ltrim(trim($current['path']), '/')
+                : null;
+
+            $newPath = $oldPath;
+
+            if ($request->boolean("reset_{$slot}")) {
+                if ($oldPath !== null) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+                $newPath = null;
+            }
+
+            if ($request->hasFile("{$slot}_photo")) {
+                if ($oldPath !== null) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+                // Simpan file asli (PNG/WebP transparan tetap terjaga 100%)
+                $newPath = $request->file("{$slot}_photo")->store('site-settings/home-bph', 'public');
+            }
+
+            $altText = trim((string) ($validated["{$slot}_alt"] ?? ($current['alt'] ?? $meta['default_alt'])));
+            if ($altText === '') {
+                $altText = $meta['default_alt'];
+            }
+
+            $data[$slot] = [
+                'path' => $newPath,
+                'alt' => $altText,
+            ];
+        }
+
+        $setting->update(['data' => $data]);
+
+        ActivityLogger::record(
+            'site_setting.home_bph_photos',
+            'Memperbarui foto BPH halaman beranda.',
+            $setting
+        );
+
+        $freshPhotos = SiteSetting::homeBphPhotos();
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Foto BPH halaman beranda berhasil diperbarui.',
+                'photos' => $freshPhotos,
+            ]);
+        }
+
+        return redirect()->route('dashboard.admin.site-settings.index')->with([
+            'type' => 'success',
+            'message' => 'Foto BPH halaman beranda berhasil diperbarui.',
+        ]);
     }
 
     public function update(Request $request, SiteSetting $siteSetting, HtmlSanitizer $sanitizer): RedirectResponse
