@@ -7,6 +7,7 @@ use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -366,6 +367,19 @@ class User extends Authenticatable
      * Only Admin, PEMTEK, BPH Umum, or official BPH Proker of an active iThings proker
      * can modify store settings (QRIS payment image, WhatsApp admin number, open/close toggle).
      */
+    private function applyActivePeriodScope(Builder $query): void
+    {
+        $activePeriodId = Period::query()->where('is_active', true)->value('id');
+        if ($activePeriodId === null) {
+            return;
+        }
+
+        $query->where(function (Builder $periodQuery) use ($activePeriodId): void {
+            $periodQuery->where('period_id', $activePeriodId)
+                ->orWhereNull('period_id');
+        });
+    }
+
     public function canManageIthingsSettings(): bool
     {
         if ($this->isExternal()) {
@@ -379,12 +393,13 @@ class User extends Authenticatable
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->where('level', ProkerMemberLevel::BphProker)
-            ->whereHas('proker', function ($query): void {
-                $query->where('status', true)
-                    ->where(function ($q): void {
-                        $q->whereRaw('LOWER(slug) LIKE ?', ['%ithings%'])
-                            ->orWhereRaw('LOWER(name) LIKE ?', ['%ithings%']);
-                    });
+            ->whereHas('proker', function (Builder $query): void {
+                $query->where('status', true);
+                $this->applyActivePeriodScope($query);
+                $query->where(function (Builder $q): void {
+                    $q->whereRaw('LOWER(slug) LIKE ?', ['%ithings%'])
+                        ->orWhereRaw('LOWER(name) LIKE ?', ['%ithings%']);
+                });
             })
             ->exists();
     }
@@ -406,12 +421,13 @@ class User extends Authenticatable
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->visibleToParticipant($this)
-            ->whereHas('proker', function ($query): void {
-                $query->where('status', true)
-                    ->where(function ($q): void {
-                        $q->whereRaw('LOWER(slug) LIKE ?', ['%ithings%'])
-                            ->orWhereRaw('LOWER(name) LIKE ?', ['%ithings%']);
-                    });
+            ->whereHas('proker', function (Builder $query): void {
+                $query->where('status', true);
+                $this->applyActivePeriodScope($query);
+                $query->where(function (Builder $q): void {
+                    $q->whereRaw('LOWER(slug) LIKE ?', ['%ithings%'])
+                        ->orWhereRaw('LOWER(name) LIKE ?', ['%ithings%']);
+                });
             })
             ->exists();
     }
@@ -434,12 +450,13 @@ class User extends Authenticatable
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->visibleToParticipant($this)
             ->where('level', ProkerMemberLevel::Co)
-            ->whereHas('proker', function ($query): void {
-                $query->where('status', true)
-                    ->where(function ($q): void {
-                        $q->whereRaw('LOWER(slug) LIKE ?', ['%pemilu%'])
-                            ->orWhereRaw('LOWER(name) LIKE ?', ['%pemilu%']);
-                    });
+            ->whereHas('proker', function (Builder $query): void {
+                $query->where('status', true);
+                $this->applyActivePeriodScope($query);
+                $query->where(function (Builder $q): void {
+                    $q->whereRaw('LOWER(slug) LIKE ?', ['%pemilu%'])
+                        ->orWhereRaw('LOWER(name) LIKE ?', ['%pemilu%']);
+                });
             })
             ->exists();
     }
@@ -462,12 +479,13 @@ class User extends Authenticatable
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->where('level', ProkerMemberLevel::BphProker)
-            ->whereHas('proker', function ($query): void {
-                $query->where('status', true)
-                    ->where(function ($q): void {
-                        $q->whereRaw('LOWER(slug) LIKE ?', ['%pemilu%'])
-                            ->orWhereRaw('LOWER(name) LIKE ?', ['%pemilu%']);
-                    });
+            ->whereHas('proker', function (Builder $query): void {
+                $query->where('status', true);
+                $this->applyActivePeriodScope($query);
+                $query->where(function (Builder $q): void {
+                    $q->whereRaw('LOWER(slug) LIKE ?', ['%pemilu%'])
+                        ->orWhereRaw('LOWER(name) LIKE ?', ['%pemilu%']);
+                });
             })
             ->exists();
     }
@@ -489,7 +507,10 @@ class User extends Authenticatable
         return $this->prokerAssignments()
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->where('level', ProkerMemberLevel::BphProker)
-            ->whereHas('proker', fn ($query) => $query->where('status', true))
+            ->whereHas('proker', function (Builder $query): void {
+                $query->where('status', true);
+                $this->applyActivePeriodScope($query);
+            })
             ->pluck('proker_id')
             ->map(fn ($id): int => (int) $id)
             ->unique()
@@ -520,7 +541,10 @@ class User extends Authenticatable
             ->where('status', ProkerAssignmentStatus::Ditetapkan)
             ->visibleToParticipant($this)
             ->where('level', ProkerMemberLevel::Co)
-            ->whereHas('proker', fn ($query) => $query->where('status', true))
+            ->whereHas('proker', function (Builder $query): void {
+                $query->where('status', true);
+                $this->applyActivePeriodScope($query);
+            })
             ->whereHas('prokerDivision', function ($query): void {
                 $query->where(function ($sub): void {
                     foreach (['humas', 'hubungan', 'pdd', 'publikasi', 'dekorasi', 'dokumentasi', 'media'] as $keyword) {

@@ -6,6 +6,7 @@ use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
+use App\Models\Period;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\User;
@@ -41,13 +42,24 @@ class ProkerPolicy
         return false;
     }
 
+    private function isPastPeriodProker(Proker $proker): bool
+    {
+        if (! $proker->period_id) {
+            return false;
+        }
+
+        $activePeriodId = Period::query()->where('is_active', true)->value('id');
+
+        return $activePeriodId !== null && (int) $proker->period_id !== (int) $activePeriodId;
+    }
+
     public function update(User $user, Proker $proker): bool
     {
         if ($user->role === UserRole::Admin || $user->isBphUmum()) {
             return true;
         }
 
-        if ($user->isExternal()) {
+        if ($user->isExternal() || $this->isPastPeriodProker($proker)) {
             return false;
         }
 
@@ -78,6 +90,10 @@ class ProkerPolicy
             return true;
         }
 
+        if ($this->isPastPeriodProker($proker)) {
+            return false;
+        }
+
         return $user->isCoInProker($proker);
     }
 
@@ -87,13 +103,25 @@ class ProkerPolicy
             return true;
         }
 
+        if ($this->isPastPeriodProker($proker)) {
+            return false;
+        }
+
         return $user->isBphProker($proker) && $proker->allowsBphProkerCommitteeManagement();
     }
 
     public function manageJobdesk(User $user, Proker $proker, ?int $prokerDivisionId = null): bool
     {
         // Admin, BPH Umum, dan Ketua Pelaksana memiliki wewenang penuh mengelola jobdesk seluruh divisi
-        if ($user->role === UserRole::Admin || $user->isBphUmum() || $user->isKetuaPanitia($proker)) {
+        if ($user->role === UserRole::Admin || $user->isBphUmum()) {
+            return true;
+        }
+
+        if ($this->isPastPeriodProker($proker)) {
+            return false;
+        }
+
+        if ($user->isKetuaPanitia($proker)) {
             return true;
         }
 
@@ -119,6 +147,14 @@ class ProkerPolicy
 
     public function submitJobdesk(User $user, Proker $proker, ?int $prokerDivisionId = null): bool
     {
+        if ($user->role === UserRole::Admin || $user->isBphUmum()) {
+            return true;
+        }
+
+        if ($this->isPastPeriodProker($proker)) {
+            return false;
+        }
+
         if ($user->isExternal() && ! $proker->status) {
             return false;
         }
