@@ -19,10 +19,13 @@ class ElectionController extends Controller
         private readonly ElectionService $electionService
     ) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
+        $canViewResults = (bool) $request->user()?->canViewPemiluResults();
+        $counts = $canViewResults ? ['candidates', 'voters', 'ballots'] : ['candidates', 'voters'];
+
         $elections = Election::query()
-            ->withCount(['candidates', 'voters', 'ballots'])
+            ->withCount($counts)
             ->orderByDesc('is_active')
             ->orderByDesc('year')
             ->paginate(10);
