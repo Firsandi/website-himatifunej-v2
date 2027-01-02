@@ -183,19 +183,26 @@ class ElectionController extends Controller
                 Election::query()->where('id', '!=', $election->id)->update(['is_active' => false]);
             }
 
-            $election->update([
-                'year' => (int) $validated['year'],
-                'theme' => trim($validated['theme']),
-                'campaign_start_at' => $validated['campaign_start_at'],
-                'voting_start_at' => $validated['voting_start_at'],
-                'voting_end_at' => $validated['voting_end_at'],
-                'announcement_at' => $validated['announcement_at'] ?? null,
-                'announcement_end_at' => $validated['announcement_end_at'] ?? null,
+            $payload = [
                 'is_active' => $isActive,
                 'show_results_publicly' => $showResultsPublicly,
                 'auto_send_online_tokens' => $request->boolean('auto_send_online_tokens'),
-                'kiosk_pin' => ! empty($validated['kiosk_pin']) ? $validated['kiosk_pin'] : ($election->kiosk_pin ?: (string) random_int(100000, 999999)),
-            ]);
+            ];
+
+            if ($hasFullAccess) {
+                $payload['year'] = (int) $validated['year'];
+                $payload['theme'] = trim($validated['theme']);
+                $payload['campaign_start_at'] = $validated['campaign_start_at'];
+                $payload['voting_start_at'] = $validated['voting_start_at'];
+                $payload['voting_end_at'] = $validated['voting_end_at'];
+                $payload['announcement_at'] = $validated['announcement_at'] ?? null;
+                $payload['announcement_end_at'] = $validated['announcement_end_at'] ?? null;
+                $payload['kiosk_pin'] = ! empty($validated['kiosk_pin'])
+                    ? $validated['kiosk_pin']
+                    : ($election->kiosk_pin ?: (string) random_int(100000, 999999));
+            }
+
+            $election->update($payload);
         });
     }
 

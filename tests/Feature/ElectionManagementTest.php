@@ -381,7 +381,7 @@ class ElectionManagementTest extends TestCase
         $election->refresh();
         $this->assertTrue($election->is_active);
         $this->assertFalse($election->show_results_publicly);
-        $this->assertSame('5678', $election->kiosk_pin);
+        $this->assertSame('1234', $election->kiosk_pin);
 
         // BPH Proker Pemilu CAN view vote results and access full controls
         $this->actingAs($bphPemilu)
