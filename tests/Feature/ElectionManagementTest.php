@@ -374,7 +374,7 @@ class ElectionManagementTest extends TestCase
                 'is_active' => 0,
                 'show_results_publicly' => 1,
                 'auto_send_online_tokens' => 1,
-                'kiosk_pin' => '5678',
+                'kiosk_pin' => '567890',
             ])
             ->assertRedirect(route('dashboard.admin.elections.settings.edit', $election));
 
