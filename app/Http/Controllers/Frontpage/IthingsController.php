@@ -20,6 +20,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -689,7 +690,7 @@ class IthingsController extends Controller
         return $order;
     }
 
-    public function orderSuccess(Request $request, string $orderCode, IthingsSettingsService $settingsService): View|RedirectResponse
+    public function orderSuccess(Request $request, string $orderCode, IthingsSettingsService $settingsService): Response|RedirectResponse
     {
         $order = IthingsOrder::query()
             ->with(['items', 'batch'])
@@ -698,35 +699,24 @@ class IthingsController extends Controller
 
         $recent = session()->get('ithings_recent_orders', []);
         $sessionAuthorized = is_array($recent) && in_array($order->order_code, $recent, true);
-        $waQuery = preg_replace('/\D+/', '', (string) $request->query('wa', '')) ?? '';
-        $waAuthorized = false;
 
-        if (! $sessionAuthorized && strlen($waQuery) === 4) {
-            $throttleKey = 'ithings-order-verify:'.$order->order_code;
-            if (! RateLimiter::tooManyAttempts($throttleKey, 5)) {
-                if (hash_equals($order->whatsappLast4(), $waQuery)) {
-                    RateLimiter::clear($throttleKey);
-                    $waAuthorized = true;
-                } else {
-                    RateLimiter::hit($throttleKey, 300);
-                }
-            }
-        }
-
-        if (! $sessionAuthorized && ! $waAuthorized) {
+        if (! $sessionAuthorized) {
             return redirect()
                 ->route('frontpage.ithings.track', ['order_code' => $order->order_code])
                 ->with('info', 'Masukkan 4 digit terakhir nomor WhatsApp untuk melihat detail pesanan Anda.');
         }
 
-        return view('frontpage.modules.ithings-order-success', [
-            'order' => $order,
-            'waAdminUrl' => $settingsService->buildBuyerToAdminOrderUrl($order),
-            'storeSettings' => $settingsService->get(),
-        ]);
+        return response()
+            ->view('frontpage.modules.ithings-order-success', [
+                'order' => $order,
+                'waAdminUrl' => $settingsService->buildBuyerToAdminOrderUrl($order),
+                'storeSettings' => $settingsService->get(),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
-    public function track(Request $request, IthingsSettingsService $settingsService): View
+    public function track(Request $request, IthingsSettingsService $settingsService): Response
     {
         $order = null;
         $orderCode = Str::upper(trim((string) $request->query('order_code', '')));
@@ -739,18 +729,21 @@ class IthingsController extends Controller
                 ->first();
         }
 
-        return view('frontpage.modules.ithings-track', [
-            'order' => $order,
-            'orderCode' => $orderCode,
-            'waLast4' => $order?->whatsappLast4() ?? '',
-            'storeSettings' => $settingsService->get(),
-            'waAdminUrl' => $order
-                ? $settingsService->buildBuyerToAdminOrderUrl($order)
-                : $settingsService->buildAdminWhatsappUrl('Halo Admin iThings HIMATIF, saya ingin menanyakan pesanan saya.'),
-        ]);
+        return response()
+            ->view('frontpage.modules.ithings-track', [
+                'order' => $order,
+                'orderCode' => $orderCode,
+                'waLast4' => $order?->whatsappLast4() ?? '',
+                'storeSettings' => $settingsService->get(),
+                'waAdminUrl' => $order
+                    ? $settingsService->buildBuyerToAdminOrderUrl($order)
+                    : $settingsService->buildAdminWhatsappUrl('Halo Admin iThings HIMATIF, saya ingin menanyakan pesanan saya.'),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
-    public function trackLookup(Request $request, IthingsSettingsService $settingsService): View|RedirectResponse
+    public function trackLookup(Request $request, IthingsSettingsService $settingsService): Response|RedirectResponse
     {
         $validated = $request->validate([
             'order_code' => ['required', 'string', 'max:32'],
@@ -794,13 +787,16 @@ class IthingsController extends Controller
         $tracked[] = $order->order_code;
         session()->put('ithings_tracked_orders', array_slice(array_unique($tracked), -20));
 
-        return view('frontpage.modules.ithings-track', [
-            'order' => $order,
-            'orderCode' => $order->order_code,
-            'waLast4' => $validated['wa_last4'],
-            'storeSettings' => $settingsService->get(),
-            'waAdminUrl' => $settingsService->buildBuyerToAdminOrderUrl($order),
-        ]);
+        return response()
+            ->view('frontpage.modules.ithings-track', [
+                'order' => $order,
+                'orderCode' => $order->order_code,
+                'waLast4' => $validated['wa_last4'],
+                'storeSettings' => $settingsService->get(),
+                'waAdminUrl' => $settingsService->buildBuyerToAdminOrderUrl($order),
+            ])
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Referrer-Policy', 'no-referrer');
     }
 
     public function uploadPaymentProof(
