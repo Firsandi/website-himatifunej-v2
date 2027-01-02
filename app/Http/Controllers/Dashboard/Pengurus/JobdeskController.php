@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Dashboard\Pengurus;
 
 use App\Enums\JobdeskStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Dashboard\ProkerArchiveController;
 use App\Models\Proker;
 use App\Models\ProkerDivision;
 use App\Models\ProkerJobdesk;
@@ -695,6 +696,20 @@ class JobdeskController extends Controller
             ->findOrFail((int) $validated['source_proker_id']);
 
         abort_if((int) $sourceProker->id === (int) $proker->id, 422, 'Proker sumber harus berbeda dari proker tujuan.');
+
+        $canAccessSource = $user->isAdmin()
+            || $user->isBphUmum()
+            || Gate::allows('view', $sourceProker)
+            || in_array((int) $sourceProker->id, ProkerArchiveController::accessibleProkerIdsFor($user), true);
+        abort_unless($canAccessSource, 403, 'Anda tidak memiliki izin menyalin jobdesk dari proker sumber tersebut.');
+
+        if (! empty($validated['only_division_id'])) {
+            $validSourceDiv = ProkerDivision::query()
+                ->forProker($sourceProker->id)
+                ->whereKey((int) $validated['only_division_id'])
+                ->exists();
+            abort_unless($validSourceDiv, 422, 'Divisi yang dipilih tidak termasuk dalam proker sumber.');
+        }
 
         $targetDivisions = ProkerDivision::query()
             ->forProker($proker->id)

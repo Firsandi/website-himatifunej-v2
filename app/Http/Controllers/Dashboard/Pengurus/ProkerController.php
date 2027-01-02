@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Pengurus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Dashboard\ProkerArchiveController;
 use App\Models\CustomForm;
 use App\Models\Period;
 use App\Models\Proker;
@@ -133,6 +134,10 @@ class ProkerController extends Controller
                 ->with('period:id,name,slug')
                 ->withCount('jobdesks')
                 ->where('id', '!=', $proker->id)
+                ->when(
+                    ! $user->isAdmin() && ! $user->isBphUmum(),
+                    fn ($q) => $q->whereIn('id', ProkerArchiveController::accessibleProkerIdsFor($user))
+                )
                 ->has('jobdesks')
                 ->orderByDesc('period_id')
                 ->orderBy('name')

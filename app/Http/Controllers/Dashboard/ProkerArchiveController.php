@@ -187,6 +187,14 @@ class ProkerArchiveController extends Controller
             ]);
     }
 
+    /**
+     * @return array<int, int>
+     */
+    public static function accessibleProkerIdsFor(User $user): array
+    {
+        return (new self)->accessibleArchiveProkerIds($user);
+    }
+
     private function canBrowseAllArchives(User $user): bool
     {
         return $user->isAdmin() || $user->isBphUmum();
