@@ -144,6 +144,10 @@ class ElectionService
         int $candidateId,
         string $voteChannel = 'online',
     ): ?string {
+        if ($this->getPhase($election) !== 'voting') {
+            return 'Pemungutan suara sedang tidak aktif.';
+        }
+
         $candidate = ElectionCandidate::query()
             ->where('election_id', $election->id)
             ->whereKey($candidateId)
@@ -200,6 +204,11 @@ class ElectionService
      */
     public function submitKioskVote(ElectionKiosk $kiosk, int $candidateId): array
     {
+        $election = $kiosk->relationLoaded('election') ? $kiosk->election : $kiosk->election()->first();
+        if (! $election || $this->getPhase($election) !== 'voting') {
+            return ['ok' => false, 'message' => 'Pemungutan suara sedang tidak aktif.'];
+        }
+
         $candidate = ElectionCandidate::query()
             ->where('election_id', $kiosk->election_id)
             ->whereKey($candidateId)
