@@ -181,14 +181,14 @@ class IthingsController extends Controller
 
         return response()->json([
             'valid' => $result['valid'],
-            'code' => $result['promo']?->code,
-            'promo_name' => $result['promo']?->name,
+            'code' => $result['valid'] ? $result['promo']?->code : null,
+            'promo_name' => $result['valid'] ? $result['promo']?->name : null,
             'subtotal' => $subtotal,
-            'discount' => $result['discount'],
-            'discount_formatted' => 'Rp '.number_format($result['discount'], 0, ',', '.'),
-            'net_total' => max(0.0, $subtotal - $result['discount']),
-            'net_total_formatted' => 'Rp '.number_format(max(0.0, $subtotal - $result['discount']), 0, ',', '.'),
-            'message' => $result['message'],
+            'discount' => $result['valid'] ? $result['discount'] : 0.0,
+            'discount_formatted' => 'Rp '.number_format($result['valid'] ? $result['discount'] : 0.0, 0, ',', '.'),
+            'net_total' => max(0.0, $subtotal - ($result['valid'] ? $result['discount'] : 0.0)),
+            'net_total_formatted' => 'Rp '.number_format(max(0.0, $subtotal - ($result['valid'] ? $result['discount'] : 0.0)), 0, ',', '.'),
+            'message' => $result['valid'] ? $result['message'] : IthingsPromoService::GENERIC_INVALID_MESSAGE,
         ], $result['valid'] ? 200 : 422);
     }
 
