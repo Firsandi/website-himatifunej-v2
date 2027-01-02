@@ -105,77 +105,77 @@ class PublicFormController extends Controller
         $privateDisk = PrivateStorage::disk();
         try {
             $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, $idempotencyKey, $privateDisk, &$storedFiles, &$webhookPayload, &$syncError, &$duplicateGuardError, &$isDuplicateSubmission): bool {
-            $lockedForm = CustomForm::query()->where('id', $form->id)->lockForUpdate()->first();
-            if ($idempotencyKey !== null && $lockedForm->submissions()->where('idempotency_key', $idempotencyKey)->exists()) {
-                $isDuplicateSubmission = true;
+                $lockedForm = CustomForm::query()->where('id', $form->id)->lockForUpdate()->first();
+                if ($idempotencyKey !== null && $lockedForm->submissions()->where('idempotency_key', $idempotencyKey)->exists()) {
+                    $isDuplicateSubmission = true;
 
-                return false;
-            }
-
-            if ($lockedForm->max_responses !== null && $lockedForm->submissions()->count() >= $lockedForm->max_responses) {
-                return true;
-            }
-
-            if (in_array($lockedForm->prevent_duplicate_by, ['nim', 'email'], true)) {
-                $duplicateGuardError = $this->checkDuplicateResponder($form, $validated, (string) $lockedForm->prevent_duplicate_by);
-                if ($duplicateGuardError !== null) {
                     return false;
                 }
-            }
 
-            if ($electionSync !== null && $form->election !== null) {
-                $syncError = $this->electionService->registerVoterModeFromForm(
-                    $form->election,
-                    $electionSync['nim'],
-                    $electionSync['mode']
-                );
-                if ($syncError !== null) {
-                    return false;
+                if ($lockedForm->max_responses !== null && $lockedForm->submissions()->count() >= $lockedForm->max_responses) {
+                    return true;
                 }
-            }
 
-            $submission = $lockedForm->submissions()->create([
-                'idempotency_key' => $idempotencyKey,
-                'ip_address' => $request->ip(),
-                'submitted_at' => now(),
-            ]);
-
-            $webhookPayload = [
-                'form_title' => $form->title,
-                'form_slug' => $form->slug,
-                'submitted_at' => $submission->submitted_at->format('Y-m-d H:i:s'),
-                'answers' => [],
-            ];
-
-            foreach ($form->fields as $field) {
-                $key = 'field_'.$field->id;
-                $value = null;
-                $filePath = null;
-
-                if ($field->type === 'file') {
-                    if ($request->hasFile($key)) {
-                        $filePath = $request->file($key)->store("forms/{$form->id}", $privateDisk);
-                        if (is_string($filePath) && $filePath !== '') {
-                            $storedFiles[] = $filePath;
-                        }
+                if (in_array($lockedForm->prevent_duplicate_by, ['nim', 'email'], true)) {
+                    $duplicateGuardError = $this->checkDuplicateResponder($form, $validated, (string) $lockedForm->prevent_duplicate_by);
+                    if ($duplicateGuardError !== null) {
+                        return false;
                     }
-                } elseif ($field->type === 'checkbox') {
-                    $selected = $validated[$key] ?? [];
-                    $value = ! empty($selected) ? json_encode(array_values($selected)) : null;
-                } else {
-                    $value = isset($validated[$key]) ? (string) $validated[$key] : null;
                 }
 
-                $answer = $submission->answers()->create([
-                    'field_id' => $field->id,
-                    'value' => $value,
-                    'file_path' => $filePath,
+                if ($electionSync !== null && $form->election !== null) {
+                    $syncError = $this->electionService->registerVoterModeFromForm(
+                        $form->election,
+                        $electionSync['nim'],
+                        $electionSync['mode']
+                    );
+                    if ($syncError !== null) {
+                        return false;
+                    }
+                }
+
+                $submission = $lockedForm->submissions()->create([
+                    'idempotency_key' => $idempotencyKey,
+                    'ip_address' => $request->ip(),
+                    'submitted_at' => now(),
                 ]);
 
-                $webhookPayload['answers'][$field->label] = $answer->formattedValue($form->id);
-            }
+                $webhookPayload = [
+                    'form_title' => $form->title,
+                    'form_slug' => $form->slug,
+                    'submitted_at' => $submission->submitted_at->format('Y-m-d H:i:s'),
+                    'answers' => [],
+                ];
 
-            return false;
+                foreach ($form->fields as $field) {
+                    $key = 'field_'.$field->id;
+                    $value = null;
+                    $filePath = null;
+
+                    if ($field->type === 'file') {
+                        if ($request->hasFile($key)) {
+                            $filePath = $request->file($key)->store("forms/{$form->id}", $privateDisk);
+                            if (is_string($filePath) && $filePath !== '') {
+                                $storedFiles[] = $filePath;
+                            }
+                        }
+                    } elseif ($field->type === 'checkbox') {
+                        $selected = $validated[$key] ?? [];
+                        $value = ! empty($selected) ? json_encode(array_values($selected)) : null;
+                    } else {
+                        $value = isset($validated[$key]) ? (string) $validated[$key] : null;
+                    }
+
+                    $answer = $submission->answers()->create([
+                        'field_id' => $field->id,
+                        'value' => $value,
+                        'file_path' => $filePath,
+                    ]);
+
+                    $webhookPayload['answers'][$field->label] = $answer->formattedValue($form->id);
+                }
+
+                return false;
             });
         } catch (Throwable $e) {
             foreach ($storedFiles as $storedPath) {
@@ -208,7 +208,7 @@ class PublicFormController extends Controller
             dispatch(static function () use ($webhookUrl, $payloadToSend): void {
                 try {
                     Http::timeout(5)->post($webhookUrl, $payloadToSend);
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     report($e);
                 }
             })->afterResponse();
