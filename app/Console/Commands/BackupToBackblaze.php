@@ -202,7 +202,7 @@ class BackupToBackblaze extends Command
         $driver = (string) ($connection['driver'] ?? '');
 
         $backupDir = storage_path('backups');
-        if (! is_dir($backupDir) && ! mkdir($backupDir, 0755, true) && ! is_dir($backupDir)) {
+        if (! $this->ensurePrivateBackupDir($backupDir)) {
             $this->error("Gagal membuat direktori backup lokal: {$backupDir}");
 
             return false;
@@ -237,6 +237,8 @@ class BackupToBackblaze extends Command
 
             return false;
         }
+
+        @chmod($localFile, 0600);
 
         $remotePath = "{$prefix}/db/".basename($localFile);
         $stream = fopen($localFile, 'rb');
@@ -335,6 +337,8 @@ class BackupToBackblaze extends Command
 
             return false;
         }
+
+        @chmod($targetGzipPath, 0600);
 
         return true;
     }
@@ -474,9 +478,7 @@ class BackupToBackblaze extends Command
                     $ok = false;
                 } else {
                     $backupDir = storage_path('backups');
-                    if (! is_dir($backupDir)) {
-                        @mkdir($backupDir, 0755, true);
-                    }
+                    $this->ensurePrivateBackupDir($backupDir);
                     $timestamp = now()->format('Ymd-His');
                     $dbLabel = trim((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $dbName), '-') ?: 'v1';
                     if (strlen($dbLabel) > 40) {
@@ -684,6 +686,22 @@ class BackupToBackblaze extends Command
         return $index;
     }
 
+    private function ensurePrivateBackupDir(string $backupDir): bool
+    {
+        if (! is_dir($backupDir) && ! mkdir($backupDir, 0700, true) && ! is_dir($backupDir)) {
+            return false;
+        }
+
+        @chmod($backupDir, 0700);
+        $htaccess = "{$backupDir}/.htaccess";
+        if (! is_file($htaccess)) {
+            @file_put_contents($htaccess, "Require all denied\n");
+            @chmod($htaccess, 0600);
+        }
+
+        return true;
+    }
+
     private function pruneLocalDbBackups(string $backupDir, int $keepCount): void
     {
         $files = glob("{$backupDir}/db-*.gz") ?: [];
@@ -691,6 +709,20 @@ class BackupToBackblaze extends Command
 
         foreach (array_slice($files, $keepCount) as $oldFile) {
             @unlink($oldFile);
+        }
+
+        $tmpCutoff = time() - 3600;
+        foreach (glob("{$backupDir}/tmp-v1-db-*.gz") ?: [] as $tmpFile) {
+            if ((filemtime($tmpFile) ?: 0) < $tmpCutoff) {
+                @unlink($tmpFile);
+            }
+        }
+
+        $restoredCutoff = time() - 86400;
+        foreach (glob("{$backupDir}/restored-*.gz") ?: [] as $restoredFile) {
+            if ((filemtime($restoredFile) ?: 0) < $restoredCutoff) {
+                @unlink($restoredFile);
+            }
         }
     }
 

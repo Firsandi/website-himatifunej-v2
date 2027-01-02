@@ -162,7 +162,7 @@ class RestoreFromBackblaze extends Command
         }
 
         $backupDir = storage_path('backups');
-        if (! is_dir($backupDir) && ! mkdir($backupDir, 0755, true) && ! is_dir($backupDir)) {
+        if (! $this->ensurePrivateBackupDir($backupDir)) {
             $this->error("Gagal membuat direktori tujuan: {$backupDir}");
 
             return false;
@@ -172,6 +172,7 @@ class RestoreFromBackblaze extends Command
         if (! $this->downloadStreamToLocal($disk, $remotePath, $localPath)) {
             return false;
         }
+        @chmod($localPath, 0600);
 
         $this->info("Backup database berhasil diunduh ke: {$localPath}");
         $this->line('Langkah impor MySQL di cPanel:');
@@ -254,7 +255,7 @@ class RestoreFromBackblaze extends Command
         }
 
         $backupDir = storage_path('backups');
-        if (! is_dir($backupDir) && ! mkdir($backupDir, 0755, true) && ! is_dir($backupDir)) {
+        if (! $this->ensurePrivateBackupDir($backupDir)) {
             $this->error("Gagal membuat direktori tujuan: {$backupDir}");
 
             return false;
@@ -264,8 +265,25 @@ class RestoreFromBackblaze extends Command
         if (! $this->downloadStreamToLocal($disk, $remotePath, $localPath)) {
             return false;
         }
+        @chmod($localPath, 0600);
 
         $this->info("Arsip berhasil diunduh ke: {$localPath}");
+
+        return true;
+    }
+
+    private function ensurePrivateBackupDir(string $backupDir): bool
+    {
+        if (! is_dir($backupDir) && ! mkdir($backupDir, 0700, true) && ! is_dir($backupDir)) {
+            return false;
+        }
+
+        @chmod($backupDir, 0700);
+        $htaccess = "{$backupDir}/.htaccess";
+        if (! is_file($htaccess)) {
+            @file_put_contents($htaccess, "Require all denied\n");
+            @chmod($htaccess, 0600);
+        }
 
         return true;
     }
