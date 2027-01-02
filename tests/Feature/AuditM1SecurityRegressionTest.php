@@ -13,6 +13,7 @@ use App\Models\ProkerDivision;
 use App\Models\ProkerUser;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class AuditM1SecurityRegressionTest extends TestCase
@@ -178,5 +179,144 @@ class AuditM1SecurityRegressionTest extends TestCase
         $this->actingAs($internal)
             ->get(route('dashboard.admin.ithings-orders.index'))
             ->assertOk();
+    }
+
+    public function test_m1_02_external_imported_or_added_as_pengurus_is_converted_and_must_change_password(): void
+    {
+        $env = $this->baseEnv();
+
+        $kasubdivPemtek = $this->makeUser('990100000020');
+        $kasubdivPemtek->periodAssignments()->create([
+            'period_id' => $env['period']->id,
+            'division_id' => $env['pemtek']->id,
+            'position' => DivisionPosition::KepalaSubdivisi,
+        ]);
+
+        // 1. Bulk import converts existing External account to Pengurus + must_change_password
+        $extBulk = $this->makeUser('990100000021', UserRole::External, [
+            'password_set_at' => null,
+            'onboarded_at' => null,
+        ]);
+
+        $this->actingAs($kasubdivPemtek)->post(route('dashboard.admin.users.bulk-import'), [
+            'period_id' => $env['period']->id,
+            'raw_lines' => "Eks Eksternal, {$extBulk->nim}, PSDM, Anggota",
+        ])->assertRedirect();
+
+        $extBulk->refresh();
+        $this->assertSame(UserRole::Pengurus, $extBulk->role);
+        $this->assertTrue($extBulk->must_change_password);
+        $this->assertNull($extBulk->onboarded_at);
+        $this->assertSame(1, $extBulk->periodAssignments()->count());
+        // Password lama BPH sudah dirotasi karena password_set_at sebelumnya null
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->post('/login', ['email' => $extBulk->nim, 'password' => 'Password123'])
+            ->assertSessionHasErrors('email');
+        // Wajib onboarding saat mengakses dashboard
+        $this->flushSession();
+        $this->actingAs($extBulk)->get(route('dashboard.pengurus.index'))
+            ->assertRedirect(route('dashboard.onboarding.show'));
+
+        // 2. Single-add (store) converts existing External account cleanly
+        $extSingle = $this->makeUser('990100000022', UserRole::External, [
+            'password_set_at' => null,
+            'onboarded_at' => null,
+        ]);
+
+        $this->flushSession();
+        $this->actingAs($kasubdivPemtek)->post(route('dashboard.admin.users.store'), [
+            'name' => 'Eks Eksternal Satuan',
+            'nim' => $extSingle->nim,
+            'email' => $extSingle->email,
+            'password' => 'TempPass123',
+            'period_id' => $env['period']->id,
+            'division_id' => $env['psdm']->id,
+            'position' => DivisionPosition::Anggota->value,
+            'is_active' => 1,
+        ])->assertRedirect(route('dashboard.admin.users.index'));
+
+        $extSingle->refresh();
+        $this->assertSame(UserRole::Pengurus, $extSingle->role);
+        $this->assertTrue($extSingle->must_change_password);
+        $this->assertSame(1, $extSingle->periodAssignments()->count());
+
+        // 3. Defense-in-depth: stray period_user row on External never grants privileged gates
+        $extStray = $this->makeUser('990100000023', UserRole::External, [
+            'password_set_at' => null,
+            'onboarded_at' => null,
+        ]);
+        $extStray->periodAssignments()->create([
+            'period_id' => $env['period']->id,
+            'division_id' => $env['pemtek']->id,
+            'position' => DivisionPosition::KepalaSubdivisi,
+        ]);
+        $this->assertNull($extStray->fresh()->activePeriodAssignment());
+        $this->assertFalse($extStray->fresh()->can('manage-system'));
+        $this->assertFalse($extStray->fresh()->can('manage-system-critical'));
+    }
+
+    public function test_m1_02_non_critical_pemtek_cannot_convert_external_into_privileged_division(): void
+    {
+        $env = $this->baseEnv();
+
+        $regularPemtek = $this->makeUser('990100000024');
+        $regularPemtek->periodAssignments()->create([
+            'period_id' => $env['period']->id,
+            'division_id' => $env['pemtek']->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $ext = $this->makeUser('990100000025', UserRole::External);
+
+        $this->actingAs($regularPemtek)->post(route('dashboard.admin.users.store'), [
+            'name' => 'Coba Eskalasi',
+            'nim' => $ext->nim,
+            'email' => $ext->email,
+            'password' => 'TempPass123',
+            'period_id' => $env['period']->id,
+            'division_id' => $env['pemtek']->id,
+            'position' => DivisionPosition::Anggota->value,
+            'is_active' => 1,
+        ])->assertForbidden();
+
+        $this->assertSame(UserRole::External, $ext->fresh()->role);
+    }
+
+    public function test_m1_02_period_transfer_ignores_external_accounts(): void
+    {
+        $env = $this->baseEnv();
+        $nextPeriod = Period::query()->create([
+            'name' => 'HIMATIF Berikutnya',
+            'slug' => (string) (now()->year + 1),
+            'is_active' => false,
+        ]);
+
+        $admin = $this->makeUser('990100000026', UserRole::Admin, ['nim' => null, 'email' => 'admin.m102@audit.test']);
+        $pengurus = $this->makeUser('990100000027');
+        $pengurus->periodAssignments()->create([
+            'period_id' => $env['period']->id,
+            'division_id' => $env['psdm']->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $extStray = $this->makeUser('990100000028', UserRole::External);
+        $extStray->periodAssignments()->create([
+            'period_id' => $env['period']->id,
+            'division_id' => $env['psdm']->id,
+            'position' => DivisionPosition::Anggota,
+        ]);
+
+        $this->actingAs($admin)->post(route('dashboard.admin.users.transfer.store'), [
+            'source_period_id' => $env['period']->id,
+            'target_period_id' => $nextPeriod->id,
+            'user_ids' => [$pengurus->id, $extStray->id],
+            'divisions' => [$pengurus->id => $env['psdm']->id, $extStray->id => $env['psdm']->id],
+            'positions' => [$pengurus->id => DivisionPosition::Anggota->value, $extStray->id => DivisionPosition::Anggota->value],
+        ])->assertRedirect();
+
+        $this->assertSame(UserRole::External, $extStray->fresh()->role);
+        $this->assertDatabaseMissing('period_user', ['period_id' => $nextPeriod->id, 'user_id' => $extStray->id]);
+        $this->assertDatabaseHas('period_user', ['period_id' => $nextPeriod->id, 'user_id' => $pengurus->id]);
     }
 }

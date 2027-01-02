@@ -153,6 +153,10 @@ class User extends Authenticatable
 
     public function activePeriodAssignment(?Period $period = null): ?PeriodUser
     {
+        if ($this->isExternal()) {
+            return null;
+        }
+
         $periodId = $period?->id ?? Period::query()->where('is_active', true)->value('id');
 
         if (! $periodId) {

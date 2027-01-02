@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -147,10 +148,34 @@ class UserController extends Controller
             abort(403, 'Akun Admin darurat tidak dapat dibuat melalui antarmuka web.');
         }
 
+        $inputNim = trim((string) $request->input('nim', ''));
+        $inputEmail = mb_strtolower(trim((string) $request->input('email', '')));
+        $externalCandidate = null;
+
+        if ($inputEmail !== '' || $inputNim !== '') {
+            $matches = User::query()
+                ->where(function ($q) use ($inputEmail, $inputNim): void {
+                    $hasClause = false;
+                    if ($inputEmail !== '') {
+                        $q->whereRaw('LOWER(email) = ?', [$inputEmail]);
+                        $hasClause = true;
+                    }
+                    if ($inputNim !== '') {
+                        $method = $hasClause ? 'orWhere' : 'where';
+                        $q->{$method}('nim', $inputNim);
+                    }
+                })
+                ->get();
+
+            if ($matches->count() === 1 && $matches->first()->isExternal()) {
+                $externalCandidate = $matches->first();
+            }
+        }
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'nim' => ['nullable', 'string', 'max:32', 'unique:users,nim'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'nim' => ['nullable', 'string', 'max:32', Rule::unique('users', 'nim')->ignore($externalCandidate?->id)],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($externalCandidate?->id)],
             'password' => ['required', 'string', Password::min(8)->mixedCase()->numbers()],
             'phone' => ['nullable', 'string', 'max:32'],
             'instagram' => ['nullable', 'string', 'max:255'],
@@ -191,20 +216,42 @@ class UserController extends Controller
             ? $request->file('profile_video')->store('users/videos', 'public')
             : null;
 
-        DB::transaction(function () use ($validated, $request, $photoPath, $videoPath, $resolvedDivision, $resolvedPosition): void {
-            $user = User::query()->create([
-                'name' => $validated['name'],
-                'nim' => $validated['nim'] ?: null,
-                'email' => $validated['email'],
-                'password' => Hash::make($validated['password']),
-                'role' => UserRole::Pengurus,
-                'phone' => $validated['phone'] ?? null,
-                'instagram' => $validated['instagram'] ?? null,
-                'linkedin' => $validated['linkedin'] ?? null,
-                'photo' => $photoPath,
-                'profile_video' => $videoPath,
-                'is_active' => $request->boolean('is_active', true),
-            ]);
+        DB::transaction(function () use ($validated, $request, $photoPath, $videoPath, $resolvedDivision, $resolvedPosition, $externalCandidate): void {
+            if ($externalCandidate) {
+                $externalCandidate->forceFill([
+                    'name' => $validated['name'],
+                    'nim' => $validated['nim'] ?: null,
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => UserRole::Pengurus,
+                    'phone' => $validated['phone'] ?? $externalCandidate->phone,
+                    'instagram' => $validated['instagram'] ?? $externalCandidate->instagram,
+                    'linkedin' => $validated['linkedin'] ?? $externalCandidate->linkedin,
+                    'photo' => $photoPath ?? $externalCandidate->photo,
+                    'profile_video' => $videoPath ?? $externalCandidate->profile_video,
+                    'is_active' => $request->boolean('is_active', true),
+                    'must_change_password' => true,
+                    'onboarded_at' => null,
+                    'password_set_at' => null,
+                    'remember_token' => Str::random(60),
+                ])->save();
+                $this->purgeUserDatabaseSessions($externalCandidate);
+                $user = $externalCandidate;
+            } else {
+                $user = User::query()->create([
+                    'name' => $validated['name'],
+                    'nim' => $validated['nim'] ?: null,
+                    'email' => $validated['email'],
+                    'password' => Hash::make($validated['password']),
+                    'role' => UserRole::Pengurus,
+                    'phone' => $validated['phone'] ?? null,
+                    'instagram' => $validated['instagram'] ?? null,
+                    'linkedin' => $validated['linkedin'] ?? null,
+                    'photo' => $photoPath,
+                    'profile_video' => $videoPath,
+                    'is_active' => $request->boolean('is_active', true),
+                ]);
+            }
 
             if (! empty($validated['period_id']) && $resolvedDivision && $resolvedPosition) {
                 PeriodUser::query()->updateOrCreate(
@@ -222,7 +269,9 @@ class UserController extends Controller
 
         return redirect()->route('dashboard.admin.users.index')->with([
             'type' => 'success',
-            'message' => 'Data anggota berhasil ditambahkan.',
+            'message' => $externalCandidate
+                ? 'Akun panitia eksternal berhasil dikonversi menjadi pengurus (wajib onboarding pada login berikutnya).'
+                : 'Data anggota berhasil ditambahkan.',
         ]);
     }
 
@@ -794,9 +843,10 @@ class UserController extends Controller
 
         $created = 0;
         $updated = 0;
+        $converted = 0;
         $skipped = 0;
 
-        DB::transaction(function () use ($lines, $period, $divisions, $defaultDivisionId, &$created, &$updated, &$skipped): void {
+        DB::transaction(function () use ($lines, $period, $divisions, $defaultDivisionId, &$created, &$updated, &$converted, &$skipped): void {
             $headerMap = null;
 
             foreach ($lines as $idx => $line) {
@@ -898,12 +948,30 @@ class UserController extends Controller
                         continue;
                     }
 
-                    $user->update([
-                        'name' => $name,
-                        'nim' => $nim !== '' ? $nim : $user->nim,
-                        'is_active' => true,
-                    ]);
-                    $updated++;
+                    if ($user->isExternal()) {
+                        $conversionUpdates = [
+                            'role' => UserRole::Pengurus,
+                            'name' => $name,
+                            'nim' => $nim !== '' ? $nim : $user->nim,
+                            'is_active' => true,
+                            'must_change_password' => true,
+                            'onboarded_at' => null,
+                            'remember_token' => Str::random(60),
+                        ];
+                        if ($user->password_set_at === null) {
+                            $conversionUpdates['password'] = Hash::make(Str::random(20));
+                        }
+                        $user->forceFill($conversionUpdates)->save();
+                        $this->purgeUserDatabaseSessions($user);
+                        $converted++;
+                    } else {
+                        $user->update([
+                            'name' => $name,
+                            'nim' => $nim !== '' ? $nim : $user->nim,
+                            'is_active' => true,
+                        ]);
+                        $updated++;
+                    }
                 } else {
                     $initialPassword = Str::random(20);
                     $user = User::query()->create([
@@ -957,7 +1025,7 @@ class UserController extends Controller
             ->route('dashboard.admin.users.index', ['period_id' => $period->id])
             ->with([
                 'type' => 'success',
-                'message' => "Import massal selesai: {$created} akun baru dibuat (pengurus masuk via Google Email Kampus / Reset Password untuk mengatur password pribadi), {$updated} diperbarui, {$skipped} dilewati.",
+                'message' => "Import massal selesai: {$created} akun baru dibuat (pengurus masuk via Google Email Kampus / Reset Password untuk mengatur password pribadi), {$converted} akun eksternal dikonversi menjadi pengurus (wajib onboarding), {$updated} diperbarui, {$skipped} dilewati.",
             ]);
     }
 
