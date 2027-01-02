@@ -12,6 +12,7 @@ class ElectionBallot extends Model
     protected $fillable = [
         'election_id',
         'candidate_id',
+        'created_at',
     ];
 
     public function election(): BelongsTo

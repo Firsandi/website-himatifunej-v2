@@ -172,15 +172,17 @@ class ElectionService
                 return 'Token tidak valid, silahkan hubungi panitia bila ada kesalahan.';
             }
 
+            $coarsenedTime = now()->startOfHour();
             $voter->update([
                 'has_voted' => true,
-                'voted_at' => now(),
+                'voted_at' => $coarsenedTime,
                 'vote_channel' => $voteChannel,
             ]);
 
             ElectionBallot::query()->create([
                 'election_id' => $election->id,
                 'candidate_id' => $candidate->id,
+                'created_at' => $coarsenedTime,
             ]);
 
             return null;
@@ -245,15 +247,17 @@ class ElectionService
                 return ['ok' => false, 'message' => 'NIM ini sudah tercatat menggunakan hak pilihnya.'];
             }
 
+            $coarsenedTime = now()->startOfHour();
             $voter->update([
                 'has_voted' => true,
-                'voted_at' => now(),
+                'voted_at' => $coarsenedTime,
                 'vote_channel' => 'kiosk',
             ]);
 
             ElectionBallot::query()->create([
                 'election_id' => $lockedKiosk->election_id,
                 'candidate_id' => $candidate->id,
+                'created_at' => $coarsenedTime,
             ]);
 
             $lockedKiosk->update([
