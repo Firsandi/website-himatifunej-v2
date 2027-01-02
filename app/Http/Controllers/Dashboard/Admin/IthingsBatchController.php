@@ -91,6 +91,13 @@ class IthingsBatchController extends Controller
 
     public function destroy(IthingsBatch $ithingsBatch): RedirectResponse
     {
+        if ($ithingsBatch->orders()->exists()) {
+            return back()->with([
+                'type' => 'error',
+                'message' => 'Batch PO tidak dapat dihapus karena masih memiliki pesanan terkait.',
+            ]);
+        }
+
         $name = $ithingsBatch->name;
         $ithingsBatch->delete();
 

@@ -182,7 +182,7 @@ class IthingsOrderController extends Controller
         $validated = $request->validate([
             'status' => ['required', Rule::enum(IthingsOrderStatus::class)],
             'payment_status' => ['required', Rule::enum(IthingsPaymentStatus::class)],
-            'payment_method' => ['nullable', 'string', 'max:30'],
+            'payment_method' => ['nullable', 'string', Rule::in(['qris', 'cash', 'tunai'])],
             'shipping_cost' => ['nullable', 'numeric', 'min:0'],
             'tracking_number' => ['nullable', 'string', 'max:100'],
             'batch_id' => ['nullable', 'exists:ithings_batches,id'],

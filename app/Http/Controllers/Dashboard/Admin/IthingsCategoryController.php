@@ -56,6 +56,13 @@ class IthingsCategoryController extends Controller
 
     public function destroy(IthingsCategory $ithingsCategory): RedirectResponse
     {
+        if ($ithingsCategory->products()->exists()) {
+            return redirect()->route('dashboard.admin.ithings-categories.index')->with([
+                'type' => 'error',
+                'message' => 'Kategori tidak dapat dihapus karena masih memiliki produk terkait.',
+            ]);
+        }
+
         $ithingsCategory->delete();
 
         return redirect()->route('dashboard.admin.ithings-categories.index')->with([
