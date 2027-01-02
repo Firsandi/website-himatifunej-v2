@@ -85,6 +85,7 @@ return [
             'response_checksum_validation' => 'when_required',
             'backup_prefix' => env('B2_BACKUP_PREFIX', 'backups'),
             'backup_retention_days' => (int) env('B2_BACKUP_RETENTION_DAYS', 14),
+            'v1_path' => env('B2_V1_PATH'),
             'throw' => false,
             'report' => false,
         ],

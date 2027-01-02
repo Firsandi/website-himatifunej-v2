@@ -19,6 +19,7 @@ class BackupToBackblaze extends Command
         {--archive= : Path file arsip lokal (.tar.gz / .zip) untuk diunggah ke backups/archives/}
         {--delete-local : Hapus file --archive lokal setelah verifikasi upload ke B2 berhasil}
         {--retention= : Retensi backup DB di B2 dalam hari (default dari B2_BACKUP_RETENTION_DAYS)}
+        {--v1-path= : Path opsional folder Laravel V1 untuk ikut dibackup ke backups/v1/ (default dari B2_V1_PATH)}
         {--disk=b2 : Nama disk tujuan pada config/filesystems.php}
         {--test : Uji koneksi tulis & hapus ke Backblaze B2}';
 
@@ -73,11 +74,11 @@ class BackupToBackblaze extends Command
 
         $exitCode = self::SUCCESS;
 
-        if ($runDb) {
-            $retentionDays = $this->option('retention') !== null
-                ? max(1, (int) $this->option('retention'))
-                : max(1, (int) config('filesystems.disks.b2.backup_retention_days', 14));
+        $retentionDays = $this->option('retention') !== null
+            ? max(1, (int) $this->option('retention'))
+            : max(1, (int) config('filesystems.disks.b2.backup_retention_days', 14));
 
+        if ($runDb) {
             if (! $this->backupDatabase($disk, $prefix, $retentionDays)) {
                 $exitCode = self::FAILURE;
             }
@@ -85,6 +86,13 @@ class BackupToBackblaze extends Command
 
         if ($runFiles) {
             if (! $this->syncStorageFiles($disk, $prefix)) {
+                $exitCode = self::FAILURE;
+            }
+        }
+
+        $v1Path = trim((string) ($this->option('v1-path') ?: config('filesystems.disks.b2.v1_path', '')));
+        if ($v1Path !== '') {
+            if (! $this->backupExternalLaravelApp($disk, "{$prefix}/v1", $v1Path, $runDb, $runFiles, $retentionDays)) {
                 $exitCode = self::FAILURE;
             }
         }
@@ -426,6 +434,213 @@ class BackupToBackblaze extends Command
         $this->info("Sinkronisasi incremental storage/app selesai: {$uploaded} diunggah, {$skipped} dilewati (sudah sama), {$failed} gagal.");
 
         return $failed === 0;
+    }
+
+    private function backupExternalLaravelApp(
+        Filesystem $disk,
+        string $remotePrefix,
+        string $appPath,
+        bool $runDb,
+        bool $runFiles,
+        int $retentionDays,
+    ): bool {
+        $resolved = rtrim($appPath, '/');
+        if (! is_dir($resolved)) {
+            $this->warn("Direktori aplikasi V1 tidak ditemukan (dilewati): {$resolved}");
+
+            return true;
+        }
+
+        $this->newLine();
+        $this->info("=== Backup Tambahan V1 ({$resolved}) -> {$remotePrefix} ===");
+        $ok = true;
+
+        if ($runDb) {
+            $envFile = "{$resolved}/.env";
+            if (! is_file($envFile) || ! is_readable($envFile)) {
+                $this->warn("File .env V1 tidak ditemukan atau tidak bisa dibaca: {$envFile}");
+                $ok = false;
+            } else {
+                $envVars = $this->parseSimpleEnvFile($envFile);
+                $driver = strtolower((string) ($envVars['DB_CONNECTION'] ?? 'mysql'));
+                $dbName = (string) ($envVars['DB_DATABASE'] ?? '');
+                $dbUser = (string) ($envVars['DB_USERNAME'] ?? '');
+                $dbPass = (string) ($envVars['DB_PASSWORD'] ?? '');
+                $dbHost = (string) ($envVars['DB_HOST'] ?? '127.0.0.1');
+                $dbPort = (string) ($envVars['DB_PORT'] ?? '3306');
+
+                if (! in_array($driver, ['mysql', 'mariadb'], true) || $dbName === '' || $dbUser === '') {
+                    $this->warn("Konfigurasi DB V1 tidak lengkap atau driver '{$driver}' tidak didukung.");
+                    $ok = false;
+                } else {
+                    $backupDir = storage_path('backups');
+                    if (! is_dir($backupDir)) {
+                        @mkdir($backupDir, 0755, true);
+                    }
+                    $timestamp = now()->format('Ymd-His');
+                    $dbLabel = trim((string) preg_replace('/[^a-zA-Z0-9_-]+/', '-', $dbName), '-') ?: 'v1';
+                    if (strlen($dbLabel) > 40) {
+                        $dbLabel = substr($dbLabel, -40);
+                    }
+                    $tmpFile = "{$backupDir}/tmp-v1-db-{$dbLabel}-{$timestamp}.sql.gz";
+
+                    if ($this->dumpMysqlToGzip([
+                        'database' => $dbName,
+                        'username' => $dbUser,
+                        'password' => $dbPass,
+                        'host' => $dbHost,
+                        'port' => $dbPort,
+                    ], $tmpFile)) {
+                        $remotePath = "{$remotePrefix}/db/db-{$dbLabel}-{$timestamp}.sql.gz";
+                        $stream = fopen($tmpFile, 'rb');
+                        if ($stream !== false) {
+                            try {
+                                $uploaded = $disk->writeStream($remotePath, $stream);
+                            } catch (Throwable $e) {
+                                $uploaded = false;
+                                $this->error('Gagal upload backup DB V1 ke B2: '.$e->getMessage());
+                            } finally {
+                                if (is_resource($stream)) {
+                                    fclose($stream);
+                                }
+                            }
+
+                            $size = filesize($tmpFile) ?: 0;
+                            @unlink($tmpFile);
+
+                            if ($uploaded && $disk->exists($remotePath)) {
+                                $this->info("Backup DB V1 berhasil diunggah: {$remotePath} (".$this->formatBytes($size).')');
+                                $pruned = $this->pruneRemoteDbBackups($disk, "{$remotePrefix}/db", $retentionDays);
+                                if ($pruned > 0) {
+                                    $this->info("Retensi B2 V1: {$pruned} backup DB V1 lama (> {$retentionDays} hari) dihapus.");
+                                }
+                            } else {
+                                $this->error("Upload backup DB V1 gagal diverifikasi di B2: {$remotePath}");
+                                $ok = false;
+                            }
+                        } else {
+                            @unlink($tmpFile);
+                            $ok = false;
+                        }
+                    } else {
+                        @unlink($tmpFile);
+                        $ok = false;
+                    }
+                }
+            }
+        }
+
+        if ($runFiles) {
+            $dirs = [
+                "{$resolved}/storage/app/public" => 'public',
+                "{$resolved}/storage/app/private" => 'private',
+            ];
+
+            $uploaded = 0;
+            $skipped = 0;
+            $failed = 0;
+
+            foreach ($dirs as $localRoot => $remoteSubdir) {
+                if (! is_dir($localRoot)) {
+                    continue;
+                }
+
+                $remoteRoot = "{$remotePrefix}/storage/{$remoteSubdir}";
+                $remoteIndex = $this->buildRemoteFileIndex($disk, $remoteRoot);
+
+                $iterator = new \RecursiveIteratorIterator(
+                    new \RecursiveDirectoryIterator($localRoot, \FilesystemIterator::SKIP_DOTS)
+                );
+
+                /** @var \SplFileInfo $fileInfo */
+                foreach ($iterator as $fileInfo) {
+                    if (! $fileInfo->isFile()) {
+                        continue;
+                    }
+                    $basename = $fileInfo->getBasename();
+                    if ($basename === '.gitignore' || $basename === '.DS_Store') {
+                        continue;
+                    }
+
+                    $fullPath = $fileInfo->getPathname();
+                    $relative = ltrim(str_replace('\\', '/', substr($fullPath, strlen($localRoot))), '/');
+                    $remotePath = "{$remoteRoot}/{$relative}";
+                    $localSize = $fileInfo->getSize();
+                    $localMtime = $fileInfo->getMTime();
+
+                    $remoteMeta = $remoteIndex[$remotePath] ?? null;
+                    if ($remoteMeta !== null
+                        && $remoteMeta['size'] === $localSize
+                        && ($remoteMeta['last_modified'] === null || $remoteMeta['last_modified'] >= $localMtime)
+                    ) {
+                        $skipped++;
+
+                        continue;
+                    }
+
+                    $stream = @fopen($fullPath, 'rb');
+                    if ($stream === false) {
+                        $failed++;
+
+                        continue;
+                    }
+
+                    try {
+                        if ($disk->writeStream($remotePath, $stream)) {
+                            $uploaded++;
+                        } else {
+                            $failed++;
+                        }
+                    } catch (Throwable $e) {
+                        $failed++;
+                        $this->warn("Gagal sync V1 {$relative}: {$e->getMessage()}");
+                    } finally {
+                        if (is_resource($stream)) {
+                            fclose($stream);
+                        }
+                    }
+                }
+            }
+
+            $this->info("Sinkronisasi incremental storage/app V1 selesai: {$uploaded} diunggah, {$skipped} dilewati, {$failed} gagal.");
+            if ($failed > 0) {
+                $ok = false;
+            }
+        }
+
+        return $ok;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function parseSimpleEnvFile(string $path): array
+    {
+        $result = [];
+        $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if (! is_array($lines)) {
+            return $result;
+        }
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || str_starts_with($trimmed, '#') || ! str_contains($trimmed, '=')) {
+                continue;
+            }
+            [$key, $value] = explode('=', $trimmed, 2);
+            $key = trim($key);
+            $value = trim($value);
+            if ($key === '') {
+                continue;
+            }
+            if ((str_starts_with($value, '"') && str_ends_with($value, '"'))
+                || (str_starts_with($value, "'") && str_ends_with($value, "'"))) {
+                $value = substr($value, 1, -1);
+            }
+            $result[$key] = $value;
+        }
+
+        return $result;
     }
 
     /**

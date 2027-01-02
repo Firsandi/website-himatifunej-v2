@@ -17,6 +17,7 @@ class RestoreFromBackblaze extends Command
         {--files= : Pulihkan file storage dari B2 ("all", "public", atau "private")}
         {--archive= : Unduh file arsip .tar.gz dari backups/archives/ ke storage/backups/}
         {--overwrite : Timpa file lokal jika sudah ada saat memulihkan --files}
+        {--prefix= : Override prefix folder di B2 (contoh: backups/v1 untuk restore backup V1)}
         {--disk=b2 : Nama disk sumber pada config/filesystems.php}';
 
     protected $description = 'Lihat daftar, unduh, dan pulihkan backup database atau storage/app dari Backblaze B2';
@@ -49,7 +50,7 @@ class RestoreFromBackblaze extends Command
         }
 
         $disk = Storage::disk($diskName);
-        $prefix = trim((string) config('filesystems.disks.b2.backup_prefix', 'backups'), '/');
+        $prefix = trim((string) ($this->option('prefix') ?: config('filesystems.disks.b2.backup_prefix', 'backups')), '/');
         if ($prefix === '') {
             $prefix = 'backups';
         }
@@ -124,6 +125,17 @@ class RestoreFromBackblaze extends Command
         $this->info('=== Ringkasan Sync storage/app di Backblaze B2 ===');
         $this->line("  - Public  ({$prefix}/storage/public)  : {$publicCount} file");
         $this->line("  - Private ({$prefix}/storage/private) : {$privateCount} file");
+
+        $v1DbFiles = $disk->files("{$prefix}/v1/db");
+        $v1PublicCount = count($disk->allFiles("{$prefix}/v1/storage/public"));
+        if ($v1DbFiles !== [] || $v1PublicCount > 0) {
+            usort($v1DbFiles, static fn (string $a, string $b): int => $disk->lastModified($b) <=> $disk->lastModified($a));
+            $this->newLine();
+            $this->info('=== Backup Tambahan V1 di Backblaze B2 ===');
+            $this->line('  - Database V1 : '.count($v1DbFiles).' file'.($v1DbFiles !== [] ? ' (terbaru: '.basename($v1DbFiles[0]).')' : ''));
+            $this->line("  - Storage V1  : {$v1PublicCount} file public");
+            $this->line("  (Gunakan --prefix={$prefix}/v1 untuk mengunduh backup V1)");
+        }
 
         return self::SUCCESS;
     }
