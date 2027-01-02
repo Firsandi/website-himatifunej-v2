@@ -829,9 +829,9 @@ class IthingsController extends Controller
             abort(403, 'Verifikasi nomor WhatsApp tidak sesuai.');
         }
 
-        if ($order->status === IthingsOrderStatus::Cancelled) {
+        if ($order->status !== IthingsOrderStatus::Pending || $order->payment_status === IthingsPaymentStatus::Paid) {
             return back()->withErrors([
-                'payment_proof' => 'Pesanan ini telah dibatalkan dan tidak dapat menerima bukti pembayaran.',
+                'payment_proof' => 'Bukti pembayaran tidak dapat diunggah atau diubah karena pesanan sudah diproses, lunas, atau dibatalkan.',
             ]);
         }
 
