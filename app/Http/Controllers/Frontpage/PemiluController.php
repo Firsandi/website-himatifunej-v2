@@ -100,7 +100,7 @@ class PemiluController extends Controller
         }
 
         $validated = $request->validated();
-        $nimThrottleKey = 'pemilu-vote:'.$election->id.':'.trim((string) $validated['nim']);
+        $nimThrottleKey = 'pemilu-vote:'.$election->id.':'.$request->ip().':'.trim((string) $validated['nim']);
 
         if (RateLimiter::tooManyAttempts($nimThrottleKey, 5)) {
             $seconds = RateLimiter::availableIn($nimThrottleKey);
