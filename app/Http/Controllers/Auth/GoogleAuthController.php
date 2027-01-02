@@ -23,11 +23,11 @@ class GoogleAuthController extends Controller
             ]);
         }
 
+        $redirectUri = $this->resolveRedirectUri($request);
         $state = Str::random(40);
         $request->session()->put('google_oauth_state', $state);
+        $request->session()->put('google_oauth_redirect_uri', $redirectUri);
         $request->session()->save();
-
-        $redirectUri = config('services.google.redirect') ?: route('auth.google.callback');
 
         $query = http_build_query([
             'client_id' => $clientId,
@@ -44,6 +44,7 @@ class GoogleAuthController extends Controller
     public function callback(Request $request): RedirectResponse
     {
         $expectedState = (string) $request->session()->pull('google_oauth_state', '');
+        $storedRedirectUri = (string) $request->session()->pull('google_oauth_redirect_uri', '');
         $incomingState = (string) $request->query('state', '');
 
         $sessionValid = $expectedState !== '' && hash_equals($expectedState, $incomingState);
@@ -62,7 +63,7 @@ class GoogleAuthController extends Controller
             ]);
         }
 
-        $redirectUri = config('services.google.redirect') ?: route('auth.google.callback');
+        $redirectUri = $storedRedirectUri !== '' ? $storedRedirectUri : $this->resolveRedirectUri($request);
 
         $tokenResponse = Http::asForm()->post('https://oauth2.googleapis.com/token', [
             'client_id' => config('services.google.client_id'),
@@ -151,5 +152,32 @@ class GoogleAuthController extends Controller
         $defaultRoute = $user->dashboardRoute();
 
         return redirect()->intended($defaultRoute)->with('show_dashboard_splash', true);
+    }
+
+    private function resolveRedirectUri(Request $request): string
+    {
+        $host = strtolower(trim($request->getHost()));
+        $rawAllowed = config('services.google.allowed_hosts', []);
+        $allowedHosts = array_values(array_filter(array_map(
+            static fn ($item): string => strtolower(trim((string) $item)),
+            is_array($rawAllowed) ? $rawAllowed : explode(',', (string) $rawAllowed)
+        )));
+
+        if ($host !== '' && in_array($host, $allowedHosts, true)) {
+            $scheme = app()->isProduction() ? 'https' : ($request->isSecure() ? 'https' : 'http');
+            if (app()->isProduction()) {
+                $authority = $host;
+            } else {
+                $port = $request->getPort();
+                $defaultPort = $scheme === 'https' ? 443 : 80;
+                $authority = $port !== null && $port !== $defaultPort ? "{$host}:{$port}" : $host;
+            }
+
+            $path = route('auth.google.callback', absolute: false);
+
+            return "{$scheme}://{$authority}{$path}";
+        }
+
+        return (string) (config('services.google.redirect') ?: route('auth.google.callback'));
     }
 }
