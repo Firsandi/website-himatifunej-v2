@@ -131,7 +131,7 @@
                     <div class="flex justify-center pb-0 mb-0 transition-all duration-1000 ease-out translate-y-8 opacity-0 lg:w-1/3"
                         data-animate-scroll>
                         <div class="flex items-center justify-center w-48 h-48 text-gray-600 md:w-full md:h-full rounded-xl">
-                            <img loading="lazy" decoding="async" src="{{ asset('img/hanif.png') }}" alt="HIMATIF Member" class="person-image">
+                            <img loading="lazy" decoding="async" src="{{ $homeBphPhotos['hero']['url'] ?? asset('img/hanif.png') }}" alt="{{ $homeBphPhotos['hero']['alt'] ?? 'Foto BPH HIMATIF' }}" class="person-image">
                         </div>
                     </div>
 

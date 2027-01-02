@@ -33,7 +33,8 @@ class HomeController extends Controller
 
         $header = $headerSetting?->data ?? [];
         $visionMission = $visionSetting?->data ?? [];
+        $homeBphPhotos = SiteSetting::homeBphPhotos();
 
-        return view('frontpage.modules.tentang', compact('header', 'visionMission'));
+        return view('frontpage.modules.tentang', compact('header', 'visionMission', 'homeBphPhotos'));
     }
 }

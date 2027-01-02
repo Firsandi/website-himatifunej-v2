@@ -17,7 +17,7 @@ class SiteSetting extends Model
     public const array HOME_BPH_SLOTS = [
         'hero' => [
             'label' => 'Foto BPH 1 — Hero Utama (Kanan Atas)',
-            'hint' => 'Tampil di sebelah judul utama HIMATIF (mis. Ketua Umum).',
+            'hint' => 'Tampil di Hero Beranda & Visi Misi halaman Tentang (mis. Ketua Umum).',
             'default_asset' => 'img/bagian/hanif.png',
             'default_alt' => 'Foto BPH HIMATIF — Hero',
         ],

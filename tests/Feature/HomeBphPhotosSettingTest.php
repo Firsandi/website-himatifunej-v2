@@ -56,12 +56,17 @@ class HomeBphPhotosSettingTest extends TestCase
         $this->assertTrue($photos['vision_mission']['is_custom']);
         Storage::disk('public')->assertExists($photos['hero']['path']);
 
-        // 3. Homepage now renders uploaded storage paths
+        // 3. Homepage & Tentang page now render uploaded storage paths
         $this->get('/')
             ->assertOk()
             ->assertSee($photos['hero']['path'], false)
             ->assertSee('Ketua Umum HIMATIF 2026/2027', false)
             ->assertDontSee('img/bagian/hanif.png', false);
+
+        $this->get('/tentang')
+            ->assertOk()
+            ->assertSee($photos['hero']['path'], false)
+            ->assertDontSee('img/hanif.png', false);
 
         // 4. Resetting a slot deletes the uploaded file and restores default fallback
         $oldHeroPath = $photos['hero']['path'];

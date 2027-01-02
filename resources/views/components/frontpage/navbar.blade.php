@@ -5,10 +5,9 @@
     $isProker = request()->routeIs('frontpage.proker*');
     $isBerita = request()->routeIs('frontpage.berita*');
     $isIthings = request()->routeIs('frontpage.ithings*');
-    $isNimChecker = request()->routeIs('frontpage.nim-checker');
     $isPemilu = request()->routeIs('frontpage.pemilu*');
     $isCertificates = request()->routeIs('frontpage.certificates*');
-    $isLainnya = $isNimChecker || $isPemilu || $isCertificates;
+    $isLainnya = $isPemilu || $isCertificates;
     $dashboardHomeUrl = auth()->check()
         ? (auth()->user()->isAdmin()
             ? route('dashboard.admin.index')
@@ -42,7 +41,6 @@
                         <a id="lainnya" class="nav-item nav-link whitespace-nowrap dropdown-toggle {{ $isLainnya ? 'active' : '' }}">Lainnya ▾</a>
                         <div class="dropdown-menu">
                             <ul class="dropdown-menu-inner">
-                                <li><a id="nim-checker" href="{{ route('frontpage.nim-checker') }}" class="dropdown-item {{ $isNimChecker ? 'active' : '' }}">NIM CHECKER</a></li>
                                 <li><a id="pemilu" href="{{ route('frontpage.pemilu') }}" class="dropdown-item {{ $isPemilu ? 'active' : '' }}">PEMILU</a></li>
                                 <li><a id="sertifikat" href="{{ route('frontpage.certificates.index') }}" class="dropdown-item {{ $isCertificates ? 'active' : '' }}">E-SERTIFIKAT</a></li>
                             </ul>
@@ -121,12 +119,6 @@
                         </svg>
                     </button>
                     <div id="lainnyaMobileMenu" class="flex flex-col mt-3 space-y-3" x-show="lainnyaOpen">
-                        <div>
-                            <a id="nim-checker-mobile" href="{{ route('frontpage.nim-checker') }}"
-                                class="block w-full px-5 py-3 rounded-xl text-center text-sm font-medium transition-all duration-300 {{ $isNimChecker ? 'bg-[#FEF9F1] text-[#00101A]' : 'bg-gray-100 text-[#00101A] hover:bg-gray-200' }}">
-                                NIM CHECKER
-                            </a>
-                        </div>
                         <div>
                             <a id="pemilu-mobile" href="{{ route('frontpage.pemilu') }}"
                                 class="block w-full px-5 py-3 rounded-xl text-center text-sm font-medium transition-all duration-300 {{ $isPemilu ? 'bg-[#FEF9F1] text-[#00101A]' : 'bg-gray-100 text-[#00101A] hover:bg-gray-200' }}">
