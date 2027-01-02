@@ -816,16 +816,35 @@ class IthingsController extends Controller
             ]);
         }
 
-        if (filled($order->payment_proof_path)) {
-            $order->deletePaymentProof();
+        $privateDisk = PrivateStorage::disk();
+        $oldProofPath = $order->payment_proof_path;
+        $path = $request->file('payment_proof')->store('ithings/payment-proofs', $privateDisk);
+
+        if (! is_string($path) || $path === '') {
+            return back()->withErrors([
+                'payment_proof' => 'Gagal menyimpan bukti pembayaran. Silakan coba lagi.',
+            ]);
         }
 
-        $path = $request->file('payment_proof')->store('ithings/payment-proofs', PrivateStorage::disk());
+        try {
+            DB::transaction(function () use ($order, $path, $oldProofPath): void {
+                $locked = IthingsOrder::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+                $locked->update([
+                    'payment_proof_path' => $path,
+                    'payment_proof_uploaded_at' => now(),
+                ]);
 
-        $order->update([
-            'payment_proof_path' => $path,
-            'payment_proof_uploaded_at' => now(),
-        ]);
+                if (filled($oldProofPath) && $oldProofPath !== $path) {
+                    DB::afterCommit(static function () use ($oldProofPath): void {
+                        PrivateStorage::delete($oldProofPath);
+                    });
+                }
+            });
+        } catch (\Throwable $e) {
+            Storage::disk($privateDisk)->delete($path);
+
+            throw $e;
+        }
 
         $notificationService->notifyIthingsPaymentProofUploaded($order);
 
