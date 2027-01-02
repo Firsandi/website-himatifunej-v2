@@ -81,6 +81,10 @@ class ProkerController extends Controller
             'link_contact_person' => ['nullable', 'string', 'max:64'],
         ]);
 
+        if (! $request->user()?->canManageCriticalSystem() && $this->isPrivilegedModuleProker($validated['name'])) {
+            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat membuat proker dengan hak modul Pemilu atau iThings.');
+        }
+
         $logoPath = $request->hasFile('logo')
             ? app(ImageOptimizerService::class)->storeOptimized($request->file('logo'), 'prokers', 800)
             : null;
@@ -162,6 +166,26 @@ class ProkerController extends Controller
             'dokumentasi_files.*' => ['image', 'max:5120'],
             'remove_dokumentasi' => ['nullable', 'array'],
         ]);
+
+        if (! $request->user()?->canManageCriticalSystem()) {
+            $currentlyPrivileged = $this->isPrivilegedModuleProker($proker->name, $proker->slug);
+            $willBePrivileged = $this->isPrivilegedModuleProker($validated['name'], $proker->slug);
+
+            if (! $currentlyPrivileged && $willBePrivileged) {
+                abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat memberi nama proker terkait modul Pemilu atau iThings.');
+            }
+
+            if ($currentlyPrivileged) {
+                $structuralChanged = $validated['name'] !== $proker->name
+                    || (int) ($validated['period_id'] ?? 0) !== (int) ($proker->period_id ?? 0)
+                    || (int) ($validated['division_id'] ?? 0) !== (int) ($proker->division_id ?? 0)
+                    || $request->boolean('status') !== (bool) $proker->status;
+
+                if ($structuralChanged) {
+                    abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah identitas, periode, divisi, atau status proker Pemilu/iThings.');
+                }
+            }
+        }
 
         $logoPath = $proker->logo;
         if ($request->hasFile('logo')) {
@@ -302,5 +326,12 @@ class ProkerController extends Controller
             'type' => 'success',
             'message' => 'Program kerja berhasil dihapus.',
         ]);
+    }
+
+    private function isPrivilegedModuleProker(string $name, ?string $slug = null): bool
+    {
+        $haystack = strtolower($name.' '.(string) $slug);
+
+        return str_contains($haystack, 'pemilu') || str_contains($haystack, 'ithings');
     }
 }
