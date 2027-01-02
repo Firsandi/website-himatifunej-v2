@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="400" height="500" role="img" aria-label="Foto profil default">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#194460" />
+      <stop offset="65%" stop-color="#0D2F47" />
+      <stop offset="100%" stop-color="#071F30" />
+    </linearGradient>
+    <linearGradient id="avatar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#E7EEF3" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#B9C9D6" stop-opacity="0.82" />
+    </linearGradient>
+    <linearGradient id="vignette" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#021928" stop-opacity="0" />
+      <stop offset="100%" stop-color="#021928" stop-opacity="0.72" />
+    </linearGradient>
+    <clipPath id="frame">
+      <rect width="400" height="500" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <!-- Soft navy backdrop matching HIMATIF frontpage -->
+    <rect width="400" height="500" fill="url(#bg)" />
+
+    <!-- Subtle circular halo behind avatar -->
+    <circle cx="200" cy="215" r="145" fill="#FEF9F1" fill-opacity="0.06" />
+
+    <!-- WhatsApp-style person silhouette positioned cleanly above bottom text overlay -->
+    <circle cx="200" cy="172" r="64" fill="url(#avatar)" />
+    <path d="M84 378 C84 298 134 256 200 256 C266 256 316 298 316 378 L316 420 L84 420 Z" fill="url(#avatar)" />
+
+    <!-- Gentle bottom vignette so white name & role text stays high-contrast -->
+    <rect y="310" width="400" height="190" fill="url(#vignette)" />
+  </g>
+</svg>
