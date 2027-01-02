@@ -362,7 +362,17 @@ class IthingsController extends Controller
 
         $isDirect = ($draft['checkout_source'] ?? 'cart') === 'direct';
         session()->forget('ithings_pending_checkout');
-        $this->rememberRecentOrder($order->order_code);
+
+        if ($isDuplicate) {
+            $recent = session()->get('ithings_recent_orders', []);
+            if (! is_array($recent) || ! in_array($order->order_code, $recent, true)) {
+                return redirect()
+                    ->route('frontpage.ithings.index')
+                    ->withErrors(['order' => 'Permintaan pesanan duplikat ditolak. Silakan ulangi checkout dari keranjang.']);
+            }
+        } else {
+            $this->rememberRecentOrder($order->order_code);
+        }
 
         return redirect()
             ->route('frontpage.ithings.order.success', $order->order_code)
@@ -408,7 +418,16 @@ class IthingsController extends Controller
             $isDuplicate
         );
 
-        $this->rememberRecentOrder($order->order_code);
+        if ($isDuplicate) {
+            $recent = session()->get('ithings_recent_orders', []);
+            if (! is_array($recent) || ! in_array($order->order_code, $recent, true)) {
+                return redirect()
+                    ->route('frontpage.ithings.index')
+                    ->withErrors(['order' => 'Permintaan pesanan duplikat ditolak. Silakan ulangi checkout dari keranjang.']);
+            }
+        } else {
+            $this->rememberRecentOrder($order->order_code);
+        }
 
         return redirect()
             ->route('frontpage.ithings.order.success', $order->order_code)
