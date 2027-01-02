@@ -618,10 +618,12 @@ class JobdeskController extends Controller
         abort_unless($disk !== null, 404, 'File lampiran tidak ditemukan.');
 
         $filename = basename((string) ($jobdesk->submission_file_name ?: $jobdesk->submission_file_path));
-        $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        $ext = strtolower(pathinfo((string) $jobdesk->submission_file_path, PATHINFO_EXTENSION));
         $headers = ['X-Content-Type-Options' => 'nosniff'];
 
         if (in_array($ext, ['pdf', 'jpg', 'jpeg', 'png', 'webp'], true)) {
+            $headers['Content-Security-Policy'] = "default-src 'none'; sandbox";
+
             return Storage::disk($disk)->response($jobdesk->submission_file_path, $filename, $headers);
         }
 
