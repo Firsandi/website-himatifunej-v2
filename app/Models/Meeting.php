@@ -89,11 +89,17 @@ class Meeting extends Model
             return true;
         }
 
+        $activeAssignment = $user->activePeriodAssignment();
+        $isActivePengurus = $user->isPengurus()
+            && $activeAssignment !== null
+            && $activeAssignment->position !== DivisionPosition::Demisioner;
+
         return match ($this->scope) {
-            'all_pengurus' => $user->isPengurus() || $user->isAdmin(),
+            'all_pengurus' => $isActivePengurus,
             'bph_umum' => $user->isBphUmum(),
-            'division' => $this->division_id !== null
-                && (int) $user->activePeriodAssignment()?->division_id === (int) $this->division_id,
+            'division' => $isActivePengurus
+                && $this->division_id !== null
+                && (int) $activeAssignment->division_id === (int) $this->division_id,
             'proker' => $this->proker_id !== null
                 && (! $user->isExternal() || (bool) $this->proker?->status)
                 && $user->prokerAssignments()
@@ -111,11 +117,9 @@ class Meeting extends Model
             return true;
         }
 
-        if ((int) $this->created_by === (int) $user->id) {
-            return true;
-        }
-
-        return $this->scope === 'proker' && $this->proker && $user->isBphProker($this->proker);
+        return $this->scope === 'proker'
+            && $this->proker !== null
+            && in_array((int) $this->proker_id, $user->managedBphProkerIds(), true);
     }
 
     /**
