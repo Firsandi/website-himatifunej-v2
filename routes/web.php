@@ -363,6 +363,9 @@ Route::middleware(['auth'])
         Route::get('akun', [AccountController::class, 'show'])->name('account.show');
         Route::put('akun/profil', [AccountController::class, 'updateProfile'])->name('account.profile.update');
         Route::put('akun/password', [AccountController::class, 'updatePassword'])->name('account.password.update');
+        Route::post('akun/password-setup-link', [AccountController::class, 'sendPasswordSetupLink'])
+            ->middleware('throttle:3,1')
+            ->name('account.password-setup-link');
         Route::post('akun/logout-other-devices', [AccountController::class, 'logoutOtherDevices'])
             ->middleware('throttle:5,1')
             ->name('account.logout-other-devices');

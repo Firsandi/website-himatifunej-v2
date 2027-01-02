@@ -250,6 +250,7 @@ class UserController extends Controller
                     'photo' => $photoPath,
                     'profile_video' => $videoPath,
                     'is_active' => $request->boolean('is_active', true),
+                    'must_change_password' => true,
                 ]);
             }
 

@@ -13,15 +13,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use Throwable;
 
 class OnboardingController extends Controller
 {
-    public function show(Request $request): View
+    public function show(Request $request): View|RedirectResponse
     {
         $user = $request->user();
+        if (! $user->must_change_password && $user->onboarded_at !== null) {
+            return redirect()->to($user->dashboardRoute());
+        }
+
         $activeAssignment = $user->activePeriodAssignment();
 
         return view('dashboard.onboarding.show', compact('user', 'activeAssignment'));
@@ -30,6 +35,12 @@ class OnboardingController extends Controller
     public function complete(Request $request): RedirectResponse
     {
         $user = $request->user();
+        abort_if(
+            ! $user->must_change_password && $user->onboarded_at !== null,
+            403,
+            'Onboarding akun sudah selesai. Ubah password melalui menu Akun Saya.'
+        );
+
         $passwordRequired = $user->must_change_password || $user->password_set_at === null;
 
         $validated = $request->validate([
@@ -56,6 +67,7 @@ class OnboardingController extends Controller
         if (! empty($validated['password'])) {
             $updates['password'] = Hash::make($validated['password']);
             $updates['password_set_at'] = now();
+            $updates['remember_token'] = Str::random(60);
         }
 
         $user->forceFill($updates)->save();

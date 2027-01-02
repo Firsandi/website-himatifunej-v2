@@ -6,7 +6,8 @@
         ->implode('') ?: 'HI';
     $avatarUrl = $profileUser->avatarUrl();
     $completion = $profileUser->profileCompletionPercent();
-    $requireCurrentPassword = ! $profileUser->must_change_password && $profileUser->password_set_at !== null;
+    $requireCurrentPassword = filled($profileUser->password);
+    $needsPasswordSetup = $profileUser->password_set_at === null;
 @endphp
 
 <x-dashboard.layout :title="$isSelf ? 'Akun Saya' : 'Profil Pengurus: ' . $profileUser->name" :header="$isSelf ? 'Akun Saya' : 'Profil Pengurus'">
@@ -211,15 +212,21 @@
                         </span>
                     </div>
 
+                    @if ($needsPasswordSetup)
+                        <div class="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-3 text-xs text-amber-900 space-y-2.5">
+                            <p>Hanya pernah login dengan Google atau belum pernah mengatur password pribadi? Demi keamanan, kirim tautan pembuatan password ke email akun Anda.</p>
+                            <form action="{{ route('dashboard.account.password-setup-link') }}" method="POST">
+                                @csrf
+                                <button type="submit" class="dash-btn-sm dash-btn-secondary cursor-pointer">
+                                    Kirim Tautan Atur Password ke Email
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+
                     <form action="{{ route('dashboard.account.password.update') }}" method="POST" class="space-y-4">
                         @csrf
                         @method('PUT')
-
-                        @if (! $requireCurrentPassword)
-                            <div class="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-900">
-                                Atur password pribadi agar bisa login pakai NIM kapan saja.
-                            </div>
-                        @endif
 
                         <x-dashboard.password-fields :require-current="$requireCurrentPassword" />
 

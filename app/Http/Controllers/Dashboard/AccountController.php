@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Controller;
 use App\Models\ProkerJobdesk;
 use App\Models\PublicationTicket;
@@ -16,11 +17,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
+use Throwable;
 
 class AccountController extends Controller
 {
@@ -85,7 +89,11 @@ class AccountController extends Controller
     public function updatePassword(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $requireCurrent = ! $user->must_change_password && $user->password_set_at !== null;
+        if ($user->isPengurus() && $user->must_change_password) {
+            return redirect()->route('dashboard.onboarding.show');
+        }
+
+        $requireCurrent = filled($user->password);
 
         $rules = [
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
@@ -127,10 +135,82 @@ class AccountController extends Controller
         ]);
     }
 
+    public function sendPasswordSetupLink(Request $request): RedirectResponse
+    {
+        $user = $request->user();
+        $targetEmail = $user->campusEmail() ?? $user->email;
+
+        if (! filled($targetEmail)) {
+            return redirect()->back()->withErrors([
+                'password_setup' => 'Email akun Anda belum terdaftar. Hubungi PEMTEK untuk bantuan.',
+            ]);
+        }
+
+        $baseUrl = PasswordResetController::resolveResetBaseUrl();
+        if ($baseUrl === null) {
+            Log::error('APP_URL tidak valid atau kosong untuk membuat tautan atur password akun.');
+
+            return redirect()->back()->withErrors([
+                'password_setup' => 'Layanan tautan atur password sedang tidak tersedia. Hubungi PEMTEK.',
+            ]);
+        }
+
+        $existing = DB::table('password_reset_tokens')
+            ->where('email', $user->email)
+            ->first();
+
+        if ($existing && $existing->created_at) {
+            $elapsed = (int) now()->diffInSeconds($existing->created_at, absolute: true);
+            if ($elapsed < 60) {
+                $remaining = max(1, 60 - $elapsed);
+
+                return redirect()->route('dashboard.account.show')->with([
+                    'type' => 'warning',
+                    'message' => "Tautan atur password sudah dikirim. Tunggu {$remaining} detik sebelum mengirim ulang.",
+                ]);
+            }
+        }
+
+        $plainToken = Str::random(64);
+        DB::table('password_reset_tokens')->updateOrInsert(
+            ['email' => $user->email],
+            [
+                'token' => Hash::make($plainToken),
+                'created_at' => now(),
+            ]
+        );
+
+        $resetUrl = $baseUrl.route('password.reset', [
+            'token' => $plainToken,
+            'email' => $user->email,
+        ], absolute: false);
+
+        try {
+            Mail::send('emails.password-reset', [
+                'user' => $user,
+                'resetUrl' => $resetUrl,
+            ], function ($message) use ($targetEmail): void {
+                $message->to($targetEmail)
+                    ->subject('Atur Password Portal HIMATIF UNEJ');
+            });
+        } catch (Throwable $e) {
+            Log::warning('Gagal mengirim email atur password: '.$e->getMessage());
+
+            return redirect()->back()->withErrors([
+                'password_setup' => 'Gagal mengirim email tautan atur password saat ini. Silakan coba lagi nanti.',
+            ]);
+        }
+
+        return redirect()->route('dashboard.account.show')->with([
+            'type' => 'success',
+            'message' => 'Tautan pembuatan/reset password telah dikirim ke email akun Anda. Keluar terlebih dahulu atau buka tautan di jendela samaran untuk mengatur password baru.',
+        ]);
+    }
+
     public function logoutOtherDevices(Request $request): RedirectResponse
     {
         $user = $request->user();
-        $hasPassword = ! $user->must_change_password && $user->password_set_at !== null;
+        $hasPassword = filled($user->password);
 
         if ($hasPassword) {
             $validated = $request->validate([

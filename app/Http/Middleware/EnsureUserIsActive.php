@@ -55,7 +55,6 @@ class EnsureUserIsActive
             && $request->is('dashboard', 'dashboard/*')
             && ! $request->routeIs(
                 'dashboard.onboarding.*',
-                'dashboard.account.password.update',
                 'logout'
             )
         ) {

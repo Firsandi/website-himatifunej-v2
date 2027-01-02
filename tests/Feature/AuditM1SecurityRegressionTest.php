@@ -20,6 +20,7 @@ use Illuminate\Http\Client\Factory as HttpClientFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -533,5 +534,105 @@ class AuditM1SecurityRegressionTest extends TestCase
         } finally {
             $this->app['env'] = $origEnv;
         }
+    }
+
+    public function test_m1_06_current_password_required_onboarding_cannot_be_bypassed_and_google_only_has_safe_setup(): void
+    {
+        $env = $this->baseEnv();
+        $admin = $this->makeUser('990100000060', UserRole::Admin, ['nim' => null, 'email' => 'admin.m106@audit.test', 'password_set_at' => null]);
+
+        // 1. UserController@store sets must_change_password = true for new pengurus
+        $this->actingAs($admin)->post(route('dashboard.admin.users.store'), [
+            'name' => 'Pengurus Baru Admin',
+            'nim' => '990100000061',
+            'email' => '990100000061@mail.unej.ac.id',
+            'password' => 'AwalAdmin123',
+            'period_id' => $env['period']->id,
+            'division_id' => $env['psdm']->id,
+            'position' => DivisionPosition::Anggota->value,
+            'is_active' => 1,
+        ])->assertRedirect();
+
+        $newPengurus = User::query()->where('nim', '990100000061')->firstOrFail();
+        $this->assertTrue($newPengurus->must_change_password);
+
+        // 2. must_change_password pengurus CANNOT bypass onboarding via PUT /dashboard/akun/password
+        $this->flushSession();
+        $this->actingAs($newPengurus)->put(route('dashboard.account.password.update'), [
+            'password' => 'BypassPass123',
+            'password_confirmation' => 'BypassPass123',
+        ])->assertRedirect(route('dashboard.onboarding.show'));
+        $this->assertTrue($newPengurus->fresh()->must_change_password);
+        $this->assertNull($newPengurus->fresh()->onboarded_at);
+
+        // 3. Google-only / password_set_at=null user MUST provide current_password & session_password
+        $googleOnly = $this->makeUser('990100000062', UserRole::Pengurus, [
+            'password_set_at' => null,
+            'onboarded_at' => now(),
+            'must_change_password' => false,
+        ]);
+        $this->flushSession();
+        $this->actingAs($googleOnly)->put(route('dashboard.account.password.update'), [
+            'password' => 'TanpaLama123',
+            'password_confirmation' => 'TanpaLama123',
+        ])->assertSessionHasErrors('current_password');
+        $this->assertTrue(Hash::check('Password123', $googleOnly->fresh()->password));
+
+        $this->actingAs($googleOnly)->post(route('dashboard.account.logout-other-devices'), [])
+            ->assertSessionHasErrors('session_password');
+
+        // 4. Already-onboarded pengurus CANNOT replay POST /dashboard/onboarding to overwrite password
+        $this->actingAs($googleOnly)->post(route('dashboard.onboarding.complete'), [
+            'password' => 'ReplayOnboard123',
+            'password_confirmation' => 'ReplayOnboard123',
+        ])->assertForbidden();
+        $this->assertTrue(Hash::check('Password123', $googleOnly->fresh()->password));
+
+        // 5. Admin with password_set_at=null ALSO must supply current_password
+        $this->flushSession();
+        $this->actingAs($admin)->put(route('dashboard.account.password.update'), [
+            'password' => 'AmbilAdmin123',
+            'password_confirmation' => 'AmbilAdmin123',
+        ])->assertSessionHasErrors('current_password');
+
+        // 6. Safe path for Google-only user: sendPasswordSetupLink sends locked APP_URL token to email
+        config(['app.url' => 'https://v2.himatifunej.my.id']);
+        $this->flushSession();
+        $this->actingAs($googleOnly)
+            ->get(route('dashboard.account.show'))
+            ->assertOk()
+            ->assertSee('Kirim Tautan Atur Password ke Email');
+
+        $this->actingAs($googleOnly)
+            ->post(route('dashboard.account.password-setup-link'))
+            ->assertRedirect(route('dashboard.account.show'))
+            ->assertSessionHas('type', 'success');
+
+        $messages = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->all();
+        $this->assertNotEmpty($messages);
+        $html = (string) end($messages)->getOriginalMessage()->getHtmlBody();
+        $this->assertSame(1, preg_match('#https://v2\.himatifunej\.my\.id/reset-password/([A-Za-z0-9]+)#', $html, $m));
+
+        Auth::forgetGuards();
+        $this->flushSession();
+        $this->post(route('password.update'), [
+            'token' => $m[1],
+            'email' => $googleOnly->email,
+            'password' => 'GoogleBaru123',
+            'password_confirmation' => 'GoogleBaru123',
+        ])->assertRedirect(route('login'));
+
+        $googleOnly->refresh();
+        $this->assertNotNull($googleOnly->password_set_at);
+        $this->assertTrue(Hash::check('GoogleBaru123', $googleOnly->password));
+
+        // 7. Legitimate user with current_password can still change password normally
+        $this->flushSession();
+        $this->actingAs($googleOnly)->put(route('dashboard.account.password.update'), [
+            'current_password' => 'GoogleBaru123',
+            'password' => 'GoogleBaru456',
+            'password_confirmation' => 'GoogleBaru456',
+        ])->assertRedirect(route('dashboard.account.show'));
+        $this->assertTrue(Hash::check('GoogleBaru456', $googleOnly->fresh()->password));
     }
 }
