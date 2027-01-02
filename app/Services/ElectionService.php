@@ -168,6 +168,10 @@ class ElectionService
                 return 'Suara sudah pernah dipakai, silahkan hubungi panitia bila ada kesalahan.';
             }
 
+            if ($voteChannel === 'online' && $voter->voting_mode === VotingMode::Offline) {
+                return 'NIM ini terdaftar untuk memilih secara langsung di TPS (Offline). Silakan datang ke bilik TPS atau hubungi panitia untuk mengubah mode memilih.';
+            }
+
             if (! hash_equals($voter->token, $token)) {
                 return 'Token tidak valid, silahkan hubungi panitia bila ada kesalahan.';
             }
