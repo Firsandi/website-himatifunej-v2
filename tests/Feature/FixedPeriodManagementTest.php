@@ -28,7 +28,7 @@ class FixedPeriodManagementTest extends TestCase
         ]);
     }
 
-    public function test_visiting_periods_index_auto_creates_current_year_and_rolls_over_next_year_as_archive(): void
+    public function test_visiting_periods_index_does_not_auto_recreate_next_year_when_active_period_exists(): void
     {
         $admin = $this->makeAdmin();
 
@@ -44,18 +44,36 @@ class FixedPeriodManagementTest extends TestCase
         $this->assertSame('HIMATIF PERIODE 2026 / 2027', $period2026->name);
         $this->assertTrue($period2026->is_active);
 
-        // Simulate entering year 2027: 2027/2028 is auto-created as archive while 2026/2027 remains active
+        // Entering calendar year 2027 while 2026/2027 is still active must NOT auto-create 2027/2028
         Carbon::setTestNow(Carbon::create(2027, 1, 2));
 
         $this->actingAs($admin)
             ->get(route('dashboard.admin.periods.index'))
             ->assertOk()
-            ->assertSee('HIMATIF PERIODE 2027 / 2028')
-            ->assertSee('Siapkan Periode 2028 / 2029');
+            ->assertSee('HIMATIF PERIODE 2026 / 2027')
+            ->assertDontSee('HIMATIF PERIODE 2027 / 2028')
+            ->assertSee('Siapkan Periode 2027 / 2028');
+
+        $this->assertDatabaseMissing('periods', ['slug' => '2027']);
+
+        // Preparing 2027/2028 manually works, and deleting it keeps it deleted even in year 2027
+        $this->actingAs($admin)
+            ->post(route('dashboard.admin.periods.store'))
+            ->assertRedirect(route('dashboard.admin.periods.index'));
 
         $period2027 = Period::query()->where('slug', '2027')->firstOrFail();
-        $this->assertSame('HIMATIF PERIODE 2027 / 2028', $period2027->name);
         $this->assertFalse($period2027->is_active);
+
+        $this->actingAs($admin)
+            ->delete(route('dashboard.admin.periods.destroy', $period2027))
+            ->assertRedirect(route('dashboard.admin.periods.index'));
+
+        $this->actingAs($admin)
+            ->get(route('dashboard.admin.periods.index'))
+            ->assertOk()
+            ->assertDontSee('HIMATIF PERIODE 2027 / 2028');
+
+        $this->assertDatabaseMissing('periods', ['slug' => '2027']);
         $this->assertTrue($period2026->fresh()->is_active);
 
         Carbon::setTestNow();

@@ -3,7 +3,7 @@
         eyebrow="Organisasi"
         title="Periode"
         help="periods"
-        description="Periode kepengurusan dibuat otomatis mengikuti tahun kalender ({{ $currentYear }} / {{ $currentYear + 1 }}). Admin cukup mengatur nama kabinet dan menetapkan periode aktif saat kabinet resmi dilantik.">
+        description="Kelola periode kepengurusan, nama kabinet, dan periode aktif. Gunakan tombol di kanan atas saat siap menyiapkan periode berikutnya.">
         <x-slot:actions>
             @if (auth()->user()?->canManageCriticalSystem())
                 @if (! $hasNextYearPeriod)

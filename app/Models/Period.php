@@ -60,11 +60,25 @@ class Period extends Model
 
     public static function ensureCurrentYearExists(): self
     {
+        $active = self::query()->where('is_active', true)->first();
+        if ($active !== null) {
+            return $active;
+        }
+
         return self::ensureForYear((int) now()->year);
     }
 
     public static function nextPreparableYear(): int
     {
+        $activeStartYear = self::query()
+            ->where('is_active', true)
+            ->first()
+            ?->startYear();
+
+        if ($activeStartYear !== null) {
+            return $activeStartYear + 1;
+        }
+
         return (int) now()->year + 1;
     }
 
