@@ -917,8 +917,8 @@ class IthingsController extends Controller
                 return null;
             }
 
-            if ($order->status !== IthingsOrderStatus::Pending) {
-                return 'Pesanan sudah diproses oleh admin dan tidak dapat dibatalkan langsung. Silakan hubungi admin melalui WhatsApp.';
+            if ($order->status !== IthingsOrderStatus::Pending || $order->payment_status !== IthingsPaymentStatus::Unpaid) {
+                return 'Pesanan sudah diproses atau dibayar sehingga tidak dapat dibatalkan langsung. Silakan hubungi admin melalui WhatsApp.';
             }
 
             foreach ($order->items as $item) {
