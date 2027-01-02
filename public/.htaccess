@@ -5,6 +5,17 @@
 
     RewriteEngine On
 
+    # Canonical Redirects: www -> non-www & http -> https (khusus domain produksi, kecualikan /.well-known/)
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{HTTP_HOST} ^www\.himatifunej\.my\.id$ [NC]
+    RewriteRule ^ https://himatifunej.my.id%{REQUEST_URI} [L,R=301]
+
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{HTTP_HOST} ^(himatifunej\.my\.id|v2\.himatifunej\.my\.id)$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
