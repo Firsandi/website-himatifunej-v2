@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Election;
 use App\Models\ElectionCandidate;
+use App\Services\ElectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -132,9 +133,24 @@ class ElectionCandidateController extends Controller
         ]);
     }
 
-    public function destroy(Election $election, ElectionCandidate $candidate): RedirectResponse
+    public function destroy(Request $request, Election $election, ElectionCandidate $candidate, ElectionService $electionService): RedirectResponse
     {
         abort_unless($candidate->election_id === $election->id, 404);
+        abort_unless($request->user()?->canManagePemiluFull(), 403, 'Hanya Admin, BPH Umum, atau BPH Proker Pemilu yang dapat menghapus kandidat.');
+
+        if ($candidate->ballots()->exists()) {
+            return redirect()->route('dashboard.admin.elections.candidates.index', $election)->with([
+                'type' => 'error',
+                'message' => 'Kandidat tidak dapat dihapus karena sudah memiliki surat suara.',
+            ]);
+        }
+
+        if ($electionService->getPhase($election) !== 'notstarted') {
+            return redirect()->route('dashboard.admin.elections.candidates.index', $election)->with([
+                'type' => 'error',
+                'message' => 'Kandidat hanya dapat dihapus sebelum periode kampanye/voting dimulai.',
+            ]);
+        }
 
         if ($candidate->photo) {
             Storage::disk('public')->delete($candidate->photo);
