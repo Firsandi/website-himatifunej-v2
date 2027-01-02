@@ -47,7 +47,7 @@ class DashboardViewsAuditTest extends TestCase
             ->assertSee('Simpan Divisi');
 
         $currentPeriod = Period::ensureCurrentYearExists();
-        $nextYear = (int) now()->year + 1;
+        $nextYear = ($currentPeriod->startYear() ?? (int) now()->year) + 1;
 
         $this->actingAs($admin)
             ->get(route('dashboard.admin.periods.index'))
