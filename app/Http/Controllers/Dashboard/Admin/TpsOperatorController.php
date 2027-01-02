@@ -132,7 +132,8 @@ class TpsOperatorController extends Controller
             ]);
         }
 
-        $fastLaneUrl = ! $voter->has_voted
+        $canSeeToken = (bool) $request->user()?->canManagePemiluFull();
+        $fastLaneUrl = ($canSeeToken && ! $voter->has_voted)
             ? route('frontpage.pemilu.vote', ['nim' => $voter->nim, 'token' => $voter->token])
             : null;
 
@@ -156,7 +157,7 @@ class TpsOperatorController extends Controller
                 'voted_at' => $voter->voted_at?->format('d M Y H:i:s'),
                 'vote_channel' => $voter->vote_channel,
                 'email_status_label' => $voter->email_status?->label() ?? 'Pending',
-                'token' => ! $voter->has_voted ? $voter->token : null,
+                'token' => ($canSeeToken && ! $voter->has_voted) ? $voter->token : null,
                 'fast_lane_url' => $fastLaneUrl,
             ],
         ]);

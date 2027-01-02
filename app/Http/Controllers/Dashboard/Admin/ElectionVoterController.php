@@ -347,13 +347,15 @@ class ElectionVoterController extends Controller
         return $this->sendBatchByStatus($election, EmailStatus::Failed, 'Gagal');
     }
 
-    public function exportCsv(Election $election, SimpleXlsxExportService $xlsx): StreamedResponse
+    public function exportCsv(Request $request, Election $election, SimpleXlsxExportService $xlsx): StreamedResponse
     {
+        abort_unless($request->user()?->canManagePemiluFull(), 403, 'Hanya Admin, BPH Umum, atau BPH Proker Pemilu yang dapat mengekspor DPT.');
+
         $headers = [
             'No',
             'NIM',
             'Email Kampus',
-            'Token Voting',
+            'Status Token',
             'Mode Pilih',
             'Status Vote',
             'Channel Vote',
@@ -374,7 +376,7 @@ class ElectionVoterController extends Controller
                 ['value' => $index + 1, 'type' => 'int'],
                 $voter->nim,
                 $voter->nim.'@mail.unej.ac.id',
-                $voter->token ?: '-',
+                $voter->has_voted ? '[SUDAH DIPAKAI]' : ($voter->token ? '[TERLINDUNGI]' : '-'),
                 $voter->voting_mode?->label() ?? 'Online (Email)',
                 $voter->has_voted ? 'Sudah Memilih' : 'Belum Memilih',
                 $voter->vote_channel ?: '-',
