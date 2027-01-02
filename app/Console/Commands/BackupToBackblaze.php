@@ -267,6 +267,13 @@ class BackupToBackblaze extends Command
         }
 
         $size = filesize($localFile) ?: 0;
+        $remoteSize = $disk->size($remotePath);
+        if ($remoteSize !== $size) {
+            $this->error("Ukuran backup database di B2 ({$remoteSize} B) tidak cocok dengan lokal ({$size} B). Backup lokal & lama dipertahankan.");
+
+            return false;
+        }
+
         $this->info("Backup database berhasil diunggah: {$remotePath} (".$this->formatBytes($size).')');
 
         // Simpan maksimal 2 backup database lokal terbaru agar kuota cPanel hemat
