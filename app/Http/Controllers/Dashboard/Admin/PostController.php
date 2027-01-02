@@ -60,7 +60,7 @@ class PostController extends Controller
             'category_id' => ['required', 'exists:categories,id'],
             'status' => ['required', 'in:0,1'],
             'is_featured' => ['nullable', 'boolean'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
         $photoPath = $request->hasFile('photo')
@@ -107,7 +107,7 @@ class PostController extends Controller
             'category_id' => ['required', 'exists:categories,id'],
             'status' => ['required', 'in:0,1'],
             'is_featured' => ['nullable', 'boolean'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
         $photoPath = $post->photo;

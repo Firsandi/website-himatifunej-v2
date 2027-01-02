@@ -48,7 +48,7 @@ class ElectionCandidateController extends Controller
                 'max:32',
                 Rule::unique('election_candidates', 'nim')->where('election_id', $election->id),
             ],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'visi' => ['required', 'string'],
             'misi_text' => ['nullable', 'string'],
         ], [
@@ -99,7 +99,7 @@ class ElectionCandidateController extends Controller
                     ->where('election_id', $election->id)
                     ->ignore($candidate->id),
             ],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'visi' => ['required', 'string'],
             'misi_text' => ['nullable', 'string'],
         ], [

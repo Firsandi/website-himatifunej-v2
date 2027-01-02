@@ -72,7 +72,7 @@ class ProkerController extends Controller
             'period_id' => ['nullable', 'exists:periods,id'],
             'division_id' => ['nullable', 'exists:divisions,id'],
             'description' => ['nullable', 'string'],
-            'logo' => ['nullable', 'image', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'link_registration' => ['nullable', 'url:http,https', 'max:500'],
             'link_instagram' => ['nullable', 'url:http,https', 'max:500'],
             'link_storage_document' => ['nullable', 'url:http,https', 'max:500'],
@@ -152,7 +152,7 @@ class ProkerController extends Controller
             'period_id' => ['nullable', 'exists:periods,id'],
             'division_id' => ['nullable', 'exists:divisions,id'],
             'description' => ['nullable', 'string'],
-            'logo' => ['nullable', 'image', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'link_registration' => ['nullable', 'url:http,https', 'max:500'],
             'link_instagram' => ['nullable', 'url:http,https', 'max:500'],
             'link_storage_document' => ['nullable', 'url:http,https', 'max:500'],
@@ -163,7 +163,7 @@ class ProkerController extends Controller
             'timeline_starts' => ['nullable', 'array'],
             'timeline_ends' => ['nullable', 'array'],
             'dokumentasi_files' => ['nullable', 'array'],
-            'dokumentasi_files.*' => ['image', 'max:5120'],
+            'dokumentasi_files.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'remove_dokumentasi' => ['nullable', 'array'],
         ]);
 

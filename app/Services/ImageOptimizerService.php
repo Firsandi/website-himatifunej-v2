@@ -21,7 +21,7 @@ class ImageOptimizerService
         int $quality = 82,
         string $disk = 'public',
     ): string {
-        $ext = strtolower($file->getClientOriginalExtension() ?: $file->extension() ?: '');
+        $ext = strtolower($file->extension() ?: $file->getClientOriginalExtension() ?: '');
         if (! in_array($ext, ['jpg', 'jpeg', 'png', 'webp'], true) || ! extension_loaded('gd')) {
             return $file->store($directory, $disk);
         }
@@ -82,7 +82,9 @@ class ImageOptimizerService
             }
 
             $relativePath = trim($directory, '/').'/'.Str::random(40).'.'.$outExt;
-            Storage::disk($disk)->put($relativePath, $bytes);
+            if (! Storage::disk($disk)->put($relativePath, $bytes)) {
+                return $file->store($directory, $disk);
+            }
 
             return $relativePath;
         } catch (Throwable) {

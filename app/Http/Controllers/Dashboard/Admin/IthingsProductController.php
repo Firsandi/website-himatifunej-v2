@@ -50,10 +50,10 @@ class IthingsProductController extends Controller
             'stock' => ['nullable', 'integer', 'min:0'],
             'badge_label' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'gallery_photos' => ['nullable', 'array', 'max:5'],
-            'gallery_photos.*' => ['image', 'max:2048'],
-            'size_chart_photo' => ['nullable', 'image', 'max:2048'],
+            'gallery_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'size_chart_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'model_3d' => ['nullable', 'file', 'max:15360', 'extensions:glb', $this->glbHeaderRule()],
             'status' => ['nullable', 'boolean'],
         ]);
@@ -125,12 +125,12 @@ class IthingsProductController extends Controller
             'stock' => ['nullable', 'integer', 'min:0'],
             'badge_label' => ['nullable', 'string', 'max:40'],
             'description' => ['nullable', 'string'],
-            'photo' => ['nullable', 'image', 'max:2048'],
+            'photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'gallery_photos' => ['nullable', 'array', 'max:5'],
-            'gallery_photos.*' => ['image', 'max:2048'],
+            'gallery_photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_gallery_photos' => ['nullable', 'array'],
             'remove_gallery_photos.*' => ['string'],
-            'size_chart_photo' => ['nullable', 'image', 'max:2048'],
+            'size_chart_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_size_chart' => ['nullable', 'boolean'],
             'model_3d' => ['nullable', 'file', 'max:15360', 'extensions:glb', $this->glbHeaderRule()],
             'remove_model_3d' => ['nullable', 'boolean'],
@@ -307,12 +307,12 @@ class IthingsProductController extends Controller
 
             $realPath = $value->getRealPath();
             $handle = $realPath ? @fopen($realPath, 'rb') : false;
-            $header = $handle ? fread($handle, 8) : false;
+            $header = $handle ? fread($handle, 12) : false;
             if ($handle) {
                 fclose($handle);
             }
 
-            if (! is_string($header) || strlen($header) < 8 || substr($header, 0, 4) !== 'glTF') {
+            if (! is_string($header) || strlen($header) < 12 || substr($header, 0, 4) !== 'glTF') {
                 $fail('File model 3D tidak valid. Pastikan file benar-benar berformat binary glTF (.glb).');
 
                 return;
@@ -321,6 +321,14 @@ class IthingsProductController extends Controller
             $version = unpack('V', substr($header, 4, 4))[1] ?? 0;
             if ($version !== 2) {
                 $fail('Model 3D harus menggunakan format glTF 2.0 (.glb).');
+
+                return;
+            }
+
+            $declaredLength = unpack('V', substr($header, 8, 4))[1] ?? 0;
+            $actualSize = $value->getSize();
+            if ($declaredLength < 12 || ($actualSize !== false && $declaredLength !== $actualSize)) {
+                $fail('Struktur ukuran header file model 3D (.glb) tidak valid.');
             }
         };
     }
