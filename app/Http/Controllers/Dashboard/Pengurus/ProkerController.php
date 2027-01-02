@@ -110,6 +110,7 @@ class ProkerController extends Controller
 
         $myMembership = $user->officialProkerMembership($proker);
         $canEditProker = Gate::allows('update', $proker);
+        $canEditTimeline = Gate::allows('updateTimeline', $proker);
         $canManageAllJobdesks = $user->isAdmin() || $user->isBphUmum() || $user->isPemtek() || $user->isBphProker($proker);
         $canManageCoreArchives = $canManageAllJobdesks;
         $canManageAnyArchive = $canManageCoreArchives || $user->isCoInProker($proker);
@@ -144,6 +145,7 @@ class ProkerController extends Controller
             'memberDivisions',
             'myMembership',
             'canEditProker',
+            'canEditTimeline',
             'canManageAllJobdesks',
             'canManageCoreArchives',
             'canManageAnyArchive',
@@ -182,6 +184,74 @@ class ProkerController extends Controller
         return redirect()->back()->with([
             'type' => 'success',
             'message' => 'Program kerja berhasil diperbarui.',
+        ]);
+    }
+
+    public function updateTimeline(Request $request, Proker $proker): RedirectResponse
+    {
+        Gate::authorize('updateTimeline', $proker);
+
+        $validated = $request->validate([
+            'is_timeline_open' => ['nullable', 'boolean'],
+            'timeline_titles' => ['nullable', 'array', 'max:20'],
+            'timeline_titles.*' => ['nullable', 'string', 'max:120'],
+            'timeline_starts' => ['nullable', 'array', 'max:20'],
+            'timeline_starts.*' => ['nullable', 'date_format:Y-m-d'],
+            'timeline_ends' => ['nullable', 'array', 'max:20'],
+            'timeline_ends.*' => ['nullable', 'date_format:Y-m-d'],
+        ], [
+            'timeline_titles.max' => 'Jumlah tahap timeline maksimal 20 baris.',
+            'timeline_titles.*.max' => 'Nama tahap timeline maksimal 120 karakter.',
+            'timeline_starts.max' => 'Jumlah tanggal mulai timeline maksimal 20 baris.',
+            'timeline_starts.*.date_format' => 'Format tanggal mulai tidak valid (gunakan YYYY-MM-DD).',
+            'timeline_ends.max' => 'Jumlah tanggal selesai timeline maksimal 20 baris.',
+            'timeline_ends.*.date_format' => 'Format tanggal selesai tidak valid (gunakan YYYY-MM-DD).',
+        ]);
+
+        $titles = $validated['timeline_titles'] ?? [];
+        $starts = $validated['timeline_starts'] ?? [];
+        $ends = $validated['timeline_ends'] ?? [];
+
+        $timeline = [];
+        $errors = [];
+
+        foreach ($titles as $idx => $rawTitle) {
+            $title = trim((string) $rawTitle);
+            $start = trim((string) ($starts[$idx] ?? ''));
+            $end = trim((string) ($ends[$idx] ?? ''));
+
+            if ($title === '' && $start === '' && $end === '') {
+                continue;
+            }
+
+            if ($title === '') {
+                $errors["timeline_titles.{$idx}"] = 'Nama tahap wajib diisi jika tanggal diisi.';
+
+                continue;
+            }
+
+            if ($start !== '' && $end !== '' && $end < $start) {
+                $errors["timeline_ends.{$idx}"] = "Tanggal selesai untuk tahap \"{$title}\" tidak boleh sebelum tanggal mulai.";
+
+                continue;
+            }
+
+            $timeline[] = [$title, $start, $end];
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        // Hanya izinkan pembaruan 2 kolom timeline (anti mass assignment untuk field info proker lain)
+        $proker->update([
+            'is_timeline_open' => $request->boolean('is_timeline_open'),
+            'timeline' => $timeline,
+        ]);
+
+        return redirect()->route('dashboard.pengurus.prokers.edit', ['proker' => $proker, 'tab' => 'info'])->with([
+            'type' => 'success',
+            'message' => 'Timeline kegiatan proker berhasil diperbarui.',
         ]);
     }
 

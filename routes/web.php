@@ -424,6 +424,7 @@ Route::middleware(['auth', 'role:pengurus'])
         Route::get('prokers', [PengurusProkerController::class, 'index'])->name('prokers.index');
         Route::get('prokers/{proker}/edit', [PengurusProkerController::class, 'edit'])->name('prokers.edit');
         Route::put('prokers/{proker}', [PengurusProkerController::class, 'update'])->name('prokers.update');
+        Route::put('prokers/{proker}/timeline', [PengurusProkerController::class, 'updateTimeline'])->name('prokers.timeline.update');
         Route::post('prokers/{proker}/committee', [PengurusProkerController::class, 'storeCommittee'])->name('prokers.committee.store');
         Route::post('prokers/{proker}/committee/bulk-external', [PengurusProkerController::class, 'bulkStoreExternalCommittee'])->name('prokers.committee.bulk-external');
         Route::patch('prokers/{proker}/committee/{prokerUser}', [PengurusProkerController::class, 'updateCommittee'])->name('prokers.committee.update');

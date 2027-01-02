@@ -45,9 +45,13 @@ class ProkerPolicy
             return true;
         }
 
+        if ($user->isExternal()) {
+            return false;
+        }
+
         $membership = $user->officialProkerMembership($proker);
 
-        if ($membership && in_array($membership->level, [ProkerMemberLevel::BphProker, ProkerMemberLevel::Co], true)) {
+        if ($membership && $membership->level === ProkerMemberLevel::BphProker) {
             return true;
         }
 
@@ -59,6 +63,19 @@ class ProkerPolicy
         }
 
         return false;
+    }
+
+    public function updateTimeline(User $user, Proker $proker): bool
+    {
+        if ($user->isExternal()) {
+            return false;
+        }
+
+        if ($this->update($user, $proker)) {
+            return true;
+        }
+
+        return $user->isCoInProker($proker);
     }
 
     public function manageCommittee(User $user, Proker $proker): bool
