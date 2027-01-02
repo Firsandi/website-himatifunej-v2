@@ -206,12 +206,13 @@ class ProkerArchiveController extends Controller
     private function accessibleArchiveProkerIds(User $user): array
     {
         $myProkers = Proker::query()
+            ->with('period:id,slug')
             ->whereHas('prokerUsers', function ($q) use ($user): void {
                 $q->where('user_id', $user->id)
                     ->where('status', ProkerAssignmentStatus::Ditetapkan)
                     ->visibleToParticipant($user);
             })
-            ->get(['id', 'name']);
+            ->get(['id', 'name', 'period_id']);
 
         if ($myProkers->isEmpty()) {
             return [];
@@ -222,17 +223,32 @@ class ProkerArchiveController extends Controller
             trim((string) preg_replace('/\s*(20\d{2}|19\d{2})(\s*\/\s*20\d{2})?\s*$/', '', $name))
         );
 
-        $baseNames = $myProkers
-            ->map(fn (Proker $p): string => $normalizeBaseName((string) $p->name))
-            ->filter(fn (string $base): bool => mb_strlen($base) >= 3)
-            ->unique()
-            ->values()
-            ->all();
+        $maxYearByBaseName = [];
+        foreach ($myProkers as $proker) {
+            $base = $normalizeBaseName((string) $proker->name);
+            if (mb_strlen($base) < 3) {
+                continue;
+            }
+            $year = $proker->period?->startYear();
+            if ($year === null) {
+                continue;
+            }
+            $maxYearByBaseName[$base] = max($maxYearByBaseName[$base] ?? 0, $year);
+        }
 
-        if ($baseNames !== []) {
+        if ($maxYearByBaseName !== []) {
             $relatedIds = Proker::query()
-                ->get(['id', 'name'])
-                ->filter(fn (Proker $candidate): bool => in_array($normalizeBaseName((string) $candidate->name), $baseNames, true))
+                ->with('period:id,slug')
+                ->get(['id', 'name', 'period_id'])
+                ->filter(function (Proker $candidate) use ($normalizeBaseName, $maxYearByBaseName): bool {
+                    $base = $normalizeBaseName((string) $candidate->name);
+                    if (! array_key_exists($base, $maxYearByBaseName)) {
+                        return false;
+                    }
+                    $candYear = $candidate->period?->startYear();
+
+                    return $candYear !== null && $candYear <= $maxYearByBaseName[$base];
+                })
                 ->pluck('id')
                 ->map(fn ($id): int => (int) $id);
 

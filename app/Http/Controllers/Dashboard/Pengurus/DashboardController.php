@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard\Pengurus;
 
+use App\Enums\DivisionPosition;
 use App\Enums\JobdeskStatus;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
@@ -24,7 +25,9 @@ class DashboardController extends Controller
         $user = $request->user();
         $activePeriod = Period::query()->where('is_active', true)->first();
         $activeAssignment = $user->activePeriodAssignment($activePeriod);
-        $divisionIds = $user->periodAssignments()->pluck('division_id')->filter()->unique();
+        $divisionIds = $activePeriod && $activeAssignment?->division_id && $activeAssignment?->position !== DivisionPosition::Demisioner
+            ? collect([$activeAssignment->division_id])
+            : collect();
 
         $myProkerCount = Proker::query()
             ->when($activePeriod, function ($q) use ($activePeriod): void {

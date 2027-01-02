@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard\Pengurus;
 
+use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Http\Controllers\Controller;
@@ -33,7 +34,10 @@ class ProkerController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $divisionIds = $user->periodAssignments()->pluck('division_id')->filter()->unique();
+        $divisionPairs = $user->periodAssignments()
+            ->where('position', '!=', DivisionPosition::Demisioner->value)
+            ->whereNotNull('division_id')
+            ->get(['period_id', 'division_id']);
         $periods = Period::query()
             ->orderByDesc('is_active')
             ->orderByDesc('slug')
@@ -53,12 +57,18 @@ class ProkerController extends Controller
                     ->visibleToParticipant($user)
                     ->with('prokerDivision'),
             ])
-            ->where(function ($query) use ($user, $divisionIds): void {
+            ->where(function ($query) use ($user, $divisionPairs): void {
                 $query->whereHas('prokerUsers', fn ($q) => $q
                     ->where('user_id', $user->id)
                     ->where('status', ProkerAssignmentStatus::Ditetapkan)
-                    ->visibleToParticipant($user))
-                    ->when($divisionIds->isNotEmpty(), fn ($q) => $q->orWhereIn('division_id', $divisionIds));
+                    ->visibleToParticipant($user));
+
+                foreach ($divisionPairs as $pair) {
+                    $query->orWhere(function ($sub) use ($pair): void {
+                        $sub->where('division_id', $pair->division_id)
+                            ->where('period_id', $pair->period_id);
+                    });
+                }
             })
             ->when($periodFilter === 'active' && $activePeriod, function ($q) use ($activePeriod): void {
                 $q->where(function ($sub) use ($activePeriod): void {
