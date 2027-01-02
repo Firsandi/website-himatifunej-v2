@@ -63,10 +63,7 @@
                 <div class="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4 md:gap-6">
                     @foreach ($prokers as $index => $proker)
                         @php
-                            $divisionName = $proker->division?->short_name ?? $proker->division?->name ?? 'PSDM';
-                            if ($proker->prokerUsers->isNotEmpty() && $proker->prokerUsers->first()?->prokerDivision) {
-                                $divisionName = $proker->prokerUsers->first()->prokerDivision->name;
-                            }
+                            $divisionName = $proker->division?->short_name ?: ($proker->division?->name ?? 'HIMATIF');
 
                             $nameLength = strlen($proker->name);
                             $fontClass = match (true) {

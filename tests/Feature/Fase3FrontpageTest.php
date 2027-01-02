@@ -3,12 +3,17 @@
 namespace Tests\Feature;
 
 use App\Enums\PostStatus;
+use App\Enums\ProkerAssignmentStatus;
 use App\Enums\StudentStatus;
 use App\Models\Category;
+use App\Models\Division;
 use App\Models\IthingsCategory;
 use App\Models\IthingsProduct;
 use App\Models\NimRecord;
 use App\Models\Post;
+use App\Models\Proker;
+use App\Models\ProkerDivision;
+use App\Models\ProkerUser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -103,5 +108,36 @@ class Fase3FrontpageTest extends TestCase
         $this->get('/nim-checker?q=Santoso')
             ->assertOk()
             ->assertSee('Budi Santoso');
+    }
+
+    public function test_proker_card_shows_owning_division_instead_of_first_committee_sie(): void
+    {
+        $division = Division::query()->firstOrCreate(
+            ['slug' => 'penelitian-dan-pengembangan'],
+            ['name' => 'Penelitian dan Pengembangan', 'short_name' => 'LITBANG', 'is_active' => true]
+        );
+        $sie = ProkerDivision::query()->firstOrCreate(
+            ['slug' => 'sekretaris-test-proker-badge'],
+            ['name' => 'Sekretaris', 'is_active' => true]
+        );
+        $proker = Proker::query()->create([
+            'name' => 'DIESGREET TEST',
+            'slug' => 'diesgreet-test',
+            'division_id' => $division->id,
+            'status' => true,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $proker->id,
+            'proker_division_id' => $sie->id,
+            'name' => 'Panitia Sekretaris',
+            'nim' => '242410102099',
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+        ]);
+
+        $this->get('/proker')
+            ->assertOk()
+            ->assertSee('DIESGREET TEST')
+            ->assertSee('LITBANG')
+            ->assertDontSee('>Sekretaris<', false);
     }
 }
