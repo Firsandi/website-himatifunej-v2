@@ -54,17 +54,22 @@ class LoginController extends Controller
             $loginValue = $validNim;
         }
 
-        // Jika pengurus memasukkan email pribadi (bukan @mail.unej.ac.id), tolak dan arahkan pakai NIM / email kampus
+        // Jika pengurus atau panitia eksternal ber-NIM mahasiswa memasukkan email pribadi, tolak dan arahkan pakai NIM / email kampus
         if ($loginField === 'email' && ! str_ends_with($loginValue, '@mail.unej.ac.id')) {
             $candidate = User::query()
                 ->whereRaw('LOWER(email) = ?', [$loginValue])
                 ->first();
 
-            if ($candidate && $candidate->isPengurus() && $candidate->campusEmail() !== null) {
+            $requiresCampusEmail = $candidate && (
+                $candidate->isPengurus()
+                || ($candidate->isExternal() && $candidate->campusEmail() !== null)
+            );
+
+            if ($requiresCampusEmail) {
                 RateLimiter::hit($throttleKey, 60);
 
                 return back()->withErrors([
-                    'email' => 'Login pengurus hanya menggunakan NIM atau Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
+                    'email' => 'Login mahasiswa hanya menggunakan NIM atau Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
                 ])->onlyInput('email');
             }
         }

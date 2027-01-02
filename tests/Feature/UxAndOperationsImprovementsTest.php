@@ -310,7 +310,7 @@ class UxAndOperationsImprovementsTest extends TestCase
             'external_quota' => 2,
         ]);
 
-        // Bulk paste text: 1 internal (skipped), 1 valid UNEJ, 1 valid personal email, 1 over quota (skipped)
+        // Bulk paste text: 1 internal (skipped), 1 valid UNEJ, 1 student NIM with personal email bound to campus email, 1 over quota (skipped)
         $bulkText = implode("\n", [
             'Nama, NIM, Email',
             "{$env['regularMember']->name}, {$env['regularMember']->nim}",
@@ -326,7 +326,8 @@ class UxAndOperationsImprovementsTest extends TestCase
         ])->assertRedirect()->assertSessionHas('bulk_external_summary');
 
         $this->assertDatabaseHas('users', ['email' => '242410105501@mail.unej.ac.id', 'role' => UserRole::External->value]);
-        $this->assertDatabaseHas('users', ['email' => 'siti.rahma@gmail.com', 'role' => UserRole::External->value]);
+        $this->assertDatabaseHas('users', ['email' => '242410105502@mail.unej.ac.id', 'role' => UserRole::External->value]);
+        $this->assertDatabaseMissing('users', ['email' => 'siti.rahma@gmail.com']);
         $this->assertDatabaseMissing('users', ['email' => '242410105503@mail.unej.ac.id']);
 
         // Form import on SIE Acara (no external_quota limit = flexible)

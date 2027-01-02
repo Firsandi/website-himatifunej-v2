@@ -15,8 +15,10 @@ use App\Models\ProkerUser;
 use App\Models\User;
 use App\Services\ExternalCommitteeAccountService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory as HttpClientFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class AuditM1SecurityRegressionTest extends TestCase
@@ -413,5 +415,82 @@ class AuditM1SecurityRegressionTest extends TestCase
         $this->assertNull(User::normalizeValidNim('0'));
         $this->assertNull(User::normalizeValidNim('000000000000'));
         $this->assertNull(User::normalizeValidNim('n/a'));
+    }
+
+    public function test_m1_04_external_with_student_nim_is_bound_to_campus_email_and_blocks_personal_oauth(): void
+    {
+        $env = $this->baseEnv();
+        $proker = Proker::query()->create([
+            'period_id' => $env['period']->id, 'name' => 'Proker M104', 'slug' => 'proker-m104',
+            'status' => true, 'allows_external_committee' => true,
+        ]);
+        $admin = $this->makeUser('990100000040', UserRole::Admin, ['nim' => null, 'email' => 'admin.m104@audit.test']);
+        $svc = app(ExternalCommitteeAccountService::class);
+
+        // 1. Pre-hijack attempt: student NIM + attacker personal email -> forced to <nim>@mail.unej.ac.id
+        $res = $svc->provisionForProker($proker, $env['siePdd'], [
+            'name' => 'Calon Panitia',
+            'nim' => '990100000041',
+            'email' => 'penyerang@gmail.test',
+        ], $admin);
+
+        $this->assertSame('990100000041@mail.unej.ac.id', $res['user']->fresh()->email);
+        $this->assertTrue($res['is_unej_email']);
+
+        // 2. Legacy corrupted External row with student NIM + personal email: blocked on Google OAuth & password login
+        $legacy = $this->makeUser('990100000042', UserRole::External, ['email' => 'lama.pribadi@gmail.test']);
+        $proker->prokerUsers()->create([
+            'proker_division_id' => $env['siePdd']->id,
+            'user_id' => $legacy->id,
+            'name' => $legacy->name,
+            'nim' => $legacy->nim,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'external',
+        ]);
+
+        config(['services.google.client_id' => 'cid', 'services.google.client_secret' => 'sec']);
+        Http::swap(new HttpClientFactory);
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'tok'], 200),
+            'www.googleapis.com/*' => Http::response(['email' => 'lama.pribadi@gmail.test', 'email_verified' => true], 200),
+        ]);
+        $this->withSession(['google_oauth_state' => 'ST'])
+            ->get('/auth/google/callback?state=ST&code=C')
+            ->assertRedirect(route('login'));
+        $this->assertGuest();
+
+        $this->post('/login', ['email' => 'lama.pribadi@gmail.test', 'password' => 'Password123'])
+            ->assertSessionHasErrors('email');
+        $this->assertGuest();
+
+        // Positif 2a: pemilik NIM asli tetap bisa login lewat Google email kampus
+        Http::swap(new HttpClientFactory);
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'tok'], 200),
+            'www.googleapis.com/*' => Http::response(['email' => '990100000042@mail.unej.ac.id', 'email_verified' => true], 200),
+        ]);
+        $this->withSession(['google_oauth_state' => 'ST2'])
+            ->get('/auth/google/callback?state=ST2&code=C2')
+            ->assertRedirect(route('dashboard.external.index'));
+        $this->assertAuthenticatedAs($legacy);
+
+        // Positif 2b: tamu eksternal tanpa NIM mahasiswa tetap bisa memakai email pribadi via Google OAuth
+        $guest = $svc->provisionForProker($proker, $env['siePdd'], [
+            'name' => 'Tamu Non UNEJ',
+            'nim' => '-',
+            'email' => 'tamu.luar@gmail.test',
+        ], $admin)['user'];
+        Auth::forgetGuards();
+        $this->flushSession();
+        Http::swap(new HttpClientFactory);
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response(['access_token' => 'tok'], 200),
+            'www.googleapis.com/*' => Http::response(['email' => 'tamu.luar@gmail.test', 'email_verified' => true], 200),
+        ]);
+        $this->withSession(['google_oauth_state' => 'ST3'])
+            ->get('/auth/google/callback?state=ST3&code=C3')
+            ->assertRedirect(route('dashboard.external.index'));
+        $this->assertAuthenticatedAs($guest);
     }
 }

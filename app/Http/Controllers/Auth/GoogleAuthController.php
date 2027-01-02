@@ -116,9 +116,12 @@ class GoogleAuthController extends Controller
             ]);
         }
 
-        if ($user->isPengurus() && ! $isCampusEmail) {
+        $requiresCampusEmail = $user->isPengurus()
+            || ($user->isExternal() && $user->campusEmail() !== null);
+
+        if ($requiresCampusEmail && ! $isCampusEmail) {
             return redirect()->route('login')->withErrors([
-                'email' => 'Login pengurus hanya diperbolehkan menggunakan Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
+                'email' => 'Login mahasiswa hanya diperbolehkan menggunakan Email Kampus UNEJ (@mail.unej.ac.id), bukan email pribadi.',
             ]);
         }
 

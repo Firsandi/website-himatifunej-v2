@@ -30,10 +30,11 @@ class ExternalCommitteeAccountService
         $note = trim((string) ($data['note'] ?? '')) ?: null;
         $inputEmail = strtolower(trim((string) ($data['email'] ?? '')));
 
-        if ($inputEmail !== '') {
-            $email = $inputEmail;
-        } elseif ($nim !== null && ctype_digit($nim)) {
+        if ($nim !== null && ctype_digit($nim)) {
+            // Mahasiswa UNEJ ber-NIM selalu terikat email kampus agar tidak bisa pre-hijack lewat email pribadi.
             $email = strtolower($nim).'@mail.unej.ac.id';
+        } elseif ($inputEmail !== '') {
+            $email = $inputEmail;
         } else {
             throw ValidationException::withMessages([
                 'email' => 'Email wajib diisi jika NIM tidak berupa angka mahasiswa UNEJ.',
