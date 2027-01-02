@@ -71,12 +71,12 @@ class ElectionVoterController extends Controller
     {
         $validated = $request->validate([
             'nim' => ['required', 'string', 'max:32'],
-            'token' => ['nullable', 'string', 'alpha_num', 'min:6', 'max:16'],
+            'token' => ['nullable', 'string', 'alpha_num', 'min:8', 'max:16'],
             'voting_mode' => ['nullable', Rule::enum(VotingMode::class)],
             'send_email' => ['nullable', 'boolean'],
         ], [
             'token.alpha_num' => 'Token custom hanya boleh berisi huruf dan angka.',
-            'token.min' => 'Token custom minimal 6 karakter.',
+            'token.min' => 'Token custom minimal 8 karakter.',
             'token.max' => 'Token custom maksimal 16 karakter.',
         ]);
 
@@ -183,7 +183,7 @@ class ElectionVoterController extends Controller
                 continue;
             }
 
-            $token = $rawToken !== '' && preg_match('/^[A-Za-z0-9]{6,16}$/', $rawToken) === 1
+            $token = $rawToken !== '' && preg_match('/^[A-Za-z0-9]{8,16}$/', $rawToken) === 1
                 ? Str::upper($rawToken)
                 : null;
 

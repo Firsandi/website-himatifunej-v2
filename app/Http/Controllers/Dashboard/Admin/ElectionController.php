@@ -48,7 +48,7 @@ class ElectionController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'show_results_publicly' => ['nullable', 'boolean'],
             'auto_send_online_tokens' => ['nullable', 'boolean'],
-            'kiosk_pin' => ['nullable', 'digits_between:4,12'],
+            'kiosk_pin' => ['nullable', 'digits_between:6,12'],
         ]);
 
         $election = DB::transaction(function () use ($validated, $request): Election {
@@ -168,7 +168,7 @@ class ElectionController extends Controller
             'is_active' => ['nullable', 'boolean'],
             'show_results_publicly' => ['nullable', 'boolean'],
             'auto_send_online_tokens' => ['nullable', 'boolean'],
-            'kiosk_pin' => ['nullable', 'digits_between:4,12'],
+            'kiosk_pin' => ['nullable', 'digits_between:6,12'],
         ]);
 
         $hasFullAccess = (bool) $request->user()?->canManagePemiluFull();
