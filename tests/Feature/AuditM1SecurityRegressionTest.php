@@ -6,6 +6,7 @@ use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
+use App\Http\Controllers\Auth\PasswordResetController;
 use App\Models\Certificate;
 use App\Models\Division;
 use App\Models\Period;
@@ -18,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory as HttpClientFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -492,5 +494,44 @@ class AuditM1SecurityRegressionTest extends TestCase
             ->get('/auth/google/callback?state=ST3&code=C3')
             ->assertRedirect(route('dashboard.external.index'));
         $this->assertAuthenticatedAs($guest);
+    }
+
+    public function test_m1_05_password_reset_url_is_locked_to_app_url_and_fails_closed_when_invalid(): void
+    {
+        $user = $this->makeUser('990100000051');
+
+        // 1. Valid APP_URL -> ignores forged Host header completely
+        config(['app.url' => 'https://v2.himatifunej.my.id']);
+        $this->post('http://evil.example/forgot-password', ['identifier' => $user->nim])
+            ->assertSessionHas('status');
+
+        $messages = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->all();
+        $this->assertNotEmpty($messages);
+        $html = (string) end($messages)->getOriginalMessage()->getHtmlBody();
+        $this->assertStringContainsString('https://v2.himatifunej.my.id/reset-password/', $html);
+        $this->assertStringNotContainsString('evil.example', $html);
+
+        // 2. Empty or malformed APP_URL -> fails closed without issuing token
+        DB::table('password_reset_tokens')->delete();
+        config(['app.url' => '']);
+        $this->post('/forgot-password', ['identifier' => $user->nim])
+            ->assertSessionHasErrors('identifier');
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+
+        // 3. In production, localhost / non-dotted host fails closed
+        $origEnv = $this->app['env'];
+        $this->app['env'] = 'production';
+        try {
+            config(['app.url' => 'http://localhost']);
+            $this->assertNull(PasswordResetController::resolveResetBaseUrl());
+            config(['app.url' => 'http://127.0.0.1:8000']);
+            $this->assertNull(PasswordResetController::resolveResetBaseUrl());
+            config(['app.url' => 'https://user:pass@v2.himatifunej.my.id']);
+            $this->assertNull(PasswordResetController::resolveResetBaseUrl());
+            config(['app.url' => 'https://v2.himatifunej.my.id']);
+            $this->assertSame('https://v2.himatifunej.my.id', PasswordResetController::resolveResetBaseUrl());
+        } finally {
+            $this->app['env'] = $origEnv;
+        }
     }
 }

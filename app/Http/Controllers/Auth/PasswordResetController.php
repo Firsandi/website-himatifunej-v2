@@ -82,6 +82,15 @@ class PasswordResetController extends Controller
             }
         }
 
+        $baseUrl = self::resolveResetBaseUrl();
+        if ($baseUrl === null) {
+            Log::error('APP_URL tidak valid atau kosong untuk membuat tautan reset password.');
+
+            return back()->withErrors([
+                'identifier' => 'Layanan reset password sedang tidak tersedia karena konfigurasi alamat situs belum valid. Silakan login menggunakan Google (Email Kampus) atau hubungi PEMTEK.',
+            ]);
+        }
+
         $plainToken = Str::random(64);
 
         DB::table('password_reset_tokens')->updateOrInsert(
@@ -92,10 +101,10 @@ class PasswordResetController extends Controller
             ]
         );
 
-        $resetUrl = route('password.reset', [
+        $resetUrl = $baseUrl.route('password.reset', [
             'token' => $plainToken,
             'email' => $user->email,
-        ]);
+        ], absolute: false);
 
         try {
             Mail::send('emails.password-reset', [
@@ -118,6 +127,45 @@ class PasswordResetController extends Controller
             'reset_sent_to' => $maskedTargetEmail,
             'cooldown' => 60,
         ])->onlyInput('identifier');
+    }
+
+    /**
+     * Resolve a trusted base URL from APP_URL (never from the incoming Host header).
+     * Returns null (fail-closed) when empty, malformed, or a local placeholder in production.
+     */
+    public static function resolveResetBaseUrl(): ?string
+    {
+        $configured = rtrim(trim((string) config('app.url')), '/');
+        if ($configured === '') {
+            return null;
+        }
+
+        $parts = parse_url($configured);
+        if (! is_array($parts)) {
+            return null;
+        }
+
+        if (isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+            return null;
+        }
+
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+        if (! in_array($scheme, ['http', 'https'], true) || $host === '' || preg_match('/^[a-z0-9.\-]+$/', $host) !== 1) {
+            return null;
+        }
+
+        if (app()->isProduction()) {
+            $isLocalPlaceholder = in_array($host, ['localhost', '127.0.0.1', '0.0.0.0'], true) || ! str_contains($host, '.');
+            if ($isLocalPlaceholder) {
+                return null;
+            }
+        }
+
+        $port = isset($parts['port']) ? ':'.(int) $parts['port'] : '';
+        $path = isset($parts['path']) ? rtrim((string) $parts['path'], '/') : '';
+
+        return "{$scheme}://{$host}{$port}{$path}";
     }
 
     private function maskEmail(string $email): string
