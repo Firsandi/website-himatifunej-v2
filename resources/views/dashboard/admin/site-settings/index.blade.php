@@ -28,7 +28,7 @@
                     activities: @js($homeBphPhotos['activities']['is_custom']),
                     vision_mission: @js($homeBphPhotos['vision_mission']['is_custom']),
                 },
-                resets: { hero: false, activities: false, vision_mission: false },
+                rawFiles: { hero: null, activities: null, vision_mission: null },
                 showToast(msg, type = 'success') {
                     this.toast = msg;
                     this.toastType = type;
@@ -38,13 +38,8 @@
                 onFileChange(slot, event) {
                     const file = event.target.files?.[0];
                     if (!file) return;
-                    this.resets[slot] = false;
+                    this.rawFiles[slot] = file;
                     this.previews[slot] = URL.createObjectURL(file);
-                },
-                markReset(slot, inputEl) {
-                    this.resets[slot] = true;
-                    this.previews[slot] = this.defaults[slot];
-                    if (inputEl) inputEl.value = '';
                 },
                 async submitPhotos(event) {
                     event.preventDefault();
@@ -52,13 +47,21 @@
                     this.saving = true;
                     try {
                         const form = event.target;
+                        const formData = new FormData(form);
+                        for (const slot of ['hero', 'activities', 'vision_mission']) {
+                            if (this.rawFiles[slot] && typeof window.himatifCompressImage === 'function') {
+                                const compressed = await window.himatifCompressImage(this.rawFiles[slot], 1400, 'image/png', true);
+                                const compactFile = new File([compressed.blob], `bph-${slot}.${compressed.ext}`, { type: compressed.mime });
+                                formData.set(`${slot}_photo`, compactFile, compactFile.name);
+                            }
+                        }
                         const res = await fetch(form.action, {
                             method: 'POST',
                             headers: {
                                 'Accept': 'application/json',
                                 'X-Requested-With': 'XMLHttpRequest',
                             },
-                            body: new FormData(form),
+                            body: formData,
                         });
                         const data = await res.json().catch(() => ({}));
                         if (!res.ok) {
@@ -71,7 +74,7 @@
                                 if (data.photos[slot]) {
                                     this.previews[slot] = data.photos[slot].url + '?t=' + Date.now();
                                     this.isCustom[slot] = Boolean(data.photos[slot].is_custom);
-                                    this.resets[slot] = false;
+                                    this.rawFiles[slot] = null;
                                 }
                             }
                         }
@@ -113,7 +116,7 @@
                         </div>
                         <h3 class="text-base sm:text-lg font-extrabold text-[#0B2538] mt-1">Foto BPH Halaman Beranda</h3>
                         <p class="text-xs text-[#5F6368] mt-0.5">
-                            Ganti 3 foto BPH yang tampil di halaman utama tanpa ubah kode. Disarankan pakai <strong>PNG/WebP transparan (tanpa background)</strong>, maks 5 MB per foto.
+                            Ganti 3 foto BPH yang tampil di Beranda &amp; Tentang tanpa ubah kode. Gunakan <strong>PNG/WebP transparan (tanpa background)</strong> hasil Canva/Photoshop; foto besar otomatis dioptimalkan saat disimpan.
                         </p>
                     </div>
                     <button type="submit" :disabled="saving"
@@ -134,7 +137,7 @@
                                 <div class="relative h-52 rounded-xl overflow-hidden border border-[#DDD4C0]/70 bg-gradient-to-b from-[#FAF5EB] to-[#0B2538]/90 flex items-end justify-center p-2">
                                     <img :src="previews.{{ $slot }}" alt="{{ $meta['alt'] }}"
                                         class="max-h-full max-w-full object-contain drop-shadow-md">
-                                    <span x-show="isCustom.{{ $slot }} && !resets.{{ $slot }}" x-cloak
+                                    <span x-show="isCustom.{{ $slot }}" x-cloak
                                         class="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-bold shadow-xs">
                                         Custom
                                     </span>
@@ -147,20 +150,13 @@
                                 </div>
                             </div>
 
-                            <div class="pt-2 border-t border-[#EAE2D3] flex flex-wrap items-center gap-2">
-                                <input type="hidden" name="reset_{{ $slot }}" :value="resets.{{ $slot }} ? 1 : 0">
-                                <label class="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0B2538] hover:bg-[#163a54] text-white text-xs font-bold cursor-pointer transition flex-1">
+                            <div class="pt-2 border-t border-[#EAE2D3]">
+                                <label class="inline-flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-xl bg-[#0B2538] hover:bg-[#163a54] text-white text-xs font-bold cursor-pointer transition">
                                     <span>Ganti Foto</span>
                                     <input type="file" name="{{ $slot }}_photo" accept="image/png,image/webp,image/jpeg"
                                         x-ref="input_{{ $slot }}"
                                         @change="onFileChange('{{ $slot }}', $event)" class="hidden">
                                 </label>
-                                <button type="button"
-                                    x-show="isCustom.{{ $slot }} || previews.{{ $slot }} !== defaults.{{ $slot }}" x-cloak
-                                    @click="markReset('{{ $slot }}', $refs.input_{{ $slot }})"
-                                    class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-[#F9ECEA] border border-[#DDD4C0] text-[#8C2518] text-xs font-bold cursor-pointer transition">
-                                    Reset
-                                </button>
                             </div>
                         </div>
                     @endforeach

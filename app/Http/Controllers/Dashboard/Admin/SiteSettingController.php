@@ -44,13 +44,17 @@ class SiteSettingController extends Controller
     public function updateHomeBphPhotos(Request $request): RedirectResponse|JsonResponse
     {
         $rules = [];
-        foreach (array_keys(SiteSetting::HOME_BPH_SLOTS) as $slot) {
-            $rules["{$slot}_photo"] = ['nullable', 'image', 'mimes:png,webp,jpg,jpeg', 'max:5120'];
+        $messages = [];
+        foreach (SiteSetting::HOME_BPH_SLOTS as $slot => $meta) {
+            $rules["{$slot}_photo"] = ['nullable', 'image', 'mimes:png,webp,jpg,jpeg', 'max:10240'];
             $rules["{$slot}_alt"] = ['nullable', 'string', 'max:160'];
             $rules["reset_{$slot}"] = ['nullable', 'boolean'];
+            $messages["{$slot}_photo.max"] = 'Ukuran foto maksimal 10 MB.';
+            $messages["{$slot}_photo.mimes"] = 'Format foto harus PNG, WebP, atau JPG.';
+            $messages["{$slot}_photo.image"] = 'File yang diunggah harus berupa gambar yang valid.';
         }
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, $messages);
 
         $setting = SiteSetting::ensureHomeBphPhotosSetting();
         $data = is_array($setting->data) ? $setting->data : [];
