@@ -1,9 +1,11 @@
-# Defense-in-depth: never execute scripts uploaded into public storage
+# Defense-in-depth: never execute scripts or serve active content from public storage
+Options -ExecCGI -Indexes
+
 <IfModule mod_php.c>
     php_flag engine off
 </IfModule>
 
-<FilesMatch "\.(php[0-9]?|phtml|phar|cgi|pl|py|sh|asp|aspx|jsp)$">
+<FilesMatch "\.(php[0-9]?|pht|phtml|phar|cgi|pl|py|sh|asp|aspx|jsp|shtml|html?|svgz?|user\.ini|htaccess)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
