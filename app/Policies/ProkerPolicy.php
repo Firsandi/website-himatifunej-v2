@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\DivisionPosition;
 use App\Enums\ProkerAssignmentStatus;
 use App\Enums\ProkerMemberLevel;
 use App\Enums\UserRole;
@@ -32,6 +33,7 @@ class ProkerPolicy
         if ($proker->division_id) {
             return $user->periodAssignments()
                 ->where('division_id', $proker->division_id)
+                ->where('position', '!=', DivisionPosition::Demisioner->value)
                 ->when($proker->period_id, fn ($q) => $q->where('period_id', $proker->period_id))
                 ->exists();
         }
@@ -58,6 +60,7 @@ class ProkerPolicy
         if ($proker->division_id) {
             return $user->periodAssignments()
                 ->where('division_id', $proker->division_id)
+                ->where('position', '!=', DivisionPosition::Demisioner->value)
                 ->when($proker->period_id, fn ($q) => $q->where('period_id', $proker->period_id))
                 ->exists();
         }

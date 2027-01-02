@@ -241,7 +241,7 @@ class User extends Authenticatable
 
         $assignment = $this->activePeriodAssignment($period);
         $division = $assignment?->division;
-        if (! $division) {
+        if (! $division || $assignment?->position === DivisionPosition::Demisioner) {
             return false;
         }
 
@@ -268,7 +268,7 @@ class User extends Authenticatable
 
         $assignment = $this->activePeriodAssignment($period);
         $division = $assignment?->division;
-        if (! $division) {
+        if (! $division || $assignment?->position === DivisionPosition::Demisioner) {
             return false;
         }
 
@@ -317,12 +317,18 @@ class User extends Authenticatable
 
     public function isMedsos(?Period $period = null): bool
     {
-        return $this->activePeriodAssignment($period)?->division?->slug === 'media-sosial';
+        $assignment = $this->activePeriodAssignment($period);
+
+        return $assignment?->position !== DivisionPosition::Demisioner
+            && $assignment?->division?->slug === 'media-sosial';
     }
 
     public function isMedfo(?Period $period = null): bool
     {
-        return $this->activePeriodAssignment($period)?->division?->slug === 'media-informasi';
+        $assignment = $this->activePeriodAssignment($period);
+
+        return $assignment?->position !== DivisionPosition::Demisioner
+            && $assignment?->division?->slug === 'media-informasi';
     }
 
     public function officialProkerMembership(Proker $proker): ?ProkerUser
