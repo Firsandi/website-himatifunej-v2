@@ -15,6 +15,7 @@ use App\Services\ElectionService;
 use App\Services\SimpleXlsxExportService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -418,6 +419,20 @@ class ElectionVoterController extends Controller
     public function destroy(Election $election, ElectionVoter $voter): RedirectResponse
     {
         abort_unless($voter->election_id === $election->id, 404);
+
+        if ($voter->has_voted) {
+            return redirect()->back()->with([
+                'type' => 'error',
+                'message' => "Pemilih NIM {$voter->nim} tidak dapat dihapus karena sudah menggunakan hak pilihnya.",
+            ]);
+        }
+
+        $election->kiosks()->where('active_voter_id', $voter->id)->update([
+            'active_voter_id' => null,
+            'unlocked_at' => null,
+            'expires_at' => null,
+        ]);
+
         $voter->delete();
 
         return redirect()->back()->with([
@@ -495,13 +510,17 @@ class ElectionVoterController extends Controller
             ]);
         }
 
-        $election->kiosks()->update([
-            'active_voter_id' => null,
-            'unlocked_at' => null,
-            'expires_at' => null,
-        ]);
+        $deletedCount = DB::transaction(function () use ($election): int {
+            $election->kiosks()->update([
+                'active_voter_id' => null,
+                'unlocked_at' => null,
+                'expires_at' => null,
+            ]);
 
-        $deletedCount = $election->voters()->delete();
+            $election->ballots()->delete();
+
+            return $election->voters()->delete();
+        });
 
         ActivityLogger::record(
             'election_voters.reset_all',
