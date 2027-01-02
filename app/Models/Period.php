@@ -105,7 +105,7 @@ class Period extends Model
 
     public function canBeDeleted(?User $actor = null): bool
     {
-        if ($this->is_active || $this->isCurrentYear()) {
+        if ($this->is_active) {
             return false;
         }
 
