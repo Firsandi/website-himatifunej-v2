@@ -604,19 +604,14 @@ class JobdeskController extends Controller
         abort_unless((int) $jobdesk->proker_id === (int) $proker->id, 404);
 
         $user = $request->user();
-        if ($user->isExternal()) {
-            abort_unless(
-                Gate::allows('submitJobdesk', [$proker, $jobdesk->proker_division_id]),
-                403,
-                'Anda tidak memiliki izin mengunduh lampiran divisi lain.'
-            );
-        } else {
-            abort_unless(
-                Gate::allows('view', $proker) || $user->isPemtek(),
-                403,
-                'Anda tidak memiliki izin mengunduh lampiran jobdesk ini.'
-            );
-        }
+        abort_unless(
+            $user->isAdmin()
+                || $user->isBphUmum()
+                || Gate::allows('submitJobdesk', [$proker, $jobdesk->proker_division_id])
+                || Gate::allows('manageJobdesk', [$proker, $jobdesk->proker_division_id]),
+            403,
+            'Anda tidak memiliki izin mengunduh lampiran divisi lain.'
+        );
 
         $disk = $jobdesk->resolveSubmissionFileDisk();
         abort_unless($disk !== null, 404, 'File lampiran tidak ditemukan.');
