@@ -906,32 +906,44 @@
                                 }
                             }
                         }"
-                        x-show="show" x-cloak x-transition
-                        class="mb-5 rounded-2xl bg-[#0B2538] text-[#FAF5EB] border border-[#0B2538] px-4 py-3.5 shadow-sm">
-                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                            <div class="flex items-start gap-3 min-w-0">
-                                <span class="w-9 h-9 rounded-full bg-white/10 flex items-center justify-center shrink-0">
-                                    <svg class="w-4 h-4 text-[#FAF5EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
-                                    </svg>
-                                </span>
-                                <div class="min-w-0">
-                                    <div class="text-sm font-bold leading-snug">Aktifkan Notifikasi di Perangkat Ini</div>
-                                    <p class="text-xs text-[#C9D6E2] mt-0.5 leading-relaxed">
-                                        Dapatkan peringatan instan saat ada pesanan iThings baru, bukti bayar, revisi, atau giliran ACC meski aplikasi sedang ditutup.
-                                    </p>
-                                    <p x-show="msg" x-cloak x-text="msg" :class="isError ? 'text-amber-300' : 'text-emerald-300'" class="text-[11px] font-semibold mt-1"></p>
+                        x-show="show" x-cloak
+                        x-transition:enter="transition ease-out duration-200"
+                        x-transition:enter-start="opacity-0 translate-y-3"
+                        x-transition:enter-end="opacity-100 translate-y-0"
+                        x-transition:leave="transition ease-in duration-150"
+                        x-transition:leave-start="opacity-100 translate-y-0"
+                        x-transition:leave-end="opacity-0 translate-y-3"
+                        class="fixed bottom-20 lg:bottom-5 right-4 sm:right-6 z-50 w-[calc(100%-2rem)] max-w-sm rounded-2xl bg-[#0B2538] text-[#FAF5EB] border border-white/15 p-4 shadow-xl">
+                        <div class="flex items-start gap-3">
+                            <span class="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+                                <svg class="w-4 h-4 text-[#FAF5EB]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                </svg>
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="text-sm font-bold leading-snug">Aktifkan Notifikasi</div>
+                                    <button type="button" @click="dismiss()" aria-label="Tutup"
+                                        class="text-[#C9D6E2] hover:text-white transition cursor-pointer -mt-0.5">
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
                                 </div>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0 pl-12 sm:pl-0">
-                                <button type="button" @click="activate()" :disabled="busy"
-                                    class="px-4 py-2 rounded-full bg-[#8C2518] hover:bg-[#a62d1e] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50 whitespace-nowrap">
-                                    <span x-text="busy ? 'Memproses...' : 'Aktifkan'"></span>
-                                </button>
-                                <button type="button" @click="dismiss()"
-                                    class="px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF5EB] text-xs font-semibold transition cursor-pointer whitespace-nowrap">
-                                    Nanti
-                                </button>
+                                <p class="text-xs text-[#C9D6E2] mt-1 leading-relaxed">
+                                    Terima peringatan instan untuk pesanan, revisi, dan giliran ACC di perangkat ini.
+                                </p>
+                                <p x-show="msg" x-cloak x-text="msg" :class="isError ? 'text-amber-300' : 'text-emerald-300'" class="text-[11px] font-semibold mt-1.5"></p>
+                                <div class="flex items-center gap-2 mt-3">
+                                    <button type="button" @click="activate()" :disabled="busy"
+                                        class="px-3.5 py-1.5 rounded-full bg-[#8C2518] hover:bg-[#a62d1e] text-white text-xs font-bold transition cursor-pointer disabled:opacity-50">
+                                        <span x-text="busy ? 'Memproses...' : 'Aktifkan'"></span>
+                                    </button>
+                                    <button type="button" @click="dismiss()"
+                                        class="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-[#FAF5EB] text-xs font-semibold transition cursor-pointer">
+                                        Nanti
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>

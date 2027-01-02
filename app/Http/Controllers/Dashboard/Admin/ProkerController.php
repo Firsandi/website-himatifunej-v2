@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\ExternalCommitteeAccountService;
 use App\Services\HtmlSanitizer;
 use App\Services\ImageOptimizerService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -140,7 +141,7 @@ class ProkerController extends Controller
         ]);
     }
 
-    public function update(Request $request, Proker $proker): RedirectResponse
+    public function update(Request $request, Proker $proker): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -220,6 +221,14 @@ class ProkerController extends Controller
             'timeline' => $request->boolean('timeline_submitted') ? $timeline : ($timeline !== [] ? $timeline : $proker->timeline),
             'dokumentasi' => $gallery,
         ]);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'message' => 'Program kerja berhasil diperbarui.',
+                'proker_name' => $proker->name,
+            ]);
+        }
 
         return redirect()->route('dashboard.admin.prokers.edit', $proker)->with([
             'type' => 'success',

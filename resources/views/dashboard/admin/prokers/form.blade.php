@@ -5,9 +5,99 @@
 @endphp
 
 <x-dashboard.layout :title="$proker->exists ? 'Edit Proker' : 'Tambah Proker'" :header="$proker->exists ? 'Edit Proker: ' . $proker->name : 'Tambah Program Kerja'">
-    <div class="space-y-6 max-w-4xl">
+    <div class="space-y-5 max-w-4xl mx-auto"
+        x-data="{
+            saving: false,
+            toast: null,
+            toastType: 'success',
+            toastTimer: null,
+            showToast(msg, type = 'success') {
+                this.toast = msg;
+                this.toastType = type;
+                clearTimeout(this.toastTimer);
+                this.toastTimer = setTimeout(() => { this.toast = null; }, 4000);
+            },
+            async submitProkerForm(event) {
+                @if (! $proker->exists)
+                    return;
+                @endif
+                event.preventDefault();
+                if (this.saving) return;
+                const form = event.target;
+                const hasGalleryChanges = (form.querySelector('input[name=&quot;dokumentasi_files[]&quot;]')?.files?.length ?? 0) > 0
+                    || form.querySelectorAll('input[name=&quot;remove_dokumentasi[]&quot;]:checked').length > 0;
+                this.saving = true;
+                try {
+                    const res = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                        },
+                        body: new FormData(form),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        const firstError = data?.errors ? Object.values(data.errors).flat()[0] : null;
+                        this.showToast(firstError || data?.message || 'Gagal menyimpan perubahan.', 'error');
+                        return;
+                    }
+                    this.showToast(data?.message || 'Program kerja berhasil diperbarui.', 'success');
+                    if (hasGalleryChanges) {
+                        setTimeout(() => window.location.reload(), 650);
+                    }
+                } catch (e) {
+                    this.showToast('Koneksi gagal saat menyimpan. Coba lagi.', 'error');
+                } finally {
+                    this.saving = false;
+                }
+            }
+        }">
+        <!-- Floating Toast Feedback (tanpa refresh halaman) -->
+        <div x-show="toast" x-cloak
+            x-transition:enter="transition ease-out duration-200"
+            x-transition:enter-start="opacity-0 -translate-y-2"
+            x-transition:enter-end="opacity-100 translate-y-0"
+            x-transition:leave="transition ease-in duration-150"
+            x-transition:leave-start="opacity-100 translate-y-0"
+            x-transition:leave-end="opacity-0 -translate-y-2"
+            role="status"
+            class="fixed top-20 right-4 sm:right-6 z-50 max-w-sm rounded-2xl border px-4 py-3 shadow-lg flex items-center gap-3 text-sm font-semibold"
+            :class="toastType === 'error' ? 'bg-[#F9ECEA] border-[#8C2518]/30 text-[#8C2518]' : 'bg-emerald-50 border-emerald-200 text-emerald-800'">
+            <span class="w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold"
+                :class="toastType === 'error' ? 'bg-[#8C2518] text-white' : 'bg-emerald-600 text-white'"
+                x-text="toastType === 'error' ? '!' : '✓'"></span>
+            <span x-text="toast" class="flex-1"></span>
+            <button type="button" @click="toast = null" aria-label="Tutup" class="opacity-60 hover:opacity-100 cursor-pointer">✕</button>
+        </div>
+
+        <!-- Compact Header + Tombol Kembali -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="{{ route('dashboard.admin.prokers.index') }}"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#F2ECE0] border border-[#DDD4C0] text-[#0B2538] text-xs font-bold transition shadow-xs shrink-0">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                    <span>Kembali</span>
+                </a>
+                <div class="min-w-0">
+                    <h2 class="font-display text-lg sm:text-xl font-extrabold text-[#0B2538] truncate">
+                        {{ $proker->exists ? 'Edit Proker: ' . $proker->name : 'Tambah Program Kerja' }}
+                    </h2>
+                </div>
+            </div>
+            @if ($proker->exists)
+                <button type="button" @click="$refs.prokerForm.requestSubmit()" :disabled="saving"
+                    class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#8C2518] hover:bg-[#721D13] text-white text-xs font-bold transition cursor-pointer disabled:opacity-60 shrink-0">
+                    <span x-text="saving ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                </button>
+            @endif
+        </div>
+
         <div class="bg-white rounded-2xl border border-[#DDD4C0]/70 shadow-sm p-6">
-            <form action="{{ $proker->exists ? route('dashboard.admin.prokers.update', $proker) : route('dashboard.admin.prokers.store') }}"
+            <form x-ref="prokerForm" @submit="submitProkerForm($event)"
+                action="{{ $proker->exists ? route('dashboard.admin.prokers.update', $proker) : route('dashboard.admin.prokers.store') }}"
                 method="POST" enctype="multipart/form-data" class="space-y-6">
                 @csrf
                 @if ($proker->exists) @method('PUT') @endif
@@ -268,10 +358,11 @@
                 @endif
 
                 <div class="flex items-center gap-3 pt-2">
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#8C2518] hover:bg-[#721D13] text-white text-sm font-bold cursor-pointer">
-                        Simpan Perubahan
+                    <button type="submit" :disabled="saving"
+                        class="px-5 py-2.5 rounded-xl bg-[#8C2518] hover:bg-[#721D13] text-white text-sm font-bold cursor-pointer disabled:opacity-60 transition">
+                        <span x-text="saving ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
                     </button>
-                    <a href="{{ route('dashboard.admin.prokers.index') }}" class="px-5 py-2.5 rounded-xl bg-slate-100 text-[#102332] text-sm font-bold">
+                    <a href="{{ route('dashboard.admin.prokers.index') }}" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#102332] text-sm font-bold transition">
                         Kembali
                     </a>
                 </div>
