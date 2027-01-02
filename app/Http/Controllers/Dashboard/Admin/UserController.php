@@ -279,8 +279,12 @@ class UserController extends Controller
     public function edit(Request $request, User $user): View
     {
         abort_if($user->isAdmin(), 403, 'Akun Admin darurat tidak dapat diubah melalui antarmuka web.');
-        if (! $request->user()?->canManageCriticalSystem() && ($user->canManageCriticalSystem() || $user->isBphInti())) {
-            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah akun pimpinan.');
+        if (
+            ! $request->user()?->canManageCriticalSystem()
+            && (int) $request->user()?->id !== (int) $user->id
+            && ($user->canManageCriticalSystem() || $user->canManageSystem() || $user->canManagePublication() || $user->isBphUmum())
+        ) {
+            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah akun pimpinan atau pemegang hak akses khusus.');
         }
 
         $user->load('periodAssignments.period', 'periodAssignments.division');
@@ -317,8 +321,12 @@ class UserController extends Controller
         }
 
         $actorCanCritical = (bool) $request->user()?->canManageCriticalSystem();
-        if (! $actorCanCritical && ($user->canManageCriticalSystem() || $user->isBphInti())) {
-            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah akun pimpinan.');
+        if (
+            ! $actorCanCritical
+            && (int) $request->user()?->id !== (int) $user->id
+            && ($user->canManageCriticalSystem() || $user->canManageSystem() || $user->canManagePublication() || $user->isBphUmum())
+        ) {
+            abort(403, 'Hanya Kasubdiv PEMTEK, Kadiv MEDIATEK, atau Admin yang dapat mengubah akun pimpinan atau pemegang hak akses khusus.');
         }
 
         $validated = $request->validate([
