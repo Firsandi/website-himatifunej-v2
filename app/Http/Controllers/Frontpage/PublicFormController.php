@@ -13,9 +13,11 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Throwable;
 
 class PublicFormController extends Controller
 {
@@ -99,7 +101,10 @@ class PublicFormController extends Controller
         $syncError = null;
         $duplicateGuardError = null;
         $isDuplicateSubmission = false;
-        $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, $idempotencyKey, &$webhookPayload, &$syncError, &$duplicateGuardError, &$isDuplicateSubmission): bool {
+        $storedFiles = [];
+        $privateDisk = PrivateStorage::disk();
+        try {
+            $quotaReached = DB::transaction(function () use ($request, $form, $validated, $electionSync, $idempotencyKey, $privateDisk, &$storedFiles, &$webhookPayload, &$syncError, &$duplicateGuardError, &$isDuplicateSubmission): bool {
             $lockedForm = CustomForm::query()->where('id', $form->id)->lockForUpdate()->first();
             if ($idempotencyKey !== null && $lockedForm->submissions()->where('idempotency_key', $idempotencyKey)->exists()) {
                 $isDuplicateSubmission = true;
@@ -149,7 +154,10 @@ class PublicFormController extends Controller
 
                 if ($field->type === 'file') {
                     if ($request->hasFile($key)) {
-                        $filePath = $request->file($key)->store("forms/{$form->id}", PrivateStorage::disk());
+                        $filePath = $request->file($key)->store("forms/{$form->id}", $privateDisk);
+                        if (is_string($filePath) && $filePath !== '') {
+                            $storedFiles[] = $filePath;
+                        }
                     }
                 } elseif ($field->type === 'checkbox') {
                     $selected = $validated[$key] ?? [];
@@ -168,7 +176,14 @@ class PublicFormController extends Controller
             }
 
             return false;
-        });
+            });
+        } catch (Throwable $e) {
+            foreach ($storedFiles as $storedPath) {
+                Storage::disk($privateDisk)->delete($storedPath);
+            }
+
+            throw $e;
+        }
 
         if ($quotaReached) {
             return redirect()->route('frontpage.forms.show', $form->slug)
