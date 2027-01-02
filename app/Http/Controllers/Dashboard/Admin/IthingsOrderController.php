@@ -22,6 +22,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -221,12 +222,22 @@ class IthingsOrderController extends Controller
                     }
                     $product = IthingsProduct::query()->lockForUpdate()->find($item->product_id);
                     if ($product && $product->order_type === 'ready' && $product->stock !== null) {
-                        $product->decrement('stock', min($product->stock, $item->quantity));
+                        if ($product->stock < $item->quantity) {
+                            throw ValidationException::withMessages([
+                                'status' => "Pesanan tidak dapat diaktifkan kembali karena stok \"{$product->name}\" tidak mencukupi (tersisa {$product->stock}).",
+                            ]);
+                        }
+                        $product->decrement('stock', $item->quantity);
                     }
                 }
                 if ($order->promo_id) {
                     $promo = IthingsPromo::query()->lockForUpdate()->find($order->promo_id);
                     if ($promo) {
+                        if ($promo->max_uses !== null && $promo->used_count >= $promo->max_uses) {
+                            throw ValidationException::withMessages([
+                                'status' => "Pesanan tidak dapat diaktifkan kembali karena kuota promo {$promo->code} sudah habis.",
+                            ]);
+                        }
                         $promo->increment('used_count');
                     }
                 }
