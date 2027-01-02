@@ -283,8 +283,7 @@ class User extends Authenticatable
         }
 
         $isMediatekDivision = $division->slug === 'media-teknologi'
-            || strtoupper((string) $division->short_name) === 'MEDIATEK'
-            || (str_contains($divisionName, 'media') && str_contains($divisionName, 'teknologi'));
+            || strtoupper((string) $division->short_name) === 'MEDIATEK';
 
         return $assignment?->position === DivisionPosition::KepalaDivisi && $isMediatekDivision;
     }
