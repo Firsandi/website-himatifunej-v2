@@ -65,7 +65,19 @@ class ProkerPolicy
 
         $membership = $user->officialProkerMembership($proker);
 
-        return $membership !== null && $membership->level === ProkerMemberLevel::BphProker;
+        if ($membership && $membership->level === ProkerMemberLevel::BphProker) {
+            return true;
+        }
+
+        if ($proker->division_id) {
+            return $user->periodAssignments()
+                ->where('division_id', $proker->division_id)
+                ->where('position', '!=', DivisionPosition::Demisioner->value)
+                ->when($proker->period_id, fn ($q) => $q->where('period_id', $proker->period_id))
+                ->exists();
+        }
+
+        return false;
     }
 
     public function updateTimeline(User $user, Proker $proker): bool
