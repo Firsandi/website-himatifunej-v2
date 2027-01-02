@@ -1125,4 +1125,141 @@ class PlottingPriorityFlowTest extends TestCase
             ->assertSee('Pilihan Belum Diproses');
         $this->assertSame(1, $panelRes->viewData('announcementSummary')['pending_submitted_count']);
     }
+
+    public function test_auto_fill_unfilled_and_draft_users_preview_commit_rules_and_notes(): void
+    {
+        // Window allows min=2, max=2, max_same_division=1
+        $this->window->update([
+            'is_open' => true,
+            'opened_at' => now()->subHour(),
+            'starts_at' => now()->subHour(),
+            'ends_at' => now()->addDay(),
+            'is_finalized' => false,
+        ]);
+
+        // Outside Stage 2 (Pemilihan) -> preview & commit MUST be rejected (422)
+        $this->actingAs($this->bphInti)
+            ->postJson(route('dashboard.plotting.auto-fill.preview'), ['period_id' => $this->period->id])
+            ->assertStatus(422);
+
+        // Give voter a Draft on Proker A; unfilledVoter has 0 rows
+        ProkerUser::query()->create([
+            'proker_id' => $this->prokerA->id,
+            'proker_division_id' => $this->sieAcara->id,
+            'user_id' => $this->voter->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Diajukan,
+            'assigned_by' => 'self',
+            'priority' => 1,
+            'submitted_at' => null,
+            'name' => $this->voter->name,
+            'nim' => $this->voter->nim,
+        ]);
+
+        // Enter Stage 2 (Penetapan)
+        $this->window->update(['ends_at' => now()->subMinute()]);
+
+        // Preview returns proposals without writing to DB
+        $previewRes = $this->actingAs($this->bphInti)
+            ->postJson(route('dashboard.plotting.auto-fill.preview'), ['period_id' => $this->period->id])
+            ->assertOk();
+
+        $placements = $previewRes->json('placements');
+        $this->assertCount(4, $placements); // 2 users * min 2 prokers
+        $this->assertSame(0, ProkerUser::query()->where('status', ProkerAssignmentStatus::Ditetapkan)->count());
+
+        // Commit applies placements as Anggota with automatic notes and logs to ActivityLog
+        $this->actingAs($this->bphInti)
+            ->postJson(route('dashboard.plotting.auto-fill.commit'), [
+                'period_id' => $this->period->id,
+                'placements' => $placements,
+            ])
+            ->assertOk()
+            ->assertJsonPath('applied', 4);
+
+        $this->assertSame(2, ProkerUser::query()->where('user_id', $this->voter->id)->where('status', ProkerAssignmentStatus::Ditetapkan)->count());
+        $this->assertSame(2, ProkerUser::query()->where('user_id', $this->unfilledVoter->id)->where('status', ProkerAssignmentStatus::Ditetapkan)->count());
+        $this->assertDatabaseHas('proker_users', [
+            'user_id' => $this->unfilledVoter->id,
+            'level' => ProkerMemberLevel::Anggota->value,
+            'note' => 'Ditempatkan otomatis oleh sistem (tidak mengirim pilihan)',
+        ]);
+        $this->assertDatabaseHas('proker_users', [
+            'user_id' => $this->voter->id,
+            'level' => ProkerMemberLevel::Anggota->value,
+            'note' => 'Ditempatkan otomatis oleh sistem (pilihan hanya draft)',
+        ]);
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'plotting.auto_fill_unfilled',
+        ]);
+
+        // Zero notifications sent during Stage 2 (held until announcement)
+        $this->assertSame(0, PortalNotification::query()->count());
+
+        // Announce results -> participant sees the polite automatic-placement note
+        $this->actingAs($this->bphInti)
+            ->post(route('dashboard.plotting.finalize'), ['period_id' => $this->period->id])
+            ->assertRedirect();
+
+        $this->actingAs($this->unfilledVoter)
+            ->get(route('dashboard.pengurus.plotting.index'))
+            ->assertOk()
+            ->assertSee('Ditempatkan otomatis oleh sistem (tidak mengirim pilihan)');
+
+        // Outside Stage 2 (Pengumuman) -> auto-fill preview rejected (422)
+        $this->actingAs($this->bphInti)
+            ->postJson(route('dashboard.plotting.auto-fill.preview'), ['period_id' => $this->period->id])
+            ->assertStatus(422);
+    }
+
+    public function test_pemerataan_excludes_draft_and_post_announcement_leftover_diajukan(): void
+    {
+        // Voter has 1 Ditetapkan + 1 Draft + 1 Submitted Diajukan
+        ProkerUser::query()->create([
+            'proker_id' => $this->prokerA->id,
+            'proker_division_id' => $this->sieAcara->id,
+            'user_id' => $this->voter->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Ditetapkan,
+            'assigned_by' => 'bph',
+            'name' => $this->voter->name,
+            'nim' => $this->voter->nim,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $this->prokerB->id,
+            'proker_division_id' => $this->siePdd->id,
+            'user_id' => $this->voter->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Diajukan,
+            'assigned_by' => 'self',
+            'priority' => 1,
+            'submitted_at' => null, // Draft -> MUST NOT be counted!
+            'name' => $this->voter->name,
+            'nim' => $this->voter->nim,
+        ]);
+        ProkerUser::query()->create([
+            'proker_id' => $this->prokerC->id,
+            'proker_division_id' => $this->siePdd->id,
+            'user_id' => $this->voter->id,
+            'level' => ProkerMemberLevel::Anggota,
+            'status' => ProkerAssignmentStatus::Diajukan,
+            'assigned_by' => 'self',
+            'priority' => 2,
+            'submitted_at' => now(), // Submitted -> counted in Stage 2, excluded after Stage 3!
+            'name' => $this->voter->name,
+            'nim' => $this->voter->nim,
+        ]);
+
+        // Stage 2 (Penetapan): total_count = 2 (1 Ditetapkan + 1 Submitted; Draft excluded!)
+        $this->window->update(['ends_at' => now()->subMinute(), 'is_finalized' => false]);
+        $s2Res = $this->actingAs($this->bphInti)->get(route('dashboard.plotting.index'))->assertOk();
+        $s2Recap = collect($s2Res->viewData('activityRecap'))->firstWhere('user.id', $this->voter->id);
+        $this->assertSame(2, $s2Recap['total_count']);
+
+        // Stage 3 (Pengumuman): total_count = 1 (ONLY Ditetapkan!)
+        $this->window->update(['is_open' => false, 'is_finalized' => true, 'finalized_at' => now()]);
+        $s3Res = $this->actingAs($this->bphInti)->get(route('dashboard.plotting.index'))->assertOk();
+        $s3Recap = collect($s3Res->viewData('activityRecap'))->firstWhere('user.id', $this->voter->id);
+        $this->assertSame(1, $s3Recap['total_count']);
+    }
 }

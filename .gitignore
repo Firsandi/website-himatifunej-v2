@@ -5,6 +5,7 @@
 .DS_Store
 .env
 .env.*
+.env.backup
 !.env.example
 .env.production
 assets.zip

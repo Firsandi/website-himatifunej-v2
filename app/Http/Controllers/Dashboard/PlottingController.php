@@ -116,7 +116,9 @@ class PlottingController extends Controller
         $officialCount = $prokers->sum(fn (Proker $p) => $p->prokerUsers->where('status', ProkerAssignmentStatus::Ditetapkan)->count());
 
         // Rekap keaktifan & pemerataan pengurus aktif periode ini (sinkron 100% dengan pengaturan window & batas proker)
+        // Draft tidak pernah dihitung; pasca Pengumuman hanya baris Ditetapkan yang dihitung agar total tidak melebihi batas.
         $countBphInLimit = (bool) ($window?->count_bph_proker_toward_limit ?? true);
+        $isAnnouncedForRecap = (bool) ($window?->isAnnounced() ?? false);
         $rawActiveRows = $prokers
             ->flatMap(fn (Proker $p) => $p->prokerUsers->map(function (ProkerUser $pu) use ($p, $countBphInLimit): array {
                 $prokerCounts = (bool) ($p->counts_toward_plotting_limit ?? true);
@@ -130,10 +132,25 @@ class PlottingController extends Controller
                     'division_name' => $pu->prokerDivision?->name,
                     'level' => $pu->level,
                     'status' => $pu->status,
+                    'is_draft' => $pu->isDraft(),
                     'counts_toward_limit' => $counted,
                 ];
             }))
-            ->filter(fn (array $row): bool => $row['user_id'] !== null && in_array($row['status'], [ProkerAssignmentStatus::Diajukan, ProkerAssignmentStatus::Ditetapkan], true));
+            ->filter(function (array $row) use ($isAnnouncedForRecap): bool {
+                if ($row['user_id'] === null) {
+                    return false;
+                }
+
+                if ($row['status'] === ProkerAssignmentStatus::Ditetapkan) {
+                    return true;
+                }
+
+                if ($isAnnouncedForRecap) {
+                    return false;
+                }
+
+                return $row['status'] === ProkerAssignmentStatus::Diajukan && ! $row['is_draft'];
+            });
 
         $allAssignmentsByUser = $rawActiveRows
             ->filter(fn (array $row): bool => $row['counts_toward_limit'])
@@ -1792,6 +1809,329 @@ class PlottingController extends Controller
     private function formatDivisionLabel(string $name): string
     {
         return preg_match('/^SIE\.?\s+/i', $name) === 1 ? $name : "SIE {$name}";
+    }
+
+    public function autoFillPreview(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'period_id' => ['required', 'exists:periods,id'],
+        ]);
+
+        $period = Period::query()->findOrFail((int) $validated['period_id']);
+        $window = PlottingWindow::query()->where('period_id', $period->id)->first();
+
+        if (! $window || $window->stage() !== PlottingWindow::STAGE_PENETAPAN) {
+            return response()->json([
+                'message' => 'Penempatan otomatis hanya dapat dilakukan pada Tahap 2: Penetapan.',
+            ], 422);
+        }
+
+        $plan = $this->computeAutoFillPlan($period, $window);
+
+        return response()->json($plan);
+    }
+
+    public function autoFillCommit(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'period_id' => ['required', 'exists:periods,id'],
+            'placements' => ['required', 'array', 'min:1'],
+            'placements.*.user_id' => ['required', 'integer', 'exists:users,id'],
+            'placements.*.proker_id' => ['required', 'integer', 'exists:prokers,id'],
+            'placements.*.proker_division_id' => ['required', 'integer', 'exists:proker_divisions,id'],
+            'placements.*.note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $period = Period::query()->findOrFail((int) $validated['period_id']);
+        $window = PlottingWindow::query()->where('period_id', $period->id)->first();
+
+        if (! $window || $window->stage() !== PlottingWindow::STAGE_PENETAPAN) {
+            return response()->json([
+                'message' => 'Penempatan otomatis hanya dapat dilakukan pada Tahap 2: Penetapan.',
+            ], 422);
+        }
+
+        $applied = 0;
+        $skipped = 0;
+
+        DB::transaction(function () use ($validated, $period, $window, $request, &$applied, &$skipped): void {
+            foreach ($validated['placements'] as $item) {
+                $user = User::query()->find((int) $item['user_id']);
+                $proker = Proker::query()->active()->find((int) $item['proker_id']);
+                $division = ProkerDivision::query()->find((int) $item['proker_division_id']);
+
+                if (! $user || ! $proker || ! $division || $division->is_bph_proker) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $eligibility = $this->eligibilityService->checkProkerEligibility($user, $proker, $period);
+                if (! $eligibility['eligible']) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $existing = ProkerUser::query()
+                    ->where('proker_id', $proker->id)
+                    ->where('user_id', $user->id)
+                    ->first();
+
+                if ($existing && $existing->status === ProkerAssignmentStatus::Ditetapkan) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $quota = $proker->quotas()
+                    ->where('proker_division_id', $division->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (! $quota || $quota->quota <= 0) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $filled = ProkerUser::query()
+                    ->where('proker_id', $proker->id)
+                    ->where('proker_division_id', $division->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->count();
+
+                if ($filled >= $quota->quota) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $otherOfficial = ProkerUser::query()
+                    ->with('proker:id,counts_toward_plotting_limit')
+                    ->where('user_id', $user->id)
+                    ->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->whereHas('proker', fn ($q) => $q->active()->where(function ($sub) use ($period): void {
+                        $sub->where('period_id', $period->id)->orWhereNull('period_id');
+                    }))
+                    ->get()
+                    ->filter(fn (ProkerUser $pu): bool => (bool) ($pu->proker?->counts_toward_plotting_limit ?? true))
+                    ->when(
+                        ! $window->count_bph_proker_toward_limit,
+                        fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+                    );
+
+                if (($proker->counts_toward_plotting_limit ?? true) && ($otherOfficial->count() + 1) > $window->max_prokers) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                if (($proker->counts_toward_plotting_limit ?? true) && ($otherOfficial->where('proker_division_id', $division->id)->count() + 1) > $window->max_same_division) {
+                    $skipped++;
+
+                    continue;
+                }
+
+                $note = trim((string) ($item['note'] ?? '')) ?: 'Ditempatkan otomatis oleh sistem (tidak mengirim pilihan)';
+
+                ProkerUser::query()->updateOrCreate(
+                    [
+                        'proker_id' => $proker->id,
+                        'user_id' => $user->id,
+                    ],
+                    [
+                        'proker_division_id' => $division->id,
+                        'level' => ProkerMemberLevel::Anggota,
+                        'status' => ProkerAssignmentStatus::Ditetapkan,
+                        'assigned_by' => 'bph',
+                        'approved_by' => $request->user()->id,
+                        'approved_at' => now(),
+                        'name' => $user->name,
+                        'nim' => $user->nim ?: '-',
+                        'phone' => $user->phone,
+                        'note' => $note,
+                    ]
+                );
+                $applied++;
+            }
+        });
+
+        ActivityLogger::record(
+            action: 'plotting.auto_fill_unfilled',
+            summary: "Penempatan otomatis Tahap 2: {$applied} penempatan diterapkan".($skipped > 0 ? " ({$skipped} dilewati)" : '').'.',
+            subject: $window,
+            properties: [
+                'period_id' => $period->id,
+                'applied' => $applied,
+                'skipped' => $skipped,
+            ],
+            actor: $request->user(),
+        );
+
+        return response()->json([
+            'applied' => $applied,
+            'skipped' => $skipped,
+            'message' => "{$applied} penempatan otomatis berhasil diterapkan".($skipped > 0 ? " ({$skipped} dilewati karena batas kuota/aturan)." : '.'),
+        ]);
+    }
+
+    /**
+     * @return array{placements: array<int, array<string, mixed>>, remaining_under_min: int, total_open_seats_left: int}
+     */
+    private function computeAutoFillPlan(Period $period, PlottingWindow $window): array
+    {
+        $prokers = Proker::query()
+            ->active()
+            ->where(function ($q) use ($period): void {
+                $q->where('period_id', $period->id)->orWhereNull('period_id');
+            })
+            ->where('counts_toward_plotting_limit', true)
+            ->with(['quotas.prokerDivision', 'prokerUsers'])
+            ->get();
+
+        $eligibleUsers = $this->eligibilityService->eligibleUsers($period);
+        $countBph = (bool) $window->count_bph_proker_toward_limit;
+
+        // Bangun daftar kursi SIE terbuka (sisa > 0)
+        $slots = [];
+        foreach ($prokers as $p) {
+            foreach ($p->quotas as $q) {
+                $div = $q->prokerDivision;
+                if (! $div || $div->is_bph_proker || $q->quota <= 0) {
+                    continue;
+                }
+                $filled = $p->prokerUsers
+                    ->where('proker_division_id', $div->id)
+                    ->where('status', ProkerAssignmentStatus::Ditetapkan)
+                    ->count();
+                $remaining = max(0, (int) $q->quota - $filled);
+                if ($remaining > 0) {
+                    $slots[] = [
+                        'proker' => $p,
+                        'division' => $div,
+                        'remaining' => $remaining,
+                        'tie' => mt_rand(1, 100000),
+                    ];
+                }
+            }
+        }
+
+        // Petakan status tiap user eligible (utamakan unfilled -> draft -> kurang dari minimal)
+        $userState = [];
+        foreach ($eligibleUsers as $u) {
+            $uRows = $prokers->flatMap(fn (Proker $p) => $p->prokerUsers->where('user_id', $u->id));
+            $officialRows = $uRows->where('status', ProkerAssignmentStatus::Ditetapkan);
+            $countedOfficial = $officialRows->when(
+                ! $countBph,
+                fn ($col) => $col->reject(fn (ProkerUser $pu): bool => $pu->level === ProkerMemberLevel::BphProker)
+            );
+            $hasSubmitted = $uRows->contains(
+                fn (ProkerUser $pu): bool => $pu->status === ProkerAssignmentStatus::Diajukan && $pu->submitted_at !== null
+            );
+            $hasDraft = $uRows->contains(fn (ProkerUser $pu): bool => $pu->isDraft());
+
+            if ($countedOfficial->count() >= $window->min_prokers) {
+                continue;
+            }
+
+            if ($hasSubmitted) {
+                continue; // Fokus pada yang tidak mengisi & hanya draft
+            }
+
+            $origin = $hasDraft ? 'draft' : 'unfilled';
+            $note = $hasDraft
+                ? 'Ditempatkan otomatis oleh sistem (pilihan hanya draft)'
+                : 'Ditempatkan otomatis oleh sistem (tidak mengirim pilihan)';
+
+            $userState[] = [
+                'user' => $u,
+                'origin' => $origin,
+                'origin_label' => $hasDraft ? 'Hanya Draft' : 'Tidak Mengisi',
+                'note' => $note,
+                'proker_ids' => $officialRows->pluck('proker_id')->map(fn ($id): int => (int) $id)->all(),
+                'div_counts' => $countedOfficial->groupBy('proker_division_id')->map->count()->all(),
+                'official_count' => $countedOfficial->count(),
+            ];
+        }
+
+        // Prioritaskan unfilled lalu draft, dan yang paling sedikit ditetapkan dulu
+        usort($userState, static function (array $a, array $b): int {
+            $oa = $a['origin'] === 'unfilled' ? 0 : 1;
+            $ob = $b['origin'] === 'unfilled' ? 0 : 1;
+            if ($oa !== $ob) {
+                return $oa <=> $ob;
+            }
+
+            return $a['official_count'] <=> $b['official_count'];
+        });
+
+        $placements = [];
+        $madeProgress = true;
+        while ($madeProgress) {
+            $madeProgress = false;
+            foreach ($userState as &$st) {
+                if ($st['official_count'] >= $window->min_prokers || $st['official_count'] >= $window->max_prokers) {
+                    continue;
+                }
+
+                // Urutkan kursi paling kekurangan (remaining terbanyak), acak sebagai tie-breaker
+                usort($slots, static fn (array $a, array $b): int => ($b['remaining'] <=> $a['remaining']) ?: ($a['tie'] <=> $b['tie']));
+
+                foreach ($slots as &$slot) {
+                    if ($slot['remaining'] <= 0) {
+                        continue;
+                    }
+                    $p = $slot['proker'];
+                    $div = $slot['division'];
+                    if (in_array($p->id, $st['proker_ids'], true)) {
+                        continue;
+                    }
+                    if (($st['div_counts'][$div->id] ?? 0) >= $window->max_same_division) {
+                        continue;
+                    }
+                    $elig = $this->eligibilityService->checkProkerEligibility($st['user'], $p, $period);
+                    if (! $elig['eligible']) {
+                        continue;
+                    }
+
+                    // Cocok!
+                    $slot['remaining']--;
+                    $slot['tie'] = mt_rand(1, 100000);
+                    $st['proker_ids'][] = $p->id;
+                    $st['div_counts'][$div->id] = ($st['div_counts'][$div->id] ?? 0) + 1;
+                    $st['official_count']++;
+                    $madeProgress = true;
+
+                    $placements[] = [
+                        'user_id' => $st['user']->id,
+                        'user_name' => $st['user']->name,
+                        'origin_label' => $st['origin_label'],
+                        'proker_id' => $p->id,
+                        'proker_name' => $p->name,
+                        'proker_division_id' => $div->id,
+                        'division_name' => $div->name,
+                        'note' => $st['note'],
+                    ];
+                    break;
+                }
+                unset($slot);
+            }
+            unset($st);
+        }
+
+        $remainingUnderMin = collect($userState)
+            ->filter(fn (array $st): bool => $st['official_count'] < $window->min_prokers)
+            ->count();
+
+        $totalOpenSeatsLeft = (int) collect($slots)->sum('remaining');
+
+        return [
+            'placements' => $placements,
+            'remaining_under_min' => $remainingUnderMin,
+            'total_open_seats_left' => $totalOpenSeatsLeft,
+        ];
     }
 
     public function finalize(Request $request, NotificationService $notifications): RedirectResponse|JsonResponse

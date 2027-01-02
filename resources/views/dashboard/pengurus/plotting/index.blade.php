@@ -136,6 +136,11 @@
                                     <div class="text-xs text-[#5F6368] mt-0.5">
                                         SIE: <span class="font-semibold text-[#102332]">{{ $official->prokerDivision?->name ?? '-' }}</span>
                                     </div>
+                                    @if (filled($official->note) && str_starts_with($official->note, 'Ditempatkan otomatis'))
+                                        <div class="text-[11px] text-[#5F6368] mt-0.5 italic">
+                                            {{ $official->note }}
+                                        </div>
+                                    @endif
                                 </div>
                                 <span class="px-3 py-1 rounded-full text-xs font-bold shrink-0 self-start sm:self-center {{ $posBadge }}">
                                     Posisi: {{ $posLabel }}

@@ -122,6 +122,11 @@
             manualCorrectionReason: '',
             manualError: '',
             manualSaving: false,
+            autoFillModalOpen: false,
+            autoFillLoading: false,
+            autoFillSaving: false,
+            autoFillError: '',
+            autoFillPlan: { placements: [], remaining_under_min: 0, total_open_seats_left: 0 },
             transferModal: null,
             transferTargetProkerId: '',
             transferTargetDivId: '',
@@ -294,6 +299,65 @@
                     this.manualSaving = false;
                 }
             },
+            async openAutoFillPreview() {
+                this.autoFillModalOpen = true;
+                this.autoFillLoading = true;
+                this.autoFillError = '';
+                this.autoFillPlan = { placements: [], remaining_under_min: 0, total_open_seats_left: 0 };
+                try {
+                    const fd = new FormData();
+                    fd.append('period_id', '{{ $activePeriod->id }}');
+                    const res = await fetch('{{ route('dashboard.plotting.auto-fill.preview') }}', {
+                        method: 'POST',
+                        headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': '{{ csrf_token() }}' },
+                        body: fd,
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        this.autoFillError = data.message || 'Gagal membuat pratinjau penempatan otomatis.';
+                        return;
+                    }
+                    this.autoFillPlan = data;
+                } catch {
+                    this.autoFillError = 'Koneksi terputus.';
+                } finally {
+                    this.autoFillLoading = false;
+                }
+            },
+            async submitAutoFillCommit() {
+                if (this.autoFillSaving || !this.autoFillPlan.placements?.length) return;
+                this.autoFillSaving = true;
+                this.autoFillError = '';
+                try {
+                    const res = await fetch('{{ route('dashboard.plotting.auto-fill.commit') }}', {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        },
+                        body: JSON.stringify({
+                            period_id: {{ $activePeriod->id }},
+                            placements: this.autoFillPlan.placements.map((p) => ({
+                                user_id: p.user_id,
+                                proker_id: p.proker_id,
+                                proker_division_id: p.proker_division_id,
+                                note: p.note,
+                            })),
+                        }),
+                    });
+                    const data = await res.json().catch(() => ({}));
+                    if (!res.ok) {
+                        this.autoFillError = data.message || 'Gagal menerapkan penempatan otomatis.';
+                        return;
+                    }
+                    this.reloadPreservingState();
+                } catch {
+                    this.autoFillError = 'Koneksi terputus.';
+                } finally {
+                    this.autoFillSaving = false;
+                }
+            },
             openTransferModal(payload) {
                 this.transferModal = payload;
                 this.transferTargetProkerId = String(payload.proker_id);
@@ -347,7 +411,7 @@
                 }
             }
         }"
-        @keydown.escape.window="resetModalOpen = false; announceModalOpen = false; manageProkerId = null; overrideModal = null; correctionModal = null; manualAssignModal = null; transferModal = null"
+        @keydown.escape.window="resetModalOpen = false; announceModalOpen = false; autoFillModalOpen = false; manageProkerId = null; overrideModal = null; correctionModal = null; manualAssignModal = null; transferModal = null"
         class="space-y-6">
 
             <!-- 3 Tab Underline Minimalis -->
@@ -870,6 +934,11 @@
                                                                     <strong>Alasan mendahului prioritas:</strong> {{ $member->priority_override_reason }}
                                                                 </div>
                                                             @endif
+                                                            @if (filled($member->note) && str_starts_with($member->note, 'Ditempatkan otomatis'))
+                                                                <div class="text-[11px] text-[#5F6368] bg-[#F2ECE0]/80 rounded-lg px-2 py-1 mt-1">
+                                                                    {{ $member->note }}
+                                                                </div>
+                                                            @endif
                                                             <p x-show="errorMsg" x-cloak class="text-[11px] font-semibold text-[#8C2518] mt-1" x-text="errorMsg"></p>
                                                         </div>
 
@@ -941,19 +1010,27 @@
                 <!-- Daftar Belum Mengisi & Masih Draft (Terlipat Default) -->
                 @if (($notYetFilledUsers ?? collect())->isNotEmpty() || ($draftOnlyUsers ?? collect())->isNotEmpty())
                     <div x-data="{ unfilledOpen: false }" class="dash-card rounded-3xl overflow-hidden bg-[#FAF8F4]">
-                        <button type="button" @click="unfilledOpen = !unfilledOpen"
-                            class="w-full px-5 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-[#F3EBDC]/60 transition cursor-pointer"
-                            :aria-expanded="unfilledOpen">
-                            <div class="min-w-0">
-                                <h3 class="font-display text-sm font-extrabold text-[#0B2538]">
-                                    Belum Mengisi Plotting ({{ ($notYetFilledUsers ?? collect())->count() }})
-                                    @if (($draftOnlyUsers ?? collect())->isNotEmpty())
-                                        <span class="font-sans text-xs font-semibold text-amber-800 ml-1">| {{ $draftOnlyUsers->count() }} Draft</span>
-                                    @endif
-                                </h3>
-                            </div>
-                            <span class="text-xs font-bold text-[#8C2518] shrink-0" x-text="unfilledOpen ? 'Tutup' : 'Lihat daftar'"></span>
-                        </button>
+                        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2.5">
+                            <button type="button" @click="unfilledOpen = !unfilledOpen"
+                                class="flex-1 min-w-0 flex items-center justify-between gap-3 text-left cursor-pointer"
+                                :aria-expanded="unfilledOpen">
+                                <div class="min-w-0">
+                                    <h3 class="font-display text-sm font-extrabold text-[#0B2538]">
+                                        Belum Mengisi Plotting ({{ ($notYetFilledUsers ?? collect())->count() }})
+                                        @if (($draftOnlyUsers ?? collect())->isNotEmpty())
+                                            <span class="font-sans text-xs font-semibold text-amber-800 ml-1">| {{ $draftOnlyUsers->count() }} Draft</span>
+                                        @endif
+                                    </h3>
+                                </div>
+                                <span class="text-xs font-bold text-[#8C2518] shrink-0" x-text="unfilledOpen ? 'Tutup' : 'Lihat daftar'"></span>
+                            </button>
+                            @if ($canEditPlotting && $stage === \App\Models\PlottingWindow::STAGE_PENETAPAN)
+                                <button type="button" @click="openAutoFillPreview()"
+                                    class="dash-btn-sm dash-btn-secondary cursor-pointer shrink-0">
+                                    Isi Otomatis...
+                                </button>
+                            @endif
+                        </div>
 
                         <div x-show="unfilledOpen" x-cloak class="px-5 pb-5 pt-2 border-t border-[#EDE6D6] space-y-3">
                             @if (($notYetFilledUsers ?? collect())->isNotEmpty())
@@ -1349,6 +1426,89 @@
                     </form>
                 </div>
             </template>
+
+            <!-- ========================================================= -->
+            <!-- MODAL: ISI OTOMATIS (PRATINJAU BELUM MENGISI / DRAFT) -->
+            <!-- ========================================================= -->
+            @if ($canEditPlotting && $stage === \App\Models\PlottingWindow::STAGE_PENETAPAN)
+                <template x-teleport="body">
+                    <div x-show="autoFillModalOpen" x-cloak x-transition.opacity.duration.150ms
+                        class="fixed inset-0 !m-0 z-[90] flex items-end sm:items-center justify-center bg-[#0B2538]/40 sm:p-4"
+                        @click.self="autoFillModalOpen = false"
+                        role="dialog" aria-modal="true" aria-label="Pratinjau Isi Otomatis">
+                        <div class="bg-white rounded-t-[28px] sm:rounded-[28px] border border-[#DDD4C0] shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+                            <div class="px-6 pt-5 pb-4 border-b border-[#F2ECE0] flex items-center justify-between shrink-0">
+                                <div>
+                                    <h3 class="font-display text-lg font-extrabold text-[#0B2538]">Isi Otomatis (Belum Mengisi &amp; Draft)</h3>
+                                    <p class="text-xs text-[#5F6368]">Mengisi kursi SIE paling kosong sebagai Anggota sambil mematuhi seluruh aturan kuota &amp; batas proker.</p>
+                                </div>
+                                <button type="button" @click="autoFillModalOpen = false"
+                                    class="w-8 h-8 rounded-full bg-[#F2ECE0] text-[#0B2538] font-bold flex items-center justify-center cursor-pointer">✕</button>
+                            </div>
+
+                            <div class="px-6 py-4 overflow-y-auto flex-1 space-y-3 text-xs">
+                                <div x-show="autoFillLoading" class="py-8 text-center text-[#5F6368] font-semibold">
+                                    Menghitung usulan penempatan otomatis...
+                                </div>
+
+                                <div x-show="!autoFillLoading && autoFillError" x-cloak
+                                    class="rounded-xl bg-[#F9ECEA] border border-[#8C2518]/25 px-3.5 py-2.5 text-[#8C2518] font-semibold"
+                                    x-text="autoFillError"></div>
+
+                                <div x-show="!autoFillLoading && !autoFillError && autoFillPlan.placements.length === 0" x-cloak
+                                    class="py-6 text-center text-[#5F6368]">
+                                    Tidak ada penempatan otomatis yang dapat disarankan (semua pengurus belum mengisi sudah terpenuhi atau tidak ada kursi SIE kosong yang sesuai aturan).
+                                </div>
+
+                                <template x-if="!autoFillLoading && autoFillPlan.placements.length > 0">
+                                    <div class="space-y-3">
+                                        <div class="flex flex-wrap items-center gap-2 text-[11px]">
+                                            <span class="px-2.5 py-0.5 rounded-full bg-[#0B2538] text-white font-bold"
+                                                x-text="autoFillPlan.placements.length + ' usulan penempatan'"></span>
+                                            <span class="px-2.5 py-0.5 rounded-full bg-[#FAF5EB] border border-[#DDD4C0] text-[#102332] font-semibold"
+                                                x-text="'Sisa kursi kosong setelah diterapkan: ' + autoFillPlan.total_open_seats_left"></span>
+                                            <span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 font-semibold"
+                                                x-text="'Masih di bawah min: ' + autoFillPlan.remaining_under_min + ' orang'"></span>
+                                        </div>
+
+                                        <div class="divide-y divide-[#F2ECE0] rounded-2xl border border-[#EDE6D6] overflow-hidden">
+                                            <template x-for="(p, idx) in autoFillPlan.placements" :key="idx">
+                                                <div class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 bg-[#FAF8F4]">
+                                                    <div class="min-w-0">
+                                                        <div class="flex flex-wrap items-center gap-1.5">
+                                                            <span class="font-bold text-[#0B2538]" x-text="p.user_name"></span>
+                                                            <span class="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10px] font-bold"
+                                                                x-text="p.origin_label"></span>
+                                                        </div>
+                                                        <div class="text-[11px] text-[#5F6368]" x-text="p.note"></div>
+                                                    </div>
+                                                    <span class="text-xs font-bold text-[#0B2538] shrink-0"
+                                                        x-text="p.proker_name + ' - ' + p.division_name"></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <div class="px-6 py-3.5 border-t border-[#F2ECE0] bg-[#FAF8F4] flex flex-wrap justify-between gap-2 shrink-0">
+                                <button type="button" @click="openAutoFillPreview()" :disabled="autoFillLoading || autoFillSaving"
+                                    class="dash-btn-sm dash-btn-outline cursor-pointer disabled:opacity-45">
+                                    Acak Ulang
+                                </button>
+                                <div class="flex gap-2">
+                                    <button type="button" @click="autoFillModalOpen = false" class="dash-btn-sm dash-btn-outline cursor-pointer">Batal</button>
+                                    <button type="button" @click="submitAutoFillCommit()"
+                                        :disabled="autoFillLoading || autoFillSaving || autoFillPlan.placements.length === 0"
+                                        class="dash-btn-sm dash-btn-primary cursor-pointer disabled:opacity-45">
+                                        <span x-text="autoFillSaving ? 'Menerapkan...' : ('Terapkan ' + autoFillPlan.placements.length + ' Penempatan')"></span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            @endif
 
             <!-- ========================================================= -->
             <!-- MODAL: UMUMKAN HASIL (RINGKASAN KURSI KOSONG & DI BAWAH MIN) -->

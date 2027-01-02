@@ -311,6 +311,8 @@ Route::middleware(['auth', 'can:manage-plotting'])
             Route::put('prokers/{proker}/quotas', [BphPlottingController::class, 'updateQuotas'])->name('quotas.update');
             Route::post('prokers/{proker}/bph', [BphPlottingController::class, 'assignBphProker'])->name('bph.assign');
             Route::post('manual-assign', [BphPlottingController::class, 'manualAssign'])->name('manual-assign');
+            Route::post('auto-fill/preview', [BphPlottingController::class, 'autoFillPreview'])->name('auto-fill.preview');
+            Route::post('auto-fill', [BphPlottingController::class, 'autoFillCommit'])->name('auto-fill.commit');
             Route::patch('assignments/{prokerUser}', [BphPlottingController::class, 'updateAssignment'])->name('assignments.update');
             Route::patch('delegations/{user}', [BphPlottingController::class, 'updateDelegation'])->name('delegations.update');
             Route::post('finalize', [BphPlottingController::class, 'finalize'])->name('finalize');
